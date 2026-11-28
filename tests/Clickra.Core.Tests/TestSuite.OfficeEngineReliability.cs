@@ -1,4 +1,5 @@
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Doc.Shared.Infrastructure;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Tests;
@@ -381,6 +382,88 @@ static partial class TestSuite
             Assert.True(canceled, "Waiting caller must throw OperationCanceledException when canceled.");
             Assert.True(!string.Equals(OfficeEngineLock.PowerPointMutexName, OfficeEngineLock.LibreOfficeMutexName, StringComparison.Ordinal),
                 "PowerPoint and LibreOffice must use distinct named mutexes.");
+        });
+
+        runner.Run("PowerPoint conversion script guards DisplayAlerts and Quit behind ownership", () =>
+        {
+            string script = PowerShellHelper.BuildPowerPointConversionScript(
+                @"C:\temp\input.pptx",
+                @"C:\temp\output.pdf");
+
+            Assert.True(script.Contains("$hadPowerPoint", StringComparison.Ordinal),
+                "Script must check for existing POWERPNT processes before COM creation.");
+            Assert.True(script.Contains("$ppt.Presentations.Count -eq 0", StringComparison.Ordinal),
+                "Script must verify no presentations are open when determining ownership.");
+            Assert.True(script.Contains("[int]$ppt.Visible -eq 0", StringComparison.Ordinal),
+                "Script must verify the PowerPoint window is invisible when determining ownership.");
+
+            int ownedSetupIndex = script.IndexOf("if ($owned)", StringComparison.Ordinal);
+            int displayAlertsOneIndex = script.IndexOf("$ppt.DisplayAlerts = 1", StringComparison.Ordinal);
+            int openIndex = script.IndexOf("$ppt.Presentations.Open(", StringComparison.Ordinal);
+            Assert.True(ownedSetupIndex >= 0 && displayAlertsOneIndex > ownedSetupIndex && displayAlertsOneIndex < openIndex,
+                "DisplayAlerts = 1 must only run inside the $owned setup branch.");
+
+            int finallyIndex = script.IndexOf("} finally {", StringComparison.Ordinal);
+            int ownedCleanupIndex = script.IndexOf("if ($owned)", finallyIndex, StringComparison.Ordinal);
+            int quitIndex = script.IndexOf("$ppt.Quit()", StringComparison.Ordinal);
+            int lastQuitIndex = script.LastIndexOf("$ppt.Quit()", StringComparison.Ordinal);
+            int displayAlertsTwoIndex = script.IndexOf("$ppt.DisplayAlerts = 2", StringComparison.Ordinal);
+
+            Assert.True(ownedCleanupIndex > finallyIndex,
+                "Cleanup must check $owned before quitting.");
+            Assert.True(quitIndex > ownedCleanupIndex && quitIndex == lastQuitIndex,
+                "Quit() must appear only once and only inside the $owned cleanup branch.");
+            Assert.True(displayAlertsTwoIndex > quitIndex,
+                "DisplayAlerts must be restored to 2 when user opens PowerPoint mid-conversion.");
+        });
+
+        runner.Run("Office script ownership tracker requires OWNED:1 and numeric PID", () =>
+        {
+            var ownedWithPid = new PowerShellHelper.OfficeProcessOwnershipTracker();
+            ownedWithPid.ObserveLine("PROGRESS:20");
+            ownedWithPid.ObserveLine("OWNED:1");
+            ownedWithPid.ObserveLine("PID:4321");
+            Assert.Equal(4321, ownedWithPid.GetTimeoutTerminationPid() ?? -1);
+
+            var notOwnedWithPid = new PowerShellHelper.OfficeProcessOwnershipTracker();
+            notOwnedWithPid.ObserveLine("OWNED:0");
+            notOwnedWithPid.ObserveLine("PID:4321");
+            Assert.True(notOwnedWithPid.GetTimeoutTerminationPid() is null,
+                "OWNED:0 must never allow timeout termination even if a PID is present.");
+
+            var notOwnedNoPid = new PowerShellHelper.OfficeProcessOwnershipTracker();
+            notOwnedNoPid.ObserveLine("OWNED:0");
+            Assert.True(notOwnedNoPid.GetTimeoutTerminationPid() is null,
+                "OWNED:0 without PID must not terminate any process.");
+
+            var ownedNoPid = new PowerShellHelper.OfficeProcessOwnershipTracker();
+            ownedNoPid.ObserveLine("OWNED:1");
+            Assert.True(ownedNoPid.GetTimeoutTerminationPid() is null,
+                "OWNED:1 without PID must not terminate any process.");
+
+            var ownedInvalidPid = new PowerShellHelper.OfficeProcessOwnershipTracker();
+            ownedInvalidPid.ObserveLine("OWNED:1");
+            ownedInvalidPid.ObserveLine("PID:not-a-number");
+            Assert.True(ownedInvalidPid.GetTimeoutTerminationPid() is null,
+                "Non-numeric PID must not terminate any process.");
+
+            var pidWithoutOwned = new PowerShellHelper.OfficeProcessOwnershipTracker();
+            pidWithoutOwned.ObserveLine("PID:4321");
+            Assert.True(pidWithoutOwned.GetTimeoutTerminationPid() is null,
+                "PID without OWNED:1 must not terminate any process.");
+        });
+
+        runner.Run("Office process diff returns PID only when exactly one new process appears", () =>
+        {
+            Assert.True(
+                PowerShellHelper.FindSingleSpawnedProcessId(new[] { 100, 200 }, new[] { 100, 200 }) is null,
+                "0 new processes must return null.");
+            Assert.Equal(
+                300,
+                PowerShellHelper.FindSingleSpawnedProcessId(new[] { 100, 200 }, new[] { 100, 200, 300 }) ?? -1);
+            Assert.True(
+                PowerShellHelper.FindSingleSpawnedProcessId(new[] { 100 }, new[] { 100, 200, 300 }) is null,
+                "2 new processes must be treated as ambiguous and return null.");
         });
     }
 
