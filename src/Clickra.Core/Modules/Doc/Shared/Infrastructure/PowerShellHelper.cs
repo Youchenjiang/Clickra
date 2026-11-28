@@ -87,27 +87,7 @@ exit 1
         }
         else if (appType == "PowerPoint")
         {
-            psScript = $@"
-$ErrorActionPreference = 'Stop'
-try {{
-Write-Host 'PROGRESS:20'
-$ppt = New-Object -ComObject PowerPoint.Application
-try {{
-    $ppt.DisplayAlerts = 1
-    Write-Host 'PROGRESS:50'
-    $pres = $ppt.Presentations.Open('{fullPath.Replace("'", "''")}', $true, $false, $false)
-    Write-Host 'PROGRESS:80'
-    $pres.SaveAs('{outputPdfPath.Replace("'", "''")}', 32)
-    $pres.Close()
-    Write-Host 'PROGRESS:100'
-}} finally {{
-    $ppt.Quit()
-    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) | Out-Null
-}}
-}} catch {{
-Write-Error $_.Exception.Message
-exit 1
-}}";
+            psScript = BuildPowerPointConversionScript(fullPath, outputPdfPath);
         }
         else if (appType == "Excel")
         {
@@ -159,6 +139,52 @@ exit 1
         {
             throw new InvalidOperationException(Localization.Format("error_office_output_missing", language, ("app", appType)));
         }
+    }
+
+    internal static string BuildPowerPointConversionScript(string fullPath, string outputPdfPath)
+    {
+        string escapedInput = fullPath.Replace("'", "''");
+        string escapedOutput = outputPdfPath.Replace("'", "''");
+        return $@"
+$ErrorActionPreference = 'Stop'
+$ppt = $null
+$pres = $null
+$owned = $false
+try {{
+Write-Host 'PROGRESS:20'
+$hadPowerPoint = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue).Count -gt 0
+$ppt = New-Object -ComObject PowerPoint.Application
+$owned = (-not $hadPowerPoint) -and ($ppt.Presentations.Count -eq 0) -and ([int]$ppt.Visible -eq 0)
+try {{
+    if ($owned) {{
+        $ppt.DisplayAlerts = 1
+    }}
+    Write-Host 'PROGRESS:50'
+    $pres = $ppt.Presentations.Open('{escapedInput}', $true, $false, $false)
+    Write-Host 'PROGRESS:80'
+    $pres.SaveAs('{escapedOutput}', 32)
+    Write-Host 'PROGRESS:100'
+}} finally {{
+    if ($null -ne $pres) {{
+        try {{ $pres.Close() }} catch {{}}
+        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($pres) | Out-Null
+        $pres = $null
+    }}
+    if ($owned) {{
+        if (($ppt.Presentations.Count -eq 0) -and ([int]$ppt.Visible -eq 0)) {{
+            $ppt.Quit()
+        }} else {{
+            $ppt.DisplayAlerts = 2
+        }}
+    }}
+    if ($null -ne $ppt) {{
+        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) | Out-Null
+    }}
+}}
+}} catch {{
+Write-Error $_.Exception.Message
+exit 1
+}}";
     }
 
     internal static void RunOfficeInteropScript(
