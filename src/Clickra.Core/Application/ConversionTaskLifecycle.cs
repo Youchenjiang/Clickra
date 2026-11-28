@@ -246,7 +246,7 @@ internal static class ConversionLifecycleResultRunner
     {
         var (plan, stopwatch, lifecycle, outputRecord, parkOnSignal, classifyFailure) = context;
         string taskId = lifecycle?.TaskId is { Length: > 0 } id ? id : plan.ExistingTaskId ?? "none";
-        using IDisposable logScope = ClickraLog.BeginTask(
+        using IDisposable _ = ClickraLog.BeginTask(
             plan.Command,
             taskId,
             plan.Inputs.Concat(plan.Outputs),

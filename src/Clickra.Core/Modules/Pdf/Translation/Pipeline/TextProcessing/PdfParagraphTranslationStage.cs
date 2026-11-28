@@ -17,7 +17,6 @@ internal static class PdfParagraphTranslationStage
     {
         var translator = TranslationEngineFactory.Create();
         var report = new PdfTranslationStageReport { Provider = translator.Name };
-        object logLock = new object();
         int totalPages = pageParagraphs.Count;
 
         for (int p = 0; p < totalPages; p++)

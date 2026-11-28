@@ -39,7 +39,12 @@ public static partial class ClickraLog
 
     static ClickraLog()
     {
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush(TimeSpan.FromMilliseconds(ProcessExitFlushMs));
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            Flush(TimeSpan.FromMilliseconds(ProcessExitFlushMs));
+            _stopping = true;
+            QueueSignal.Set();
+        };
     }
 
     public static string Source
@@ -141,7 +146,7 @@ public static partial class ClickraLog
         try
         {
             if (!Directory.Exists(logsDirectory)) return null;
-            string todayFile = Path.Combine(logsDirectory, $"clickra-{DateTime.Now:yyyy-MM-dd}.log");
+            string todayFile = Path.Combine(logsDirectory, $"clickra-{DateTimeOffset.Now:yyyy-MM-dd}.log");
             if (File.Exists(todayFile)) return todayFile;
 
             return Directory.GetFiles(logsDirectory, "clickra-*.log")
@@ -266,9 +271,11 @@ public static partial class ClickraLog
         thread.Start();
     }
 
+    private static volatile bool _stopping;
+
     private static void ProcessQueue()
     {
-        while (true)
+        while (!_stopping || !WriteQueue.IsEmpty)
         {
             while (WriteQueue.TryDequeue(out LogWriteItem item))
             {
@@ -278,9 +285,10 @@ public static partial class ClickraLog
                     continue;
                 }
 
-                WriteEntrySafe(item.LogsDirectory!, item.LocalDate, item.FormattedText!);
+                WriteEntrySafe(item.TargetDirectory!, item.LocalDate, item.FormattedText!);
             }
 
+            if (_stopping) break;
             QueueSignal.WaitOne(1000);
         }
     }
@@ -429,9 +437,15 @@ public static partial class ClickraLog
             sb.Append("  exit code: ").Append(ex.Data["ExitCode"]).Append("\r\n");
         }
 
-        string? output = ex.Data.Contains("StdErr")
-            ? ex.Data["StdErr"] as string
-            : ex.Data.Contains("Output") ? ex.Data["Output"] as string : null;
+        string? output = null;
+        if (ex.Data.Contains("StdErr"))
+        {
+            output = ex.Data["StdErr"] as string;
+        }
+        else if (ex.Data.Contains("Output"))
+        {
+            output = ex.Data["Output"] as string;
+        }
 
         if (string.IsNullOrWhiteSpace(output)) return;
         string redacted = Redact(output, redaction);
@@ -541,13 +555,13 @@ public static partial class ClickraLog
     }
 
     private readonly record struct LogWriteItem(
-        string? LogsDirectory,
+        string? TargetDirectory,
         DateTime LocalDate,
         string? FormattedText,
         ManualResetEventSlim? FlushSignal)
     {
-        public static LogWriteItem Entry(string logsDirectory, DateTime localDate, string formattedText) =>
-            new(logsDirectory, localDate, formattedText, null);
+        public static LogWriteItem Entry(string targetDirectory, DateTime localDate, string formattedText) =>
+            new(targetDirectory, localDate, formattedText, null);
 
         public static LogWriteItem FlushMarker(ManualResetEventSlim signal) =>
             new(null, default, null, signal);
