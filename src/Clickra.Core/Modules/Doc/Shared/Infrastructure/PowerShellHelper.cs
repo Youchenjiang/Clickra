@@ -165,6 +165,7 @@ exit 1
 $ErrorActionPreference = 'Stop'
 $ppt = $null
 $pres = $null
+$tempCopy = $null
 $owned = $false
 try {{
 Write-Host 'PROGRESS:20'
@@ -187,7 +188,19 @@ try {{
         $ppt.DisplayAlerts = 1
     }}
     Write-Host 'PROGRESS:50'
-    $pres = $ppt.Presentations.Open('{escapedInput}', $true, $false, $false)
+    $inputToOpen = '{escapedInput}'
+    if (-not $owned) {{
+        foreach ($openPres in $ppt.Presentations) {{
+            if ([string]::Equals($openPres.FullName, $inputToOpen, [System.StringComparison]::OrdinalIgnoreCase)) {{
+                $ext = [System.IO.Path]::GetExtension($inputToOpen)
+                $tempCopy = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), ('clickra_ppt_' + [System.Guid]::NewGuid().ToString('N') + $ext))
+                [System.IO.File]::Copy($inputToOpen, $tempCopy, $true)
+                $inputToOpen = $tempCopy
+                break
+            }}
+        }}
+    }}
+    $pres = $ppt.Presentations.Open($inputToOpen, $true, $false, $false)
     Write-Host 'PROGRESS:80'
     $pres.SaveAs('{escapedOutput}', 32)
     Write-Host 'PROGRESS:100'
@@ -196,6 +209,9 @@ try {{
         try {{ $pres.Close() }} catch {{}}
         [System.Runtime.InteropServices.Marshal]::ReleaseComObject($pres) | Out-Null
         $pres = $null
+    }}
+    if ($null -ne $tempCopy -and [System.IO.File]::Exists($tempCopy)) {{
+        try {{ [System.IO.File]::Delete($tempCopy) }} catch {{}}
     }}
     if ($owned) {{
         if (($ppt.Presentations.Count -eq 0) -and ([int]$ppt.Visible -eq 0)) {{
