@@ -138,12 +138,16 @@ public sealed class HistoryRowViewModel : ViewModelBase
     }
     public bool HasReason => _reason.Length > 0;
     public bool ReasonIsError => State == HistoryRowState.Failed;
-    public string ErrorDetail => State == HistoryRowState.Failed
-        ? string.Equals(Item.Entry.ErrorMessage, "Abandoned", StringComparison.OrdinalIgnoreCase)
-            ? Strings.T("ui_history_row_interrupted_before_finishing")
-            : Clickra.Core.Application.ConversionUserErrorMapper.ToUserFacingMessage(Item.ErrorMessage, Strings.Language)
-        : "";
+    public string ErrorDetail => GetErrorDetail();
     public bool HasErrorDetail => ErrorDetail.Length > 0;
+
+    private string GetErrorDetail()
+    {
+        if (State != HistoryRowState.Failed) return "";
+        if (string.Equals(Item.Entry.ErrorMessage, "Abandoned", StringComparison.OrdinalIgnoreCase))
+            return Strings.T("ui_history_row_interrupted_before_finishing");
+        return Clickra.Core.Application.ConversionUserErrorMapper.ToUserFacingMessage(Item.ErrorMessage, Strings.Language);
+    }
 
     public IReadOnlyList<string> InputPaths { get; }
     public string InputText => InputPaths.Count == 0 ? "" : string.Join(Environment.NewLine, InputPaths);
