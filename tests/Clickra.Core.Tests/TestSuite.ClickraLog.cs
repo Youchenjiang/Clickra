@@ -14,6 +14,7 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string SampleRedactionToken = "tok-xyz-123";
+    private const string ZhTwLang = "zh-TW";
 
     public static void RegisterClickraLogTests(TestRunner runner)
     {
@@ -32,15 +33,21 @@ static partial class TestSuite
 
     private static void TestClickraLogRedaction()
     {
+        string inputDir = Path.Combine(Path.GetTempPath(), "clickra-in", "Alice");
+        string outputDir = Path.Combine(Path.GetTempPath(), "clickra-out", "Out");
+        string inputFile = Path.Combine(inputDir, "SecretReport.pdf");
+        string outputFile = Path.Combine(outputDir, "SecretReport_compressed.pdf");
         var ctx = new RedactionContext(
-            KnownPaths: [@"C:\Users\Alice\Documents\SecretReport.pdf", @"D:\Out\SecretReport_compressed.pdf"],
+            KnownPaths: [inputFile, outputFile],
             Secrets: [SampleRedactionToken]);
 
-        string raw = @"Failed C:\Users\Alice\Documents\SecretReport.pdf -> D:\Out\SecretReport_compressed.pdf; other E:\Corp\Private.docx and \\fileserver\share\Team.xlsx; key=tok-xyz-123; url=https://api.example.com/v1/chat?apiKey=abc";
+        string otherPath = $"E:{Path.DirectorySeparatorChar}Corp{Path.DirectorySeparatorChar}Private.docx";
+        string uncPath = @"\\fileserver\share\Team.xlsx";
+        string raw = $"Failed {inputFile} -> {outputFile}; other {otherPath} and {uncPath}; key={SampleRedactionToken}; url=https://api.example.com/v1/chat?apiKey=abc";
         string redacted = ClickraLog.Redact(raw, ctx);
 
-        Assert.False(redacted.Contains(@"C:\Users\Alice", StringComparison.OrdinalIgnoreCase), "Known input dir must be redacted.");
-        Assert.False(redacted.Contains(@"D:\Out", StringComparison.OrdinalIgnoreCase), "Known output dir must be redacted.");
+        Assert.False(redacted.Contains(inputDir, StringComparison.OrdinalIgnoreCase), "Known input dir must be redacted.");
+        Assert.False(redacted.Contains(outputDir, StringComparison.OrdinalIgnoreCase), "Known output dir must be redacted.");
         Assert.True(redacted.Contains("SecretReport.pdf", StringComparison.Ordinal), "Known input filename must remain.");
         Assert.True(redacted.Contains("SecretReport_compressed.pdf", StringComparison.Ordinal), "Known output filename must remain.");
         Assert.True(redacted.Contains(@"<path>\Private.docx", StringComparison.Ordinal), "Other drive path must become <path>\\filename.");
@@ -51,7 +58,7 @@ static partial class TestSuite
 
         var opts = new Dictionary<string, object>
         {
-            ["targetLang"] = "zh-TW",
+            ["targetLang"] = ZhTwLang,
             ["aiApiKey"] = SampleRedactionToken,
             ["userToken"] = "abc",
             ["pdfPassword"] = "1234"
@@ -98,14 +105,14 @@ static partial class TestSuite
         string logDir = CreateTempLogDir();
         try
         {
-            var day1 = new DateTime(2026, 11, 28);
+            var day1 = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Local);
             string primary = Path.Combine(logDir, "clickra-2026-11-28.log");
             File.WriteAllBytes(primary, new byte[ClickraLog.MaxFileBytes]);
 
             string rotated = ClickraLog.ResolveLogFilePathForWrite(logDir, day1, 100, ClickraLog.MaxFileBytes);
             Assert.Equal(Path.Combine(logDir, "clickra-2026-11-28.1.log"), rotated);
 
-            var day2 = new DateTime(2026, 11, 29);
+            var day2 = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Local);
             string nextDay = ClickraLog.ResolveLogFilePathForWrite(logDir, day2, 100, ClickraLog.MaxFileBytes);
             Assert.Equal(Path.Combine(logDir, "clickra-2026-11-29.log"), nextDay);
         }
@@ -345,17 +352,17 @@ static partial class TestSuite
     {
         string pdfCorrupted = ConversionUserErrorMapper.ToUserFacingMessage(
             "Unexpected token 'f' in PDF stream. The file may be corrupted. If you think this is a bug in PDFsharp...",
-            "zh-TW");
+            ZhTwLang);
         Assert.False(pdfCorrupted.Contains("PDFsharp", StringComparison.Ordinal), "Must hide PDFsharp jargon.");
         Assert.True(pdfCorrupted.Contains("損毀", StringComparison.Ordinal), "Must explain corrupted PDF in zh-TW.");
 
-        string notFound = ConversionUserErrorMapper.ToUserMessage(new FileNotFoundException("missing"), "zh-TW");
+        string notFound = ConversionUserErrorMapper.ToUserMessage(new FileNotFoundException("missing"), ZhTwLang);
         Assert.True(notFound.Contains("找不到", StringComparison.Ordinal), "Must explain missing file in zh-TW.");
 
-        string accessDenied = ConversionUserErrorMapper.ToUserMessage(new UnauthorizedAccessException("denied"), "zh-TW");
+        string accessDenied = ConversionUserErrorMapper.ToUserMessage(new UnauthorizedAccessException("denied"), ZhTwLang);
         Assert.True(accessDenied.Contains("權限", StringComparison.Ordinal), "Must explain access denied in zh-TW.");
 
-        string preserved = ConversionUserErrorMapper.ToUserMessage(new InvalidOperationException("找不到可用的 Microsoft Office。"), "zh-TW");
+        string preserved = ConversionUserErrorMapper.ToUserMessage(new InvalidOperationException("找不到可用的 Microsoft Office。"), ZhTwLang);
         Assert.Equal("找不到可用的 Microsoft Office。", preserved);
     }
 
@@ -382,9 +389,10 @@ static partial class TestSuite
 
             Assert.False(File.Exists(taskPath), "Timed-out orphan task file must be pruned.");
             HistoryEntry? recorded = ClickraStorage.GetHistory(50).FirstOrDefault(e => string.Equals(e.InputPaths, uniqueInput, StringComparison.Ordinal));
-            Assert.True(recorded.HasValue && recorded.Value.Command == CompressPdfUseCase.CommandName, "Pruned orphan task must be appended to history.");
-            Assert.Equal(StorageTaskReasons.Abandoned, recorded!.Value.ErrorMessage);
-            Assert.False(StorageTaskReasons.IsUserCanceled(recorded.Value.ErrorMessage), "Timed-out orphan must not be marked user-canceled.");
+            HistoryEntry entry = recorded ?? throw new InvalidOperationException("Pruned orphan task must be appended to history.");
+            Assert.Equal(CompressPdfUseCase.CommandName, entry.Command);
+            Assert.Equal(StorageTaskReasons.Abandoned, entry.ErrorMessage);
+            Assert.False(StorageTaskReasons.IsUserCanceled(entry.ErrorMessage), "Timed-out orphan must not be marked user-canceled.");
 
             string appended = ReadFileTail(logFile, offset);
             Assert.True(appended.Contains(" WARN ", StringComparison.Ordinal), "Orphan cleanup must write WARN log.");
