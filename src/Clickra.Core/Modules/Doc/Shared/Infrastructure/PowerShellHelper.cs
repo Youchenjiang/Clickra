@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Security;
 using System.Text;
@@ -66,7 +68,14 @@ public static class PowerShellHelper
 $ErrorActionPreference = 'Stop'
 try {{
 Write-Host 'PROGRESS:20'
+$beforePids = @(Get-Process -Name WINWORD -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
 $word = New-Object -ComObject Word.Application
+$afterPids = @(Get-Process -Name WINWORD -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$newPids = @($afterPids | Where-Object {{ $beforePids -notcontains $_ }})
+Write-Host 'OWNED:1'
+if ($newPids.Count -eq 1) {{
+    Write-Host ""PID:$($newPids[0])""
+}}
 try {{
     $word.Visible = $false
     $word.DisplayAlerts = 0
@@ -95,12 +104,19 @@ exit 1
 $ErrorActionPreference = 'Stop'
 try {{
 Write-Host 'PROGRESS:20'
+$beforePids = @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
 $excel = New-Object -ComObject Excel.Application
+$afterPids = @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$newPids = @($afterPids | Where-Object {{ $beforePids -notcontains $_ }})
+Write-Host 'OWNED:1'
+if ($newPids.Count -eq 1) {{
+    Write-Host ""PID:$($newPids[0])""
+}}
 try {{
     $excel.Visible = $false
     $excel.DisplayAlerts = $false
     Write-Host 'PROGRESS:50'
-    $wb = $excel.Workbooks.Open('{fullPath.Replace("'", "''")}')
+    $wb = $excel.Workbooks.Open('{fullPath.Replace("'", "''")}', 0, $true)
     try {{
         Write-Host 'PROGRESS:80'
         # xlTypePDF = 0
@@ -152,9 +168,20 @@ $pres = $null
 $owned = $false
 try {{
 Write-Host 'PROGRESS:20'
-$hadPowerPoint = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue).Count -gt 0
+$beforePids = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$hadPowerPoint = $beforePids.Count -gt 0
 $ppt = New-Object -ComObject PowerPoint.Application
+$afterPids = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$newPids = @($afterPids | Where-Object {{ $beforePids -notcontains $_ }})
 $owned = (-not $hadPowerPoint) -and ($ppt.Presentations.Count -eq 0) -and ([int]$ppt.Visible -eq 0)
+if ($owned) {{
+    Write-Host 'OWNED:1'
+    if ($newPids.Count -eq 1) {{
+        Write-Host ""PID:$($newPids[0])""
+    }}
+}} else {{
+    Write-Host 'OWNED:0'
+}}
 try {{
     if ($owned) {{
         $ppt.DisplayAlerts = 1
@@ -216,8 +243,13 @@ exit 1
             }
         });
 
+        var ownership = new OfficeProcessOwnershipTracker();
         var error = new StringBuilder();
-        process.OutputDataReceived += (_, e) => ReportOfficeProgress(e.Data, request, onProgress);
+        process.OutputDataReceived += (_, e) =>
+        {
+            ownership.ObserveLine(e.Data);
+            ReportOfficeProgress(e.Data, request, onProgress);
+        };
         process.ErrorDataReceived += (_, e) =>
         {
             if (!string.IsNullOrWhiteSpace(e.Data))
@@ -242,6 +274,16 @@ exit 1
             {
                 throw new OfficeProcessTerminationException("Unable to terminate the timed-out Microsoft Office process; refusing concurrent fallback.", ex);
             }
+
+            if (ownership.GetTimeoutTerminationPid() is int targetPid)
+            {
+                TerminateOwnedOfficeProcess(targetPid);
+            }
+            else if (ownership.IsOwned == false)
+            {
+                // TODO(error-log): ClickraLog.Warn("Timed out while using an existing PowerPoint instance; an invisible presentation may remain open.");
+            }
+
             throw new TimeoutException(Localization.Format("error_office_timeout", request.Language, ("app", request.AppName)));
         }
 
@@ -295,5 +337,84 @@ exit 1
         throw new InvalidOperationException(
             Localization.Format("error_office_failed", request.Language, ("app", request.AppName), ("reason", errorText.Trim())),
             new InvalidOperationException(errorText.Trim()));
+    }
+
+    internal static int? FindSingleSpawnedProcessId(
+        IReadOnlyCollection<int> beforePids,
+        IReadOnlyCollection<int> afterPids)
+    {
+        var beforeSet = new HashSet<int>(beforePids);
+        int? spawnedPid = null;
+        foreach (int pid in afterPids.Distinct())
+        {
+            if (beforeSet.Contains(pid))
+                continue;
+
+            if (spawnedPid.HasValue)
+                return null;
+
+            spawnedPid = pid;
+        }
+
+        return spawnedPid;
+    }
+
+    private static void TerminateOwnedOfficeProcess(int pid)
+    {
+        try
+        {
+            using var officeProcess = System.Diagnostics.Process.GetProcessById(pid);
+            if (officeProcess.HasExited)
+                return;
+
+            officeProcess.Kill();
+            if (!officeProcess.WaitForExit(TimeSpan.FromSeconds(10)))
+                throw new OfficeProcessTerminationException("Microsoft Office process did not exit after termination; refusing concurrent fallback.");
+        }
+        catch (ArgumentException)
+        {
+            // The Office process already exited before termination.
+        }
+        catch (InvalidOperationException)
+        {
+            // The Office process exited between lookup and termination.
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new OfficeProcessTerminationException("Unable to terminate the timed-out Microsoft Office process; refusing concurrent fallback.", ex);
+        }
+    }
+
+    internal sealed class OfficeProcessOwnershipTracker
+    {
+        private bool? _owned;
+        private int? _processId;
+
+        public bool? IsOwned => _owned;
+
+        public void ObserveLine(string? line)
+        {
+            if (string.IsNullOrEmpty(line))
+                return;
+
+            if (string.Equals(line, "OWNED:1", StringComparison.Ordinal))
+            {
+                _owned = true;
+            }
+            else if (string.Equals(line, "OWNED:0", StringComparison.Ordinal))
+            {
+                _owned = false;
+                _processId = null;
+            }
+            else if (line.StartsWith("PID:", StringComparison.Ordinal))
+            {
+                _processId = int.TryParse(line.AsSpan(4), out int pid) && pid > 0
+                    ? pid
+                    : null;
+            }
+        }
+
+        public int? GetTimeoutTerminationPid() =>
+            _owned == true ? _processId : null;
     }
 }
