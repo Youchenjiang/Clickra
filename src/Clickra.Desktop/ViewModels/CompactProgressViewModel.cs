@@ -289,45 +289,11 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         if (_started || Files.Count == 0) return;
         _started = true;
-        _isPreparing = true;
-        _prepCts = new CancellationTokenSource();
 
-        string[] orderedFiles;
-        int openProtectedCount;
-        try
-        {
-            if (IsOfficeCommand(Command))
-            {
-                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(), _prepCts.Token);
-                if (_stopRequested)
-                {
-                    ApplyPreparationStopped();
-                    return;
-                }
-                if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
-                {
-                    State = CompactWindowState.MissingOfficeTool;
-                    return;
-                }
-            }
+        var prepared = await PrepareRunAsync();
+        if (prepared is null) return;
 
-            // Option B: finish unprotected files first, then ask passwords at the end (except merge-pdf where order matters).
-            (orderedFiles, openProtectedCount) = await Task.Run(() => OrderAndCountProtectedFiles(Command, Files), _prepCts.Token);
-            if (_stopRequested)
-            {
-                ApplyPreparationStopped();
-                return;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            ApplyPreparationStopped();
-            return;
-        }
-        finally
-        {
-            _isPreparing = false;
-        }
+        var (orderedFiles, openProtectedCount) = prepared.Value;
 
         Files = orderedFiles;
         _passwordTotalCount = openProtectedCount;
@@ -356,6 +322,49 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             }));
 
         ApplyCompletedOutcome(outcome);
+    }
+
+    private async Task<(string[] OrderedFiles, int OpenProtectedCount)?> PrepareRunAsync()
+    {
+        _isPreparing = true;
+        using var prepCts = new CancellationTokenSource();
+        _prepCts = prepCts;
+        try
+        {
+            if (IsOfficeCommand(Command))
+            {
+                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(), prepCts.Token);
+                if (_stopRequested)
+                {
+                    ApplyPreparationStopped();
+                    return null;
+                }
+                if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
+                {
+                    State = CompactWindowState.MissingOfficeTool;
+                    return null;
+                }
+            }
+
+            // Option B: finish unprotected files first, then ask passwords at the end (except merge-pdf where order matters).
+            var result = await Task.Run(() => OrderAndCountProtectedFiles(Command, Files), prepCts.Token);
+            if (_stopRequested)
+            {
+                ApplyPreparationStopped();
+                return null;
+            }
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            ApplyPreparationStopped();
+            return null;
+        }
+        finally
+        {
+            _isPreparing = false;
+            _prepCts = null;
+        }
     }
 
     private static (string[] OrderedFiles, int OpenProtectedCount) OrderAndCountProtectedFiles(string command, IReadOnlyList<string> files)
