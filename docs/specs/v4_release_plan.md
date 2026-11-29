@@ -1,7 +1,35 @@
-# 4.0 上線計畫：縮小範圍，12 月下旬發佈
+# 4.0 上線計畫：縮小範圍，12 月發佈
 
 > 狀態：已確認（2026-11-28），取代 [v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)〈從 3.21 到 4.0 的順序〉的排程。
 > 原則：4.0 的定義是「新介面成為預設介面，而且不比 3.x 差」。不是「4.0 想做的都做完」。凡是 3.x 也沒有、或 3.x 用舊方式也能用的，一律移到 4.1。
+
+## 0. 2026-11-29 修訂：4.0 提前到「打包」那個 PR
+
+本節取代第 3 節的 PR 順序與日期；其餘各節（範圍判斷、右鍵接手、驗收清單）仍然有效。
+
+**為什麼修訂**：`main` 上的版本號一變，CI 就會自動打 tag、執行 `release.yml` 並送上 Microsoft Store。原本把 3.24、3.25 當成「候選版」的排法不成立——每個 PR 一合併就上線，等於 4.0 在驗收之前分幾次悄悄切換。
+
+**關鍵事實**（2026-11-29 實測）：
+
+- Store 的主套件目前不含 `Clickra.Desktop.exe`（16.8 MB）。右鍵接手的程式都在 `Clickra.Desktop.exe` 裡，所以它合併到 `main` 對 Store 使用者沒有任何變化；啟動器找不到 `Clickra.Desktop.exe` 時照舊走 `Clickra.exe`。
+- 套件加入新介面、同時保留 `Clickra.exe`：52.2 MB，超過 50 MB 上限。加入新介面並拿掉 `Clickra.exe` 與 Fluent：約 39.9 MB，不需要裁剪。
+- 套件清單的進入點是 `ClickraLauncher.exe`，沒有註冊命令列別名，拿掉套件裡的 `Clickra.exe` 不影響其他進入點。
+
+**已完成並已上 Store**：#255（3.22.10）、#256（3.22.11）、#257 錯誤日誌與停止用詞（3.23.0）、#258 不關使用者的 PowerPoint（3.23.1）。
+
+**剩下的順序**：
+
+| 順序 | 分支 | 內容 | 合併到 `main` 後 Store 使用者的變化 |
+| :--- | :--- | :--- | :--- |
+| A | `feat/context-menu-desktop` | 新介面接手右鍵執行（[context_menu_desktop_plan.md](context_menu_desktop_plan.md)）。啟動器必須保留「找不到 `Clickra.Desktop.exe` 就走 `Clickra.exe`」並有測試 | 沒有（新介面還沒打包） |
+| **B = 4.0.0.0** | `chore/package-desktop` | 套件加入 `Clickra.Desktop.exe` 與原生 DLL；套件**不再包含** `Clickra.exe` 與 Fluent 選用套件（只改打包腳本與 `release.yml`，不刪原始碼）；啟動器一律開新介面；`build_store.ps1` 超過 50 MB 就失敗；版號 4.0.0.0、CHANGELOG、商店說明與截圖 | 主畫面與右鍵執行一次換成新介面 |
+| C | `refactor/remove-legacy-ui` | 4.0 上線後：從原始碼刪除 `Clickra.Fluent`、`Clickra.CLI/Dashboard`、`Clickra.CLI/Progress` 與只屬於它們的語系鍵、設定鍵、測試、CI 步驟（總計畫清單 8 的五道檢查） | 沒有（純整理） |
+
+**驗收在 B 合併之前做**：用 `chore/package-desktop` 分支打出來的套件安裝後，照第 5 節清單跑一輪；問題修進該分支（或先進 `main`，再同步進來）。全部通過才合併 B，合併就是 4.0 上線，之後沒有舊介面可退。
+
+**B 合併之前不得進 `main` 的東西**：任何會讓套件加入 `Clickra.Desktop.exe`、或讓啟動器預設開新介面的變更。
+
+3.x 的修正（像 PowerPoint 那次）照舊直接進 `main` 並自動上 Store，再同步進 B 的分支。
 
 ## 1. 為什麼要改
 
