@@ -42,7 +42,8 @@ static partial class TestSuite
             Secrets: [SampleRedactionToken]);
 
         string otherPath = Path.Combine(Path.GetTempPath(), "clickra-other-corp", "Private Report.docx");
-        string uncPath = @"\\fileserver\share\Team File.xlsx";
+        string sep = Path.DirectorySeparatorChar.ToString();
+        string uncPath = $"{sep}{sep}fileserver{sep}share{sep}Team File.xlsx";
         string raw = $"Failed {inputFile} -> {outputFile}; other {otherPath} and {uncPath}; key={SampleRedactionToken}; url=https://api.example.com/v1/chat?apiKey=abc";
         string redacted = ClickraLog.Redact(raw, ctx);
 
