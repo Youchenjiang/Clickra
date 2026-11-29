@@ -248,6 +248,9 @@ static partial class TestSuite
             "Architecture boundaries: shared submodules forbid conversion use cases and cross-domain leakage",
             TestSharedSubmodulesForbidConversionUseCasesAndCrossDomainLeakage);
         runner.RunGuard(
+            "Architecture boundaries: Office process termination targets reported PID only",
+            TestOfficeProcessTerminationByPidOnly);
+        runner.RunGuard(
             "Architecture boundaries: functional submodules are symmetrical",
             TestFunctionalSubmodulesAreSymmetrical);
         runner.RunGuard(
@@ -3135,6 +3138,41 @@ static partial class TestSuite
 
     private static string NormalizeRepoPath(string root, string file) =>
         Path.GetRelativePath(root, file).Replace('\\', '/');
+
+    private static void TestOfficeProcessTerminationByPidOnly()
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        string srcDir = Path.Combine(root, "src");
+        var forbiddenPatterns = new[]
+        {
+            new Regex(@"Get-Process[^\r\n;]*(POWERPNT|WINWORD|EXCEL)[^\r\n;]*(Stop-Process|\.Kill\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled, ArchitectureRegexTimeout),
+            new Regex(@"Stop-Process[^\r\n;]*(POWERPNT|WINWORD|EXCEL)", RegexOptions.IgnoreCase | RegexOptions.Compiled, ArchitectureRegexTimeout),
+            new Regex(@"GetProcessesByName\s*\([^\)]*(POWERPNT|WINWORD|EXCEL)", RegexOptions.IgnoreCase | RegexOptions.Compiled, ArchitectureRegexTimeout),
+            new Regex(@"taskkill[^\r\n;]*(POWERPNT|WINWORD|EXCEL)", RegexOptions.IgnoreCase | RegexOptions.Compiled, ArchitectureRegexTimeout),
+        };
+
+        var violations = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories))
+        {
+            string normalized = NormalizeRepoPath(root, file);
+            if (normalized.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("/bin/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string content = File.ReadAllText(file);
+            foreach (Regex pattern in forbiddenPatterns.Where(pattern => pattern.IsMatch(content)))
+            {
+                violations.Add($"{normalized}: matches forbidden Office process-name termination pattern '{pattern}'.");
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "src/ must not terminate Office processes by name; terminate only the reported owned PID:" +
+            Environment.NewLine + string.Join(Environment.NewLine, violations));
+    }
 
     private static string FormatArchitectureBaseline(IReadOnlyDictionary<string, int> entries) =>
         string.Join(

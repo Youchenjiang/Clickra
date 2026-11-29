@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Security;
 using System.Text;
@@ -13,6 +15,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 public static class PowerShellHelper
 {
+    private const string OfficeInteropLogCategory = "OfficeInterop";
     internal static void ExportOfficeToPdf(
         OfficeConversionRequest request,
         OfficeConversionSettings settings,
@@ -66,7 +69,14 @@ public static class PowerShellHelper
 $ErrorActionPreference = 'Stop'
 try {{
 Write-Host 'PROGRESS:20'
+$beforePids = @(Get-Process -Name WINWORD -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
 $word = New-Object -ComObject Word.Application
+$afterPids = @(Get-Process -Name WINWORD -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$newPids = @($afterPids | Where-Object {{ $beforePids -notcontains $_ }})
+Write-Host 'OWNED:1'
+if ($newPids.Count -eq 1) {{
+    Write-Host ""PID:$($newPids[0])""
+}}
 try {{
     $word.Visible = $false
     $word.DisplayAlerts = 0
@@ -87,27 +97,7 @@ exit 1
         }
         else if (appType == "PowerPoint")
         {
-            psScript = $@"
-$ErrorActionPreference = 'Stop'
-try {{
-Write-Host 'PROGRESS:20'
-$ppt = New-Object -ComObject PowerPoint.Application
-try {{
-    $ppt.DisplayAlerts = 1
-    Write-Host 'PROGRESS:50'
-    $pres = $ppt.Presentations.Open('{fullPath.Replace("'", "''")}', $true, $false, $false)
-    Write-Host 'PROGRESS:80'
-    $pres.SaveAs('{outputPdfPath.Replace("'", "''")}', 32)
-    $pres.Close()
-    Write-Host 'PROGRESS:100'
-}} finally {{
-    $ppt.Quit()
-    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) | Out-Null
-}}
-}} catch {{
-Write-Error $_.Exception.Message
-exit 1
-}}";
+            psScript = BuildPowerPointConversionScript(fullPath, outputPdfPath);
         }
         else if (appType == "Excel")
         {
@@ -115,12 +105,19 @@ exit 1
 $ErrorActionPreference = 'Stop'
 try {{
 Write-Host 'PROGRESS:20'
+$beforePids = @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
 $excel = New-Object -ComObject Excel.Application
+$afterPids = @(Get-Process -Name EXCEL -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$newPids = @($afterPids | Where-Object {{ $beforePids -notcontains $_ }})
+Write-Host 'OWNED:1'
+if ($newPids.Count -eq 1) {{
+    Write-Host ""PID:$($newPids[0])""
+}}
 try {{
     $excel.Visible = $false
     $excel.DisplayAlerts = $false
     Write-Host 'PROGRESS:50'
-    $wb = $excel.Workbooks.Open('{fullPath.Replace("'", "''")}')
+    $wb = $excel.Workbooks.Open('{fullPath.Replace("'", "''")}', [Type]::Missing, $true)
     try {{
         Write-Host 'PROGRESS:80'
         # xlTypePDF = 0
@@ -161,6 +158,75 @@ exit 1
         }
     }
 
+    internal static string BuildPowerPointConversionScript(string fullPath, string outputPdfPath)
+    {
+        string escapedInput = fullPath.Replace("'", "''");
+        string escapedOutput = outputPdfPath.Replace("'", "''");
+        return $@"
+$ErrorActionPreference = 'Stop'
+$ppt = $null
+$pres = $null
+$tempCopy = $null
+$owned = $false
+try {{
+Write-Host 'PROGRESS:20'
+$beforePids = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$hadPowerPoint = $beforePids.Count -gt 0
+$ppt = New-Object -ComObject PowerPoint.Application
+$afterPids = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$newPids = @($afterPids | Where-Object {{ $beforePids -notcontains $_ }})
+$owned = (-not $hadPowerPoint) -and ($ppt.Presentations.Count -eq 0) -and ([int]$ppt.Visible -eq 0)
+if ($owned) {{
+    Write-Host 'OWNED:1'
+    if ($newPids.Count -eq 1) {{
+        Write-Host ""PID:$($newPids[0])""
+    }}
+}} else {{
+    Write-Host 'OWNED:0'
+}}
+try {{
+    if ($owned) {{
+        $ppt.DisplayAlerts = 1
+    }}
+    Write-Host 'PROGRESS:50'
+    $inputToOpen = '{escapedInput}'
+    if (-not $owned) {{
+        $ext = [System.IO.Path]::GetExtension($inputToOpen)
+        $tempCopy = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), ('clickra_ppt_' + [System.Guid]::NewGuid().ToString('N') + $ext))
+        Write-Host ""TEMP_COPY:$tempCopy""
+        [System.IO.File]::Copy($inputToOpen, $tempCopy, $true)
+        $inputToOpen = $tempCopy
+    }}
+    $pres = $ppt.Presentations.Open($inputToOpen, $true, $false, $false)
+    Write-Host 'PROGRESS:80'
+    $pres.SaveAs('{escapedOutput}', 32)
+    Write-Host 'PROGRESS:100'
+}} finally {{
+    if ($null -ne $pres) {{
+        try {{ $pres.Close() }} catch {{ Write-Host ""CLOSE_WARN:$($_.Exception.Message)"" }}
+        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($pres) | Out-Null
+        $pres = $null
+    }}
+    if ($null -ne $tempCopy -and [System.IO.File]::Exists($tempCopy)) {{
+        try {{ [System.IO.File]::Delete($tempCopy) }} catch {{}}
+    }}
+    if ($owned) {{
+        if (($ppt.Presentations.Count -eq 0) -and ([int]$ppt.Visible -eq 0)) {{
+            $ppt.Quit()
+        }} else {{
+            $ppt.DisplayAlerts = 2
+        }}
+    }}
+    if ($null -ne $ppt) {{
+        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) | Out-Null
+    }}
+}}
+}} catch {{
+Write-Error $_.Exception.Message
+exit 1
+}}";
+    }
+
     internal static void RunOfficeInteropScript(
         OfficeInteropRequest request,
         Action<int, int, string>? onProgress,
@@ -177,6 +243,7 @@ exit 1
             CreateNoWindow = true
         };
 
+        DateTime scriptStartedUtc = DateTime.UtcNow;
         using var process = System.Diagnostics.Process.Start(startInfo)
             ?? throw new InvalidOperationException(Localization.Format("error_office_powershell_start", request.Language, ("app", request.AppName)));
 
@@ -190,8 +257,13 @@ exit 1
             }
         });
 
+        var ownership = new OfficeProcessOwnershipTracker();
         var error = new StringBuilder();
-        process.OutputDataReceived += (_, e) => ReportOfficeProgress(e.Data, request, onProgress);
+        process.OutputDataReceived += (_, e) =>
+        {
+            ownership.ObserveLine(e.Data);
+            ReportOfficeProgress(e.Data, request, onProgress);
+        };
         process.ErrorDataReceived += (_, e) =>
         {
             if (!string.IsNullOrWhiteSpace(e.Data))
@@ -200,28 +272,47 @@ exit 1
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        if (!process.WaitForExit(TimeSpan.FromMinutes(2)))
+        try
         {
-            try
+            if (!process.WaitForExit(TimeSpan.FromMinutes(2)))
             {
-                process.Kill(true);
-                if (!process.WaitForExit(TimeSpan.FromSeconds(10)))
-                    throw new OfficeProcessTerminationException("Microsoft Office process did not exit after termination; refusing concurrent fallback.");
+                try
+                {
+                    process.Kill(true);
+                    if (!process.WaitForExit(TimeSpan.FromSeconds(10)))
+                        throw new OfficeProcessTerminationException("Microsoft Office process did not exit after termination; refusing concurrent fallback.");
+                }
+                catch (InvalidOperationException) when (process.HasExited)
+                {
+                    // It exited between the timeout and the kill request.
+                }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    throw new OfficeProcessTerminationException("Unable to terminate the timed-out Microsoft Office process; refusing concurrent fallback.", ex);
+                }
+
+                if (ownership.GetTimeoutTerminationPid() is int targetPid)
+                {
+                    TerminateOwnedOfficeProcess(targetPid, request.AppName, scriptStartedUtc);
+                }
+                else if (ownership.IsOwned == false)
+                {
+                    Diagnostics.ClickraLog.Warn(
+                        OfficeInteropLogCategory,
+                        "Timed out while using an existing PowerPoint instance; an invisible presentation may remain open.");
+                }
+
+                throw new TimeoutException(Localization.Format("error_office_timeout", request.Language, ("app", request.AppName)));
             }
-            catch (InvalidOperationException) when (process.HasExited)
-            {
-                // It exited between the timeout and the kill request.
-            }
-            catch (System.ComponentModel.Win32Exception ex)
-            {
-                throw new OfficeProcessTerminationException("Unable to terminate the timed-out Microsoft Office process; refusing concurrent fallback.", ex);
-            }
-            throw new TimeoutException(Localization.Format("error_office_timeout", request.Language, ("app", request.AppName)));
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            ThrowIfOfficeInteropFailed(process.ExitCode, error.ToString(), request);
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        ThrowIfOfficeInteropFailed(process.ExitCode, error.ToString(), request);
+        finally
+        {
+            CleanupTempCopy(ownership.TempCopyPath);
+        }
     }
 
     private static void ReportOfficeProgress(
@@ -269,5 +360,138 @@ exit 1
         throw new InvalidOperationException(
             Localization.Format("error_office_failed", request.Language, ("app", request.AppName), ("reason", errorText.Trim())),
             new InvalidOperationException(errorText.Trim()));
+    }
+
+    internal static int? FindSingleSpawnedProcessId(
+        IReadOnlyCollection<int> beforePids,
+        IReadOnlyCollection<int> afterPids)
+    {
+        var beforeSet = new HashSet<int>(beforePids);
+        int? spawnedPid = null;
+        foreach (int pid in afterPids.Distinct())
+        {
+            if (beforeSet.Contains(pid))
+                continue;
+
+            if (spawnedPid.HasValue)
+                return null;
+
+            spawnedPid = pid;
+        }
+
+        return spawnedPid;
+    }
+
+    private static void TerminateOwnedOfficeProcess(int pid, string appName, DateTime scriptStartedUtc)
+    {
+        string? expectedProcessName = appName switch
+        {
+            "PowerPoint" => "POWERPNT",
+            "Word" => "WINWORD",
+            "Excel" => "EXCEL",
+            _ => null
+        };
+
+        try
+        {
+            using var officeProcess = System.Diagnostics.Process.GetProcessById(pid);
+            if (officeProcess.HasExited)
+                return;
+
+            if (expectedProcessName is not null &&
+                !string.Equals(officeProcess.ProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (officeProcess.StartTime.ToUniversalTime() < scriptStartedUtc.AddSeconds(-5))
+                return;
+
+            if (string.Equals(appName, "PowerPoint", StringComparison.OrdinalIgnoreCase))
+            {
+                officeProcess.Refresh();
+                if (officeProcess.MainWindowHandle != IntPtr.Zero)
+                {
+                    Diagnostics.ClickraLog.Warn(
+                        OfficeInteropLogCategory,
+                        "Timed out while PowerPoint window became visible to the user; skipping forced termination.");
+                    return;
+                }
+            }
+
+            officeProcess.Kill();
+            if (!officeProcess.WaitForExit(TimeSpan.FromSeconds(10)))
+                throw new OfficeProcessTerminationException("Microsoft Office process did not exit after termination; refusing concurrent fallback.");
+        }
+        catch (ArgumentException)
+        {
+            // The Office process already exited before termination.
+        }
+        catch (InvalidOperationException)
+        {
+            // The Office process exited between lookup and termination.
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new OfficeProcessTerminationException("Unable to terminate the timed-out Microsoft Office process; refusing concurrent fallback.", ex);
+        }
+    }
+
+    private static void CleanupTempCopy(string? tempCopyPath)
+    {
+        if (string.IsNullOrEmpty(tempCopyPath))
+            return;
+
+        try
+        {
+            if (System.IO.File.Exists(tempCopyPath))
+                System.IO.File.Delete(tempCopyPath);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.ClickraLog.Warn(OfficeInteropLogCategory, "Failed to delete temporary PowerPoint conversion copy.", ex);
+        }
+    }
+
+    internal sealed class OfficeProcessOwnershipTracker
+    {
+        private bool? _owned;
+        private int? _processId;
+
+        public bool? IsOwned => _owned;
+        public string? TempCopyPath { get; private set; }
+
+        public void ObserveLine(string? line)
+        {
+            if (string.IsNullOrEmpty(line))
+                return;
+
+            if (string.Equals(line, "OWNED:1", StringComparison.Ordinal))
+            {
+                _owned = true;
+            }
+            else if (string.Equals(line, "OWNED:0", StringComparison.Ordinal))
+            {
+                _owned = false;
+                _processId = null;
+            }
+            else if (line.StartsWith("PID:", StringComparison.Ordinal))
+            {
+                _processId = int.TryParse(line.AsSpan(4), out int pid) && pid > 0
+                    ? pid
+                    : null;
+            }
+            else if (line.StartsWith("TEMP_COPY:", StringComparison.Ordinal))
+            {
+                TempCopyPath = line.Substring(10);
+            }
+            else if (line.StartsWith("CLOSE_WARN:", StringComparison.Ordinal))
+            {
+                Diagnostics.ClickraLog.Warn(OfficeInteropLogCategory, line.Substring(11));
+            }
+        }
+
+        public int? GetTimeoutTerminationPid() =>
+            _owned == true ? _processId : null;
     }
 }
