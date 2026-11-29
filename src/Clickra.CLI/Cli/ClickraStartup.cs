@@ -150,6 +150,7 @@ internal static partial class ClickraStartup
     /// quiet, prints the error, and waits for a key press in interactive mode.</summary>
     private static void ReportDispatchError(string command, string startTimeStr, bool quiet, Exception ex)
     {
+        ClickraLog.Error(string.IsNullOrWhiteSpace(command) ? "Dispatch" : command, ex.Message, ex);
         if (quiet)
         {
             try
