@@ -91,7 +91,7 @@ try {{
     [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
 }}
 }} catch {{
-Write-Error $_.Exception.Message
+Write-Error (""{{0}} (0x{{1:X8}})"" -f $_.Exception.Message, $_.Exception.HResult)
 exit 1
 }}";
         }
@@ -132,7 +132,7 @@ try {{
     [System.Runtime.InteropServices.Marshal]::ReleaseComObject($excel) | Out-Null
 }}
 }} catch {{
-Write-Error $_.Exception.Message
+Write-Error (""{{0}} (0x{{1:X8}})"" -f $_.Exception.Message, $_.Exception.HResult)
 exit 1
 }}";
         }
@@ -222,7 +222,7 @@ try {{
     }}
 }}
 }} catch {{
-Write-Error $_.Exception.Message
+Write-Error (""{{0}} (0x{{1:X8}})"" -f $_.Exception.Message, $_.Exception.HResult)
 exit 1
 }}";
     }
@@ -517,6 +517,11 @@ exit 1
         errorText.Contains("0x80070570", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("BadImageFormatException", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("corrupted and unreadable", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("0x800A1401", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("0x800A140E", StringComparison.OrdinalIgnoreCase) ||
-        errorText.Contains("0x80030050", StringComparison.OrdinalIgnoreCase);
+        errorText.Contains("0x80030050", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("trying to open the file", StringComparison.OrdinalIgnoreCase) ||
+        (errorText.Contains("0x800A03EC", StringComparison.OrdinalIgnoreCase) &&
+         errorText.Contains("Workbooks.Open", StringComparison.OrdinalIgnoreCase)) ||
+        errorText.Contains("Unable to get the Open property of the Workbooks class", StringComparison.OrdinalIgnoreCase);
 }
