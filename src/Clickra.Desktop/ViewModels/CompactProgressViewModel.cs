@@ -536,6 +536,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             case CompactWindowState.MissingOfficeTool:
                 break;
             default:
+                // No additional preview fields for unknown states.
                 break;
         }
         State = previewState;
