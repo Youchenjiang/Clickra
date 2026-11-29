@@ -415,6 +415,13 @@ static partial class TestSuite
                 "Quit() must appear only once and only inside the $owned cleanup branch.");
             Assert.True(displayAlertsTwoIndex > quitIndex,
                 "DisplayAlerts must be restored to 2 when user opens PowerPoint mid-conversion.");
+
+            int notOwnedCopyIndex = script.IndexOf("if (-not $owned)", StringComparison.Ordinal);
+            int fileCopyIndex = script.IndexOf("[System.IO.File]::Copy(", StringComparison.Ordinal);
+            Assert.True(notOwnedCopyIndex > 0 && fileCopyIndex > notOwnedCopyIndex && fileCopyIndex < openIndex,
+                "Non-owned PowerPoint conversions must always copy the input to a temp file before opening.");
+            Assert.False(script.Contains("FullName", StringComparison.Ordinal),
+                "Non-owned PowerPoint conversions must not rely on FullName comparison (OneDrive/SharePoint URLs differ from local paths).");
         });
 
         runner.Run("Office script ownership tracker requires OWNED:1 and numeric PID", () =>
