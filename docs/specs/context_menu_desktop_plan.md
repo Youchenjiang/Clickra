@@ -1,6 +1,6 @@
 # 新介面接手右鍵執行
 
-> 狀態：計畫（2026-11-28 起草）
+> 狀態：已實作第 1–9 個提交（2026-11-29，待驗收確認；版號與 CHANGELOG 留待發 PR 前更新）
 > 對應：[v4_release_plan.md](v4_release_plan.md) 第 4 個 PR；[v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.5；畫布「Clickra 4.0 版面方案」的「右鍵執行」一列。
 > 範圍：`Clickra.Desktop` 新增右鍵執行模式與精簡視窗；`ClickraLauncher`、`ClickraShell` 改成啟動它。完成後 3.x 右鍵進度視窗（`Clickra.CLI/Progress`）與套件裡的 `Clickra.exe` 才能移除（第 6 個 PR）。
 
