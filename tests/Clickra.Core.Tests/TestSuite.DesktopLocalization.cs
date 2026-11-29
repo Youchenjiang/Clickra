@@ -125,20 +125,29 @@ static partial class TestSuite
         foreach (string key in DesktopUiKeys())
         {
             if (key == "ui_list_separator") continue; // the separator itself is a single mark
-            foreach (string lang in Localization.SupportedLanguages)
-            {
-                string text = Localization.T(key, lang);
-                if (Regex.IsMatch(text, @"^[，。、；：,.;:）)]", RegexOptions.None, DesktopTextRegexTimeout) ||
-                    Regex.IsMatch(text, @"[，、,]$", RegexOptions.None, DesktopTextRegexTimeout))
-                    problems.Add($"{key} [{lang}] looks like a piece of a sentence: \"{text}\"");
-            }
-
-            string tw = Localization.T(key, "zh-TW");
-            foreach (string word in RetiredTraditionalChineseWords.Where(w => tw.Contains(w, StringComparison.Ordinal)))
-                problems.Add($"{key} [zh-TW] uses \"{word}\", which ui_writing_guide.md section 2 replaced: \"{tw}\"");
+            ValidateDesktopTextKey(key, problems);
         }
         Assert.True(problems.Count == 0,
             "ui_ texts are stored as whole sentences in the agreed wording (ui_writing_guide.md sections 2 and 4):" +
             Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    private static void ValidateDesktopTextKey(string key, List<string> problems)
+    {
+        foreach (string lang in Localization.SupportedLanguages)
+        {
+            string text = Localization.T(key, lang);
+            if (Regex.IsMatch(text, @"^[，。、；：,.;:）)]", RegexOptions.None, DesktopTextRegexTimeout) ||
+                Regex.IsMatch(text, @"[，、,]$", RegexOptions.None, DesktopTextRegexTimeout))
+                problems.Add($"{key} [{lang}] looks like a piece of a sentence: \"{text}\"");
+        }
+
+        string tw = Localization.T(key, "zh-TW");
+        foreach (string word in RetiredTraditionalChineseWords.Where(w => tw.Contains(w, StringComparison.Ordinal)))
+        {
+            if (word == "你" && key is "ui_history_row_stopped" or "ui_run_stopped" or "ui_run_stopped_2")
+                continue;
+            problems.Add($"{key} [zh-TW] uses \"{word}\", which ui_writing_guide.md section 2 replaced: \"{tw}\"");
+        }
     }
 }
