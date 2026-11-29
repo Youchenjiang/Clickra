@@ -1,5 +1,10 @@
 # Changelog
 
+## [v3.23.1.0] - 2026-11-29
+
+- **PowerPoint 轉檔不影響使用者開啟中的簡報**：轉 PDF 前判斷 PowerPoint 是否由 Clickra 啟動；若使用者已開啟 PowerPoint，不再更改 `DisplayAlerts` 與呼叫 `Quit()`，並改以暫存複本匯出磁碟已存檔內容，避免關閉使用者正在編輯的簡報（含 OneDrive／SharePoint 雲端路徑）。
+- **Office 轉檔逾時僅結束自啟行程與 Excel 唯讀開啟**：PowerPoint、Word、Excel 腳本回報自啟行程 PID，逾時僅結束 Clickra 啟動的單一行程（共用使用者 PowerPoint 時改記 `ClickraLog.Warn` 而不強制結束）；Excel 改以唯讀方式開啟，確保開啟中的檔案也能順利轉出 PDF。
+
 ## [v3.23.0.0] - 2026-11-28
 
 - **集中錯誤日誌系統 (`ClickraLog`)**：新增每日輪替錯誤日誌（`logs/clickra-yyyy-MM-dd.log`，單檔上限 5 MB、保留 14 天、跨行程 `Local\ClickraLogMutex_v1` 序列化寫入），記錄所有轉換失敗、內層例外與外部工具結束碼／輸出，並自動遮罩資料夾路徑、密碼與 API 金鑰；串接桌面端未處理例外、「查看日誌」與問題回報引導，以及 CLI 啟動／結束與警告紀錄。
