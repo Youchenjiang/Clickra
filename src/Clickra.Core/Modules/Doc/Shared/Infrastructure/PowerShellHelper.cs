@@ -348,18 +348,7 @@ exit 1
         if (exitCode == 0)
             return;
 
-        if (string.IsNullOrWhiteSpace(errorText))
-            throw new InvalidOperationException(
-                Localization.Format("error_office_exit_code", request.Language, ("app", request.AppName)),
-                new InvalidOperationException($"{request.AppName} exit code {exitCode}"));
-
-        if (errorText.Contains("0x80040154", StringComparison.Ordinal) ||
-            errorText.Contains("New-Object", StringComparison.Ordinal))
-            throw new InvalidOperationException(Localization.Format("error_office_not_installed", request.Language, ("app", request.AppName)));
-
-        throw new InvalidOperationException(
-            Localization.Format("error_office_failed", request.Language, ("app", request.AppName), ("reason", errorText.Trim())),
-            new InvalidOperationException(errorText.Trim()));
+        throw CreateOfficeInteropException(exitCode, errorText, request.AppName, request.Language);
     }
 
     internal static int? FindSingleSpawnedProcessId(
@@ -494,4 +483,40 @@ exit 1
         public int? GetTimeoutTerminationPid() =>
             _owned == true ? _processId : null;
     }
+
+    internal static InvalidOperationException CreateOfficeInteropException(
+        int exitCode,
+        string errorText,
+        string appName,
+        string language)
+    {
+        if (string.IsNullOrWhiteSpace(errorText))
+            return new InvalidOperationException(
+                Localization.Format("error_office_exit_code", language, ("app", appName)),
+                new InvalidOperationException($"{appName} exit code {exitCode}"));
+
+        string trimmed = errorText.Trim();
+        var inner = new InvalidOperationException(trimmed);
+
+        if (trimmed.Contains("0x80040154", StringComparison.OrdinalIgnoreCase))
+            return new InvalidOperationException(
+                Localization.Format("error_office_not_installed", language, ("app", appName)),
+                inner);
+
+        if (IsOfficeFileUnreadableError(trimmed))
+            return new InvalidOperationException(
+                Localization.Format("error_office_file_unreadable", language, ("app", appName)),
+                inner);
+
+        return new InvalidOperationException(
+            Localization.Format("error_office_failed", language, ("app", appName), ("reason", trimmed)),
+            inner);
+    }
+
+    private static bool IsOfficeFileUnreadableError(string errorText) =>
+        errorText.Contains("0x80070570", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("BadImageFormatException", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("corrupted and unreadable", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("0x800A140E", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("0x80030050", StringComparison.OrdinalIgnoreCase);
 }

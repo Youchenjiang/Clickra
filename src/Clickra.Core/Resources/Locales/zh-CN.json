@@ -209,6 +209,7 @@
   "error_microsoftoffice_not_ready": "找不到可用的 Microsoft Office。请安装 Office，或到“设置”改用 LibreOffice。",
   "error_office_exit_code": "{app} 无法处理这个文件",
   "error_office_failed": "{app} 无法处理这个文件：{reason}",
+  "error_office_file_unreadable": "{app} 打不开这个文件，文件可能已损坏",
   "error_office_not_installed": "这台电脑没有安装 Microsoft {app}。可以到“设置”改用 LibreOffice。",
   "error_office_output_missing": "{app} 没有生成 PDF",
   "error_office_powershell_start": "无法开始用 {app} 处理：PowerShell 无法启动",

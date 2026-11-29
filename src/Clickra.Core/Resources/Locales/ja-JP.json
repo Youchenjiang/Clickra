@@ -209,6 +209,7 @@
   "error_microsoftoffice_not_ready": "使用できる Microsoft Office が見つかりません。Office をインストールするか、「設定」で LibreOffice に切り替えてください。",
   "error_office_exit_code": "{app} でこのファイルを処理できませんでした",
   "error_office_failed": "{app} でこのファイルを処理できませんでした：{reason}",
+  "error_office_file_unreadable": "{app} でこのファイルを開けません。ファイルが破損している可能性があります",
   "error_office_not_installed": "この PC には Microsoft {app} がインストールされていません。「設定」で LibreOffice に切り替えられます。",
   "error_office_output_missing": "{app} で PDF が作成されませんでした",
   "error_office_powershell_start": "{app} での処理を開始できません：PowerShell を起動できません",

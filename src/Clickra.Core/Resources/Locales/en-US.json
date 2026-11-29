@@ -209,6 +209,7 @@
   "error_microsoftoffice_not_ready": "No working Microsoft Office was found. Install Office, or switch to LibreOffice in Settings.",
   "error_office_exit_code": "{app} couldn’t process this file",
   "error_office_failed": "{app} couldn’t process this file: {reason}",
+  "error_office_file_unreadable": "{app} can’t open this file. It may be damaged.",
   "error_office_not_installed": "Microsoft {app} isn’t installed on this PC. You can switch to LibreOffice in Settings.",
   "error_office_output_missing": "{app} didn’t produce a PDF",
   "error_office_powershell_start": "Couldn’t start {app}: PowerShell didn’t start",
