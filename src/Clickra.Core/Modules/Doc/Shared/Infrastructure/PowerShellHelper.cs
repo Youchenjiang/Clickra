@@ -190,15 +190,10 @@ try {{
     Write-Host 'PROGRESS:50'
     $inputToOpen = '{escapedInput}'
     if (-not $owned) {{
-        foreach ($openPres in $ppt.Presentations) {{
-            if ([string]::Equals($openPres.FullName, $inputToOpen, [System.StringComparison]::OrdinalIgnoreCase)) {{
-                $ext = [System.IO.Path]::GetExtension($inputToOpen)
-                $tempCopy = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), ('clickra_ppt_' + [System.Guid]::NewGuid().ToString('N') + $ext))
-                [System.IO.File]::Copy($inputToOpen, $tempCopy, $true)
-                $inputToOpen = $tempCopy
-                break
-            }}
-        }}
+        $ext = [System.IO.Path]::GetExtension($inputToOpen)
+        $tempCopy = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), ('clickra_ppt_' + [System.Guid]::NewGuid().ToString('N') + $ext))
+        [System.IO.File]::Copy($inputToOpen, $tempCopy, $true)
+        $inputToOpen = $tempCopy
     }}
     $pres = $ppt.Presentations.Open($inputToOpen, $true, $false, $false)
     Write-Host 'PROGRESS:80'
@@ -297,7 +292,9 @@ exit 1
             }
             else if (ownership.IsOwned == false)
             {
-                // TODO(error-log): ClickraLog.Warn("Timed out while using an existing PowerPoint instance; an invisible presentation may remain open.");
+                Diagnostics.ClickraLog.Warn(
+                    "OfficeInterop",
+                    "Timed out while using an existing PowerPoint instance; an invisible presentation may remain open.");
             }
 
             throw new TimeoutException(Localization.Format("error_office_timeout", request.Language, ("app", request.AppName)));
