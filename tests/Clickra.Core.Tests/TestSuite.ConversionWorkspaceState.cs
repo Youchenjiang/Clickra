@@ -14,6 +14,7 @@ static partial class TestSuite
         runner.Run("Conversion workspace preserves command choice when files are cleared", TestConversionWorkspaceClearPreservesCommand);
         runner.Run("Conversion workspace exposes a live read-only file view", TestConversionWorkspaceSelectedFilesView);
         runner.Run("Conversion workspace supports batch rename across heterogeneous file types", TestConversionWorkspaceBatchRenameCompatibility);
+        runner.Run("ConvertCommandRegistry flags actions requiring options before context menu execution", TestContextMenuRequiresOptionsFlag);
     }
 
     private static void TestConversionWorkspaceKeepsCompatibleSelection()
@@ -115,5 +116,32 @@ static partial class TestSuite
         IReadOnlyList<string> pickerExtensions = state.GetPickerExtensions();
         Assert.True(pickerExtensions.Count == 1 && pickerExtensions[0] == "*",
             "batch-rename picker extensions must provide unrestricted wildcard filter (*).");
+    }
+
+    private static void TestContextMenuRequiresOptionsFlag()
+    {
+        string[] requiresOptions = ["print-pdf", "split-pdf", "batch-rename", "md2pdf", "md2word"];
+        foreach (string cmd in requiresOptions)
+        {
+            Assert.True(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(cmd),
+                $"{cmd} must require options before context menu execution.");
+        }
+
+        string[] directRun = [
+            "compress-pdf", "merge-pdf", "pdf2img", "decrypt-pdf", "translate-pdf",
+            "ppt2pdf", "word2pdf", "excel2pdf",
+            "img2pdf", "img-merge", "img-stitch", "img-compress",
+            "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic"
+        ];
+        foreach (string cmd in directRun)
+        {
+            Assert.False(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(cmd),
+                $"{cmd} must run directly in compact window without options first.");
+        }
+
+        Assert.False(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(null),
+            "null command must return false.");
+        Assert.False(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu("unknown-cmd"),
+            "unknown command must return false.");
     }
 }

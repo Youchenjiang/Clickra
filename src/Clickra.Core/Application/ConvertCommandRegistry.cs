@@ -33,6 +33,10 @@ public static class ConvertCommandRegistry
         /// <summary>Localization key for the command display name.</summary>
         public static string GetLabelKey(string command) => ConvertCommandMetadata.GetLabelKey(command);
 
+        /// <summary>Whether right-click execution must open the full window so the user can choose options first.</summary>
+        public static bool RequiresOptionsBeforeContextMenu(string? command) =>
+            ConvertCommandMetadata.RequiresOptionsBeforeContextMenu(command);
+
         /// <summary>Splits a command line string into arguments, honoring double quotes.</summary>
         public static List<string> SplitCommandLine(string value)
         {
