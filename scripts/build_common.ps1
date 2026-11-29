@@ -111,10 +111,6 @@ function Copy-AssemblyLayout {
     Copy-Item "$PackagingDir/AppxManifest.xml" "$LayoutDir/AppxManifest.xml"
     Copy-Item -Recurse "$PackagingDir/Assets" "$LayoutDir/"
     Copy-Item -Recurse "$PackagingDir/Strings" "$LayoutDir/"
-    Copy-Item "$PublishDir/cli/Clickra.exe" "$LayoutDir/"
-    foreach ($runtimeFile in $script:WebpRuntimeFiles) {
-        Copy-Item "$PublishDir/cli/$runtimeFile" "$LayoutDir/"
-    }
     Copy-Item "$PublishDir/launcher/ClickraLauncher.exe" "$LayoutDir/"
     Copy-Item "$PublishDir/shell/ClickraShell.dll" "$LayoutDir/"
     if (Test-Path "$PublishDir/desktop/Clickra.Desktop.exe") {
@@ -183,7 +179,10 @@ function New-PriResources {
 function Test-LayoutComplete {
     param([string]$LayoutDir)
     $required = @(
-        "Clickra.exe",
+        "Clickra.Desktop.exe",
+        "libSkiaSharp.dll",
+        "av_libglesv2.dll",
+        "libHarfBuzzSharp.dll",
         "ClickraLauncher.exe",
         "ClickraShell.dll",
         "AppxManifest.xml",

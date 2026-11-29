@@ -16,7 +16,6 @@ Write-Host "[Build] Starting Clickra MSIX Build..." -ForegroundColor Cyan
 Clear-BuildArtifacts -Root $root
 
 # 2. Build Binaries
-Invoke-NativePublish "src/Clickra.CLI/Clickra.csproj" "$publishDir/cli"
 Invoke-NativePublish "src/ClickraShell/ClickraShell.csproj" "$publishDir/shell"
 Invoke-LauncherPublish -OutputDir "$publishDir/launcher"
 & "$PSScriptRoot/build_desktop.ps1"
