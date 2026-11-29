@@ -134,6 +134,31 @@ function Copy-AssemblyLayout {
     Copy-IconAssets -PackagingDir $PackagingDir -LayoutDir $LayoutDir
 }
 
+function Write-MsixSizeReport {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$MsixPath
+    )
+    if (-not (Test-Path $MsixPath)) { return }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $totalBytes = (Get-Item $MsixPath).Length
+    $totalMb = [math]::Round($totalBytes / 1MB, 2)
+    Write-Host "`n[Size] $MsixPath : $totalMb MB ($totalBytes bytes)" -ForegroundColor Cyan
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($MsixPath)
+    try {
+        $zip.Entries |
+            Sort-Object CompressedLength -Descending |
+            ForEach-Object {
+                $compKb = [math]::Round($_.CompressedLength / 1KB, 1)
+                $rawKb = [math]::Round($_.Length / 1KB, 1)
+                Write-Host ("  {0,8:N1} KB compressed  ({1,8:N1} KB raw)  {2}" -f $compKb, $rawKb, $_.FullName) -ForegroundColor Gray
+            }
+    }
+    finally {
+        $zip.Dispose()
+    }
+}
+
 function New-PriResources {
     param(
         [string]$LayoutDir

@@ -1,4 +1,4 @@
-# Clickra Store Submission Build
+﻿# Clickra Store Submission Build
 # Produces two MSIX files ready for Microsoft Store upload:
 #   1. Clickra_Main.msix    — NativeAOT with bundled image codec runtime
 #   2. Clickra_Fluent.msix   — WinUI 3 optional, carries Windows App Runtime
@@ -21,10 +21,11 @@ Write-Host "[1/6] Cleaning..." -ForegroundColor Gray
 Clear-BuildArtifacts -Root $root
 
 # 2. Build AOT binaries
-Write-Host "[2/6] Building NativeAOT (CLI + Shell + Launcher)..." -ForegroundColor Gray
+Write-Host "[2/6] Building NativeAOT (CLI + Shell + Launcher + Desktop)..." -ForegroundColor Gray
 Invoke-NativePublish "src/Clickra.CLI/Clickra.csproj" "$publishDir/cli"
 Invoke-NativePublish "src/ClickraShell/ClickraShell.csproj" "$publishDir/shell"
 Invoke-LauncherPublish -OutputDir "$publishDir/launcher"
+& "$PSScriptRoot/build_desktop.ps1"
 
 # 3. Build Fluent
 Write-Host "[3/6] Building Fluent GUI (framework-dependent)..." -ForegroundColor Gray
@@ -45,11 +46,19 @@ foreach ($runtimeFile in $script:WebpRuntimeFiles) {
 }
 Copy-Item "$publishDir/launcher/ClickraLauncher.exe" "$mainLayout/"
 Copy-Item "$publishDir/shell/ClickraShell.dll" "$mainLayout/"
+Copy-Item "$publishDir/desktop/Clickra.Desktop.exe" "$mainLayout/"
+Get-ChildItem "$publishDir/desktop" -Filter "*.dll" | ForEach-Object {
+    Copy-Item $_.FullName "$mainLayout/"
+}
+if (Test-Path "$root/src/Clickra.Desktop/Assets/Fonts/OFL.txt") {
+    New-Item -ItemType Directory -Force -Path "$mainLayout/Assets/Fonts" | Out-Null
+    Copy-Item "$root/src/Clickra.Desktop/Assets/Fonts/OFL.txt" "$mainLayout/Assets/Fonts/OFL.txt"
+}
 Copy-Item "$root/$($script:ThirdPartyNoticesFile)" "$mainLayout/"
 Copy-IconAssets -PackagingDir $packagingDir -LayoutDir $mainLayout
 New-PriResources -LayoutDir $mainLayout
 
-$mainRequired = @("Clickra.exe", "ClickraLauncher.exe", "ClickraShell.dll", "AppxManifest.xml", "resources.pri", "app.ico", "app.png", $script:ThirdPartyNoticesFile) + $script:WebpRuntimeFiles
+$mainRequired = @("Clickra.exe", "Clickra.Desktop.exe", "libSkiaSharp.dll", "av_libglesv2.dll", "libHarfBuzzSharp.dll", "ClickraLauncher.exe", "ClickraShell.dll", "AppxManifest.xml", "resources.pri", "app.ico", "app.png", $script:ThirdPartyNoticesFile) + $script:WebpRuntimeFiles
 $mainMissing = $mainRequired | Where-Object { -not (Test-Path "$mainLayout/$_") }
 if ($mainMissing) { throw "Main layout incomplete: $($mainMissing -join ', ')" }
 $mainMenuIcons = Get-ChildItem -Path $mainLayout -Filter "menu-*.ico" -ErrorAction SilentlyContinue
@@ -132,8 +141,10 @@ Write-Host "========================================" -ForegroundColor Green
 Write-Host " Main MSIX:    $mainMsix ($mainSizeMB MB)" -ForegroundColor White
 Write-Host " Optional MSIX: $optionalMsix ($optionalSizeMB MB)" -ForegroundColor White
 Write-Host " Total:         $totalSizeMB MB" -ForegroundColor White
+Write-MsixSizeReport -MsixPath $mainMsix
 Write-Host "`n Main package:" -ForegroundColor Cyan
 Write-Host "   - ClickraLauncher.exe (entry point)" -ForegroundColor White
+Write-Host "   - Clickra.Desktop.exe (Avalonia Desktop UI)" -ForegroundColor White
 Write-Host "   - Clickra.exe (AOT Dashboard)" -ForegroundColor White
 Write-Host "   - ClickraShell.dll (Explorer integration)" -ForegroundColor White
 Write-Host "   - No Windows App Runtime dependency" -ForegroundColor White

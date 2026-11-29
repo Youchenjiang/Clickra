@@ -32,4 +32,5 @@ $msixPath = New-AndSignMsix `
     -LayoutDir $layoutDir `
     -SkipSigning:$SkipSigning
 
+Write-MsixSizeReport -MsixPath $msixPath
 Write-Host "`n[Done] Clickra MSIX Build Complete: $msixPath" -ForegroundColor Green
