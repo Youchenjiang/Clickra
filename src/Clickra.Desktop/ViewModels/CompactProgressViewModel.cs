@@ -145,7 +145,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         get
         {
             string actionName = Strings.T(ConvertCommandRegistry.GetLabelKey(Command));
-            return string.IsNullOrEmpty(CurrentFileName) ? actionName : $"{actionName} {CurrentFileName}";
+            return string.IsNullOrEmpty(CurrentFileName)
+                ? actionName
+                : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
         }
     }
 
@@ -182,7 +184,20 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public string ResultDetail => Execution.ResultDetail;
     public bool HasResultDetail => Execution.HasResultDetail;
 
-    public string HighlightFileName { get => _highlightFileName; private set { _highlightFileName = value; OnPropertyChanged(); OnPropertyChanged(nameof(HighlightFilePrefix)); } }
+    public string HighlightFileName
+    {
+        get => _highlightFileName;
+        private set
+        {
+            _highlightFileName = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HighlightFilePrefix));
+            OnPropertyChanged(nameof(HasHighlightFile));
+            OnPropertyChanged(nameof(ShowStoppedDetail));
+        }
+    }
+    public bool HasHighlightFile => !string.IsNullOrEmpty(_highlightFileName);
+    public bool ShowStoppedDetail => !HasHighlightFile && HasResultDetail;
     public string HighlightFilePrefix => Strings.F("ui_compact_file_reason_prefix", ("name", HighlightFileName));
     public string HighlightReason { get => _highlightReason; private set { _highlightReason = value; OnPropertyChanged(); } }
 
@@ -434,7 +449,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
         ExecutionResultItemViewModel? firstFailed = Execution.ResultItems.FirstOrDefault(r => !r.Succeeded && !r.IsSkipped);
         HighlightFileName = firstFailed?.FileName ?? "";
-        HighlightReason = firstFailed?.DetailText ?? Execution.ResultDetail;
+        HighlightReason = firstFailed?.DetailText ?? "";
+        OnPropertyChanged(nameof(HasHighlightFile));
+        OnPropertyChanged(nameof(ShowStoppedDetail));
         State = CompactWindowState.HasFailed;
     }
 

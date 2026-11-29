@@ -191,10 +191,12 @@
                         <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
+                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasHighlightFile}">
                         <Run Text="{Binding HighlightFilePrefix}" />
                         <Run Text="{Binding HighlightReason}" Foreground="{DynamicResource Clk.Danger}" />
                     </TextBlock>
+                    <TextBlock Text="{Binding ResultDetail}" FontSize="13" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding ShowStoppedDetail}" />
                     <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
                                IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
