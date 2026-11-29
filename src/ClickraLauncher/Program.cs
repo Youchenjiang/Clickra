@@ -30,14 +30,10 @@ internal static class Program
         string[] cleanArgs = args.Where(a => !string.Equals(a, "--desktop", StringComparison.OrdinalIgnoreCase)).ToArray();
 
         // Context-menu / argument-bearing invocations (except CLI-only --version / --deploy) go to Clickra.Desktop.exe
-        // when present in the package, and fall back directly to Clickra.exe otherwise.
-        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]))
+        // when present in the package; otherwise continue through the normal Fluent -> Clickra.exe flow.
+        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]) && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out _))
         {
-            if (exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out _))
-            {
-                return 0;
-            }
-            return LaunchNativeFallback(exeDir, args);
+            return 0;
         }
 
         if (forceDesktop && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out uint forcePid) && IsFluentRunning(forcePid))
@@ -81,7 +77,7 @@ internal static class Program
             string desktopExe = Path.Combine(exeDir, "Clickra.Desktop.exe");
             if (File.Exists(desktopExe)) return desktopExe;
         }
-        return FindExe(exeDir, AotExe);
+        return null;
     }
 
     private static bool TryLaunchDesktop(string exeDir, string[] cleanArgs, out uint processId)
