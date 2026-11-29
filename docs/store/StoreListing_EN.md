@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v3.23.1.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v3.24.0.0.
 
 ---
 
@@ -15,7 +15,7 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Cross-process Office engine locking: PowerPoint and LibreOffice now serialize per-file conversions via named cross-process mutexes with localized waiting status and cancellation support, while Word and Excel continue running concurrently.
+- Fixed an issue where damaged Word, Excel, or PowerPoint files could be misreported as missing Microsoft Office; Clickra now clearly reports when a file cannot be opened or may be damaged.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
