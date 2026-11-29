@@ -1,12 +1,23 @@
 using System;
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Clickra.Core.Storage;
 using Clickra.Desktop.L10n;
+using Clickra.Desktop.ViewModels;
 
 namespace Clickra.Desktop.Views;
 
 public partial class CompactProgressWindow : Window
 {
+    private const int StaggerStepPx = 28;
+    private const int ScreenMarginPx = 16;
+    private DispatcherTimer? _autoCloseTimer;
+    private int _activeCountAtLaunch;
+
     public CompactProgressWindow()
     {
         InitializeComponent();
@@ -18,5 +29,110 @@ public partial class CompactProgressWindow : Window
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = 36;
         }
+
+        try { _activeCountAtLaunch = ClickraStorage.GetActiveTasks().Count; }
+        catch { _activeCountAtLaunch = 0; }
+
+        PointerEntered += (_, _) => StopAutoCloseTimer();
+        PointerExited += (_, _) =>
+        {
+            if (DataContext is CompactProgressViewModel { IsSucceeded: true })
+            {
+                StartAutoCloseTimer();
+            }
+        };
     }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        PositionBottomRightStaggered();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is CompactProgressViewModel vm)
+        {
+            vm.PasswordPromptOpened += (_, _) => FlashTaskbar();
+            vm.SucceededAutoCloseRequested += (_, _) =>
+            {
+                if (!IsPointerOver) StartAutoCloseTimer();
+            };
+        }
+    }
+
+    private void PositionBottomRightStaggered()
+    {
+        Screen? screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+
+        double scale = screen.Scaling;
+        PixelRect area = screen.WorkingArea;
+        int w = (int)(Width * scale);
+        int h = (int)(Height * scale);
+        int margin = (int)(ScreenMarginPx * scale);
+        int step = (int)(StaggerStepPx * scale);
+
+        int baseX = area.Right - w - margin;
+        int baseY = area.Bottom - h - margin;
+
+        // Stagger down-right by 28 px per active task; wrap back to start if exceeding working area.
+        int offsetIndex = _activeCountAtLaunch % 5;
+        int x = baseX - (4 - offsetIndex) * step;
+        int y = baseY - (4 - offsetIndex) * step;
+
+        x = Math.Clamp(x, area.X + margin, Math.Max(area.X, area.Right - w - margin));
+        y = Math.Clamp(y, area.Y + margin, Math.Max(area.Y, area.Bottom - h - margin));
+        Position = new PixelPoint(x, y);
+    }
+
+    private void StartAutoCloseTimer()
+    {
+        _autoCloseTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _autoCloseTimer.Tick -= OnAutoCloseTick;
+        _autoCloseTimer.Tick += OnAutoCloseTick;
+        _autoCloseTimer.Start();
+    }
+
+    private void StopAutoCloseTimer()
+    {
+        _autoCloseTimer?.Stop();
+    }
+
+    private void OnAutoCloseTick(object? sender, EventArgs e)
+    {
+        _autoCloseTimer?.Stop();
+        if (!IsPointerOver) Close();
+    }
+
+    private void FlashTaskbar()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        IntPtr? hwnd = TryGetPlatformHandle()?.Handle;
+        if (hwnd is null || hwnd.Value == IntPtr.Zero) return;
+
+        var fwi = new FLASHWINFO
+        {
+            cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
+            hwnd = hwnd.Value,
+            dwFlags = 3 | 12, // FLASHW_ALL | FLASHW_TIMERNOFG
+            uCount = 3,
+            dwTimeout = 0,
+        };
+        FlashWindowEx(ref fwi);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FLASHWINFO
+    {
+        public uint cbSize;
+        public IntPtr hwnd;
+        public uint dwFlags;
+        public uint uCount;
+        public uint dwTimeout;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
 }

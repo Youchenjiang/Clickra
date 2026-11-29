@@ -23,10 +23,20 @@ public partial class App : Application
             if (startup.IsContextMenuMode && startup.Command is { } command)
             {
                 Clickra.Core.Diagnostics.ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
-                desktop.MainWindow = new CompactProgressWindow
+                var compactVm = new CompactProgressViewModel(command, startup.Files);
+                var compactWindow = new CompactProgressWindow
                 {
-                    DataContext = new CompactProgressViewModel(command, startup.Files),
+                    DataContext = compactVm,
                 };
+                if (startup.PreviewState is { } preview)
+                {
+                    compactVm.ApplyPreviewState(preview);
+                }
+                else
+                {
+                    compactWindow.Opened += (_, _) => _ = compactVm.StartAsync();
+                }
+                desktop.MainWindow = compactWindow;
             }
             else
             {
