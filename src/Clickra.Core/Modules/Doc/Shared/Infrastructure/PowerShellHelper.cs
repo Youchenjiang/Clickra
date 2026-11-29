@@ -15,6 +15,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 public static class PowerShellHelper
 {
+    private const string OfficeInteropLogCategory = "OfficeInterop";
     internal static void ExportOfficeToPdf(
         OfficeConversionRequest request,
         OfficeConversionSettings settings,
@@ -297,7 +298,7 @@ exit 1
                 else if (ownership.IsOwned == false)
                 {
                     Diagnostics.ClickraLog.Warn(
-                        "OfficeInterop",
+                        OfficeInteropLogCategory,
                         "Timed out while using an existing PowerPoint instance; an invisible presentation may remain open.");
                 }
 
@@ -412,7 +413,7 @@ exit 1
                 if (officeProcess.MainWindowHandle != IntPtr.Zero)
                 {
                     Diagnostics.ClickraLog.Warn(
-                        "OfficeInterop",
+                        OfficeInteropLogCategory,
                         "Timed out while PowerPoint window became visible to the user; skipping forced termination.");
                     return;
                 }
@@ -448,7 +449,7 @@ exit 1
         }
         catch (Exception ex)
         {
-            Diagnostics.ClickraLog.Warn("OfficeInterop", "Failed to delete temporary PowerPoint conversion copy.", ex);
+            Diagnostics.ClickraLog.Warn(OfficeInteropLogCategory, "Failed to delete temporary PowerPoint conversion copy.", ex);
         }
     }
 
@@ -486,7 +487,7 @@ exit 1
             }
             else if (line.StartsWith("CLOSE_WARN:", StringComparison.Ordinal))
             {
-                Diagnostics.ClickraLog.Warn("OfficeInterop", line.Substring(11));
+                Diagnostics.ClickraLog.Warn(OfficeInteropLogCategory, line.Substring(11));
             }
         }
 
