@@ -10,7 +10,7 @@ namespace Clickra.Desktop;
 internal static class Program
 {
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         bool isContextMenu = StartupArguments.IsContextMenuInvocation(args);
         ClickraLog.Source = isContextMenu ? "context-menu" : "desktop";
@@ -25,11 +25,12 @@ internal static class Program
         {
             int quietExit = QuietContextMenuRunner.Run(startup);
             ClickraLog.Info("Shutdown", $"exitCode={quietExit}");
-            return;
+            return quietExit;
         }
 
         int exitCode = BuildAvaloniaApp(isContextMenu).StartWithClassicDesktopLifetime(args);
         ClickraLog.Info("Shutdown", $"exitCode={exitCode}");
+        return exitCode;
     }
 
     public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(softwareRendering: false);

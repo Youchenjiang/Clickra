@@ -88,10 +88,14 @@ public partial class App : Application
         {
             SystemPrinterDiscoveryService.WarmUp();
             MainWindowViewModel fullVm = CreateFullViewModelFromCompact(compactVm, command);
+            if (compactVm.Execution.IsRunning)
+            {
+                compactVm.HandedOffPasswordPrompt = fullVm.Convert.PromptPasswordResultAsync;
+            }
             var mainWindow = new MainWindow { DataContext = fullVm };
             desktop.MainWindow = mainWindow;
             mainWindow.Show();
-            compactWindow.Close();
+            compactWindow.CloseForHandoff();
         };
     }
 

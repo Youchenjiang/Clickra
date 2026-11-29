@@ -709,7 +709,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
         return (Options.ResolveCommand(initialCommand), Options.Build(), null);
     }
 
-    private async Task<PasswordPromptResult> PromptPasswordResultAsync(int index, string file, bool isWrong, CancellationToken ct)
+    internal async Task<PasswordPromptResult> PromptPasswordResultAsync(int index, string file, bool isWrong, CancellationToken ct)
     {
         string unlock = SelectedAction is null
             ? Strings.T("ui_password_unlock_and_continue")
@@ -757,7 +757,24 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
         State = isRunning ? ConvertWorkflowState.Executing : ConvertWorkflowState.Completed;
         if (isRunning)
         {
-            MarkFileSteps(files.ToArray(), Execution.FileIndex);
+            string[] fileArray = files.ToArray();
+            MarkFileSteps(fileArray, Execution.FileIndex);
+            void OnProgressPropertyChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName == nameof(ConversionExecutionSession.FileIndex))
+                {
+                    MarkFileSteps(fileArray, Execution.FileIndex);
+                }
+            }
+            void OnExecutionFinished(object? s, EventArgs e)
+            {
+                Execution.PropertyChanged -= OnProgressPropertyChanged;
+                Execution.Finished -= OnExecutionFinished;
+                State = ConvertWorkflowState.Completed;
+                RefreshRecentHistory();
+            }
+            Execution.PropertyChanged += OnProgressPropertyChanged;
+            Execution.Finished += OnExecutionFinished;
         }
         else
         {

@@ -49,8 +49,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private string _waitingMessage = "";
     private bool _isPointerHovered;
     private bool _isStopped;
+    private bool _isPreparing;
+    private bool _stopRequested;
+    private CancellationTokenSource? _prepCts;
     private TaskCompletionSource<PasswordPromptResult>? _passwordWait;
     private bool _started;
+
+    internal Func<int, string, bool, CancellationToken, Task<PasswordPromptResult>>? HandedOffPasswordPrompt { get; set; }
 
     public CompactProgressViewModel(string command, IReadOnlyList<string> files)
     {
@@ -284,19 +289,46 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         if (_started || Files.Count == 0) return;
         _started = true;
+        _isPreparing = true;
+        _prepCts = new CancellationTokenSource();
 
-        if (IsOfficeCommand(Command))
+        string[] orderedFiles;
+        int openProtectedCount;
+        try
         {
-            var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness());
-            if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
+            if (IsOfficeCommand(Command))
             {
-                State = CompactWindowState.MissingOfficeTool;
+                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(), _prepCts.Token);
+                if (_stopRequested)
+                {
+                    ApplyPreparationStopped();
+                    return;
+                }
+                if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
+                {
+                    State = CompactWindowState.MissingOfficeTool;
+                    return;
+                }
+            }
+
+            // Option B: finish unprotected files first, then ask passwords at the end (except merge-pdf where order matters).
+            (orderedFiles, openProtectedCount) = await Task.Run(() => OrderAndCountProtectedFiles(Command, Files), _prepCts.Token);
+            if (_stopRequested)
+            {
+                ApplyPreparationStopped();
                 return;
             }
         }
+        catch (OperationCanceledException)
+        {
+            ApplyPreparationStopped();
+            return;
+        }
+        finally
+        {
+            _isPreparing = false;
+        }
 
-        // Option B: finish unprotected files first, then ask passwords at the end (except merge-pdf where order matters).
-        var (orderedFiles, openProtectedCount) = await Task.Run(() => OrderAndCountProtectedFiles(Command, Files));
         Files = orderedFiles;
         _passwordTotalCount = openProtectedCount;
         _passwordPromptIndex = 0;
@@ -381,6 +413,11 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     private Task<PasswordPromptResult> PromptPasswordAsync(int index, string file, bool isWrong, CancellationToken ct)
     {
+        if (HandedOffPasswordPrompt is { } handedOff)
+        {
+            return handedOff(index, file, isWrong, ct);
+        }
+
         var tcs = new TaskCompletionSource<PasswordPromptResult>();
         ct.Register(() => Dispatcher.UIThread.Post(() => tcs.TrySetResult(PasswordPromptResult.Cancel)));
         Dispatcher.UIThread.Post(() =>
@@ -419,8 +456,23 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public void Stop()
     {
+        _stopRequested = true;
+        _prepCts?.Cancel();
         _passwordWait?.TrySetResult(PasswordPromptResult.Cancel);
         Execution.Stop();
+    }
+
+    private void ApplyPreparationStopped()
+    {
+        _isStopped = true;
+        Execution.ResultSummary = Strings.T("ui_run_stopped");
+        Execution.ResultDetail = Strings.F("ui_run_stopped_summary_none", ("left", Files.Count));
+        HighlightFileName = "";
+        HighlightReason = "";
+        OnPropertyChanged(nameof(IsStoppedOutcome));
+        OnPropertyChanged(nameof(IsFailedOutcome));
+        OnPropertyChanged(nameof(ShowStoppedDetail));
+        State = CompactWindowState.HasFailed;
     }
 
     public void OpenFullWindow() => OpenFullWindowRequested?.Invoke(this, EventArgs.Empty);
@@ -551,7 +603,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     }
 
     // IConversionSession forwarding
-    public bool IsRunning => Execution.IsRunning;
+    public bool IsRunning => Execution.IsRunning || _isPreparing;
     public string? TaskId => Execution.TaskId;
     public int FileIndex => Execution.FileIndex;
     public int FileCount => Execution.FileCount;

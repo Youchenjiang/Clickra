@@ -78,6 +78,12 @@ public partial class CompactProgressWindow : Window
         }
     }
 
+    public void CloseForHandoff()
+    {
+        CloseHandler.ConfirmClose();
+        Close();
+    }
+
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
