@@ -184,7 +184,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     private string _customOutputPath = "";
     private bool _isCustomOutput;
 
-    public ConversionExecutionSession Execution { get; } = new();
+    public ConversionExecutionSession Execution { get; }
 
     public ObservableCollection<FileItemViewModel> SelectedFiles { get; } = [];
     public ObservableCollection<ActionItemViewModel> AvailableActions { get; } = [];
@@ -212,8 +212,9 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
 
     private const string PrintPdfCommand = "print-pdf";
 
-    public ConvertViewModel()
+    public ConvertViewModel(ConversionExecutionSession? sharedExecution = null)
     {
+        Execution = sharedExecution ?? new ConversionExecutionSession();
         IsBusy = () => IsExecuting;
         Execution.Changed += (_, e) => Changed?.Invoke(this, e);
         Execution.Finished += (_, e) => Finished?.Invoke(this, e);
@@ -745,6 +746,24 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     }
 
     /// <summary>再處理一次: the same action on these files, opened on its action page; the user presses 開始.</summary>
+    /// <summary>Attaches an already-running or completed context-menu execution to the full window without restarting.</summary>
+    public void AttachSharedExecution(string command, IReadOnlyList<string> files, bool isRunning)
+    {
+        _workspace.ReplaceFiles(files);
+        SyncFilesFromWorkspace();
+        UpdateAvailableActions();
+        SelectedAction = FindAction(command);
+        State = isRunning ? ConvertWorkflowState.Executing : ConvertWorkflowState.Completed;
+        if (isRunning)
+        {
+            MarkFileSteps(files.ToArray(), Execution.FileIndex);
+        }
+        else
+        {
+            RefreshRecentHistory();
+        }
+    }
+
     public bool PrepareRerun(string command, IReadOnlyList<string> files)
     {
         if (IsExecuting) return false;
