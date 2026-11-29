@@ -140,6 +140,27 @@ public static class Dialogs
         {
             if (e.Key == Key.Escape) dialog.Close(null);
         };
+        if (OperatingSystem.IsWindows())
+        {
+            dialog.Opened += (_, _) =>
+            {
+                IntPtr? hwnd = dialog.TryGetPlatformHandle()?.Handle;
+                if (hwnd is not null && hwnd.Value != IntPtr.Zero)
+                {
+                    const int gwlStyle = -16;
+                    const int wsMaximizeBox = 0x00010000;
+                    const int wsMinimizeBox = 0x00020000;
+                    int style = GetWindowLong(hwnd.Value, gwlStyle);
+                    _ = SetWindowLong(hwnd.Value, gwlStyle, style & ~wsMaximizeBox & ~wsMinimizeBox);
+                }
+            };
+        }
         return dialog;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 }

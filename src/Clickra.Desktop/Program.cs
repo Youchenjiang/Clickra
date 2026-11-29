@@ -10,21 +10,46 @@ namespace Clickra.Desktop;
 internal static class Program
 {
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
-        ClickraLog.Source = "desktop";
+        bool isContextMenu = StartupArguments.IsContextMenuInvocation(args);
+        ClickraLog.Source = isContextMenu ? "context-menu" : "desktop";
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             ClickraLog.Error("UnhandledException", "AppDomain unhandled exception", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>
             ClickraLog.Error("UnobservedTaskException", "TaskScheduler unobserved exception", e.Exception);
 
-        ClickraLog.Info("Startup", $"version={ExternalOpen.AppVersion} os={Environment.OSVersion} lang={SettingsController.Language}");
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        ClickraLog.Info("Startup", $"mode={(isContextMenu ? "context-menu" : "desktop")} version={ExternalOpen.AppVersion} os={Environment.OSVersion} lang={SettingsController.Language}");
+        StartupArguments startup = StartupArguments.Parse(args);
+        if (QuietContextMenuRunner.ShouldRunHeadless(startup, SettingsController.QuietMode))
+        {
+            int quietExit = QuietContextMenuRunner.Run(startup);
+            ClickraLog.Info("Shutdown", $"exitCode={quietExit}");
+            return quietExit;
+        }
+
+        int exitCode = BuildAvaloniaApp(isContextMenu).StartWithClassicDesktopLifetime(args);
+        ClickraLog.Info("Shutdown", $"exitCode={exitCode}");
+        return exitCode;
     }
 
-    public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(softwareRendering: false);
+
+    public static AppBuilder BuildAvaloniaApp(bool softwareRendering)
+    {
+        var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace();
+
+        if (softwareRendering)
+        {
+            builder = builder.With(new Win32PlatformOptions
+            {
+                RenderingMode = new[] { Win32RenderingMode.Software },
+            });
+        }
+
+        return builder;
+    }
 }

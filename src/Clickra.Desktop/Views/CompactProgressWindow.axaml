@@ -1,0 +1,249 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Clickra.Desktop.ViewModels"
+        xmlns:l="using:Clickra.Desktop.L10n"
+        x:Class="Clickra.Desktop.Views.CompactProgressWindow"
+        x:DataType="vm:CompactProgressViewModel"
+        Title="Clickra"
+        Icon="avares://Clickra.Desktop/Assets/clickra-64.png"
+        Width="440" Height="200"
+        CanResize="False"
+        ShowActivated="False"
+        WindowDecorationsTheme="{StaticResource Clk.WindowDecorationsTheme}"
+        Background="{DynamicResource Clk.Bg}"
+        FontSize="14">
+
+    <Grid RowDefinitions="36,*">
+        <!-- Title bar: 16 px Clickra icon and app name -->
+        <Grid Name="TitleBarRow" Grid.Row="0" Margin="12,0,96,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False" Spacing="6">
+                <Image Source="avares://Clickra.Desktop/Assets/clickra-64.png" Width="16" Height="16" />
+                <TextBlock Text="Clickra" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Body -->
+        <Panel Grid.Row="1" Margin="20,6,20,16">
+
+            <!-- 1. Processing -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsProcessing}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Image Grid.Column="0" Source="{Binding FeatureIcon}" Width="22" Height="22" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding ProcessingTitleText}" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding ProgressText}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="6" />
+                    <TextBlock Text="{Binding FileCounterText}" Classes="caption" IsVisible="{Binding ShowFileCounter}" />
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_compact_open_full_window}"
+                            Command="{Binding OpenFullWindow}" MinHeight="34" Padding="14,0" FontSize="13" />
+                    <Button Grid.Column="2" Classes="secondary" Content="{l:T ui_common_stop}"
+                            Command="{Binding Stop}" MinHeight="34" MinWidth="76" Padding="16,0" FontSize="13" />
+                </Grid>
+            </Grid>
+
+            <!-- 2. Waiting for Office engine -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsWaitingForEngine}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M12,3 A9,9 0 1 1 11.99,3 Z M12,7 V12 L15.5,14" Stroke="{DynamicResource Clk.TextSecondary}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{Binding WaitingMessage}" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding ProgressText}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="0" Height="6" />
+                    <TextBlock Text="{Binding WaitingDetailText}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_compact_open_full_window}"
+                            Command="{Binding OpenFullWindow}" MinHeight="34" Padding="14,0" FontSize="13" />
+                    <Button Grid.Column="2" Classes="secondary" Content="{l:T ui_common_stop}"
+                            Command="{Binding Stop}" MinHeight="34" MinWidth="76" Padding="16,0" FontSize="13" />
+                </Grid>
+            </Grid>
+
+            <!-- 3 & 4. Needs password (Option B) -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsNeedsPassword}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="18" Height="18" VerticalAlignment="Center">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M7,11 V8 A5,5 0 0 1 17,8 V11 M5,11 H19 V21 H5 Z" Stroke="{DynamicResource Clk.Warning}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{Binding PasswordTitleText}" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding PasswordSubtitleText}" Classes="caption" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !HasPasswordError}" />
+                    <TextBlock Text="{Binding PasswordError}" Foreground="{DynamicResource Clk.Danger}" FontSize="12"
+                               IsVisible="{Binding HasPasswordError}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+                        <TextBox Grid.Column="0" Name="PasswordBox" Text="{Binding PasswordInput}" PasswordChar="●"
+                                 PlaceholderText="{l:T ui_password_enter}" VerticalContentAlignment="Center" />
+                        <Button Grid.Column="1" Classes="primary" Content="{l:T ui_password_unlock_and_continue}"
+                                Command="{Binding SubmitPassword}" MinHeight="34" Padding="14,0" FontSize="13" />
+                    </Grid>
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="{l:T ui_compact_password_close_skips}" Classes="caption"
+                               VerticalAlignment="Center" IsVisible="{Binding ShowCloseSkipsHint}" />
+                    <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_password_skip_this_file}"
+                            Command="{Binding SkipPassword}" IsVisible="{Binding CanSkipPassword}"
+                            MinHeight="34" Padding="14,0" FontSize="13" />
+                    <Button Grid.Column="2" Classes="secondary" Command="{Binding OpenOutputFolder}"
+                            IsVisible="{Binding HasSucceededOutputs}" MinHeight="34" Padding="12,0" FontSize="13">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Viewbox Classes="ic" Width="14" Height="14" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3,6 H10 L12,8 H21 V19 H3 Z" Stroke="{DynamicResource Clk.Text}" />
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{l:T ui_result_show_in_folder}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <!-- 5. Succeeded -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsSucceeded}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M5,12.5 L9.5,17 L19,7.5" Stroke="{DynamicResource Clk.Success}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="{l:T ui_compact_auto_close_5s}" Classes="caption"
+                               VerticalAlignment="Center" IsVisible="{Binding ShowAutoCloseHint}" />
+                    <Button Grid.Column="2" Classes="primary" Command="{Binding OpenOutputFolder}"
+                            MinHeight="36" Padding="14,0" FontSize="13">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Viewbox Classes="ic" Width="14" Height="14" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3,6 H10 L12,8 H21 V19 H3 Z" Stroke="{DynamicResource Clk.OnAccent}" />
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{l:T ui_result_show_in_folder}" Foreground="{DynamicResource Clk.OnAccent}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <!-- 6. Has skipped -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsHasSkipped}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="5">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M5,12.5 L9.5,17 L19,7.5" Stroke="{DynamicResource Clk.Success}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding HighlightFilePrefix}" />
+                        <Run Text="{Binding HighlightReason}" Foreground="{DynamicResource Clk.Warning}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
+                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_result_rerun}"
+                            Command="{Binding OpenFullWindow}" MinHeight="36" Padding="14,0" FontSize="13" />
+                    <Button Grid.Column="2" Classes="primary" Command="{Binding OpenOutputFolder}"
+                            IsVisible="{Binding HasSucceededOutputs}" MinHeight="36" Padding="14,0" FontSize="13">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Viewbox Classes="ic" Width="14" Height="14" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3,6 H10 L12,8 H21 V19 H3 Z" Stroke="{DynamicResource Clk.OnAccent}" />
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{l:T ui_result_show_in_folder}" Foreground="{DynamicResource Clk.OnAccent}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <!-- 7. Has failed / stopped -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsHasFailed}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="5">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsFailedOutcome}">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Clk.Danger}" />
+                            </Canvas>
+                        </Viewbox>
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsStoppedOutcome}">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M12,3 A9,9 0 1 1 11.99,3 Z M9,9 H15 V15 H9 Z" Stroke="{DynamicResource Clk.TextSecondary}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasHighlightFile}">
+                        <Run Text="{Binding HighlightFilePrefix}" />
+                        <Run Text="{Binding HighlightReason}" Foreground="{DynamicResource Clk.Danger}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding ResultDetail}" FontSize="13" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding ShowStoppedDetail}" />
+                    <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
+                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_compact_open_full_window}"
+                            Command="{Binding OpenFullWindow}" MinHeight="36" Padding="14,0" FontSize="13" />
+                    <Button Grid.Column="2" Classes="primary" Command="{Binding OpenOutputFolder}"
+                            IsVisible="{Binding HasSucceededOutputs}" MinHeight="36" Padding="14,0" FontSize="13">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Viewbox Classes="ic" Width="14" Height="14" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3,6 H10 L12,8 H21 V19 H3 Z" Stroke="{DynamicResource Clk.OnAccent}" />
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{l:T ui_result_show_in_folder}" Foreground="{DynamicResource Clk.OnAccent}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <!-- 8. Missing Office tool -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsMissingOfficeTool}">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M12,3 L22,20 H2 Z M12,10 V14 M12,17 V17.5" Stroke="{DynamicResource Clk.Warning}" />
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{l:T ui_compact_no_office_tool}" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding MissingOfficeFilesText}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                    <Button Grid.Column="1" Classes="primary" Content="{l:T ui_compact_prepare_office_tool}"
+                            Command="{Binding OpenFullWindow}" MinHeight="36" Padding="16,0" FontSize="13" />
+                </Grid>
+            </Grid>
+
+        </Panel>
+    </Grid>
+</Window>

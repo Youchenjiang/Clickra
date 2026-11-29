@@ -1,6 +1,10 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Clickra.Core.Application;
+using Clickra.Core.Diagnostics;
+using Clickra.Core.Modules.Pdf.Print.Ports;
 using Clickra.Desktop.ViewModels;
 using Clickra.Desktop.Views;
 
@@ -16,25 +20,127 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
-            Clickra.Core.Diagnostics.ClickraLog.Error("UIThreadException", "Avalonia UIThread unhandled exception", e.Exception);
-        Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService.WarmUp();
+            ClickraLog.Error("UIThreadException", "Avalonia UIThread unhandled exception", e.Exception);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var vm = new MainWindowViewModel();
-            if (desktop.Args is { Length: > 0 } args)
+            StartupArguments startup = StartupArguments.Parse(desktop.Args);
+            if (startup.IsContextMenuMode && startup.Command is { } command)
             {
-                var files = args.Where(System.IO.File.Exists).Select(System.IO.Path.GetFullPath).ToList();
-                if (files.Count > 0)
-                {
-                    vm.Convert.AddFiles(files);
-                }
+                OpenContextMenuWindow(desktop, startup, command);
             }
-            desktop.MainWindow = new MainWindow
+            else
             {
-                DataContext = vm,
-            };
+                OpenNormalMainWindow(desktop, startup);
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void OpenContextMenuWindow(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        StartupArguments startup,
+        string command)
+    {
+        ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
+        if (startup.PreviewState is null &&
+            (startup.OpenFullWindow || ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(command)))
+        {
+            OpenActionPageWindow(desktop, command, startup.Files);
+            return;
+        }
+
+        var compactVm = new CompactProgressViewModel(command, startup.Files);
+        var compactWindow = new CompactProgressWindow { DataContext = compactVm };
+        AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);
+
+        if (startup.PreviewState is { } preview)
+        {
+            compactVm.ApplyPreviewState(preview);
+        }
+        else
+        {
+            compactWindow.Opened += (_, _) => _ = compactVm.StartAsync();
+        }
+
+        desktop.MainWindow = compactWindow;
+    }
+
+    private static void OpenActionPageWindow(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        string command,
+        System.Collections.Generic.IReadOnlyList<string> files)
+    {
+        SystemPrinterDiscoveryService.WarmUp();
+        var vm = new MainWindowViewModel();
+        vm.Convert.PrepareRerun(command, files);
+        desktop.MainWindow = new MainWindow { DataContext = vm };
+    }
+
+    private static void AttachOpenFullWindowHandler(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        CompactProgressViewModel compactVm,
+        CompactProgressWindow compactWindow,
+        string command)
+    {
+        compactVm.OpenFullWindowRequested += (_, _) =>
+        {
+            SystemPrinterDiscoveryService.WarmUp();
+            MainWindowViewModel fullVm = CreateFullViewModelFromCompact(compactVm, command);
+            if (compactVm.Execution.IsRunning)
+            {
+                compactVm.HandedOffPasswordPrompt = fullVm.Convert.PromptPasswordResultAsync;
+            }
+            var mainWindow = new MainWindow { DataContext = fullVm };
+            desktop.MainWindow = mainWindow;
+            mainWindow.Show();
+            compactWindow.CloseForHandoff();
+        };
+    }
+
+    private static MainWindowViewModel CreateFullViewModelFromCompact(CompactProgressViewModel compactVm, string command)
+    {
+        if (compactVm.State == CompactWindowState.MissingOfficeTool)
+        {
+            var vm = new MainWindowViewModel();
+            vm.Convert.PrepareRerun(command, compactVm.Files);
+            return vm;
+        }
+
+        if (compactVm.State == CompactWindowState.HasSkipped)
+        {
+            var skipped = compactVm.Execution.ResultItems
+                .Where(r => r.IsSkipped)
+                .Select(r => r.FullPath)
+                .Distinct()
+                .ToList();
+            var vm = new MainWindowViewModel();
+            vm.Convert.PrepareRerun(command, skipped.Count > 0 ? skipped : compactVm.Files);
+            return vm;
+        }
+
+        var sharedVm = new MainWindowViewModel(compactVm.Execution);
+        sharedVm.Convert.AttachSharedExecution(command, compactVm.Files, compactVm.Execution.IsRunning);
+        return sharedVm;
+    }
+
+    private static void OpenNormalMainWindow(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        StartupArguments startup)
+    {
+        SystemPrinterDiscoveryService.WarmUp();
+        var vm = new MainWindowViewModel();
+        if (startup.ShowTaskId is { Length: > 0 } taskId)
+        {
+            vm.History.ShowTask(taskId);
+            vm.CurrentPage = MainPage.History;
+        }
+        else if (startup.Files.Count > 0)
+        {
+            vm.Convert.AddFiles(startup.Files);
+        }
+
+        desktop.MainWindow = new MainWindow { DataContext = vm };
     }
 }

@@ -32,8 +32,7 @@ public sealed class ExcelToPdfUseCase : OfficeToPdfUseCaseBase
                 plan.Inputs.ToList(),
                 null,
                 BuildExecutionOptions(plan),
-                (current, total, message) => progress?.Report(
-                    new ConversionProgress(current, total, message)),
+                (current, total, message) => ReportProgress(progress, current, total, message),
                 cancellationToken),
             cancellationToken);
 

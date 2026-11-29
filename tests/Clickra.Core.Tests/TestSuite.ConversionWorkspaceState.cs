@@ -5,6 +5,8 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string WorkspacePdfFile = "a.pdf";
+    private const string MergePdfCommand = "merge-pdf";
+    private const string Md2WordCommand = "md2word";
 
     public static void RegisterConversionWorkspaceStateTests(TestRunner runner)
     {
@@ -14,18 +16,19 @@ static partial class TestSuite
         runner.Run("Conversion workspace preserves command choice when files are cleared", TestConversionWorkspaceClearPreservesCommand);
         runner.Run("Conversion workspace exposes a live read-only file view", TestConversionWorkspaceSelectedFilesView);
         runner.Run("Conversion workspace supports batch rename across heterogeneous file types", TestConversionWorkspaceBatchRenameCompatibility);
+        runner.Run("ConvertCommandRegistry flags actions requiring options before context menu execution", TestContextMenuRequiresOptionsFlag);
     }
 
     private static void TestConversionWorkspaceKeepsCompatibleSelection()
     {
         var state = new ConvertWorkspaceController();
         state.AddFiles(new[] { WorkspacePdfFile, "b.pdf" });
-        Assert.True(state.TrySelectCommand("merge-pdf"), "A two-PDF selection must accept merge-pdf.");
+        Assert.True(state.TrySelectCommand(MergePdfCommand), "A two-PDF selection must accept merge-pdf.");
 
         state.AddFiles(new[] { "c.pdf", "A.PDF" });
 
         Assert.Equal(3, state.SelectedFiles.Count);
-        Assert.Equal("merge-pdf", state.SelectedCommand ?? "");
+        Assert.Equal(MergePdfCommand, state.SelectedCommand ?? "");
         Assert.True(state.CanStart, "A compatible explicit command with files must be startable.");
     }
 
@@ -48,7 +51,7 @@ static partial class TestSuite
         var state = new ConvertWorkspaceController();
         state.AddFiles(new[] { WorkspacePdfFile });
 
-        Assert.False(state.TrySelectCommand("merge-pdf"), "merge-pdf must reject a single PDF because it requires multiple files.");
+        Assert.False(state.TrySelectCommand(MergePdfCommand), "merge-pdf must reject a single PDF because it requires multiple files.");
         Assert.True(state.TrySelectCommand("compress-pdf"), "compress-pdf must accept a single PDF.");
         Assert.True(state.CanStart, "A compatible idle workspace must be startable.");
 
@@ -64,14 +67,14 @@ static partial class TestSuite
     {
         var state = new ConvertWorkspaceController();
         state.AddFiles(new[] { "a.md" });
-        Assert.True(state.TrySelectCommand("md2word"), "A Markdown selection must accept md2word.");
+        Assert.True(state.TrySelectCommand(Md2WordCommand), "A Markdown selection must accept md2word.");
 
         state.ClearFiles();
 
         Assert.Equal(0, state.SelectedFiles.Count);
-        Assert.Equal("md2word", state.SelectedCommand ?? "");
+        Assert.Equal(Md2WordCommand, state.SelectedCommand ?? "");
         Assert.False(state.CanStart, "An empty selection must not be startable even when a command remains selected.");
-        Assert.True(state.IsCommandCompatible("md2word"), "Commands remain selectable while the workspace has no files.");
+        Assert.True(state.IsCommandCompatible(Md2WordCommand), "Commands remain selectable while the workspace has no files.");
     }
 
     private static void TestConversionWorkspaceSelectedFilesView()
@@ -115,5 +118,32 @@ static partial class TestSuite
         IReadOnlyList<string> pickerExtensions = state.GetPickerExtensions();
         Assert.True(pickerExtensions.Count == 1 && pickerExtensions[0] == "*",
             "batch-rename picker extensions must provide unrestricted wildcard filter (*).");
+    }
+
+    private static void TestContextMenuRequiresOptionsFlag()
+    {
+        string[] requiresOptions = ["print-pdf", "split-pdf", "batch-rename", "md2pdf", "md2word"];
+        foreach (string cmd in requiresOptions)
+        {
+            Assert.True(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(cmd),
+                $"{cmd} must require options before context menu execution.");
+        }
+
+        string[] directRun = [
+            "compress-pdf", "merge-pdf", "pdf2img", "decrypt-pdf", "translate-pdf",
+            "ppt2pdf", "word2pdf", "excel2pdf",
+            "img2pdf", "img-merge", "img-stitch", "img-compress",
+            "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic"
+        ];
+        foreach (string cmd in directRun)
+        {
+            Assert.False(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(cmd),
+                $"{cmd} must run directly in compact window without options first.");
+        }
+
+        Assert.False(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(null),
+            "null command must return false.");
+        Assert.False(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu("unknown-cmd"),
+            "unknown command must return false.");
     }
 }

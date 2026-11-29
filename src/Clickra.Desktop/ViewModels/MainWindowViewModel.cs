@@ -27,12 +27,15 @@ public sealed class MainWindowViewModel : ViewModelBase
 {
     private MainPage _currentPage = MainPage.Convert;
 
-    public ConvertViewModel Convert { get; } = new();
+    public ConvertViewModel Convert { get; }
     public HistoryViewModel History { get; } = new();
     public SettingsViewModel Settings { get; } = new();
 
-    public MainWindowViewModel()
+    public MainWindowViewModel() : this(null) { }
+
+    public MainWindowViewModel(ConversionExecutionSession? sharedExecution)
     {
+        Convert = new ConvertViewModel(sharedExecution);
         History.Session = Convert;
         History.IsBusy = () => Convert.IsExecuting;
         Settings.IsBusy = () => Convert.IsExecuting;

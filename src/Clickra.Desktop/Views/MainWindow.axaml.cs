@@ -296,10 +296,8 @@ public partial class MainWindow : Window
 
     // ===== Closing while files are being processed (spec 4.5) =====
 
-    private bool _closeConfirmed;
-    private bool _askingClose;
-    private TrayIcon? _tray;
-    private NativeMenuItem? _trayProgress;
+    private RunningCloseHandler? _closeHandler;
+    private RunningCloseHandler CloseHandler => _closeHandler ??= new RunningCloseHandler(this);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -331,35 +329,8 @@ public partial class MainWindow : Window
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_closeConfirmed || e.CloseReason == WindowCloseReason.OSShutdown) return;
-        if (DataContext is not MainWindowViewModel vm || !vm.Convert.IsExecuting) return;
-
-        e.Cancel = true;
-        if (_askingClose) return;
-
-        CloseWhileRunning action = CloseWhileRunningSetting.Value;
-        if (action == CloseWhileRunning.Ask)
-        {
-            _askingClose = true;
-            CloseChoice? choice;
-            try { choice = await Dialogs.AskCloseAsync(this, vm.Convert.RemainingCount); }
-            finally { _askingClose = false; }
-            if (choice is null) return; // ✕ or Esc: keep the window open
-            if (choice.Remember)
-            {
-                CloseWhileRunningSetting.Value = choice.Action;
-                vm.Settings.Reload();
-            }
-            action = choice.Action;
-        }
-
-        if (!vm.Convert.IsExecuting)
-        {
-            CloseForGood();
-            return;
-        }
-        if (action == CloseWhileRunning.Background) ContinueInBackground(vm.Convert);
-        else StopThenClose(vm.Convert);
+        if (DataContext is not MainWindowViewModel vm) return;
+        await CloseHandler.HandleClosingAsync(e, vm.Convert, () => vm.Settings.Reload());
     }
 
     protected override void OnClosed(EventArgs e)
@@ -368,85 +339,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void CloseForGood()
-    {
-        RemoveTray();
-        _closeConfirmed = true;
-        Close();
-    }
-
-    /// <summary>Stops the run (remaining files are not processed) and closes once Core has recorded it.</summary>
-    private void StopThenClose(ConvertViewModel session)
-    {
-        void OnFinished(object? sender, EventArgs e)
-        {
-            session.Finished -= OnFinished;
-            CloseForGood();
-        }
-        session.Finished += OnFinished;
-        session.Stop();
-    }
-
-    /// <summary>
-    /// The window hides and a tray icon shows progress with 顯示視窗 and 停止. When the run ends the icon is
-    /// removed and Clickra exits; it does not stay resident.
-    /// </summary>
-    private void ContinueInBackground(ConvertViewModel session)
-    {
-        _trayProgress = new NativeMenuItem { IsEnabled = false };
-        var show = new NativeMenuItem(Strings.T("ui_tray_show_window"));
-        show.Click += (_, _) => RestoreFromTray();
-        var stop = new NativeMenuItem(Strings.T("ui_common_stop"));
-        stop.Click += (_, _) => session.Stop();
-        _tray = new TrayIcon
-        {
-            Icon = Icon,
-            Menu = new NativeMenu { _trayProgress, new NativeMenuItemSeparator(), show, stop },
-        };
-        _tray.Clicked += (_, _) => RestoreFromTray();
-        if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
-
-        void OnChanged(object? sender, EventArgs e) => UpdateTray(session);
-        void OnFinished(object? sender, EventArgs e)
-        {
-            session.Changed -= OnChanged;
-            session.Finished -= OnFinished;
-            if (_tray is null) return; // restored meanwhile
-            CloseForGood();
-        }
-        session.Changed += OnChanged;
-        session.Finished += OnFinished;
-        UpdateTray(session);
-        Hide();
-    }
-
-    private void UpdateTray(ConvertViewModel session)
-    {
-        if (_tray is null || _trayProgress is null) return;
-        string percent = session.Percent.ToString("0", Strings.Culture);
-        string text = session.FileCount > 1
-            ? Strings.F("ui_tray_processing_n_of_total", ("percent", percent),
-                ("current", Math.Min(session.FileIndex + 1, session.FileCount)), ("total", session.FileCount))
-            : Strings.F("ui_tray_processing", ("percent", percent));
-        _trayProgress.Header = text;
-        _tray.ToolTipText = Strings.F("ui_tray_tooltip", ("text", text));
-    }
-
-    private void RestoreFromTray()
-    {
-        RemoveTray();
-        Show();
-        Activate();
-    }
-
-    private void RemoveTray()
-    {
-        if (_tray is null) return;
-        if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons());
-        _tray.Dispose();
-        _tray = null;
-        _trayProgress = null;
-    }
+    private void CloseForGood() => CloseHandler.ConfirmClose();
 
     private sealed class Observer<T>(Action<T> onNext) : IObserver<T>
     {

@@ -1,6 +1,6 @@
 # Microsoft Store リスト - 日本語
 
-以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v3.23.1.0 対応）。
+以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v3.24.0.0 対応）。
 
 ---
 
@@ -15,7 +15,7 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Office エンジンのプロセス間排他制御：PowerPoint と LibreOffice のファイル変換を名前付きミューテックスで順番に実行し、待機ステータス表示とキャンセルに対応しました（Word と Excel は独立プロセスのまま並行実行）。
+- 破損した Office ファイル（Word、Excel、PowerPoint）を開いた際に「Office がインストールされていない」と誤判定される問題を修正し、ファイルを開けない・破損している可能性がある旨を明確に表示するようにしました。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

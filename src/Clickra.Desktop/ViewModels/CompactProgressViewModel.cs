@@ -1,0 +1,625 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Clickra.Core;
+using Clickra.Core.Application;
+using Clickra.Core.Modules.Pdf.Decrypt.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
+using Clickra.Core.Presentation.Convert;
+using Clickra.Desktop.L10n;
+
+namespace Clickra.Desktop.ViewModels;
+
+public enum CompactWindowState
+{
+    Processing,
+    WaitingForEngine,
+    NeedsPassword,
+    NeedsPasswordSingle,
+    NeedsPasswordMultiple,
+    Succeeded,
+    HasSkipped,
+    HasFailed,
+    MissingOfficeTool,
+}
+
+public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
+{
+    private const string DefaultEngineName = "PowerPoint";
+    private const string EngineParamKey = "engine";
+    private const string ResultDoneKey = "ui_result_done";
+
+    private CompactWindowState _state = CompactWindowState.Processing;
+    private string _currentFileName;
+    private string _passwordFileName = "";
+    private string _passwordInput = "";
+    private string _passwordError = "";
+    private bool _canSkipPassword;
+    private int _passwordTotalCount;
+    private int _passwordPromptIndex;
+    private int _doneBeforePassword;
+    private string _highlightFileName = "";
+    private string _highlightReason = "";
+    private string _waitingEngineName = DefaultEngineName;
+    private string _waitingMessage = "";
+    private bool _isPointerHovered;
+    private bool _isStopped;
+    private bool _isPreparing;
+    private bool _stopRequested;
+    private CancellationTokenSource? _prepCts;
+    private TaskCompletionSource<PasswordPromptResult>? _passwordWait;
+    private bool _started;
+
+    internal Func<int, string, bool, CancellationToken, Task<PasswordPromptResult>>? HandedOffPasswordPrompt { get; set; }
+
+    public CompactProgressViewModel(string command, IReadOnlyList<string> files)
+    {
+        Command = command;
+        Files = files;
+        _currentFileName = files.Count > 0 ? Path.GetFileName(files[0]) : string.Empty;
+        FeatureIcon = FeatureIcons.Get(command);
+        Execution = new ConversionExecutionSession();
+        Execution.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent))
+            {
+                OnPropertyChanged(nameof(ProgressPercent));
+                OnPropertyChanged(nameof(ProgressText));
+            }
+            else if (e.PropertyName is nameof(ConversionExecutionSession.IsWaitingForEngine)
+                  or nameof(ConversionExecutionSession.WaitingEngineName)
+                  or nameof(ConversionExecutionSession.ProgressMessage))
+            {
+                HandleEngineWaitingChanged();
+            }
+            else if (e.PropertyName is nameof(ConversionExecutionSession.ResultSummary))
+            {
+                OnPropertyChanged(nameof(ResultSummary));
+            }
+            else if (e.PropertyName is nameof(ConversionExecutionSession.ResultDetail))
+            {
+                OnPropertyChanged(nameof(ResultDetail));
+                OnPropertyChanged(nameof(HasResultDetail));
+            }
+        };
+    }
+
+    public string Command { get; }
+    public IReadOnlyList<string> Files { get; private set; }
+    public IImage? FeatureIcon { get; }
+    public ConversionExecutionSession Execution { get; }
+
+    public event EventHandler? PasswordPromptOpened;
+    public event EventHandler? OpenFullWindowRequested;
+    public event EventHandler? SucceededAutoCloseRequested;
+
+    public CompactWindowState State
+    {
+        get => _state;
+        private set
+        {
+            if (_state == value) return;
+            _state = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsProcessing));
+            OnPropertyChanged(nameof(IsWaitingForEngine));
+            OnPropertyChanged(nameof(IsNeedsPassword));
+            OnPropertyChanged(nameof(IsSucceeded));
+            OnPropertyChanged(nameof(IsHasSkipped));
+            OnPropertyChanged(nameof(IsHasFailed));
+            OnPropertyChanged(nameof(IsMissingOfficeTool));
+        }
+    }
+
+    public bool IsProcessing => State == CompactWindowState.Processing;
+    public bool IsWaitingForEngine => State == CompactWindowState.WaitingForEngine;
+    public bool IsNeedsPassword => State is CompactWindowState.NeedsPassword or CompactWindowState.NeedsPasswordSingle or CompactWindowState.NeedsPasswordMultiple;
+    public bool IsSucceeded => State == CompactWindowState.Succeeded;
+    public bool IsHasSkipped => State == CompactWindowState.HasSkipped;
+    public bool IsHasFailed => State == CompactWindowState.HasFailed;
+    public bool IsStoppedOutcome => _isStopped;
+    public bool IsFailedOutcome => !_isStopped;
+    public bool IsMissingOfficeTool => State == CompactWindowState.MissingOfficeTool;
+
+    public bool IsPointerHovered
+    {
+        get => _isPointerHovered;
+        set
+        {
+            if (_isPointerHovered == value) return;
+            _isPointerHovered = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowAutoCloseHint));
+        }
+    }
+
+    public bool ShowAutoCloseHint => IsSucceeded && !IsPointerHovered;
+
+    public string CurrentFileName
+    {
+        get => _currentFileName;
+        private set
+        {
+            if (_currentFileName == value) return;
+            _currentFileName = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ProcessingTitleText));
+        }
+    }
+
+    public string ProcessingTitleText
+    {
+        get
+        {
+            string actionName = Strings.T(ConvertCommandRegistry.GetLabelKey(Command));
+            return string.IsNullOrEmpty(CurrentFileName)
+                ? actionName
+                : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
+        }
+    }
+
+    public string FileCounterText => Files.Count > 1
+        ? Strings.F("ui_compact_file_counter", ("current", Math.Clamp(Execution.FileIndex + 1, 1, Files.Count)), ("total", Files.Count))
+        : "";
+
+    public bool ShowFileCounter => Files.Count > 1;
+    public double ProgressPercent => Execution.ProgressPercent;
+    public string ProgressText => $"{ProgressPercent:0}%";
+
+    public string WaitingMessage
+    {
+        get => _waitingMessage;
+        private set { _waitingMessage = value; OnPropertyChanged(); }
+    }
+
+    public string WaitingDetailText
+    {
+        get
+        {
+            if (Files.Count > 1)
+            {
+                return Strings.F("ui_compact_waiting_engine_detail_with_count",
+                    (EngineParamKey, _waitingEngineName),
+                    ("current", Math.Clamp(Execution.FileIndex + 1, 1, Files.Count)),
+                    ("total", Files.Count));
+            }
+            return Strings.F("ui_compact_waiting_engine_detail", (EngineParamKey, _waitingEngineName));
+        }
+    }
+
+    public string ResultSummary => Execution.ResultSummary;
+    public string ResultDetail => Execution.ResultDetail;
+    public bool HasResultDetail => Execution.HasResultDetail;
+
+    public string HighlightFileName
+    {
+        get => _highlightFileName;
+        private set
+        {
+            _highlightFileName = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HighlightFilePrefix));
+            OnPropertyChanged(nameof(HasHighlightFile));
+            OnPropertyChanged(nameof(ShowStoppedDetail));
+        }
+    }
+    public bool HasHighlightFile => !string.IsNullOrEmpty(_highlightFileName);
+    public bool ShowStoppedDetail => !HasHighlightFile && HasResultDetail;
+    public string HighlightFilePrefix => Strings.F("ui_compact_file_reason_prefix", ("name", HighlightFileName));
+    public string HighlightReason { get => _highlightReason; private set { _highlightReason = value; OnPropertyChanged(); } }
+
+    public int SucceededCount => Execution.ResultItems.Count(r => r.Succeeded);
+    public bool HasSucceededOutputs => SucceededCount > 0 || _doneBeforePassword > 0;
+
+    public IReadOnlyList<string> GetSkippedFiles() =>
+        Execution.ResultItems.Where(r => r.IsSkipped).Select(r => r.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    public string OutputLocationDisplay
+    {
+        get
+        {
+            var pref = SettingsController.OutputDirectory;
+            return pref.Kind switch
+            {
+                OutputDirectoryKind.Desktop => Strings.T("ui_start_bar_save_to_desktop"),
+                OutputDirectoryKind.Downloads => Strings.T("ui_start_bar_save_to_downloads"),
+                OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) =>
+                    Strings.F("ui_compact_saved_in_path", ("path", pref.CustomPath)),
+                _ => Strings.F("ui_compact_saved_in_path",
+                    ("path", Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } dir ? dir : Strings.T("ui_start_bar_save_to_the_original_folder")))
+            };
+        }
+    }
+
+    public string OthersSavedText
+    {
+        get
+        {
+            int count = SucceededCount;
+            if (count <= 0) return "";
+            string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.FirstOrDefault());
+            return Strings.F("ui_compact_others_saved_in_path", ("count", count), ("path", dir));
+        }
+    }
+
+    public string MissingOfficeFilesText
+    {
+        get
+        {
+            if (Files.Count == 0) return "";
+            string first = Path.GetFileName(Files[0]);
+            return Files.Count > 1
+                ? Strings.F("ui_compact_missing_office_files", ("name", first), ("count", Files.Count))
+                : first;
+        }
+    }
+
+    public string PasswordTitleText => _doneBeforePassword > 0
+        ? Strings.F("ui_compact_password_summary", ("done", _doneBeforePassword), ("count", Math.Max(1, _passwordTotalCount)))
+        : Strings.Count("ui_compact_password_summary_none_done", Math.Max(1, _passwordTotalCount));
+
+    public string PasswordSubtitleText
+    {
+        get
+        {
+            if (_passwordTotalCount > 1)
+            {
+                return Strings.F("ui_compact_password_subtitle_multi",
+                    ("name", PasswordFileName),
+                    ("current", _passwordPromptIndex),
+                    ("remaining", Math.Max(0, _passwordTotalCount - _passwordPromptIndex)));
+            }
+            return Strings.F("ui_compact_password_subtitle_single", ("name", PasswordFileName));
+        }
+    }
+
+    public string PasswordFileName { get => _passwordFileName; private set { _passwordFileName = value; OnPropertyChanged(); OnPropertyChanged(nameof(PasswordSubtitleText)); } }
+    public string PasswordInput { get => _passwordInput; set { _passwordInput = value ?? ""; OnPropertyChanged(); } }
+    public string PasswordError { get => _passwordError; private set { _passwordError = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasPasswordError)); } }
+    public bool HasPasswordError => _passwordError.Length > 0;
+    public bool CanSkipPassword { get => _canSkipPassword; private set { _canSkipPassword = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowCloseSkipsHint)); } }
+    public bool ShowCloseSkipsHint => !CanSkipPassword;
+
+    public async Task StartAsync()
+    {
+        if (_started || Files.Count == 0) return;
+        _started = true;
+
+        var prepared = await PrepareRunAsync();
+        if (prepared is null) return;
+
+        var (orderedFiles, openProtectedCount) = prepared.Value;
+
+        Files = orderedFiles;
+        _passwordTotalCount = openProtectedCount;
+        _passwordPromptIndex = 0;
+        _doneBeforePassword = 0;
+        CanSkipPassword = !string.Equals(Command, "merge-pdf", StringComparison.OrdinalIgnoreCase) && openProtectedCount >= 2;
+
+        var options = BuildDefaultOptions(Command);
+        ConversionExecutionOutcome outcome = await Execution.RunAsync(
+            Command,
+            orderedFiles,
+            options,
+            PromptPasswordAsync,
+            new ConversionRunOptions(OnFileStarting: index =>
+            {
+                if (index >= 0 && index < orderedFiles.Length)
+                {
+                    CurrentFileName = Path.GetFileName(orderedFiles[index]);
+                }
+                OnPropertyChanged(nameof(FileCounterText));
+                OnPropertyChanged(nameof(WaitingDetailText));
+                if (State == CompactWindowState.WaitingForEngine)
+                {
+                    State = CompactWindowState.Processing;
+                }
+            }));
+
+        ApplyCompletedOutcome(outcome);
+    }
+
+    private async Task<(string[] OrderedFiles, int OpenProtectedCount)?> PrepareRunAsync()
+    {
+        _isPreparing = true;
+        using var prepCts = new CancellationTokenSource();
+        _prepCts = prepCts;
+        try
+        {
+            if (IsOfficeCommand(Command))
+            {
+                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(), prepCts.Token);
+                if (_stopRequested)
+                {
+                    ApplyPreparationStopped();
+                    return null;
+                }
+                if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
+                {
+                    State = CompactWindowState.MissingOfficeTool;
+                    return null;
+                }
+            }
+
+            // Option B: finish unprotected files first, then ask passwords at the end (except merge-pdf where order matters).
+            var result = await Task.Run(() => OrderAndCountProtectedFiles(Command, Files), prepCts.Token);
+            if (_stopRequested)
+            {
+                ApplyPreparationStopped();
+                return null;
+            }
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            ApplyPreparationStopped();
+            return null;
+        }
+        finally
+        {
+            _isPreparing = false;
+            _prepCts = null;
+        }
+    }
+
+    private static (string[] OrderedFiles, int OpenProtectedCount) OrderAndCountProtectedFiles(string command, IReadOnlyList<string> files)
+    {
+        if (files.All(f => !f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)))
+        {
+            return (files.ToArray(), 0);
+        }
+
+        var unprotected = new List<string>(files.Count);
+        var protectedFiles = new List<string>();
+        foreach (string file in files)
+        {
+            bool needsOpenPwd = false;
+            try
+            {
+                needsOpenPwd = file.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) &&
+                               PdfEncryptionQuery.IsEncrypted(file) &&
+                               PdfEncryptionQuery.NeedsOpenPassword(file);
+            }
+            catch { /* best effort */ }
+
+            if (needsOpenPwd) protectedFiles.Add(file);
+            else unprotected.Add(file);
+        }
+
+        if (string.Equals(command, "merge-pdf", StringComparison.OrdinalIgnoreCase) || protectedFiles.Count == 0)
+        {
+            return (files.ToArray(), protectedFiles.Count);
+        }
+
+        unprotected.AddRange(protectedFiles);
+        return (unprotected.ToArray(), protectedFiles.Count);
+    }
+
+    private void HandleEngineWaitingChanged()
+    {
+        if (Execution.IsWaitingForEngine)
+        {
+            _waitingEngineName = string.IsNullOrWhiteSpace(Execution.WaitingEngineName) ? DefaultEngineName : Execution.WaitingEngineName;
+            WaitingMessage = string.IsNullOrWhiteSpace(Execution.ProgressMessage)
+                ? Localization.Format("status_office_waiting_engine", Strings.Language, (EngineParamKey, _waitingEngineName))
+                : Execution.ProgressMessage;
+            OnPropertyChanged(nameof(WaitingDetailText));
+            if (!IsNeedsPassword)
+            {
+                State = CompactWindowState.WaitingForEngine;
+            }
+        }
+        else if (State == CompactWindowState.WaitingForEngine)
+        {
+            State = CompactWindowState.Processing;
+        }
+    }
+
+    private Task<PasswordPromptResult> PromptPasswordAsync(int index, string file, bool isWrong, CancellationToken ct)
+    {
+        if (HandedOffPasswordPrompt is { } handedOff)
+        {
+            return handedOff(index, file, isWrong, ct);
+        }
+
+        var tcs = new TaskCompletionSource<PasswordPromptResult>();
+        ct.Register(() => Dispatcher.UIThread.Post(() => tcs.TrySetResult(PasswordPromptResult.Cancel)));
+        Dispatcher.UIThread.Post(() =>
+        {
+            _passwordWait = tcs;
+            if (!isWrong)
+            {
+                _passwordPromptIndex++;
+                if (_passwordTotalCount == 0) _passwordTotalCount = 1;
+                _doneBeforePassword = Math.Max(0, index);
+            }
+            PasswordFileName = Path.GetFileName(file);
+            PasswordError = isWrong ? Strings.T("ui_password_wrong_password_try_again") : "";
+            PasswordInput = "";
+            OnPropertyChanged(nameof(PasswordTitleText));
+            OnPropertyChanged(nameof(PasswordSubtitleText));
+            OnPropertyChanged(nameof(HasSucceededOutputs));
+            State = CompactWindowState.NeedsPassword;
+            PasswordPromptOpened?.Invoke(this, EventArgs.Empty);
+        });
+        return tcs.Task;
+    }
+
+    public void SubmitPassword()
+    {
+        if (PasswordInput.Length == 0) return;
+        State = CompactWindowState.Processing;
+        _passwordWait?.TrySetResult(PasswordPromptResult.FromPassword(PasswordInput));
+    }
+
+    public void SkipPassword()
+    {
+        State = CompactWindowState.Processing;
+        _passwordWait?.TrySetResult(PasswordPromptResult.Skip);
+    }
+
+    public void Stop()
+    {
+        _stopRequested = true;
+        _prepCts?.Cancel();
+        _passwordWait?.TrySetResult(PasswordPromptResult.Cancel);
+        Execution.Stop();
+    }
+
+    private void ApplyPreparationStopped()
+    {
+        _isStopped = true;
+        Execution.ResultSummary = Strings.T("ui_run_stopped");
+        Execution.ResultDetail = Strings.F("ui_run_stopped_summary_none", ("left", Files.Count));
+        HighlightFileName = "";
+        HighlightReason = "";
+        OnPropertyChanged(nameof(IsStoppedOutcome));
+        OnPropertyChanged(nameof(IsFailedOutcome));
+        OnPropertyChanged(nameof(ShowStoppedDetail));
+        State = CompactWindowState.HasFailed;
+    }
+
+    public void OpenFullWindow() => OpenFullWindowRequested?.Invoke(this, EventArgs.Empty);
+
+    public void OpenOutputFolder()
+    {
+        string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
+        if (Directory.Exists(dir))
+        {
+            ExternalOpen.Path(dir);
+        }
+    }
+
+    private void ApplyCompletedOutcome(ConversionExecutionOutcome outcome)
+    {
+        OnPropertyChanged(nameof(HasSucceededOutputs));
+        OnPropertyChanged(nameof(OthersSavedText));
+        if (outcome == ConversionExecutionOutcome.Succeeded)
+        {
+            State = CompactWindowState.Succeeded;
+            OnPropertyChanged(nameof(ShowAutoCloseHint));
+            SucceededAutoCloseRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+        if (outcome == ConversionExecutionOutcome.HasSkipped)
+        {
+            ExecutionResultItemViewModel? firstSkipped = Execution.ResultItems.FirstOrDefault(r => r.IsSkipped);
+            HighlightFileName = firstSkipped?.FileName ?? "";
+            HighlightReason = firstSkipped?.DetailText ?? Strings.T("ui_result_skipped_needs_password");
+            State = CompactWindowState.HasSkipped;
+            return;
+        }
+
+        _isStopped = outcome == ConversionExecutionOutcome.Stopped;
+        OnPropertyChanged(nameof(IsStoppedOutcome));
+        OnPropertyChanged(nameof(IsFailedOutcome));
+
+        ExecutionResultItemViewModel? firstFailed = Execution.ResultItems.FirstOrDefault(r => !r.Succeeded && !r.IsSkipped);
+        HighlightFileName = firstFailed?.FileName ?? "";
+        HighlightReason = firstFailed?.DetailText ?? "";
+        OnPropertyChanged(nameof(HasHighlightFile));
+        OnPropertyChanged(nameof(ShowStoppedDetail));
+        State = CompactWindowState.HasFailed;
+    }
+
+    private static bool IsOfficeCommand(string command) =>
+        command.Equals("word2pdf", StringComparison.OrdinalIgnoreCase) ||
+        command.Equals("excel2pdf", StringComparison.OrdinalIgnoreCase) ||
+        command.Equals("ppt2pdf", StringComparison.OrdinalIgnoreCase);
+
+    private static IReadOnlyDictionary<string, object> BuildDefaultOptions(string command)
+    {
+        var opts = new Dictionary<string, object>(StringComparer.Ordinal);
+        if (IsOfficeCommand(command))
+        {
+            opts["office_engine"] = SettingsController.OfficeEngineValue;
+        }
+        return opts;
+    }
+
+    /// <summary>Populates a deterministic visual state for screenshot verification without running Core.</summary>
+    internal void ApplyPreviewState(CompactWindowState previewState)
+    {
+        _started = true;
+        string sampleName = Files.Count > 0 ? Path.GetFileName(Files[0]) : "sample.pdf";
+        switch (previewState)
+        {
+            case CompactWindowState.Processing:
+                Execution.ProgressPercent = 54;
+                CurrentFileName = sampleName;
+                break;
+            case CompactWindowState.WaitingForEngine:
+                Execution.ProgressPercent = 0;
+                _waitingEngineName = DefaultEngineName;
+                WaitingMessage = Localization.Format("status_office_waiting_engine", Strings.Language, (EngineParamKey, DefaultEngineName));
+                break;
+            case CompactWindowState.NeedsPasswordSingle:
+                _doneBeforePassword = 2;
+                _passwordTotalCount = 1;
+                _passwordPromptIndex = 1;
+                CanSkipPassword = false;
+                PasswordFileName = sampleName;
+                PasswordError = "";
+                break;
+            case CompactWindowState.NeedsPassword:
+            case CompactWindowState.NeedsPasswordMultiple:
+                _doneBeforePassword = 3;
+                _passwordTotalCount = 2;
+                _passwordPromptIndex = 1;
+                CanSkipPassword = true;
+                PasswordFileName = sampleName;
+                PasswordError = "";
+                break;
+            case CompactWindowState.Succeeded:
+                Execution.ResultSummary = Strings.Count("ui_result_done_count", Files.Count > 0 ? Files.Count : 3);
+                break;
+            case CompactWindowState.HasSkipped:
+                Execution.ResultSummary = Strings.F("ui_result_summary_done_and_skipped", ("done", 2), ("skipped", 1));
+                HighlightFileName = sampleName;
+                HighlightReason = Strings.T("ui_result_skipped_needs_password");
+                Execution.ResultItems.Clear();
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("a.pdf", true, Strings.T(ResultDoneKey)));
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T(ResultDoneKey)));
+                break;
+            case CompactWindowState.HasFailed:
+                Execution.ResultSummary = Strings.F("ui_result_done_some_failed", ("done", 2), ("failed", 1));
+                HighlightFileName = sampleName;
+                HighlightReason = Strings.T("ui_result_not_completed");
+                Execution.ResultItems.Clear();
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("a.pdf", true, Strings.T(ResultDoneKey)));
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T(ResultDoneKey)));
+                break;
+            case CompactWindowState.MissingOfficeTool:
+                break;
+            default:
+                // No additional preview fields for unknown states.
+                break;
+        }
+        State = previewState;
+        OnPropertyChanged(nameof(HasSucceededOutputs));
+        OnPropertyChanged(nameof(OthersSavedText));
+        OnPropertyChanged(nameof(PasswordTitleText));
+        OnPropertyChanged(nameof(PasswordSubtitleText));
+        OnPropertyChanged(nameof(FileCounterText));
+        OnPropertyChanged(nameof(WaitingDetailText));
+        OnPropertyChanged(nameof(ShowAutoCloseHint));
+        OnPropertyChanged(nameof(MissingOfficeFilesText));
+    }
+
+    // IConversionSession forwarding
+    public bool IsRunning => Execution.IsRunning || _isPreparing;
+    public string? TaskId => Execution.TaskId;
+    public int FileIndex => Execution.FileIndex;
+    public int FileCount => Execution.FileCount;
+    public double Percent => Execution.Percent;
+    public int RemainingCount => Execution.RemainingCount;
+    public bool CanPause => Execution.CanPause;
+    public void RequestPause() => Execution.RequestPause();
+    public event EventHandler? Changed { add => Execution.Changed += value; remove => Execution.Changed -= value; }
+    public event EventHandler? Finished { add => Execution.Finished += value; remove => Execution.Finished -= value; }
+}

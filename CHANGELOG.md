@@ -1,5 +1,10 @@
 # Changelog
 
+## [v3.24.0.0] - 2026-11-29
+
+- **損毀的 Office 檔案不再被誤報為沒有安裝 Office**：修正 Word、Excel 與 PowerPoint COM 開檔失敗時的錯誤分類，僅 `0x80040154` 回報未安裝 Office；開檔失敗或檔案損毀（如 `0x80070570`、`0x800A1401`、`0x800A03EC`、`0x80CB4000`）改顯示「{app} 打不開這個檔案，檔案可能已損毀」，並於 `ClickraLog` 保留完整 HRESULT 與原始錯誤輸出。
+- **新介面右鍵執行模式（尚未納入正式套件）**：`Clickra.Desktop` 新增精簡執行視窗、等待引擎鎖定狀態、批次最後逐檔密碼解鎖、安靜模式通知與 `ClickraLauncher` 路由支援；正式 MSIX 套件目前尚未包含 `Clickra.Desktop.exe`，既有右鍵執行行為維持不變。
+
 ## [v3.23.1.0] - 2026-11-29
 
 - **PowerPoint 轉檔不影響使用者開啟中的簡報**：轉 PDF 前判斷 PowerPoint 是否由 Clickra 啟動；若使用者已開啟 PowerPoint，不再更改 `DisplayAlerts` 與呼叫 `Quit()`，並改以暫存複本匯出磁碟已存檔內容，避免關閉使用者正在編輯的簡報（含 OneDrive／SharePoint 雲端路徑）。
