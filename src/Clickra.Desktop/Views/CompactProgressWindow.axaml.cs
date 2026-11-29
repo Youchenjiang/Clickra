@@ -17,6 +17,10 @@ public partial class CompactProgressWindow : Window
     private const int ScreenMarginPx = 16;
     private DispatcherTimer? _autoCloseTimer;
     private int _activeCountAtLaunch;
+    private RunningCloseHandler? _closeHandler;
+    private bool _closeAfterPasswordSkip;
+
+    private RunningCloseHandler CloseHandler => _closeHandler ??= new RunningCloseHandler(this);
 
     public CompactProgressWindow()
     {
@@ -33,12 +37,17 @@ public partial class CompactProgressWindow : Window
         try { _activeCountAtLaunch = ClickraStorage.GetActiveTasks().Count; }
         catch { _activeCountAtLaunch = 0; }
 
-        PointerEntered += (_, _) => StopAutoCloseTimer();
+        PointerEntered += (_, _) =>
+        {
+            if (DataContext is CompactProgressViewModel vm) vm.IsPointerHovered = true;
+            StopAutoCloseTimer();
+        };
         PointerExited += (_, _) =>
         {
-            if (DataContext is CompactProgressViewModel { IsSucceeded: true })
+            if (DataContext is CompactProgressViewModel vm)
             {
-                StartAutoCloseTimer();
+                vm.IsPointerHovered = false;
+                if (vm.IsSucceeded) StartAutoCloseTimer();
             }
         };
     }
@@ -59,7 +68,31 @@ public partial class CompactProgressWindow : Window
             {
                 if (!IsPointerOver) StartAutoCloseTimer();
             };
+            vm.Finished += (_, _) =>
+            {
+                if (_closeAfterPasswordSkip)
+                {
+                    CloseHandler.ConfirmClose();
+                }
+            };
         }
+    }
+
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (CloseHandler.IsCloseConfirmed || e.CloseReason == WindowCloseReason.OSShutdown) return;
+        if (DataContext is not CompactProgressViewModel vm) return;
+
+        if (vm.IsNeedsPassword)
+        {
+            e.Cancel = true;
+            _closeAfterPasswordSkip = true;
+            vm.SkipPassword();
+            return;
+        }
+
+        await CloseHandler.HandleClosingAsync(e, vm);
     }
 
     private void PositionBottomRightStaggered()

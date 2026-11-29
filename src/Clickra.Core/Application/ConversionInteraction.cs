@@ -91,7 +91,12 @@ public interface IConversionInteraction
 }
 
 /// <summary>UI-independent progress payload emitted by application use cases.</summary>
-public readonly record struct ConversionProgress(int Current, int Total, string Message);
+public readonly record struct ConversionProgress(
+    int Current,
+    int Total,
+    string Message,
+    bool IsWaitingForEngine = false,
+    string? WaitingEngineName = null);
 
 /// <summary>Adapts platform delegates to the application interaction contract.</summary>
 public sealed class DelegateConversionInteraction : IConversionInteraction

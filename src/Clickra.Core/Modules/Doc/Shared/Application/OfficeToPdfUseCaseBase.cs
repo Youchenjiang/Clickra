@@ -91,6 +91,21 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
             () => completedFiles);
     }
 
+    protected static void ReportProgress(
+        IProgress<ConversionProgress>? progress,
+        int current,
+        int total,
+        string message)
+    {
+        string? waitingEngine = OfficeEngineLock.CurrentWaitingEngine;
+        progress?.Report(new ConversionProgress(
+            current,
+            total,
+            message,
+            IsWaitingForEngine: waitingEngine is not null,
+            WaitingEngineName: waitingEngine));
+    }
+
     private string? GetReadinessError(ConversionPlan plan)
     {
         OfficeConversionSettings settings = OfficeConversionOptions.Read(plan.NormalizedOptions);

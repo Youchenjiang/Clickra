@@ -106,7 +106,8 @@ public sealed class ConversionExecutionController
             callbacks.OptionsPrompt ?? ((_, _, _) => Task.FromResult<IReadOnlyDictionary<string, object>?>(null)));
         var applicationProgress = progress is null
             ? null
-            : new Progress<ConversionProgress>(state => progress.Report(new TaskProgressReport(state.Current, state.Total, state.Message)));
+            : new Progress<ConversionProgress>(state => progress.Report(
+                new TaskProgressReport(state.Current, state.Total, state.Message, state.IsWaitingForEngine, state.WaitingEngineName)));
         IConversionExecutionObserver? observer = callbacks.TaskStarted is null && callbacks.FileStarting is null
             ? null
             : new PresentationExecutionObserver(callbacks);
@@ -139,7 +140,12 @@ public sealed class ConversionExecutionController
     }
 }
 
-public readonly record struct TaskProgressReport(int Current, int Total, string Message)
+public readonly record struct TaskProgressReport(
+    int Current,
+    int Total,
+    string Message,
+    bool IsWaitingForEngine = false,
+    string? WaitingEngineName = null)
 {
     public int Percent => Total > 0 ? Math.Clamp((int)(Current * 100.0 / Total), 0, 100) : 0;
 }

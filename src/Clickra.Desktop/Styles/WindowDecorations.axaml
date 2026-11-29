@@ -91,6 +91,7 @@
                 </Button>
                 <Button x:Name="PART_MaximizeButton"
                         Theme="{StaticResource Clk.CaptionButton}"
+                        IsVisible="{Binding $parent[Window].CanResize}"
                         WindowDecorationProperties.ElementRole="MaximizeButton">
                   <Path Name="RestoreButtonPath" Data="M2048 2048v-2048h-2048v2048h2048zM1843 1843h-1638v-1638h1638v1638z"
                         Width="10" Height="10" Stretch="Uniform"

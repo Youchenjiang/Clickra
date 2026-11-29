@@ -15,6 +15,10 @@ internal static class OfficeEngineLock
     internal const string PowerPointMutexName = "Local\\ClickraEngineLock_PowerPoint_v1";
     internal const string LibreOfficeMutexName = "Local\\ClickraEngineLock_LibreOffice_v1";
 
+    private static readonly AsyncLocal<string?> CurrentWaitingEngineValue = new();
+
+    internal static string? CurrentWaitingEngine => CurrentWaitingEngineValue.Value;
+
     internal static IDisposable AcquirePowerPoint(
         OfficeConversionRequest request,
         string language,
@@ -38,10 +42,22 @@ internal static class OfficeEngineLock
         CancellationToken cancellationToken) =>
         Acquire(
             mutexName,
-            () => onProgress?.Invoke(
-                request.FileIndex * 100,
-                request.TotalFiles * 100,
-                Localization.Format("status_office_waiting_engine", language, ("engine", engineDisplayName))),
+            () =>
+            {
+                if (onProgress is null) return;
+                CurrentWaitingEngineValue.Value = engineDisplayName;
+                try
+                {
+                    onProgress.Invoke(
+                        request.FileIndex * 100,
+                        request.TotalFiles * 100,
+                        Localization.Format("status_office_waiting_engine", language, ("engine", engineDisplayName)));
+                }
+                finally
+                {
+                    CurrentWaitingEngineValue.Value = null;
+                }
+            },
             cancellationToken);
 
     internal static IDisposable Acquire(

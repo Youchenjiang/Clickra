@@ -29,6 +29,8 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
     private int _parkedAt;
     private double _progressPercent;
     private string _progressMessage = "";
+    private bool _isWaitingForEngine;
+    private string? _waitingEngineName;
     private string _resultSummary = "";
     private string _resultDetail = "";
     private bool _hasSkippedResults;
@@ -71,6 +73,28 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
     {
         get => _progressMessage;
         set { _progressMessage = value; OnPropertyChanged(); }
+    }
+
+    public bool IsWaitingForEngine
+    {
+        get => _isWaitingForEngine;
+        private set
+        {
+            if (_isWaitingForEngine == value) return;
+            _isWaitingForEngine = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string? WaitingEngineName
+    {
+        get => _waitingEngineName;
+        private set
+        {
+            if (_waitingEngineName == value) return;
+            _waitingEngineName = value;
+            OnPropertyChanged();
+        }
     }
 
     public string ResultSummary
@@ -118,6 +142,8 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         ResultItems.Clear();
         ProgressPercent = 0;
         ProgressMessage = "";
+        IsWaitingForEngine = false;
+        WaitingEngineName = null;
         ResultSummary = "";
         ResultDetail = "";
         HasSkippedResults = false;
@@ -170,6 +196,8 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
                     {
                         ProgressPercent = Math.Clamp((double)report.Current / report.Total * 100.0, 0.0, 100.0);
                     }
+                    IsWaitingForEngine = report.IsWaitingForEngine;
+                    WaitingEngineName = report.WaitingEngineName;
                     ProgressMessage = string.IsNullOrWhiteSpace(report.Message)
                         ? Strings.F("ui_run_processing_n_of_total", ("current", report.Current), ("total", report.Total))
                         : report.Message;
@@ -195,6 +223,8 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
                     {
                         _fileIndex = index;
                         _fileStepsReported = true;
+                        IsWaitingForEngine = false;
+                        WaitingEngineName = null;
                         onFileStarting?.Invoke(index);
                         Changed?.Invoke(this, EventArgs.Empty);
                     });
@@ -220,6 +250,8 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         finally
         {
             IsRunning = false;
+            IsWaitingForEngine = false;
+            WaitingEngineName = null;
             _pauseRequested = false;
             _cts?.Dispose();
             _cts = null;
