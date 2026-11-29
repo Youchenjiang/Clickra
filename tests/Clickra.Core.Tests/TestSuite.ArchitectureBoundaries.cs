@@ -3162,12 +3162,9 @@ static partial class TestSuite
             }
 
             string content = File.ReadAllText(file);
-            foreach (Regex pattern in forbiddenPatterns)
+            foreach (Regex pattern in forbiddenPatterns.Where(pattern => pattern.IsMatch(content)))
             {
-                if (pattern.IsMatch(content))
-                {
-                    violations.Add($"{normalized}: matches forbidden Office process-name termination pattern '{pattern}'.");
-                }
+                violations.Add($"{normalized}: matches forbidden Office process-name termination pattern '{pattern}'.");
             }
         }
 

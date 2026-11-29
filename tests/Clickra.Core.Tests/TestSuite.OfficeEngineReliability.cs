@@ -386,9 +386,13 @@ static partial class TestSuite
 
         runner.Run("PowerPoint conversion script guards DisplayAlerts and Quit behind ownership", () =>
         {
+            string localFixtureRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Clickra",
+                "TestFixtures");
             string script = PowerShellHelper.BuildPowerPointConversionScript(
-                @"C:\temp\input.pptx",
-                @"C:\temp\output.pdf");
+                Path.Combine(localFixtureRoot, "input.pptx"),
+                Path.Combine(localFixtureRoot, "output.pdf"));
 
             Assert.True(script.Contains("$hadPowerPoint", StringComparison.Ordinal),
                 "Script must check for existing POWERPNT processes before COM creation.");
@@ -397,29 +401,53 @@ static partial class TestSuite
             Assert.True(script.Contains("[int]$ppt.Visible -eq 0", StringComparison.Ordinal),
                 "Script must verify the PowerPoint window is invisible when determining ownership.");
 
-            int ownedSetupIndex = script.IndexOf("if ($owned)", StringComparison.Ordinal);
-            int displayAlertsOneIndex = script.IndexOf("$ppt.DisplayAlerts = 1", StringComparison.Ordinal);
+            static string ExtractIfBlock(string source, string header, int searchFrom)
+            {
+                int headerIdx = source.IndexOf(header, searchFrom, StringComparison.Ordinal);
+                Assert.True(headerIdx >= 0, $"Expected '{header}' in script.");
+                int braceStart = source.IndexOf("{{", headerIdx, StringComparison.Ordinal);
+                if (braceStart < 0 || braceStart > source.IndexOf('{', headerIdx))
+                {
+                    braceStart = source.IndexOf('{', headerIdx);
+                }
+                Assert.True(braceStart >= 0, $"Expected opening brace for '{header}'.");
+                int depth = 0;
+                for (int i = braceStart; i < source.Length; i++)
+                {
+                    if (source[i] == '{') depth++;
+                    else if (source[i] == '}')
+                    {
+                        depth--;
+                        if (depth == 0)
+                        {
+                            return source.Substring(braceStart, i - braceStart + 1);
+                        }
+                    }
+                }
+                throw new InvalidOperationException($"Unclosed block for '{header}'.");
+            }
+
+            int innerTryIndex = script.IndexOf("Write-Host 'OWNED:0'", StringComparison.Ordinal);
             int openIndex = script.IndexOf("$ppt.Presentations.Open(", StringComparison.Ordinal);
-            Assert.True(ownedSetupIndex >= 0 && displayAlertsOneIndex > ownedSetupIndex && displayAlertsOneIndex < openIndex,
-                "DisplayAlerts = 1 must only run inside the $owned setup branch.");
+            string ownedSetupBlock = ExtractIfBlock(script, "if ($owned)", innerTryIndex);
+            Assert.True(ownedSetupBlock.Contains("$ppt.DisplayAlerts = 1", StringComparison.Ordinal),
+                "DisplayAlerts = 1 must be inside the if ($owned) setup block.");
 
             int finallyIndex = script.IndexOf("} finally {", StringComparison.Ordinal);
-            int ownedCleanupIndex = script.IndexOf("if ($owned)", finallyIndex, StringComparison.Ordinal);
+            string ownedCleanupBlock = ExtractIfBlock(script, "if ($owned)", finallyIndex);
             int quitIndex = script.IndexOf("$ppt.Quit()", StringComparison.Ordinal);
             int lastQuitIndex = script.LastIndexOf("$ppt.Quit()", StringComparison.Ordinal);
-            int displayAlertsTwoIndex = script.IndexOf("$ppt.DisplayAlerts = 2", StringComparison.Ordinal);
+            Assert.True(quitIndex >= 0 && quitIndex == lastQuitIndex,
+                "Quit() must appear only once in the script.");
+            Assert.True(ownedCleanupBlock.Contains("$ppt.Quit()", StringComparison.Ordinal),
+                "Quit() must be inside the if ($owned) cleanup block.");
+            Assert.True(ownedCleanupBlock.Contains("$ppt.DisplayAlerts = 2", StringComparison.Ordinal),
+                "DisplayAlerts = 2 restore must be inside the if ($owned) cleanup block.");
 
-            Assert.True(ownedCleanupIndex > finallyIndex,
-                "Cleanup must check $owned before quitting.");
-            Assert.True(quitIndex > ownedCleanupIndex && quitIndex == lastQuitIndex,
-                "Quit() must appear only once and only inside the $owned cleanup branch.");
-            Assert.True(displayAlertsTwoIndex > quitIndex,
-                "DisplayAlerts must be restored to 2 when user opens PowerPoint mid-conversion.");
-
-            int notOwnedCopyIndex = script.IndexOf("if (-not $owned)", StringComparison.Ordinal);
+            string notOwnedCopyBlock = ExtractIfBlock(script, "if (-not $owned)", 0);
             int fileCopyIndex = script.IndexOf("[System.IO.File]::Copy(", StringComparison.Ordinal);
-            Assert.True(notOwnedCopyIndex > 0 && fileCopyIndex > notOwnedCopyIndex && fileCopyIndex < openIndex,
-                "Non-owned PowerPoint conversions must always copy the input to a temp file before opening.");
+            Assert.True(notOwnedCopyBlock.Contains("[System.IO.File]::Copy(", StringComparison.Ordinal) && fileCopyIndex < openIndex,
+                "Non-owned PowerPoint conversions must always copy the input to a temp file inside if (-not $owned) before opening.");
             Assert.False(script.Contains("FullName", StringComparison.Ordinal),
                 "Non-owned PowerPoint conversions must not rely on FullName comparison (OneDrive/SharePoint URLs differ from local paths).");
         });
