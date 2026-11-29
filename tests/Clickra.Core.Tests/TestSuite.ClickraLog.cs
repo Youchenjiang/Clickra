@@ -478,26 +478,28 @@ static partial class TestSuite
 
     private static void TestOfficeInteropErrorClassification()
     {
+        const string powerPointApp = "PowerPoint";
+
         string notInstalledRaw = "New-Object : Retrieving the COM class factory failed: 80040154 (0x80040154)";
         var exNotInstalled = Clickra.Core.Modules.Doc.Shared.Infrastructure.PowerShellHelper.CreateOfficeInteropException(
-            1, notInstalledRaw, "PowerPoint", "zh-TW");
-        Assert.Equal(Localization.Format("error_office_not_installed", "zh-TW", ("app", "PowerPoint")), exNotInstalled.Message);
+            1, notInstalledRaw, powerPointApp, ZhTwLang);
+        Assert.Equal(Localization.Format("error_office_not_installed", ZhTwLang, ("app", powerPointApp)), exNotInstalled.Message);
         Assert.True(exNotInstalled.InnerException?.Message.Contains("0x80040154", StringComparison.Ordinal) == true,
             "0x80040154 must preserve raw error in InnerException.");
 
         string unreadableRaw = "System.BadImageFormatException: The file or directory is corrupted and unreadable. (Exception from HRESULT: 0x80070570)";
         var exUnreadable = Clickra.Core.Modules.Doc.Shared.Infrastructure.PowerShellHelper.CreateOfficeInteropException(
-            1, unreadableRaw, "PowerPoint", "zh-TW");
-        Assert.Equal(Localization.Format("error_office_file_unreadable", "zh-TW", ("app", "PowerPoint")), exUnreadable.Message);
+            1, unreadableRaw, powerPointApp, ZhTwLang);
+        Assert.Equal(Localization.Format("error_office_file_unreadable", ZhTwLang, ("app", powerPointApp)), exUnreadable.Message);
         Assert.True(exUnreadable.InnerException?.Message.Contains("0x80070570", StringComparison.Ordinal) == true,
             "0x80070570 must preserve raw error in InnerException.");
 
         string newObjectOtherHr = "New-Object : Server execution failed (Exception from HRESULT: 0x80080005 (CO_E_SERVER_EXEC_FAILURE))";
         var exOther = Clickra.Core.Modules.Doc.Shared.Infrastructure.PowerShellHelper.CreateOfficeInteropException(
-            1, newObjectOtherHr, "Word", "zh-TW");
-        Assert.False(exOther.Message == Localization.Format("error_office_not_installed", "zh-TW", ("app", "Word")),
+            1, newObjectOtherHr, "Word", ZhTwLang);
+        Assert.False(exOther.Message == Localization.Format("error_office_not_installed", ZhTwLang, ("app", "Word")),
             "New-Object with 0x80080005 must not be misclassified as not installed.");
-        Assert.Equal(Localization.Format("error_office_failed", "zh-TW", ("app", "Word"), ("reason", newObjectOtherHr)), exOther.Message);
+        Assert.Equal(Localization.Format("error_office_failed", ZhTwLang, ("app", "Word"), ("reason", newObjectOtherHr)), exOther.Message);
         Assert.True(exOther.InnerException?.Message.Contains("0x80080005", StringComparison.Ordinal) == true,
             "Other HRESULT failure must preserve raw error in InnerException.");
     }

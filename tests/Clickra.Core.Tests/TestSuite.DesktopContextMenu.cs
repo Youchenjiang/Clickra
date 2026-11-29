@@ -7,6 +7,8 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string DesktopDirName = "Clickra.Desktop";
+
     public static void RegisterDesktopContextMenuTests(TestRunner runner)
     {
         runner.RunGuard("Context-menu mode: compact window and quiet runner do not reference MainWindow pages", GuardContextMenuIsolation);
@@ -24,11 +26,11 @@ static partial class TestSuite
 
         string[] isolatedFiles =
         [
-            Path.Combine(root, "src", "Clickra.Desktop", "StartupArguments.cs"),
-            Path.Combine(root, "src", "Clickra.Desktop", "QuietContextMenuRunner.cs"),
-            Path.Combine(root, "src", "Clickra.Desktop", "ViewModels", "CompactProgressViewModel.cs"),
-            Path.Combine(root, "src", "Clickra.Desktop", "Views", "CompactProgressWindow.axaml"),
-            Path.Combine(root, "src", "Clickra.Desktop", "Views", "CompactProgressWindow.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, "StartupArguments.cs"),
+            Path.Combine(root, "src", DesktopDirName, "QuietContextMenuRunner.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "CompactProgressViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"),
         ];
 
         string[] forbiddenMainSymbols =
@@ -60,8 +62,8 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string startupPath = Path.Combine(root, "src", "Clickra.Desktop", "StartupArguments.cs");
-        string appPath = Path.Combine(root, "src", "Clickra.Desktop", "App.axaml.cs");
+        string startupPath = Path.Combine(root, "src", DesktopDirName, "StartupArguments.cs");
+        string appPath = Path.Combine(root, "src", DesktopDirName, "App.axaml.cs");
         string startupSource = File.ReadAllText(startupPath);
         string appSource = File.ReadAllText(appPath);
 
@@ -85,8 +87,8 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string programSource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Desktop", "Program.cs"));
-        string quietSource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Desktop", "QuietContextMenuRunner.cs"));
+        string programSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Program.cs"));
+        string quietSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "QuietContextMenuRunner.cs"));
 
         int quietIdx = programSource.IndexOf("QuietContextMenuRunner.ShouldRunHeadless", StringComparison.Ordinal);
         int buildIdx = programSource.IndexOf("BuildAvaloniaApp(", StringComparison.Ordinal);
@@ -106,7 +108,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string sessionSource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Desktop", "ViewModels", "ConversionExecutionSession.cs"));
+        string sessionSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "ViewModels", "ConversionExecutionSession.cs"));
         Assert.True(sessionSource.Contains("ui_result_summary_done_and_skipped", StringComparison.Ordinal) &&
                     sessionSource.Contains("core_pdf_all_files_need_password", StringComparison.Ordinal),
             "ConversionExecutionSession must format partial and all-skipped password summaries.");
@@ -120,7 +122,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string winSource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Desktop", "Views", "CompactProgressWindow.axaml.cs"));
+        string winSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"));
         Assert.True(winSource.Contains("StaggerStepPx = 28", StringComparison.Ordinal),
             "CompactProgressWindow must stagger by 28 px.");
         Assert.True(winSource.Contains("_activeCountAtLaunch % 5", StringComparison.Ordinal) &&
@@ -168,7 +170,7 @@ static partial class TestSuite
         Assert.True(programType is not null, "Clickra.Launcher.Program type must exist.");
         var resolveMethod = programType!.GetMethod(
             "ResolveContextMenuTargetExe",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         Assert.True(resolveMethod is not null, "ResolveContextMenuTargetExe method must exist.");
 
         string tempRoot = Path.Combine(Path.GetTempPath(), "ClickraLauncherRoutingTest_" + Guid.NewGuid().ToString("N"));
