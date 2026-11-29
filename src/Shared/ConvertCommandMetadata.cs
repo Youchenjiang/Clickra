@@ -20,7 +20,7 @@ public static class ConvertCommandMetadata
         int MinFiles,
         string LabelKey,
         string[]? ExcludedExtensions = null,
-        bool RequiresOptionsBeforeContextMenu = false);
+        bool OpensOptionsBeforeContextMenu = false);
 
     private static readonly string[] PdfExtensions = [".pdf"];
     private static readonly string[] PptExtensions = [".ppt", ".pptx"];
@@ -45,14 +45,14 @@ public static class ConvertCommandMetadata
         ["ppt2pdf"] = new("ppt", PptExtensions, 1, "cmd_ppt_to_pdf"),
         ["word2pdf"] = new("word", WordExtensions, 1, "cmd_word_to_pdf"),
         ["excel2pdf"] = new("excel", ExcelExtensions, 1, "cmd_excel_to_pdf"),
-        ["md2pdf"] = new("markdown", MarkdownExtensions, 1, "cmd_md_to_pdf", RequiresOptionsBeforeContextMenu: true),
-        ["md2word"] = new("markdown", MarkdownExtensions, 1, "cmd_md_to_word", RequiresOptionsBeforeContextMenu: true),
+        ["md2pdf"] = new("markdown", MarkdownExtensions, 1, "cmd_md_to_pdf", OpensOptionsBeforeContextMenu: true),
+        ["md2word"] = new("markdown", MarkdownExtensions, 1, "cmd_md_to_word", OpensOptionsBeforeContextMenu: true),
         [CmdMergePdf] = new("pdf", PdfExtensions, 2, "cmd_merge_pdf"),
         [CmdCompressPdf] = new("pdf", PdfExtensions, 1, "cmd_compress_pdf"),
         ["translate-pdf"] = new("pdf", PdfExtensions, 1, "cmd_translate_pdf"),
         ["decrypt-pdf"] = new("pdf", PdfExtensions, 1, "cmd_decrypt_pdf"),
-        ["split-pdf"] = new("pdf", PdfExtensions, 1, "cmd_split_pdf", RequiresOptionsBeforeContextMenu: true),
-        ["print-pdf"] = new("pdf", PdfExtensions, 1, "cmd_print_pdf", RequiresOptionsBeforeContextMenu: true),
+        ["split-pdf"] = new("pdf", PdfExtensions, 1, "cmd_split_pdf", OpensOptionsBeforeContextMenu: true),
+        ["print-pdf"] = new("pdf", PdfExtensions, 1, "cmd_print_pdf", OpensOptionsBeforeContextMenu: true),
         ["pdf2img"] = new("pdf", PdfExtensions, 1, "cmd_pdf_to_img"),
         [CmdImg2Pdf] = new(FileTypeImage, ImageExtensions, 1, "cmd_img_to_pdf"),
         [CmdImgMerge] = new(FileTypeImage, ImageExtensions, 2, "cmd_merge_img"),
@@ -96,7 +96,7 @@ public static class ConvertCommandMetadata
 
     public static bool RequiresOptionsBeforeContextMenu(string? command) =>
         string.Equals(command, "batch-rename", StringComparison.OrdinalIgnoreCase) ||
-        (command is not null && Commands.TryGetValue(command, out CommandDef? definition) && definition.RequiresOptionsBeforeContextMenu);
+        (command is not null && Commands.TryGetValue(command, out CommandDef? definition) && definition.OpensOptionsBeforeContextMenu);
 
     public static string[] GetCommandsForType(string type) => Commands
         .Where(pair => string.Equals(pair.Value.FileType, type, StringComparison.OrdinalIgnoreCase))

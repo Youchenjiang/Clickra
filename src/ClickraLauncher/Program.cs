@@ -69,7 +69,7 @@ internal static class Program
         string.Equals(firstArg, "-v", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(firstArg, "--deploy", StringComparison.OrdinalIgnoreCase);
 
-    internal static string? ResolveContextMenuTargetExe(string? exeDir, string[] cleanArgs)
+    public static string? ResolveContextMenuTargetExe(string? exeDir, string[] cleanArgs)
     {
         if (string.IsNullOrEmpty(exeDir)) return null;
         if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]))
