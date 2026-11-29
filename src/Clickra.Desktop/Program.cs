@@ -20,6 +20,14 @@ internal static class Program
             ClickraLog.Error("UnobservedTaskException", "TaskScheduler unobserved exception", e.Exception);
 
         ClickraLog.Info("Startup", $"mode={(isContextMenu ? "context-menu" : "desktop")} version={ExternalOpen.AppVersion} os={Environment.OSVersion} lang={SettingsController.Language}");
+        StartupArguments startup = StartupArguments.Parse(args);
+        if (QuietContextMenuRunner.ShouldRunHeadless(startup, SettingsController.QuietMode))
+        {
+            int quietExit = QuietContextMenuRunner.Run(startup);
+            ClickraLog.Info("Shutdown", $"exitCode={quietExit}");
+            return;
+        }
+
         int exitCode = BuildAvaloniaApp(isContextMenu).StartWithClassicDesktopLifetime(args);
         ClickraLog.Info("Shutdown", $"exitCode={exitCode}");
     }

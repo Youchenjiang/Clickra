@@ -24,7 +24,7 @@ public partial class App : Application
             {
                 Clickra.Core.Diagnostics.ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
                 if (startup.PreviewState is null &&
-                    Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(command))
+                    (startup.OpenFullWindow || Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(command)))
                 {
                     Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService.WarmUp();
                     var vm = new MainWindowViewModel();
