@@ -41,8 +41,8 @@ static partial class TestSuite
             KnownPaths: [inputFile, outputFile],
             Secrets: [SampleRedactionToken]);
 
-        string otherPath = $"E:{Path.DirectorySeparatorChar}Corp{Path.DirectorySeparatorChar}Private.docx";
-        string uncPath = @"\\fileserver\share\Team.xlsx";
+        string otherPath = Path.Combine(Path.GetTempPath(), "clickra-other-corp", "Private Report.docx");
+        string uncPath = @"\\fileserver\share\Team File.xlsx";
         string raw = $"Failed {inputFile} -> {outputFile}; other {otherPath} and {uncPath}; key={SampleRedactionToken}; url=https://api.example.com/v1/chat?apiKey=abc";
         string redacted = ClickraLog.Redact(raw, ctx);
 
@@ -50,8 +50,9 @@ static partial class TestSuite
         Assert.False(redacted.Contains(outputDir, StringComparison.OrdinalIgnoreCase), "Known output dir must be redacted.");
         Assert.True(redacted.Contains("SecretReport.pdf", StringComparison.Ordinal), "Known input filename must remain.");
         Assert.True(redacted.Contains("SecretReport_compressed.pdf", StringComparison.Ordinal), "Known output filename must remain.");
-        Assert.True(redacted.Contains(@"<path>\Private.docx", StringComparison.Ordinal), "Other drive path must become <path>\\filename.");
-        Assert.True(redacted.Contains(@"<path>\Team.xlsx", StringComparison.Ordinal), "UNC path must become <path>\\filename.");
+        Assert.False(redacted.Contains("clickra-other-corp", StringComparison.OrdinalIgnoreCase), "Other dir with spaces must be redacted.");
+        Assert.True(redacted.Contains(@"<path>\Private Report.docx", StringComparison.Ordinal), "Other path with spaces must become <path>\\filename.");
+        Assert.True(redacted.Contains(@"<path>\Team File.xlsx", StringComparison.Ordinal), "UNC path with spaces must become <path>\\filename.");
         Assert.False(redacted.Contains(SampleRedactionToken, StringComparison.Ordinal), "Secret token must be redacted.");
         Assert.True(redacted.Contains("***", StringComparison.Ordinal), "Secret token must be replaced with ***.");
         Assert.False(redacted.Contains("apiKey=abc", StringComparison.Ordinal), "URL query string must be stripped.");
@@ -115,6 +116,14 @@ static partial class TestSuite
             var day2 = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Local);
             string nextDay = ClickraLog.ResolveLogFilePathForWrite(logDir, day2, 100, ClickraLog.MaxFileBytes);
             Assert.Equal(Path.Combine(logDir, "clickra-2026-11-29.log"), nextDay);
+
+            string todayPrimary = Path.Combine(logDir, $"clickra-{DateTimeOffset.Now:yyyy-MM-dd}.log");
+            string todayRolled = Path.Combine(logDir, $"clickra-{DateTimeOffset.Now:yyyy-MM-dd}.1.log");
+            File.WriteAllText(todayPrimary, "primary");
+            File.SetLastWriteTimeUtc(todayPrimary, DateTime.UtcNow.AddMinutes(-5));
+            File.WriteAllText(todayRolled, "rolled");
+            File.SetLastWriteTimeUtc(todayRolled, DateTime.UtcNow);
+            Assert.Equal(todayRolled, ClickraLog.GetPreferredLogFilePath(logDir) ?? string.Empty);
         }
         finally
         {
@@ -195,7 +204,8 @@ static partial class TestSuite
         try
         {
             ClickraLog.EnqueueForTests("ERROR", "fail-safe", "must not throw", null, badPath);
-            ClickraLog.Flush();
+            ClickraLog.Flush(TimeSpan.Zero);
+            ClickraLog.Flush(TimeSpan.FromSeconds(5));
         }
         finally
         {
@@ -388,8 +398,7 @@ static partial class TestSuite
             ClickraLog.Flush();
 
             Assert.False(File.Exists(taskPath), "Timed-out orphan task file must be pruned.");
-            HistoryEntry? recorded = ClickraStorage.GetHistory(50).FirstOrDefault(e => string.Equals(e.InputPaths, uniqueInput, StringComparison.Ordinal));
-            HistoryEntry entry = recorded ?? throw new InvalidOperationException("Pruned orphan task must be appended to history.");
+            HistoryEntry entry = ClickraStorage.GetHistory(50).FirstOrDefault(e => string.Equals(e.InputPaths, uniqueInput, StringComparison.Ordinal));
             Assert.Equal(CompressPdfUseCase.CommandName, entry.Command);
             Assert.Equal(StorageTaskReasons.Abandoned, entry.ErrorMessage);
             Assert.False(StorageTaskReasons.IsUserCanceled(entry.ErrorMessage), "Timed-out orphan must not be marked user-canceled.");
