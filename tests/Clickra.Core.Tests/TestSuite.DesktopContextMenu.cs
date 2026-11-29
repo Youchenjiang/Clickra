@@ -14,6 +14,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: quiet mode executes without Avalonia windows and skips passwords", TestQuietModeNoWindowsAndPasswordSkip);
         runner.Run("Context-menu mode: password skip summary formatting uses agreed localization keys", TestPasswordSkipSummaryFormatting);
         runner.Run("Context-menu mode: compact window stagger calculation offsets by 28 px and clamps", TestCompactWindowStaggerCalculation);
+        runner.Run("Context-menu mode: ClickraLauncher routes to Clickra.Desktop.exe when present and falls back to Clickra.exe when absent", TestLauncherContextMenuFallback);
     }
 
     private static void GuardContextMenuIsolation()
@@ -125,5 +126,78 @@ static partial class TestSuite
         Assert.True(winSource.Contains("_activeCountAtLaunch % 5", StringComparison.Ordinal) &&
                     winSource.Contains("Math.Clamp(", StringComparison.Ordinal),
             "CompactProgressWindow must wrap stagger offset and clamp within the screen working area.");
+    }
+
+    private static void TestLauncherContextMenuFallback()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+
+        string launcherPath = Path.Combine(root, "src", "ClickraLauncher", "Program.cs");
+        string source = File.ReadAllText(launcherPath);
+
+        var globalUsings = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            "global using System;\nglobal using System.Collections.Generic;\nglobal using System.IO;\nglobal using System.Threading;");
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source);
+        var references = new List<Microsoft.CodeAnalysis.MetadataReference>();
+        foreach (var loadedAsm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (!loadedAsm.IsDynamic && !string.IsNullOrEmpty(loadedAsm.Location))
+                references.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(loadedAsm.Location));
+        }
+        // Ensure System.Diagnostics.Process is loaded for ProcessStartInfo
+        references.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(System.Diagnostics.Process).Assembly.Location));
+
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "ClickraLauncherTestAsm",
+            new[] { globalUsings, tree },
+            references.DistinctBy(r => r.Display),
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(
+                Microsoft.CodeAnalysis.OutputKind.ConsoleApplication,
+                allowUnsafe: true));
+
+        using var ms = new MemoryStream();
+        var emitResult = compilation.Emit(ms);
+        Assert.True(emitResult.Success,
+            "ClickraLauncher/Program.cs must compile cleanly for routing verification: " +
+            string.Join(" | ", emitResult.Diagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)));
+
+        ms.Position = 0;
+        var asm = System.Reflection.Assembly.Load(ms.ToArray());
+        var programType = asm.GetType("Clickra.Launcher.Program");
+        Assert.True(programType is not null, "Clickra.Launcher.Program type must exist.");
+        var resolveMethod = programType!.GetMethod(
+            "ResolveContextMenuTargetExe",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.True(resolveMethod is not null, "ResolveContextMenuTargetExe method must exist.");
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ClickraLauncherRoutingTest_" + Guid.NewGuid().ToString("N"));
+        string dirWithoutDesktop = Path.Combine(tempRoot, "without_desktop");
+        string dirWithDesktop = Path.Combine(tempRoot, "with_desktop");
+        Directory.CreateDirectory(dirWithoutDesktop);
+        Directory.CreateDirectory(dirWithDesktop);
+        try
+        {
+            string cliWithout = Path.Combine(dirWithoutDesktop, "Clickra.exe");
+            File.WriteAllBytes(cliWithout, Array.Empty<byte>());
+
+            string cliWith = Path.Combine(dirWithDesktop, "Clickra.exe");
+            string desktopWith = Path.Combine(dirWithDesktop, "Clickra.Desktop.exe");
+            File.WriteAllBytes(cliWith, Array.Empty<byte>());
+            File.WriteAllBytes(desktopWith, Array.Empty<byte>());
+
+            string? resolvedWithout = (string?)resolveMethod!.Invoke(null, new object?[] { dirWithoutDesktop, new[] { "compress-pdf", "a.pdf" } });
+            Assert.Equal(cliWithout, resolvedWithout ?? "");
+
+            string? resolvedWith = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "compress-pdf", "a.pdf" } });
+            Assert.Equal(desktopWith, resolvedWith ?? "");
+
+            string? resolvedVersion = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "--version" } });
+            Assert.Equal(cliWith, resolvedVersion ?? "");
+        }
+        finally
+        {
+            try { Directory.Delete(tempRoot, recursive: true); } catch { /* best effort */ }
+        }
     }
 }
