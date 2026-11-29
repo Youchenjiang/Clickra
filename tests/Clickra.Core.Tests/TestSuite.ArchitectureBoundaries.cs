@@ -1915,18 +1915,19 @@ static partial class TestSuite
     {
         string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        // 1. ClickraLauncher: Single L0 entry point routing to Fluent or AOT fallback
+        // 1. ClickraLauncher: Single L0 entry point routing directly to Clickra.Desktop.exe
         string launcherPath = Path.Combine(root, "src", "ClickraLauncher", "Program.cs");
         Assert.True(File.Exists(launcherPath), "ClickraLauncher Program.cs must exist.");
         string launcherSource = File.ReadAllText(launcherPath);
         Assert.True(launcherSource.Contains("RoutedEnvironmentVariable = \"CLICKRA_LAUNCHER_ROUTED\"", StringComparison.Ordinal),
             "ClickraLauncher must define the CLICKRA_LAUNCHER_ROUTED environment variable.");
         Assert.True(launcherSource.Contains("psi.Environment[RoutedEnvironmentVariable] = \"1\"", StringComparison.Ordinal),
-            "ClickraLauncher must tag fallback invocations to Clickra.exe with CLICKRA_LAUNCHER_ROUTED=1.");
-        Assert.True(launcherSource.Contains("TryActivateFluent", StringComparison.Ordinal),
-            "ClickraLauncher must own packaged Fluent activation via COM.");
-        Assert.True(launcherSource.Contains("TryLaunchUnpackagedFluent", StringComparison.Ordinal),
-            "ClickraLauncher must own unpackaged Fluent activation for local development.");
+            "ClickraLauncher must tag invocations to Clickra.Desktop.exe with CLICKRA_LAUNCHER_ROUTED=1.");
+        Assert.True(launcherSource.Contains("Clickra.Desktop.exe", StringComparison.Ordinal),
+            "ClickraLauncher must launch Clickra.Desktop.exe.");
+        Assert.False(launcherSource.Contains("TryActivateFluent", StringComparison.Ordinal) ||
+                     launcherSource.Contains("TryLaunchUnpackagedFluent", StringComparison.Ordinal),
+            "ClickraLauncher must not contain legacy Fluent activation paths.");
 
         // 2. ClickraShell: Must delegate to ClickraLauncher without bypassing to Clickra.Fluent.exe
         string shellPath = Path.Combine(root, "src", "ClickraShell", "ComMethods.cs");

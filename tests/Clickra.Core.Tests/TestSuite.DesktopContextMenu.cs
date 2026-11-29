@@ -169,9 +169,9 @@ static partial class TestSuite
         var programType = asm.GetType("Clickra.Launcher.Program");
         Assert.True(programType is not null, "Clickra.Launcher.Program type must exist.");
         var resolveMethod = programType!.GetMethod(
-            "ResolveContextMenuTargetExe",
+            "ResolveTargetExe",
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-        Assert.True(resolveMethod is not null, "ResolveContextMenuTargetExe method must exist.");
+        Assert.True(resolveMethod is not null, "ResolveTargetExe method must exist.");
 
         string tempRoot = Path.Combine(Path.GetTempPath(), "ClickraLauncherRoutingTest_" + Guid.NewGuid().ToString("N"));
         string dirWithoutDesktop = Path.Combine(tempRoot, "without_desktop");
@@ -180,24 +180,26 @@ static partial class TestSuite
         Directory.CreateDirectory(dirWithDesktop);
         try
         {
-            string cliWithout = Path.Combine(dirWithoutDesktop, "Clickra.exe");
-            File.WriteAllBytes(cliWithout, Array.Empty<byte>());
-
-            string cliWith = Path.Combine(dirWithDesktop, "Clickra.exe");
             string desktopWith = Path.Combine(dirWithDesktop, "Clickra.Desktop.exe");
-            File.WriteAllBytes(cliWith, Array.Empty<byte>());
             File.WriteAllBytes(desktopWith, Array.Empty<byte>());
 
             string? resolvedWithout = (string?)resolveMethod!.Invoke(null, new object?[] { dirWithoutDesktop, new[] { "compress-pdf", "a.pdf" } });
             Assert.True(resolvedWithout is null,
-                "When Clickra.Desktop.exe is absent, ResolveContextMenuTargetExe must return null so the normal Fluent -> Clickra.exe flow runs.");
+                "When Clickra.Desktop.exe is absent, ResolveTargetExe must return null so the launcher logs an error and alerts the user.");
 
-            string? resolvedWith = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "compress-pdf", "a.pdf" } });
-            Assert.Equal(desktopWith, resolvedWith ?? "");
+            string? resolvedMainWindow = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, Array.Empty<string>() });
+            Assert.Equal(desktopWith, resolvedMainWindow ?? "");
+
+            string? resolvedContextMenu = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "compress-pdf", "a.pdf" } });
+            Assert.Equal(desktopWith, resolvedContextMenu ?? "");
 
             string? resolvedVersion = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "--version" } });
             Assert.True(resolvedVersion is null,
-                "CLI-only flags like --version must not route to Clickra.Desktop.exe.");
+                "CLI-only flags like --version must be handled by the launcher instead of launching Clickra.Desktop.exe.");
+
+            string? resolvedDeploy = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "--deploy", "out" } });
+            Assert.True(resolvedDeploy is null,
+                "--deploy must be handled by the launcher instead of launching Clickra.Desktop.exe.");
         }
         finally
         {

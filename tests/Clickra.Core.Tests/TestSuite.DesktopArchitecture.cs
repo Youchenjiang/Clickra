@@ -92,16 +92,18 @@ static partial class TestSuite
         Assert.True(File.Exists(launcherPath), "ClickraLauncher Program.cs must exist.");
 
         string launcherSource = File.ReadAllText(launcherPath);
-        int fluentIdx = launcherSource.IndexOf("TryActivateFluent", StringComparison.Ordinal);
-        int desktopIdx = launcherSource.IndexOf("Fallback to Clickra.Desktop", StringComparison.Ordinal);
-        Assert.True(fluentIdx >= 0 && desktopIdx >= 0 && fluentIdx < desktopIdx,
-            "ClickraLauncher must prioritize packaged Fluent activation over Desktop fallback during preview phase.");
-        Assert.True(launcherSource.Contains("CLICKRA_DESKTOP", StringComparison.Ordinal) ||
-                    launcherSource.Contains("--desktop", StringComparison.Ordinal),
-            "ClickraLauncher must support explicit opt-in preview for Clickra.Desktop.");
+        Assert.True(launcherSource.Contains("Clickra.Desktop.exe", StringComparison.Ordinal),
+            "ClickraLauncher must route GUI and context-menu invocations to Clickra.Desktop.exe.");
+        Assert.False(launcherSource.Contains("TryActivateFluent", StringComparison.Ordinal) ||
+                     launcherSource.Contains("Clickra.exe", StringComparison.Ordinal),
+            "ClickraLauncher must not reference Fluent or Clickra.exe after Desktop became the default UI.");
         Assert.True(launcherSource.Contains("psi.ArgumentList.Add", StringComparison.Ordinal) &&
-                    launcherSource.Contains("IsCliOnlyInvocation", StringComparison.Ordinal),
-            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe while keeping CLI-only flags on Clickra.exe.");
+                    launcherSource.Contains("IsVersionFlag", StringComparison.Ordinal) &&
+                    launcherSource.Contains("IsDeployFlag", StringComparison.Ordinal),
+            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe and handle --version / --deploy itself.");
+        Assert.True(launcherSource.Contains("MessageBoxW", StringComparison.Ordinal) &&
+                    launcherSource.Contains("WriteLog", StringComparison.Ordinal),
+            "ClickraLauncher must show a system error dialog and write to ClickraLog if Clickra.Desktop.exe cannot be started.");
     }
 
     private static void GuardDesktopMotionAndNavigation()
