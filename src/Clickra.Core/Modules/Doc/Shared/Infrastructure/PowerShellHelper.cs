@@ -519,6 +519,7 @@ exit 1
         errorText.Contains("corrupted and unreadable", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("0x800A1401", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("0x800A140E", StringComparison.OrdinalIgnoreCase) ||
+        errorText.Contains("0x80CB4000", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("0x80030050", StringComparison.OrdinalIgnoreCase) ||
         errorText.Contains("trying to open the file", StringComparison.OrdinalIgnoreCase) ||
         (errorText.Contains("0x800A03EC", StringComparison.OrdinalIgnoreCase) &&
