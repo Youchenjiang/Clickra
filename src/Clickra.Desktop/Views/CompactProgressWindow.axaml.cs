@@ -16,7 +16,7 @@ public partial class CompactProgressWindow : Window
     private const int StaggerStepPx = 28;
     private const int ScreenMarginPx = 16;
     private DispatcherTimer? _autoCloseTimer;
-    private int _activeCountAtLaunch;
+    private readonly int _activeCountAtLaunch;
     private RunningCloseHandler? _closeHandler;
     private bool _closeAfterPasswordSkip;
 
@@ -145,9 +145,9 @@ public partial class CompactProgressWindow : Window
         IntPtr? hwnd = TryGetPlatformHandle()?.Handle;
         if (hwnd is null || hwnd.Value == IntPtr.Zero) return;
 
-        var fwi = new FLASHWINFO
+        var fwi = new FlashWindowInfo
         {
-            cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
+            cbSize = (uint)Marshal.SizeOf<FlashWindowInfo>(),
             hwnd = hwnd.Value,
             dwFlags = 3 | 12, // FLASHW_ALL | FLASHW_TIMERNOFG
             uCount = 3,
@@ -157,7 +157,7 @@ public partial class CompactProgressWindow : Window
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FLASHWINFO
+    private struct FlashWindowInfo
     {
         public uint cbSize;
         public IntPtr hwnd;
@@ -167,5 +167,5 @@ public partial class CompactProgressWindow : Window
     }
 
     [DllImport("user32.dll")]
-    private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
+    private static extern bool FlashWindowEx(ref FlashWindowInfo pwfi);
 }

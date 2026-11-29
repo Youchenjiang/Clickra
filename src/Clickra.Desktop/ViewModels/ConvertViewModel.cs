@@ -673,11 +673,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
                 files,
                 options,
                 PromptPasswordResultAsync,
-                index => MarkFileSteps(files, index),
-                file => ProtectionOf(file) == PdfProtection.OpenPassword,
-                renamed,
-                existingTaskId,
-                resumeStartIndex);
+                new ConversionRunOptions(
+                    OnFileStarting: index => MarkFileSteps(files, index),
+                    HadOpenPassword: file => ProtectionOf(file) == PdfProtection.OpenPassword,
+                    Renamed: renamed,
+                    ExistingTaskId: existingTaskId,
+                    ResumeStartIndex: resumeStartIndex));
             State = ConvertWorkflowState.Completed;
         }
         finally

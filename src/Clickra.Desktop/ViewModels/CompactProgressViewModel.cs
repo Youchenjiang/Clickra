@@ -30,6 +30,10 @@ public enum CompactWindowState
 
 public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 {
+    private const string DefaultEngineName = "PowerPoint";
+    private const string EngineParamKey = "engine";
+    private const string ResultDoneKey = "ui_result_done";
+
     private CompactWindowState _state = CompactWindowState.Processing;
     private string _currentFileName;
     private string _passwordFileName = "";
@@ -41,7 +45,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private int _doneBeforePassword;
     private string _highlightFileName = "";
     private string _highlightReason = "";
-    private string _waitingEngineName = "PowerPoint";
+    private string _waitingEngineName = DefaultEngineName;
     private string _waitingMessage = "";
     private bool _isPointerHovered;
     private bool _isStopped;
@@ -175,11 +179,11 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (Files.Count > 1)
             {
                 return Strings.F("ui_compact_waiting_engine_detail_with_count",
-                    ("engine", _waitingEngineName),
+                    (EngineParamKey, _waitingEngineName),
                     ("current", Math.Clamp(Execution.FileIndex + 1, 1, Files.Count)),
                     ("total", Files.Count));
             }
-            return Strings.F("ui_compact_waiting_engine_detail", ("engine", _waitingEngineName));
+            return Strings.F("ui_compact_waiting_engine_detail", (EngineParamKey, _waitingEngineName));
         }
     }
 
@@ -207,7 +211,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public int SucceededCount => Execution.ResultItems.Count(r => r.Succeeded);
     public bool HasSucceededOutputs => SucceededCount > 0 || _doneBeforePassword > 0;
 
-    public IReadOnlyList<string> SkippedFiles =>
+    public IReadOnlyList<string> GetSkippedFiles() =>
         Execution.ResultItems.Where(r => r.IsSkipped).Select(r => r.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     public string OutputLocationDisplay
@@ -305,7 +309,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             orderedFiles,
             options,
             PromptPasswordAsync,
-            index =>
+            new ConversionRunOptions(OnFileStarting: index =>
             {
                 if (index >= 0 && index < orderedFiles.Length)
                 {
@@ -317,7 +321,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 {
                     State = CompactWindowState.Processing;
                 }
-            });
+            }));
 
         ApplyCompletedOutcome(outcome);
     }
@@ -359,9 +363,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         if (Execution.IsWaitingForEngine)
         {
-            _waitingEngineName = string.IsNullOrWhiteSpace(Execution.WaitingEngineName) ? "PowerPoint" : Execution.WaitingEngineName;
+            _waitingEngineName = string.IsNullOrWhiteSpace(Execution.WaitingEngineName) ? DefaultEngineName : Execution.WaitingEngineName;
             WaitingMessage = string.IsNullOrWhiteSpace(Execution.ProgressMessage)
-                ? Localization.Format("status_office_waiting_engine", Strings.Language, ("engine", _waitingEngineName))
+                ? Localization.Format("status_office_waiting_engine", Strings.Language, (EngineParamKey, _waitingEngineName))
                 : Execution.ProgressMessage;
             OnPropertyChanged(nameof(WaitingDetailText));
             if (!IsNeedsPassword)
@@ -490,8 +494,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 break;
             case CompactWindowState.WaitingForEngine:
                 Execution.ProgressPercent = 0;
-                _waitingEngineName = "PowerPoint";
-                WaitingMessage = Localization.Format("status_office_waiting_engine", Strings.Language, ("engine", "PowerPoint"));
+                _waitingEngineName = DefaultEngineName;
+                WaitingMessage = Localization.Format("status_office_waiting_engine", Strings.Language, (EngineParamKey, DefaultEngineName));
                 break;
             case CompactWindowState.NeedsPasswordSingle:
                 _doneBeforePassword = 2;
@@ -518,16 +522,16 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 HighlightFileName = sampleName;
                 HighlightReason = Strings.T("ui_result_skipped_needs_password");
                 Execution.ResultItems.Clear();
-                Execution.ResultItems.Add(new ExecutionResultItemViewModel("a.pdf", true, Strings.T("ui_result_done")));
-                Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T("ui_result_done")));
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("a.pdf", true, Strings.T(ResultDoneKey)));
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T(ResultDoneKey)));
                 break;
             case CompactWindowState.HasFailed:
                 Execution.ResultSummary = Strings.F("ui_result_done_some_failed", ("done", 2), ("failed", 1));
                 HighlightFileName = sampleName;
                 HighlightReason = Strings.T("ui_result_not_completed");
                 Execution.ResultItems.Clear();
-                Execution.ResultItems.Add(new ExecutionResultItemViewModel("a.pdf", true, Strings.T("ui_result_done")));
-                Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T("ui_result_done")));
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("a.pdf", true, Strings.T(ResultDoneKey)));
+                Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T(ResultDoneKey)));
                 break;
             case CompactWindowState.MissingOfficeTool:
                 break;

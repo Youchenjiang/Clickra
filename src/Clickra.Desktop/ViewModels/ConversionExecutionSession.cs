@@ -160,12 +160,14 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         string[] files,
         IReadOnlyDictionary<string, object>? options,
         Func<int, string, bool, CancellationToken, Task<PasswordPromptResult>> passwordPrompt,
-        Action<int>? onFileStarting = null,
-        Func<string, bool>? hadOpenPassword = null,
-        Dictionary<string, string>? renamed = null,
-        string? existingTaskId = null,
-        int resumeStartIndex = 0)
+        ConversionRunOptions? runOptions = null)
     {
+        Action<int>? onFileStarting = runOptions?.OnFileStarting;
+        Func<string, bool>? hadOpenPassword = runOptions?.HadOpenPassword;
+        Dictionary<string, string>? renamed = runOptions?.Renamed;
+        string? existingTaskId = runOptions?.ExistingTaskId;
+        int resumeStartIndex = runOptions?.ResumeStartIndex ?? 0;
+
         _taskId = existingTaskId;
         _fileIndex = resumeStartIndex;
         _fileCount = files.Length;
@@ -425,6 +427,13 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         };
     }
 }
+
+public sealed record ConversionRunOptions(
+    Action<int>? OnFileStarting = null,
+    Func<string, bool>? HadOpenPassword = null,
+    Dictionary<string, string>? Renamed = null,
+    string? ExistingTaskId = null,
+    int ResumeStartIndex = 0);
 
 public enum ConversionExecutionOutcome
 {

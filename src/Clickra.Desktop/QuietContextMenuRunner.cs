@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Clickra.Core.Application;
@@ -17,6 +18,8 @@ namespace Clickra.Desktop;
 /// </summary>
 public static class QuietContextMenuRunner
 {
+    private const string AppName = "Clickra";
+
     public static bool ShouldRunHeadless(StartupArguments startup, bool quietSetting) =>
         startup.IsContextMenuMode &&
         !startup.OpenFullWindow &&
@@ -73,25 +76,31 @@ public static class QuietContextMenuRunner
         if (passwordSkipped.Count > 0)
         {
             string body = Strings.Count("ui_compact_password_summary_none_done", passwordSkipped.Count);
-            string launchArgs = BuildOpenActionArguments(command, passwordSkipped);
-            ShowToast("Clickra", body, launchArgs);
+            string launchArgs = !string.IsNullOrWhiteSpace(result.TaskId)
+                ? BuildShowTaskArguments(result.TaskId)!
+                : BuildOpenActionArguments(command, passwordSkipped);
+            ShowToast(AppName, body, launchArgs);
             return;
         }
 
+        string? taskArgs = BuildShowTaskArguments(result.TaskId);
         if (result.Status == ConversionExecutionPresentationStatus.Succeeded)
         {
-            ShowToast("Clickra", Strings.Count("ui_result_done_count", files.Count));
+            ShowToast(AppName, Strings.Count("ui_result_done_count", files.Count), taskArgs);
             return;
         }
 
-        ShowToast("Clickra", Strings.T("ui_result_not_completed_2"));
+        ShowToast(AppName, Strings.T("ui_result_not_completed_2"), taskArgs);
     }
 
     private static void SendFailureNotification()
     {
         if (!SettingsController.NotificationsEnabled) return;
-        ShowToast("Clickra", Strings.T("ui_result_not_completed_2"));
+        ShowToast(AppName, Strings.T("ui_result_not_completed_2"));
     }
+
+    public static string? BuildShowTaskArguments(string? taskId) =>
+        string.IsNullOrWhiteSpace(taskId) ? null : $"--show-task \"{taskId.Trim()}\"";
 
     public static string BuildOpenActionArguments(string command, IReadOnlyList<string> files)
     {
@@ -143,9 +152,15 @@ public static class QuietContextMenuRunner
                 "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Clickra').Show($toast); " +
                 "} catch { }";
 
+            string powerShellExe = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                "WindowsPowerShell",
+                "v1.0",
+                "powershell.exe");
+
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = powerShellExe,
                 Arguments = $"-NoProfile -ExecutionPolicy Bypass -Command \"{psScript.Replace("\"", "\\\"")}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
