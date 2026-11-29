@@ -44,6 +44,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private string _waitingEngineName = "PowerPoint";
     private string _waitingMessage = "";
     private bool _isPointerHovered;
+    private bool _isStopped;
     private TaskCompletionSource<PasswordPromptResult>? _passwordWait;
     private bool _started;
 
@@ -112,6 +113,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool IsSucceeded => State == CompactWindowState.Succeeded;
     public bool IsHasSkipped => State == CompactWindowState.HasSkipped;
     public bool IsHasFailed => State == CompactWindowState.HasFailed;
+    public bool IsStoppedOutcome => _isStopped;
+    public bool IsFailedOutcome => !_isStopped;
     public bool IsMissingOfficeTool => State == CompactWindowState.MissingOfficeTool;
 
     public bool IsPointerHovered
@@ -446,6 +449,10 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             State = CompactWindowState.HasSkipped;
             return;
         }
+
+        _isStopped = outcome == ConversionExecutionOutcome.Stopped;
+        OnPropertyChanged(nameof(IsStoppedOutcome));
+        OnPropertyChanged(nameof(IsFailedOutcome));
 
         ExecutionResultItemViewModel? firstFailed = Execution.ResultItems.FirstOrDefault(r => !r.Succeeded && !r.IsSkipped);
         HighlightFileName = firstFailed?.FileName ?? "";

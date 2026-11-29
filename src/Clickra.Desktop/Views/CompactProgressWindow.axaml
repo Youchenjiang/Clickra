@@ -183,9 +183,16 @@
             <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsHasFailed}">
                 <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="5">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsFailedOutcome}">
                             <Canvas Width="24" Height="24">
                                 <Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Clk.Danger}" />
+                            </Canvas>
+                        </Viewbox>
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsStoppedOutcome}">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M12,3 A9,9 0 1 1 11.99,3 Z M9,9 H15 V15 H9 Z" Stroke="{DynamicResource Clk.TextSecondary}" />
                             </Canvas>
                         </Viewbox>
                         <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
