@@ -61,8 +61,8 @@ word.Call("Quit");
 | 事項 | 做法 |
 | :--- | :--- |
 | Office COM 必須在 STA 執行緒 | 每次轉換開一條專用 STA 執行緒，進度與結果回報給呼叫端 |
-| 取消與逾時 | 啟動後由 `Application.Hwnd`（Excel／Word）或視窗查詢取得視窗，`GetWindowThreadProcessId` 記下 Office 程序編號；取消或逾時時結束該程序，取代現在的 `process.Kill(true)` |
-| Office 殘留在背景 | 每個 COM 物件用完立即 `Dispose`；`Quit` 失敗時同樣以程序編號收尾 |
+| 取消與逾時 | 啟動後由 `Application.Hwnd`（Excel／Word）或視窗查詢取得視窗，`GetWindowThreadProcessId` 記下 Office 程序編號；**只對 Clickra 啟動的行程**在取消或逾時時結束該程序，取代現在的 `process.Kill(true)`；若共用使用者已開啟的 PowerPoint，不結束任何 PowerPoint 行程 |
+| Office 殘留在背景 | 每個 COM 物件用完立即 `Dispose`；**只對 Clickra 啟動的行程**呼叫 `Quit()`（若使用者的 PowerPoint 已存在則不 `Quit()`，也不改 `DisplayAlerts`），`Quit` 失敗時同樣僅對 Clickra 啟動的行程以程序編號收尾 |
 | 進度 | 取代腳本輸出的 `PROGRESS:20` 等文字，直接在各步驟呼叫 `onProgress` |
 | 錯誤 | COM 錯誤（`HRESULT`、`EXCEPINFO`）轉成例外；維持現有 `IsRecoverableMicrosoftOfficeFailure` 的判斷，讓「Office 失敗 → 改用 LibreOffice」的備援照常運作 |
 | 密碼保護、損毀檔案 | 對照現有腳本的錯誤處理逐一移植，避免 Office 跳出對話框卡住（`DisplayAlerts`、唯讀開啟） |

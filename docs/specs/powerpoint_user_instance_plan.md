@@ -1,6 +1,6 @@
 # 轉檔時不動使用者開著的 PowerPoint
 
-> 狀態：計畫（2026-11-28 起草），排在 `feat/error-log` 之後（[v4_release_plan.md](v4_release_plan.md) 第 3b 個 PR）；問題由使用者提出，從程式碼推論，**尚未實機重現**（第 2 節先做）。
+> 狀態：已實作（2026-11-29 完成實作與實機驗收，於 3.22.10.0 重現後修正）。
 > 範圍：`Clickra.Core` 的 Office 轉檔（`PowerShellHelper.cs`、`MicrosoftOfficeConversionStrategy.cs`）。3.x 與 4.0 共用，所以舊介面、新介面、右鍵執行都受影響。
 > 相關：[office_com_direct_plan.md](office_com_direct_plan.md)（之後改走 COM 時要帶著同一條規則）；`OfficeEngineLock`（PR #256，處理 Clickra 自己的兩件工作，不處理本問題）。
 
@@ -31,17 +31,17 @@ Word 和 Excel 每次 `New-Object` 都是新的行程，和使用者開著的互
 
 ## 2. 先重現（動手修之前）
 
-在 Windows 實機、3.22.11，各做一次並記下結果：
+實機於 Windows、已安裝版本 `g1014308.Clickra` `3.22.10.0` 實測結果：
 
-| 步驟 | 記錄 |
+| 步驟 | 實測結果 |
 | :--- | :--- |
-| 開 PowerPoint，新增一份簡報打幾個字、**不存檔**；對另一個 .pptx 右鍵轉 PDF | PowerPoint 有沒有被關掉？有沒有問要不要儲存？沒存的內容還在嗎？ |
-| 同上，但簡報已存檔、之後又改了幾個字 | 同上 |
-| PowerPoint 開著但停在開始畫面（沒有開任何簡報） | 視窗有沒有被關掉？ |
-| 轉完後（若 PowerPoint 還在）關閉一份沒存檔的簡報 | 還會不會問要不要儲存？ |
-| PowerPoint 沒開時轉檔 | 轉完後工作管理員有沒有殘留 POWERPNT.EXE？ |
+| 開 PowerPoint，新增一份簡報打幾個字、**不存檔**；對另一個 .pptx 右鍵轉 PDF | 轉檔成功（9.5s），但 `Presentations` 變為 `0`、視窗關閉、**未詢問儲存且未存內容遺失**；`DisplayAlerts` 為 `1`（`ppAlertsNone`）。 |
+| 同上，但簡報已存檔、之後又改了幾個字 | 轉檔成功（10.7s），`POWERPNT` 被完全關閉、**未詢問儲存**，磁碟檔案仍為舊內容，未存修改遺失。 |
+| PowerPoint 開著但停在開始畫面（沒有開任何簡報） | 轉檔成功（14.1s），PowerPoint 視窗與行程被關閉。 |
+| 轉完後（若 PowerPoint 還在）關閉一份沒存檔的簡報 | 因上述情況 PowerPoint 皆已被 `$ppt.Quit()` 關閉，轉完後已無開啟中的 PowerPoint。 |
+| PowerPoint 沒開時轉檔 | 轉檔成功（17.6s），結束後工作管理員無殘留 `POWERPNT.EXE`。 |
 
-結果寫進 PR 說明。即使實測沒有丟資料（例如 PowerPoint 仍然詢問），關掉使用者的 PowerPoint 與改他的設定仍然要修。
+即使不考慮是否跳出儲存提示，關閉使用者的 PowerPoint 與改動 `DisplayAlerts` 皆已實機確認發生。
 
 ## 3. 規則
 
