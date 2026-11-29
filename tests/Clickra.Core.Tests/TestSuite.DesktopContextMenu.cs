@@ -187,13 +187,15 @@ static partial class TestSuite
             File.WriteAllBytes(desktopWith, Array.Empty<byte>());
 
             string? resolvedWithout = (string?)resolveMethod!.Invoke(null, new object?[] { dirWithoutDesktop, new[] { "compress-pdf", "a.pdf" } });
-            Assert.Equal(cliWithout, resolvedWithout ?? "");
+            Assert.True(resolvedWithout is null,
+                "When Clickra.Desktop.exe is absent, ResolveContextMenuTargetExe must return null so the normal Fluent -> Clickra.exe flow runs.");
 
             string? resolvedWith = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "compress-pdf", "a.pdf" } });
             Assert.Equal(desktopWith, resolvedWith ?? "");
 
             string? resolvedVersion = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "--version" } });
-            Assert.Equal(cliWith, resolvedVersion ?? "");
+            Assert.True(resolvedVersion is null,
+                "CLI-only flags like --version must not route to Clickra.Desktop.exe.");
         }
         finally
         {
