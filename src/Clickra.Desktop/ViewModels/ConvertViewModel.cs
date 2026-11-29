@@ -181,50 +181,32 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     private readonly ConvertWorkspaceController _workspace = new();
     private ConvertWorkflowState _state = ConvertWorkflowState.DropZone;
     private ActionItemViewModel? _selectedAction;
-    private CancellationTokenSource? _conversionCts;
-    private double _progressPercent;
-    private string _progressMessage = "";
-    private string _resultSummary = "";
     private string _customOutputPath = "";
     private bool _isCustomOutput;
 
+    public ConversionExecutionSession Execution { get; } = new();
+
     public ObservableCollection<FileItemViewModel> SelectedFiles { get; } = [];
     public ObservableCollection<ActionItemViewModel> AvailableActions { get; } = [];
-    public ObservableCollection<ExecutionResultItemViewModel> ResultItems { get; } = [];
+    public ObservableCollection<ExecutionResultItemViewModel> ResultItems => Execution.ResultItems;
     public ObservableCollection<HistoryRowViewModel> RecentItems { get; } = [];
 
     /// <summary>Raised when a 最近處理 row is pressed.</summary>
     public event EventHandler<ShowTaskEventArgs>? ShowTaskRequested;
 
     // ----- the running conversion (IConversionSession) -----
-    private string? _runningTaskId;
-    private int _runningIndex;
-    private int _runningTotal;
-    private bool _pauseRequested;
-    private bool _fileStepsReported;
-    private int _parkedAt;
-
     public event EventHandler? Changed;
     public event EventHandler? Finished;
 
     public bool IsRunning => IsExecuting;
-    public string? TaskId => _runningTaskId;
-    public int FileIndex => _runningIndex;
-    public int FileCount => _runningTotal;
-    public double Percent => ProgressPercent;
-    public int RemainingCount => Math.Max(0, _runningTotal - _runningIndex);
-    /// <summary>
-    /// Core parks only between files, and only actions that work file by file report each file start, so
-    /// ⏸ shows once a file start was reported and another file follows (spec 4.2).
-    /// </summary>
-    public bool CanPause => IsExecuting && _fileStepsReported && !_pauseRequested && _runningIndex < _runningTotal - 1;
+    public string? TaskId => Execution.TaskId;
+    public int FileIndex => Execution.FileIndex;
+    public int FileCount => Execution.FileCount;
+    public double Percent => Execution.Percent;
+    public int RemainingCount => Execution.RemainingCount;
+    public bool CanPause => Execution.CanPause;
 
-    public void RequestPause()
-    {
-        if (!CanPause) return;
-        _pauseRequested = true;
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
+    public void RequestPause() => Execution.RequestPause();
 
     public void Stop() => CancelConversion();
 
@@ -233,6 +215,20 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     public ConvertViewModel()
     {
         IsBusy = () => IsExecuting;
+        Execution.Changed += (_, e) => Changed?.Invoke(this, e);
+        Execution.Finished += (_, e) => Finished?.Invoke(this, e);
+        Execution.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent)
+                or nameof(ConversionExecutionSession.ProgressMessage)
+                or nameof(ConversionExecutionSession.ResultSummary)
+                or nameof(ConversionExecutionSession.ResultDetail)
+                or nameof(ConversionExecutionSession.HasResultDetail)
+                or nameof(ConversionExecutionSession.HasSkippedResults))
+            {
+                OnPropertyChanged(e.PropertyName);
+            }
+        };
         Options.PropertyChanged += OnOptionsPropertyChanged;
         PrintPreview.PropertyChanged += OnPrintPreviewPropertyChanged;
         Split.Zoom.PropertyChanged += OnZoomPropertyChanged;
@@ -513,47 +509,25 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
 
     public double ProgressPercent
     {
-        get => _progressPercent;
-        set { _progressPercent = value; OnPropertyChanged(); }
+        get => Execution.ProgressPercent;
+        set => Execution.ProgressPercent = value;
     }
 
     public string ProgressMessage
     {
-        get => _progressMessage;
-        set { _progressMessage = value; OnPropertyChanged(); }
+        get => Execution.ProgressMessage;
+        set => Execution.ProgressMessage = value;
     }
 
     public string ResultSummary
     {
-        get => _resultSummary;
-        set { _resultSummary = value; OnPropertyChanged(); }
+        get => Execution.ResultSummary;
+        set => Execution.ResultSummary = value;
     }
 
-    private string _resultDetail = "";
-    public string ResultDetail
-    {
-        get => _resultDetail;
-        private set
-        {
-            if (_resultDetail == value) return;
-            _resultDetail = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasResultDetail));
-        }
-    }
-    public bool HasResultDetail => _resultDetail.Length > 0;
-
-    private bool _hasSkippedResults;
-    public bool HasSkippedResults
-    {
-        get => _hasSkippedResults;
-        private set
-        {
-            if (_hasSkippedResults == value) return;
-            _hasSkippedResults = value;
-            OnPropertyChanged();
-        }
-    }
+    public string ResultDetail => Execution.ResultDetail;
+    public bool HasResultDetail => Execution.HasResultDetail;
+    public bool HasSkippedResults => Execution.HasSkippedResults;
 
 
 
@@ -671,14 +645,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
         _protection.Clear();
         SelectedFiles.Clear();
         AvailableActions.Clear();
-        ResultItems.Clear();
-        HasSkippedResults = false;
+        Execution.Reset();
         SelectedAction = null;
-        ProgressPercent = 0;
-        ProgressMessage = "";
-        ResultSummary = "";
-        ResultDetail = "";
-        HasSkippedResults = false;
         State = ConvertWorkflowState.DropZone;
         RefreshRecentHistory();
     }
@@ -691,52 +659,29 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     {
         if (SelectedAction is null || !CanStart) return;
 
-        _runningTaskId = existingTaskId;
-        _runningIndex = resumeStartIndex;
         var files = (IsOrderAction ? Order.GetOrderedFiles() : SelectedFiles.Select(f => f.Path)).ToArray();
-        _runningTotal = files.Length;
-        _pauseRequested = false;
-        _fileStepsReported = false;
         State = ConvertWorkflowState.Executing;
-        ProgressPercent = 0;
-        ProgressMessage = Strings.T("ui_run_preparing");
-        ResultItems.Clear();
-        HasSkippedResults = false;
-
-        _conversionCts = new CancellationTokenSource();
-        var controller = new ConversionExecutionController();
         MarkFileSteps(files, resumeStartIndex);
 
         var (command, options, renamed) = ResolveExecutionParameters(SelectedAction.Command);
 
         try
         {
-            IReadOnlyList<string> plannedOutputs = controller.Prepare(command, files, options, existingTaskId, resumeStartIndex).Outputs;
-            Changed?.Invoke(this, EventArgs.Empty);
-
-            var progress = CreateProgressReporter();
-            var callbacks = CreateExecutionCallbacks(files, resumeStartIndex);
-            var result = await Task.Run(() => controller.ExecutePreparedAsync(callbacks, progress, _conversionCts.Token), _conversionCts.Token);
-
-            HandleExecutionResult(result, files, plannedOutputs, renamed, resumeStartIndex);
-        }
-        catch (OperationCanceledException)
-        {
-            ShowStoppedResults(files, _runningIndex, resumeStartIndex);
-        }
-        catch (Exception ex)
-        {
+            await Execution.RunAsync(
+                command,
+                files,
+                options,
+                PromptPasswordResultAsync,
+                index => MarkFileSteps(files, index),
+                file => ProtectionOf(file) == PdfProtection.OpenPassword,
+                renamed,
+                existingTaskId,
+                resumeStartIndex);
             State = ConvertWorkflowState.Completed;
-            ResultSummary = Strings.T("ui_result_not_completed_2");
-            ResultItems.Add(new ExecutionResultItemViewModel(files.FirstOrDefault() ?? "", false, ex.Message));
         }
         finally
         {
-            _pauseRequested = false;
-            _conversionCts?.Dispose();
-            _conversionCts = null;
             RefreshRecentHistory();
-            Finished?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -762,50 +707,6 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
         return (Options.ResolveCommand(initialCommand), Options.Build(), null);
     }
 
-    private IProgress<TaskProgressReport> CreateProgressReporter()
-    {
-        return new Progress<TaskProgressReport>(report =>
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (report.Total > 0)
-                {
-                    ProgressPercent = Math.Clamp((double)report.Current / report.Total * 100.0, 0.0, 100.0);
-                }
-                ProgressMessage = string.IsNullOrWhiteSpace(report.Message)
-                    ? Strings.F("ui_run_processing_n_of_total", ("current", report.Current), ("total", report.Total))
-                    : report.Message;
-                Changed?.Invoke(this, EventArgs.Empty);
-            });
-        });
-    }
-
-    private ConversionExecutionCallbacks CreateExecutionCallbacks(string[] files, int resumeStartIndex)
-    {
-        return new ConversionExecutionCallbacks(
-            PasswordResultPrompt: async (index, file, isWrong, ct) => await PromptPasswordResultAsync(index, file, isWrong, ct),
-            TaskStarted: taskId => Dispatcher.UIThread.Post(() =>
-            {
-                _runningTaskId = taskId;
-                Changed?.Invoke(this, EventArgs.Empty);
-            }),
-            FileStarting: index =>
-            {
-                if (_pauseRequested && index > resumeStartIndex)
-                {
-                    _parkedAt = index;
-                    throw ConversionExecutionController.CreateParkSignal(Strings.T("ui_run_paused"), index);
-                }
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _runningIndex = index;
-                    _fileStepsReported = true;
-                    MarkFileSteps(files, index);
-                    Changed?.Invoke(this, EventArgs.Empty);
-                });
-            });
-    }
-
     private async Task<PasswordPromptResult> PromptPasswordResultAsync(int index, string file, bool isWrong, CancellationToken ct)
     {
         string unlock = SelectedAction is null
@@ -826,45 +727,6 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
         }
     }
 
-    private void HandleExecutionResult(
-        ConversionExecutionPresentationResult result,
-        string[] files,
-        IReadOnlyList<string> plannedOutputs,
-        Dictionary<string, string>? renamed,
-        int resumeStartIndex)
-    {
-        if (result.Status == ConversionExecutionPresentationStatus.Canceled)
-        {
-            ShowStoppedResults(files, _runningIndex, resumeStartIndex);
-            return;
-        }
-        if (result.Status == ConversionExecutionPresentationStatus.Parked)
-        {
-            State = ConvertWorkflowState.Completed;
-            int left = Math.Max(0, files.Length - _parkedAt);
-            ResultSummary = Strings.F("ui_run_paused_remaining", ("count", left));
-            foreach (string file in files.Take(_parkedAt).Skip(resumeStartIndex))
-                ResultItems.Add(new ExecutionResultItemViewModel(file, true, Strings.T("ui_result_done")));
-            return;
-        }
-
-        State = ConvertWorkflowState.Completed;
-        ShowResults(result, files, plannedOutputs, renamed);
-    }
-
-    private void ShowStoppedResults(string[] files, int doneCount, int resumeStartIndex)
-    {
-        int done = Math.Clamp(doneCount, 0, files.Length);
-        int left = Math.Max(0, files.Length - done);
-        State = ConvertWorkflowState.Completed;
-        ResultSummary = Strings.T(done > 0 ? "ui_run_stopped_2" : "ui_run_stopped");
-        ResultDetail = done > 0
-            ? Strings.F("ui_run_stopped_summary", ("done", done), ("left", left))
-            : Strings.F("ui_run_stopped_summary_none", ("left", left));
-        foreach (string file in files.Take(done).Skip(resumeStartIndex))
-            ResultItems.Add(new ExecutionResultItemViewModel(file, true, Strings.T("ui_result_done")));
-    }
-
     /// <summary>Shows each row's step by its place in the run (merge runs in the workspace order, 解密 skips files
     /// without protection), not by its place in the file list.</summary>
     private void MarkFileSteps(IReadOnlyList<string> runFiles, int current)
@@ -882,127 +744,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
         }
     }
 
-    /// <summary>
-    /// Fills the result page from what Core reported, not from guesses: the overall status decides
-    /// success, and each file is checked against its planned output.
-    /// </summary>
-    private void ShowResults(
-        ConversionExecutionPresentationResult result,
-        IReadOnlyList<string> files,
-        IReadOnlyList<string> plannedOutputs,
-        Dictionary<string, string>? renamed)
-    {
-        string error = FirstLine(result.Error);
-        if (renamed is not null)
-        {
-            ShowRenameResults(result, renamed, error);
-            return;
-        }
-
-        var skippedMap = result.SkippedFiles.ToDictionary(s => s.Path, s => s, StringComparer.OrdinalIgnoreCase);
-        int succeeded = AppendProcessedResults(result, files, plannedOutputs, skippedMap, error);
-        int skipped = AppendSkippedResults(files, skippedMap);
-        int failed = files.Count - succeeded - skipped;
-
-        ResultSummary = FormatResultSummary(files.Count, succeeded, skipped, failed);
-        HasSkippedResults = skipped > 0;
-    }
-
-    private int AppendProcessedResults(
-        ConversionExecutionPresentationResult result,
-        IReadOnlyList<string> files,
-        IReadOnlyList<string> plannedOutputs,
-        Dictionary<string, SkippedFileInfo> skippedMap,
-        string error)
-    {
-        bool ok = result.Status == ConversionExecutionPresentationStatus.Succeeded;
-        bool perFile = plannedOutputs.Count == files.Count;
-        int succeeded = 0;
-
-        for (int i = 0; i < files.Count; i++)
-        {
-            string file = files[i];
-            if (skippedMap.ContainsKey(file) || HasResultItem(file)) continue;
-
-            bool fileOk = ok || (perFile && File.Exists(plannedOutputs[i]) && result.Outputs.Contains(plannedOutputs[i], StringComparer.OrdinalIgnoreCase));
-            if (fileOk)
-            {
-                succeeded++;
-                bool hadPassword = ProtectionOf(file) == PdfProtection.OpenPassword;
-                string detail = hadPassword ? Strings.T("ui_result_completed_no_password") : Strings.T("ui_result_done");
-                ResultItems.Add(new ExecutionResultItemViewModel(file, true, detail));
-            }
-            else
-            {
-                string fallback = error.Length > 0 ? error : Strings.T("ui_result_not_completed");
-                ResultItems.Add(new ExecutionResultItemViewModel(file, false, fallback));
-            }
-        }
-
-        return succeeded;
-    }
-
-    private int AppendSkippedResults(
-        IReadOnlyList<string> files,
-        Dictionary<string, SkippedFileInfo> skippedMap)
-    {
-        int skipped = 0;
-        for (int i = 0; i < files.Count; i++)
-        {
-            string file = files[i];
-            if (!skippedMap.TryGetValue(file, out SkippedFileInfo skipInfo) || HasResultItem(file)) continue;
-
-            skipped++;
-            string detail = skipInfo.Reason == ConversionSkipReason.NotEncrypted
-                ? Strings.T("pdf_not_encrypted")
-                : Strings.T("ui_result_skipped_needs_password");
-            bool isPasswordSkip = skipInfo.Reason != ConversionSkipReason.NotEncrypted;
-            ResultItems.Add(new ExecutionResultItemViewModel(file, false, detail, needsPassword: isPasswordSkip, isSkipped: true));
-        }
-        return skipped;
-    }
-
-    private bool HasResultItem(string file) =>
-        ResultItems.Any(r => string.Equals(r.FullPath, file, StringComparison.OrdinalIgnoreCase));
-
-    private static string FormatResultSummary(int totalFiles, int succeeded, int skipped, int failed)
-    {
-        if (succeeded == 0 && skipped > 0 && failed == 0)
-        {
-            return Strings.T("core_pdf_all_files_need_password");
-        }
-        if (skipped > 0)
-        {
-            return Strings.F("ui_result_summary_done_and_skipped", ("done", succeeded), ("skipped", skipped));
-        }
-        if (failed > 0)
-        {
-            return Strings.F("ui_result_done_some_failed", ("done", succeeded), ("failed", failed));
-        }
-        return Strings.Count("ui_result_done_count", totalFiles);
-    }
-
-    private void ShowRenameResults(ConversionExecutionPresentationResult result, Dictionary<string, string> renamed, string error)
-    {
-        bool ok = result.Status == ConversionExecutionPresentationStatus.Succeeded;
-        var done = result.Outputs.Select(Path.GetFileName).Where(n => n is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var (newName, oldName) in renamed)
-        {
-            bool fileOk = done.Contains(newName);
-            string fallback = error.Length > 0 ? error : Strings.T("ui_result_not_renamed");
-            string detail = fileOk ? Strings.F("ui_result_was_name", ("name", oldName)) : fallback;
-            ResultItems.Add(new ExecutionResultItemViewModel(newName, fileOk, detail));
-        }
-        int count = ResultItems.Count(r => r.Succeeded);
-        ResultSummary = ok
-            ? Strings.Count("ui_result_renamed_count", count)
-            : Strings.F("ui_result_renamed_some", ("done", count), ("unchanged", renamed.Count - count));
-    }
-
-    private static string FirstLine(string? text) =>
-        string.IsNullOrWhiteSpace(text) ? "" : text.Split('\n')[0].Trim();
-
-    /// <summary>再轉一次: the same action on these files, opened on its action page; the user presses 開始.</summary>
+    /// <summary>再處理一次: the same action on these files, opened on its action page; the user presses 開始.</summary>
     public bool PrepareRerun(string command, IReadOnlyList<string> files)
     {
         if (IsExecuting) return false;
@@ -1072,7 +814,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
 
     public void CancelConversion()
     {
-        _conversionCts?.Cancel();
+        Execution.Stop();
     }
 
     public void RefreshRecent() => RefreshRecentHistory();
@@ -1361,20 +1103,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
 
     public bool HasRecentHistory => RecentItems.Count > 0;
 
-    private string ResolveOutputDirectory()
-    {
-        if (_isCustomOutput && Directory.Exists(_customOutputPath))
-            return _customOutputPath;
-
-        var pref = SettingsController.OutputDirectory;
-        return pref.Kind switch
-        {
-            OutputDirectoryKind.Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-            OutputDirectoryKind.Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
-            OutputDirectoryKind.Custom when Directory.Exists(pref.CustomPath) => pref.CustomPath,
-            _ => SelectedFiles.Count > 0 ? (System.IO.Path.GetDirectoryName(SelectedFiles[0].Path) ?? ".") : "."
-        };
-    }
+    private string ResolveOutputDirectory() =>
+        ConversionExecutionSession.ResolveOutputDirectory(
+            _customOutputPath,
+            _isCustomOutput,
+            SelectedFiles.Count > 0 ? SelectedFiles[0].Path : null);
 
     private static string TruncatePath(string path)
     {
