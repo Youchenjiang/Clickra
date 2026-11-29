@@ -63,6 +63,8 @@
 
 現況推算（11-15 盤點加 11-18 的 64 MB，未重新量）：安裝後約 113 MB，壓縮後約 50 MB。組成：`Clickra.Desktop.exe` 64 MB、Skia 等繪圖元件 15 MB、`Clickra.exe` 25.5 MB、`ClickraShell.dll` 6.4 MB、啟動器等 2.4 MB。第 6 個 PR 拿掉 `Clickra.exe` 後，推算安裝後約 88 MB、下載約 39 MB，應該不用裁剪就達標。
 
+> **2026-11-29 實測**：於 `main`（`464c8aed`）量測 `Clickra_Main.msix`（`16.83 MB`，其中 `Clickra.exe` 壓縮後 `12.25 MB`）與 `Clickra.msix`（`52.23 MB`，同時含 `Clickra.Desktop.exe` 壓縮後 `27.80 MB` 及 `libSkiaSharp` / `av_libglesv2` / `libHarfBuzzSharp` 壓縮後 `7.54 MB`）。推算移除 `Clickra.exe` 與 Fluent 後，主套件 `.msix` 約 **`39.9 MB`**（`4.58 + 35.34` MB），已低於 45 MB 目標與 50 MB 上限，**4.0 不需裁剪**。`.mstat` 量測另顯示可留到 **4.1** 的主要項目：`System.Linq` `9.3 MB`、`ResourceData` `11.5 MB`、`Avalonia.FreeDesktop.AtSpi` / `Tmds.DBus.Protocol` `0.65 MB`（連同 `PdfPig`、`Inter` 字型與 runtime 開關均移至 4.1）。
+
 目標留餘裕：做到 **45 MB 以下**就停，檢查的門檻設 50 MB。
 
 1. **先量**：第 6 個 PR 合併後打一次 MSIX，記下實際大小。已經在 45 MB 以下就只加檢查，下面 2～5 留到 4.1。超過才繼續，並用 `IlcGenerateMstatFile` 加 sizoscope 列出 `Clickra.Desktop.exe` 各組件占多少，結果貼在 PR 說明。
