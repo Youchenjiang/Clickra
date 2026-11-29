@@ -145,25 +145,23 @@ public partial class CompactProgressWindow : Window
         IntPtr? hwnd = TryGetPlatformHandle()?.Handle;
         if (hwnd is null || hwnd.Value == IntPtr.Zero) return;
 
-        var fwi = new FlashWindowInfo
-        {
-            cbSize = (uint)Marshal.SizeOf<FlashWindowInfo>(),
-            hwnd = hwnd.Value,
-            dwFlags = 3 | 12, // FLASHW_ALL | FLASHW_TIMERNOFG
-            uCount = 3,
-            dwTimeout = 0,
-        };
+        var fwi = new FlashWindowInfo(
+            (uint)Marshal.SizeOf<FlashWindowInfo>(),
+            hwnd.Value,
+            3 | 12, // FLASHW_ALL | FLASHW_TIMERNOFG
+            3,
+            0);
         FlashWindowEx(ref fwi);
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FlashWindowInfo
+    private readonly struct FlashWindowInfo(uint cbSize, IntPtr hwnd, uint dwFlags, uint uCount, uint dwTimeout)
     {
-        public uint cbSize;
-        public IntPtr hwnd;
-        public uint dwFlags;
-        public uint uCount;
-        public uint dwTimeout;
+        private readonly uint _cbSize = cbSize;
+        private readonly IntPtr _hwnd = hwnd;
+        private readonly uint _dwFlags = dwFlags;
+        private readonly uint _uCount = uCount;
+        private readonly uint _dwTimeout = dwTimeout;
     }
 
     [DllImport("user32.dll")]

@@ -328,7 +328,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     private static (string[] OrderedFiles, int OpenProtectedCount) OrderAndCountProtectedFiles(string command, IReadOnlyList<string> files)
     {
-        if (!files.Any(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)))
+        if (files.All(f => !f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)))
         {
             return (files.ToArray(), 0);
         }
@@ -534,6 +534,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 Execution.ResultItems.Add(new ExecutionResultItemViewModel("b.pdf", true, Strings.T(ResultDoneKey)));
                 break;
             case CompactWindowState.MissingOfficeTool:
+                break;
+            default:
                 break;
         }
         State = previewState;
