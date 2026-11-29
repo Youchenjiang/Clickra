@@ -11,10 +11,10 @@
   IgnorableNamespaces="uap rescap desktop4 desktop5 desktop9 com uap10">
 
   <!--
-    Clickra Main MSIX (Phase 1 PoC)
-    - Entry point: ClickraLauncher.exe (NativeAOT, zero dependency)
-    - Launcher detects optional Fluent package and routes accordingly
-    - No Windows App Runtime dependency (carried by optional package)
+    Clickra Main MSIX
+    - Entry point: ClickraLauncher.exe (NativeAOT, zero dependency) -> Clickra.Desktop.exe
+    - Shell extension: ClickraShell.dll (NativeAOT COM server)
+    - No Windows App Runtime dependency (self-contained Avalonia NativeAOT desktop UI)
   -->
   <Identity
     Name="g1014308.Clickra"
@@ -29,7 +29,7 @@
 
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.22621.0" />
-    <!-- No Windows App Runtime dependency — carried by optional Fluent package -->
+    <!-- Self-contained NativeAOT desktop package; no external framework dependency -->
   </Dependencies>
 
   <Resources>
