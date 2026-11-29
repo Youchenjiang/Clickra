@@ -27,7 +27,15 @@ internal static class Program
         // Explicit opt-in preview or non-packaged fallback for Clickra.Desktop
         bool forceDesktop = Environment.GetEnvironmentVariable("CLICKRA_DESKTOP") == "1" ||
                             args.Contains("--desktop", StringComparer.OrdinalIgnoreCase);
-        if (forceDesktop && exeDir != null && TryLaunchDesktop(exeDir, args, out uint forcePid) && IsFluentRunning(forcePid))
+        string[] cleanArgs = args.Where(a => !string.Equals(a, "--desktop", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        // Context-menu / argument-bearing invocations (except CLI-only --version / --deploy) go to Clickra.Desktop.exe.
+        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]) && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out _))
+        {
+            return 0;
+        }
+
+        if (forceDesktop && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out uint forcePid) && IsFluentRunning(forcePid))
         {
             return 0;
         }
@@ -55,13 +63,14 @@ internal static class Program
         return LaunchNativeFallback(exeDir, args);
     }
 
-    private static bool TryLaunchDesktop(string exeDir, string[] args, out uint processId)
+    private static bool IsCliOnlyInvocation(string firstArg) =>
+        string.Equals(firstArg, "--version", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(firstArg, "-v", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(firstArg, "--deploy", StringComparison.OrdinalIgnoreCase);
+
+    private static bool TryLaunchDesktop(string exeDir, string[] cleanArgs, out uint processId)
     {
         processId = 0;
-        string[] cleanArgs = args.Where(a => !string.Equals(a, "--desktop", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (cleanArgs.Length > 0)
-            return false; // CLI commands and shell context menu conversions continue via Clickra.exe
-
         string desktopExe = Path.Combine(exeDir, "Clickra.Desktop.exe");
         if (!File.Exists(desktopExe))
             return false;
@@ -72,6 +81,10 @@ internal static class Program
             {
                 UseShellExecute = false,
             };
+            foreach (string arg in cleanArgs)
+            {
+                psi.ArgumentList.Add(arg);
+            }
             psi.Environment[RoutedEnvironmentVariable] = "1";
             using var proc = Process.Start(psi);
             if (proc is null) return false;

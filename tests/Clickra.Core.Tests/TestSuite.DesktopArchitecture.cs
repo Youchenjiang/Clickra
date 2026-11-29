@@ -99,8 +99,9 @@ static partial class TestSuite
         Assert.True(launcherSource.Contains("CLICKRA_DESKTOP", StringComparison.Ordinal) ||
                     launcherSource.Contains("--desktop", StringComparison.Ordinal),
             "ClickraLauncher must support explicit opt-in preview for Clickra.Desktop.");
-        Assert.True(launcherSource.Contains("cleanArgs.Length > 0", StringComparison.Ordinal),
-            "ClickraLauncher must isolate argument-bearing conversion invocations to Clickra.exe.");
+        Assert.True(launcherSource.Contains("psi.ArgumentList.Add", StringComparison.Ordinal) &&
+                    launcherSource.Contains("IsCliOnlyInvocation", StringComparison.Ordinal),
+            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe while keeping CLI-only flags on Clickra.exe.");
     }
 
     private static void GuardDesktopMotionAndNavigation()
