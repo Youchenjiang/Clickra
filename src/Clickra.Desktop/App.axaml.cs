@@ -17,22 +17,30 @@ public partial class App : Application
     {
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
             Clickra.Core.Diagnostics.ClickraLog.Error("UIThreadException", "Avalonia UIThread unhandled exception", e.Exception);
-        Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService.WarmUp();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var vm = new MainWindowViewModel();
-            if (desktop.Args is { Length: > 0 } args)
+            StartupArguments startup = StartupArguments.Parse(desktop.Args);
+            if (startup.IsContextMenuMode && startup.Command is { } command)
             {
-                var files = args.Where(System.IO.File.Exists).Select(System.IO.Path.GetFullPath).ToList();
-                if (files.Count > 0)
+                Clickra.Core.Diagnostics.ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
+                desktop.MainWindow = new CompactProgressWindow
                 {
-                    vm.Convert.AddFiles(files);
-                }
+                    DataContext = new CompactProgressViewModel(command, startup.Files),
+                };
             }
-            desktop.MainWindow = new MainWindow
+            else
             {
-                DataContext = vm,
-            };
+                Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService.WarmUp();
+                var vm = new MainWindowViewModel();
+                if (startup.Files.Count > 0)
+                {
+                    vm.Convert.AddFiles(startup.Files);
+                }
+                desktop.MainWindow = new MainWindow
+                {
+                    DataContext = vm,
+                };
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

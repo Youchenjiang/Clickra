@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Clickra.Desktop.ViewModels"
+        x:Class="Clickra.Desktop.Views.CompactProgressWindow"
+        x:DataType="vm:CompactProgressViewModel"
+        Title="Clickra"
+        Icon="avares://Clickra.Desktop/Assets/clickra-64.png"
+        Width="440" Height="200"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorationsTheme="{StaticResource Clk.WindowDecorationsTheme}"
+        Background="{DynamicResource Clk.Bg}"
+        FontSize="14">
+
+    <Grid RowDefinitions="36,*">
+        <!-- Title bar: 16 px Clickra icon and app name -->
+        <Grid Name="TitleBarRow" Grid.Row="0" Margin="12,0,138,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False" Spacing="6">
+                <Image Source="avares://Clickra.Desktop/Assets/clickra-64.png" Width="16" Height="16" />
+                <TextBlock Text="Clickra" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Minimal body: file name and 0% progress bar -->
+        <StackPanel Grid.Row="1" Margin="20,16,20,20" VerticalAlignment="Center" Spacing="12">
+            <TextBlock Text="{Binding CurrentFileName}"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <ProgressBar Grid.Column="0"
+                             Minimum="0"
+                             Maximum="100"
+                             Value="{Binding ProgressPercent}"
+                             Height="8"
+                             VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding ProgressText}"
+                           Classes="caption"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>
