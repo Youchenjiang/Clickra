@@ -29,10 +29,15 @@ internal static class Program
                             args.Contains("--desktop", StringComparer.OrdinalIgnoreCase);
         string[] cleanArgs = args.Where(a => !string.Equals(a, "--desktop", StringComparison.OrdinalIgnoreCase)).ToArray();
 
-        // Context-menu / argument-bearing invocations (except CLI-only --version / --deploy) go to Clickra.Desktop.exe.
-        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]) && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out _))
+        // Context-menu / argument-bearing invocations (except CLI-only --version / --deploy) go to Clickra.Desktop.exe
+        // when present in the package, and fall back directly to Clickra.exe otherwise.
+        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]))
         {
-            return 0;
+            if (exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out _))
+            {
+                return 0;
+            }
+            return LaunchNativeFallback(exeDir, args);
         }
 
         if (forceDesktop && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out uint forcePid) && IsFluentRunning(forcePid))
@@ -67,6 +72,17 @@ internal static class Program
         string.Equals(firstArg, "--version", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(firstArg, "-v", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(firstArg, "--deploy", StringComparison.OrdinalIgnoreCase);
+
+    internal static string? ResolveContextMenuTargetExe(string? exeDir, string[] cleanArgs)
+    {
+        if (string.IsNullOrEmpty(exeDir)) return null;
+        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]))
+        {
+            string desktopExe = Path.Combine(exeDir, "Clickra.Desktop.exe");
+            if (File.Exists(desktopExe)) return desktopExe;
+        }
+        return FindExe(exeDir, AotExe);
+    }
 
     private static bool TryLaunchDesktop(string exeDir, string[] cleanArgs, out uint processId)
     {
