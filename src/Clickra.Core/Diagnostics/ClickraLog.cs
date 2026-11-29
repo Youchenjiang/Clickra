@@ -36,16 +36,7 @@ public static partial class ClickraLog
 
     private static volatile string _source = "core";
     private static int _workerStarted;
-
-    static ClickraLog()
-    {
-        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
-        {
-            Flush(TimeSpan.FromMilliseconds(ProcessExitFlushMs));
-            _stopping = true;
-            QueueSignal.Set();
-        };
-    }
+    private static int _stopping;
 
     public static string Source
     {
@@ -146,8 +137,11 @@ public static partial class ClickraLog
         try
         {
             if (!Directory.Exists(logsDirectory)) return null;
-            string todayFile = Path.Combine(logsDirectory, $"clickra-{DateTimeOffset.Now:yyyy-MM-dd}.log");
-            if (File.Exists(todayFile)) return todayFile;
+            string datePrefix = $"clickra-{DateTimeOffset.Now:yyyy-MM-dd}";
+            string? todayLatest = Directory.GetFiles(logsDirectory, $"{datePrefix}*.log")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+            if (todayLatest is not null) return todayLatest;
 
             return Directory.GetFiles(logsDirectory, "clickra-*.log")
                 .OrderByDescending(File.GetLastWriteTimeUtc)
@@ -163,10 +157,10 @@ public static partial class ClickraLog
     {
         if (Volatile.Read(ref _workerStarted) == 0 && WriteQueue.IsEmpty) return;
         TimeSpan wait = timeout ?? TimeSpan.FromSeconds(2);
-        using var done = new ManualResetEventSlim(false);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         WriteQueue.Enqueue(LogWriteItem.FlushMarker(done));
         QueueSignal.Set();
-        done.Wait(wait);
+        done.Task.Wait(wait);
     }
 
     public static void CleanExpiredLogs(TimeSpan? maxAge = null) =>
@@ -263,6 +257,12 @@ public static partial class ClickraLog
     private static void EnsureWorkerStarted()
     {
         if (Interlocked.CompareExchange(ref _workerStarted, 1, 0) != 0) return;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            Flush(TimeSpan.FromMilliseconds(ProcessExitFlushMs));
+            Interlocked.Exchange(ref _stopping, 1);
+            QueueSignal.Set();
+        };
         var thread = new Thread(ProcessQueue)
         {
             IsBackground = true,
@@ -271,24 +271,22 @@ public static partial class ClickraLog
         thread.Start();
     }
 
-    private static volatile bool _stopping;
-
     private static void ProcessQueue()
     {
-        while (!_stopping || !WriteQueue.IsEmpty)
+        while (Volatile.Read(ref _stopping) == 0 || !WriteQueue.IsEmpty)
         {
             while (WriteQueue.TryDequeue(out LogWriteItem item))
             {
                 if (item.FlushSignal is not null)
                 {
-                    item.FlushSignal.Set();
+                    item.FlushSignal.TrySetResult();
                     continue;
                 }
 
                 WriteEntrySafe(item.TargetDirectory!, item.LocalDate, item.FormattedText!);
             }
 
-            if (_stopping) break;
+            if (Volatile.Read(ref _stopping) != 0) break;
             QueueSignal.WaitOne(1000);
         }
     }
@@ -474,10 +472,10 @@ public static partial class ClickraLog
     [GeneratedRegex(@"https?://[^\s""'<>]+\?[^\s""'<>]+", RegexOptions.IgnoreCase)]
     private static partial Regex UrlWithQueryRegex();
 
-    [GeneratedRegex(@"\\\\[^\s""'<>|/]+\\[^\s""'<>|]+")]
+    [GeneratedRegex(@"\\\\[^\s""'<>|/\\]+\\(?:[^""'<>|\r\n;:\\]+\\)*(?:[^""'<>|\r\n;:\\]+\.[A-Za-z0-9]{1,8}|[^\s""'<>|;]+)")]
     private static partial Regex UncPathRegex();
 
-    [GeneratedRegex(@"\b[A-Za-z]:\\[^\s""'<>|]+")]
+    [GeneratedRegex(@"\b[A-Za-z]:\\(?:[^""'<>|\r\n;:\\]+\\)*(?:[^""'<>|\r\n;:\\]+\.[A-Za-z0-9]{1,8}|[^\s""'<>|;]+)")]
     private static partial Regex DrivePathRegex();
 
     private sealed class TaskScopeState
@@ -558,12 +556,12 @@ public static partial class ClickraLog
         string? TargetDirectory,
         DateTime LocalDate,
         string? FormattedText,
-        ManualResetEventSlim? FlushSignal)
+        TaskCompletionSource? FlushSignal)
     {
         public static LogWriteItem Entry(string targetDirectory, DateTime localDate, string formattedText) =>
             new(targetDirectory, localDate, formattedText, null);
 
-        public static LogWriteItem FlushMarker(ManualResetEventSlim signal) =>
+        public static LogWriteItem FlushMarker(TaskCompletionSource signal) =>
             new(null, default, null, signal);
     }
 }
