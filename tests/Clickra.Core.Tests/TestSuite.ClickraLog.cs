@@ -29,6 +29,7 @@ static partial class TestSuite
         runner.Run("ConversionUserErrorMapper: maps raw technical exceptions to user-facing messages", TestConversionUserErrorMapper);
         runner.Run("TaskPruningCoordinator: timed-out orphan tasks become Abandoned and log WARN", TestTimedOutOrphanTaskLabeledAbandonedAndLogsWarn);
         runner.Run("ClickraLog: user-stopped task logs stopped by user", TestUserStoppedTaskLogsStoppedByUser);
+        runner.Run("PowerShellHelper: classifies Office COM errors by HRESULT and preserves inner exception", TestOfficeInteropErrorClassification);
     }
 
     private static void TestClickraLogRedaction()
@@ -473,5 +474,31 @@ static partial class TestSuite
             object? executionState,
             CancellationToken cancellationToken) =>
             throw new OperationCanceledException();
+    }
+
+    private static void TestOfficeInteropErrorClassification()
+    {
+        string notInstalledRaw = "New-Object : Retrieving the COM class factory failed: 80040154 (0x80040154)";
+        var exNotInstalled = Clickra.Core.Modules.Doc.Shared.Infrastructure.PowerShellHelper.CreateOfficeInteropException(
+            1, notInstalledRaw, "PowerPoint", "zh-TW");
+        Assert.Equal(Localization.Format("error_office_not_installed", "zh-TW", ("app", "PowerPoint")), exNotInstalled.Message);
+        Assert.True(exNotInstalled.InnerException?.Message.Contains("0x80040154", StringComparison.Ordinal) == true,
+            "0x80040154 must preserve raw error in InnerException.");
+
+        string unreadableRaw = "System.BadImageFormatException: The file or directory is corrupted and unreadable. (Exception from HRESULT: 0x80070570)";
+        var exUnreadable = Clickra.Core.Modules.Doc.Shared.Infrastructure.PowerShellHelper.CreateOfficeInteropException(
+            1, unreadableRaw, "PowerPoint", "zh-TW");
+        Assert.Equal(Localization.Format("error_office_file_unreadable", "zh-TW", ("app", "PowerPoint")), exUnreadable.Message);
+        Assert.True(exUnreadable.InnerException?.Message.Contains("0x80070570", StringComparison.Ordinal) == true,
+            "0x80070570 must preserve raw error in InnerException.");
+
+        string newObjectOtherHr = "New-Object : Server execution failed (Exception from HRESULT: 0x80080005 (CO_E_SERVER_EXEC_FAILURE))";
+        var exOther = Clickra.Core.Modules.Doc.Shared.Infrastructure.PowerShellHelper.CreateOfficeInteropException(
+            1, newObjectOtherHr, "Word", "zh-TW");
+        Assert.False(exOther.Message == Localization.Format("error_office_not_installed", "zh-TW", ("app", "Word")),
+            "New-Object with 0x80080005 must not be misclassified as not installed.");
+        Assert.Equal(Localization.Format("error_office_failed", "zh-TW", ("app", "Word"), ("reason", newObjectOtherHr)), exOther.Message);
+        Assert.True(exOther.InnerException?.Message.Contains("0x80080005", StringComparison.Ordinal) == true,
+            "Other HRESULT failure must preserve raw error in InnerException.");
     }
 }
