@@ -27,7 +27,7 @@ internal sealed class ConversionFileNoticeScope : IDisposable
         string message = Localization.T(messageKey, scope.Language);
         lock (scope._notices)
         {
-            if (!scope._notices.Any(n => string.Equals(n.Path, path, StringComparison.OrdinalIgnoreCase) && string.Equals(n.Message, message, StringComparison.Ordinal)))
+            if (!scope._notices.Exists(n => string.Equals(n.Path, path, StringComparison.OrdinalIgnoreCase) && string.Equals(n.Message, message, StringComparison.Ordinal)))
             {
                 scope._notices.Add(new FileNoticeInfo(path, message));
             }

@@ -167,51 +167,55 @@ internal static partial class PdfUnlockValidator
     {
         PdfFallbackLostFeatures lost = PdfFallbackLostFeatures.None;
         DictionaryToken catalog = doc.Structure.Catalog.CatalogDictionary;
-
-        try
-        {
-            if (doc.TryGetBookmarks(out var bookmarks) && bookmarks.Roots.Count > 0)
-                lost |= PdfFallbackLostFeatures.Bookmarks;
-        }
-        catch
-        {
-            if (catalog.ContainsKey(NameToken.Outlines))
-                lost |= PdfFallbackLostFeatures.Bookmarks;
-        }
-
-        try
-        {
-            if (doc.TryGetForm(out var form) && form.Fields.Count > 0)
-                lost |= PdfFallbackLostFeatures.FormFields;
-        }
-        catch
-        {
-            if (catalog.ContainsKey(NameToken.AcroForm))
-                lost |= PdfFallbackLostFeatures.FormFields;
-        }
-
-        try
-        {
-            if (catalog.TryGet(NameToken.Names, out IToken? namesToken))
-            {
-                DictionaryToken? namesDict = namesToken switch
-                {
-                    DictionaryToken d => d,
-                    IndirectReferenceToken ir => doc.Structure.GetObject(ir.Data)?.Data as DictionaryToken,
-                    _ => null
-                };
-                if (namesDict is not null && namesDict.ContainsKey(NameToken.Create("EmbeddedFiles")))
-                {
-                    lost |= PdfFallbackLostFeatures.Attachments;
-                }
-            }
-        }
-        catch
-        {
-            // Best-effort embedded files inspection.
-        }
-
+        if (HasBookmarks(doc, catalog)) lost |= PdfFallbackLostFeatures.Bookmarks;
+        if (HasFormFields(doc, catalog)) lost |= PdfFallbackLostFeatures.FormFields;
+        if (HasAttachments(doc, catalog)) lost |= PdfFallbackLostFeatures.Attachments;
         return lost;
+    }
+
+    private static bool HasBookmarks(PdfDocument doc, DictionaryToken catalog)
+    {
+        try
+        {
+            return doc.TryGetBookmarks(out var bookmarks) && bookmarks.Roots.Count > 0;
+        }
+        catch
+        {
+            return catalog.ContainsKey(NameToken.Outlines);
+        }
+    }
+
+    private static bool HasFormFields(PdfDocument doc, DictionaryToken catalog)
+    {
+        try
+        {
+            return doc.TryGetForm(out var form) && form.Fields.Count > 0;
+        }
+        catch
+        {
+            return catalog.ContainsKey(NameToken.AcroForm);
+        }
+    }
+
+    private static bool HasAttachments(PdfDocument doc, DictionaryToken catalog)
+    {
+        try
+        {
+            if (!catalog.TryGet(NameToken.Names, out IToken? namesToken))
+                return false;
+
+            DictionaryToken? namesDict = namesToken switch
+            {
+                DictionaryToken d => d,
+                IndirectReferenceToken ir => doc.Structure.GetObject(ir.Data)?.Data as DictionaryToken,
+                _ => null
+            };
+            return namesDict is not null && namesDict.ContainsKey(NameToken.Create("EmbeddedFiles"));
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static void VerifyPageContentStreamsDecodable(PdfDocument doc, UglyToad.PdfPig.Content.Page page)
