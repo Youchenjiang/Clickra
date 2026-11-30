@@ -137,6 +137,7 @@
   "core_compress_progress_tidying": "正在整理檔案內容…",
   "core_decrypt_done": "已移除密碼或使用限制",
   "core_decrypt_progress_removing": "正在移除密碼或使用限制…",
+  "core_unlock_unsupported": "Clickra 還不能移除這個 PDF 的密碼或使用限制",
   "core_history_reason_skipped_needs_password": "{count} 個略過，需要密碼",
   "core_image_already_target": "「{name}」已經是 {format}，已略過",
   "core_image_progress_file": "正在處理「{name}」（{current}/{total}）…",

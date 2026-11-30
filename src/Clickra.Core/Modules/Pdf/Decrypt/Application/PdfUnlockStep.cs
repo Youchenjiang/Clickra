@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Pdf.Decrypt.Processing;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Storage;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -96,10 +98,17 @@ public static class PdfUnlockStep
         try
         {
             // Case 2: Only usage restrictions (no open password needed)
-            if (!PdfEncryptionQuery.NeedsOpenPassword(inputPath) &&
-                TryDecryptToTemp(inputPath, password: null, tempPath))
+            if (!PdfEncryptionQuery.NeedsOpenPassword(inputPath))
             {
-                return PdfUnlockResult.Unlocked(tempPath, hadOpenPassword: false);
+                DecryptAttemptStatus ownerAttempt = TryDecryptToTemp(inputPath, password: null, tempPath);
+                if (ownerAttempt == DecryptAttemptStatus.Success)
+                {
+                    return PdfUnlockResult.Unlocked(tempPath, hadOpenPassword: false);
+                }
+                if (ownerAttempt == DecryptAttemptStatus.Unsupported)
+                {
+                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", SettingsController.Language));
+                }
             }
 
             // Case 3: Needs open password
@@ -160,9 +169,14 @@ public static class PdfUnlockStep
         foreach (string knownPassword in passwordCache.GetSnapshot())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (TryDecryptToTemp(inputPath, knownPassword, tempPath))
+            DecryptAttemptStatus attempt = TryDecryptToTemp(inputPath, knownPassword, tempPath);
+            if (attempt == DecryptAttemptStatus.Success)
             {
                 return true;
+            }
+            if (attempt == DecryptAttemptStatus.Unsupported)
+            {
+                throw new InvalidOperationException(Localization.T("core_unlock_unsupported", SettingsController.Language));
             }
         }
         return false;
@@ -197,10 +211,18 @@ public static class PdfUnlockStep
             }
 
             string? password = promptResult.Password;
-            if (!string.IsNullOrEmpty(password) && TryDecryptToTemp(inputPath, password, tempPath))
+            if (!string.IsNullOrEmpty(password))
             {
-                passwordCache?.Add(password);
-                return PdfUnlockResult.Unlocked(tempPath, hadOpenPassword: true);
+                DecryptAttemptStatus attempt = TryDecryptToTemp(inputPath, password, tempPath);
+                if (attempt == DecryptAttemptStatus.Success)
+                {
+                    passwordCache?.Add(password);
+                    return PdfUnlockResult.Unlocked(tempPath, hadOpenPassword: true);
+                }
+                if (attempt == DecryptAttemptStatus.Unsupported)
+                {
+                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", SettingsController.Language));
+                }
             }
 
             isRetry = true;
@@ -234,8 +256,16 @@ public static class PdfUnlockStep
         }
     }
 
-    private static bool TryDecryptToTemp(string sourcePath, string? password, string tempPath)
+    private enum DecryptAttemptStatus
     {
+        Success,
+        WrongPassword,
+        Unsupported
+    }
+
+    private static DecryptAttemptStatus TryDecryptToTemp(string sourcePath, string? password, string tempPath)
+    {
+        int expectedPageCount = 0;
         try
         {
             using var inDoc = string.IsNullOrEmpty(password)
@@ -251,30 +281,40 @@ public static class PdfUnlockStep
             outDoc.PageLayout = inDoc.PageLayout;
             outDoc.PageMode = inDoc.PageMode;
 
-            int pageCount = inDoc.PageCount;
-            for (int i = 0; i < pageCount; i++)
+            expectedPageCount = inDoc.PageCount;
+            for (int i = 0; i < expectedPageCount; i++)
             {
                 outDoc.AddPage(inDoc.Pages[i]);
             }
 
-            if (pageCount > 0)
+            if (expectedPageCount > 0)
             {
                 CopyOutlines(inDoc, outDoc);
             }
 
             outDoc.Save(tempPath);
-            return true;
+            if (PdfUnlockValidator.ValidateUnlockedOutput(sourcePath, expectedPageCount, tempPath, out _))
+            {
+                return DecryptAttemptStatus.Success;
+            }
         }
         catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase)
             || ex.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase))
         {
-            if (File.Exists(tempPath))
-            {
-                try { File.Delete(tempPath); }
-                catch { /* Best effort */ }
-            }
-            return false;
+            PdfUnlockValidator.TryDeleteFile(tempPath);
+            return DecryptAttemptStatus.WrongPassword;
         }
+        catch
+        {
+            PdfUnlockValidator.TryDeleteFile(tempPath);
+        }
+
+        if (PdfUnlockValidator.TryDecryptWithPdfPig(sourcePath, password, tempPath, out bool wrongPassword))
+        {
+            return DecryptAttemptStatus.Success;
+        }
+
+        return wrongPassword ? DecryptAttemptStatus.WrongPassword : DecryptAttemptStatus.Unsupported;
     }
 
     private static void CopyOutlines(PdfDocument source, PdfDocument target)

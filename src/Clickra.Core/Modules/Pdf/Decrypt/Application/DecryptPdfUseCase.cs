@@ -86,6 +86,10 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
         }
 
         System.IO.File.Copy(unlock.EffectivePath, targetOutput, overwrite: true);
+        if (!PdfUnlockValidator.ValidateUnlockedOutput(plan.Inputs[index], expectedPageCount: 0, targetOutput, out _))
+        {
+            throw new InvalidOperationException(Localization.T("core_unlock_unsupported", lang));
+        }
 
         ReportFileProgress(plan, index, progress, 100, ExecutionLocalizationOptions.Text(lang, "core_decrypt_done"));
     }

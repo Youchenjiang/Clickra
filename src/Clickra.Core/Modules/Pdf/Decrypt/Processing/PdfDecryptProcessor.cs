@@ -44,10 +44,26 @@ public class PdfDecryptProcessor : SingleFileProcessorBase
         {
             using (PdfReader.Open(filePath, PdfDocumentOpenMode.Import))
             {
-                return false;
+                // PDFsharp can open certain inline-/Encrypt PDFs without throwing; verify with PdfPig.
             }
         }
         catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+
+        try
+        {
+            using (UglyToad.PdfPig.PdfDocument.Open(filePath))
+            {
+                return false;
+            }
+        }
+        catch (UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException)
         {
             return true;
         }
@@ -89,6 +105,18 @@ public class PdfDecryptProcessor : SingleFileProcessorBase
         cancellationToken.ThrowIfCancellationRequested();
         onProgress?.Invoke(progressBase + 95, totalProgressMax, ExecutionLocalizationOptions.Text(lang, "core_progress_saving"));
         outDoc.Save(targetOutputPath);
+        if (!PdfUnlockValidator.ValidateUnlockedOutput(fullPath, pageCount, targetOutputPath, out _))
+        {
+            string? password = options?.TryGetValue("password", out var pwdObj) == true ? pwdObj as string : null;
+            if (!PdfUnlockValidator.TryDecryptWithPdfPig(fullPath, password, targetOutputPath, out bool wrongPassword))
+            {
+                if (wrongPassword)
+                {
+                    throw new PdfReaderException("A password is required to open the PDF document.");
+                }
+                throw new InvalidOperationException(Localization.T("core_unlock_unsupported", lang));
+            }
+        }
         onProgress?.Invoke(progressBase + 100, totalProgressMax, ExecutionLocalizationOptions.Text(lang, "core_decrypt_done"));
     }
 

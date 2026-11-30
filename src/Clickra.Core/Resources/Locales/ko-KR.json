@@ -137,6 +137,7 @@
   "core_compress_progress_tidying": "파일 내용을 정리하는 중…",
   "core_decrypt_done": "암호 또는 사용 제한을 제거했습니다",
   "core_decrypt_progress_removing": "암호 또는 사용 제한을 제거하는 중…",
+  "core_unlock_unsupported": "Clickra는 아직 이 PDF의 암호나 사용 제한을 제거할 수 없습니다",
   "core_history_reason_skipped_needs_password": "{count}개 건너뜀, 암호 필요",
   "core_image_already_target": "‘{name}’은(는) 이미 {format}이므로 건너뛰었습니다",
   "core_image_progress_file": "‘{name}’ 처리 중({current}/{total})…",

@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+using Clickra.Core.Diagnostics;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Exceptions;
+using UglyToad.PdfPig.Filters;
+using UglyToad.PdfPig.Tokens;
+using UglyToad.PdfPig.Writer;
+
+namespace Clickra.Core.Modules.Pdf.Decrypt.Processing;
+
+using File = System.IO.File;
+
+/// <summary>
+/// Verifies that unlocked or decrypted PDF outputs are genuinely unencrypted and readable,
+/// and provides a PdfPig page-copy fallback when PDFsharp cannot decode an encryption variant.
+/// </summary>
+internal static partial class PdfUnlockValidator
+{
+    private const int TrailerScanWindowBytes = 65536;
+
+    [GeneratedRegex(@"/Encrypt\s*<<", RegexOptions.CultureInvariant)]
+    private static partial Regex InlineEncryptRegex();
+
+    [GeneratedRegex(@"/V\s+(\d+)", RegexOptions.CultureInvariant)]
+    private static partial Regex VersionRegex();
+
+    [GeneratedRegex(@"/R\s+(\d+)", RegexOptions.CultureInvariant)]
+    private static partial Regex RevisionRegex();
+
+    /// <summary>
+    /// Re-opens <paramref name="outputPath"/> with PdfPig to verify it is unencrypted,
+    /// preserves the expected page count, and can decode the first, middle, and last page streams.
+    /// Deletes <paramref name="outputPath"/> and logs a warning if validation fails.
+    /// </summary>
+    public static bool ValidateUnlockedOutput(
+        string sourcePath,
+        int expectedPageCount,
+        string outputPath,
+        out string? failureReason)
+    {
+        try
+        {
+            if (!File.Exists(outputPath) || new FileInfo(outputPath).Length == 0)
+            {
+                return Fail(sourcePath, outputPath, "output missing or empty", out failureReason);
+            }
+
+            using var doc = PdfDocument.Open(outputPath);
+            if (doc.IsEncrypted)
+            {
+                return Fail(sourcePath, outputPath, "output is still encrypted", out failureReason);
+            }
+
+            int pageCount = doc.NumberOfPages;
+            if (pageCount <= 0 || (expectedPageCount > 0 && pageCount != expectedPageCount))
+            {
+                return Fail(
+                    sourcePath,
+                    outputPath,
+                    $"page count mismatch (expected={expectedPageCount}, actual={pageCount})",
+                    out failureReason);
+            }
+
+            foreach (int pageNumber in GetSamplePageNumbers(pageCount))
+            {
+                var page = doc.GetPage(pageNumber);
+                VerifyPageContentStreamsDecodable(doc, page);
+            }
+
+            failureReason = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            return Fail(sourcePath, outputPath, $"{ex.GetType().Name}: {ex.Message}", out failureReason);
+        }
+    }
+
+    /// <summary>
+    /// Attempts to decrypt <paramref name="sourcePath"/> by reading pages with PdfPig
+    /// and writing an unencrypted copy via <see cref="PdfDocumentBuilder"/>.
+    /// </summary>
+    public static bool TryDecryptWithPdfPig(
+        string sourcePath,
+        string? password,
+        string outputPath,
+        out bool wrongPassword)
+    {
+        wrongPassword = false;
+        try
+        {
+            var options = string.IsNullOrEmpty(password)
+                ? new ParsingOptions()
+                : new ParsingOptions { Password = password };
+
+            using var doc = PdfDocument.Open(sourcePath, options);
+            using var builder = new PdfDocumentBuilder();
+            int pageCount = doc.NumberOfPages;
+            for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++)
+            {
+                builder.AddPage(doc, pageNumber);
+            }
+
+            File.WriteAllBytes(outputPath, builder.Build());
+            return ValidateUnlockedOutput(sourcePath, pageCount, outputPath, out _);
+        }
+        catch (PdfDocumentEncryptedException)
+        {
+            wrongPassword = true;
+            TryDeleteFile(outputPath);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ClickraLog.Warn("PdfUnlock", $"PdfPig fallback failed ({InspectEncryptionSummary(sourcePath)}): {ex.GetType().Name}");
+            TryDeleteFile(outputPath);
+            return false;
+        }
+    }
+
+    private static void VerifyPageContentStreamsDecodable(PdfDocument doc, UglyToad.PdfPig.Content.Page page)
+    {
+        if (!page.Dictionary.TryGet(NameToken.Contents, out IToken? contentsToken) || contentsToken is null)
+        {
+            return; // Blank page with no /Contents stream is valid.
+        }
+
+        if (contentsToken is ArrayToken array)
+        {
+            foreach (IToken item in array.Data)
+            {
+                DecodeStreamToken(doc, item);
+            }
+            return;
+        }
+
+        DecodeStreamToken(doc, contentsToken);
+    }
+
+    private static void DecodeStreamToken(PdfDocument doc, IToken token)
+    {
+        StreamToken? stream = token switch
+        {
+            StreamToken st => st,
+            IndirectReferenceToken irt => doc.Structure.GetObject(irt.Data)?.Data as StreamToken,
+            _ => null
+        };
+
+        if (stream is not null)
+        {
+            _ = stream.Decode(DefaultFilterProvider.Instance);
+            if (HasSingleFlateFilter(stream) && !stream.Data.IsEmpty)
+            {
+                byte[] raw = stream.Data.ToArray();
+                using var ms = new MemoryStream(raw);
+                using var zlib = new ZLibStream(ms, CompressionMode.Decompress);
+                byte[] scratch = new byte[256];
+                while (zlib.Read(scratch, 0, scratch.Length) > 0) { }
+            }
+        }
+    }
+
+    private static bool HasSingleFlateFilter(StreamToken stream)
+    {
+        if (!stream.StreamDictionary.TryGet(NameToken.Filter, out IToken? filter) || filter is null)
+            return false;
+
+        return filter is NameToken name && string.Equals(name.Data, NameToken.FlateDecode.Data, StringComparison.Ordinal);
+    }
+
+    internal static IReadOnlyList<int> GetSamplePageNumbers(int pageCount)
+    {
+        if (pageCount <= 1) return [1];
+        if (pageCount == 2) return [1, 2];
+        int middle = (pageCount + 1) / 2;
+        return [1, middle, pageCount];
+    }
+
+    internal static string InspectEncryptionSummary(string sourcePath)
+    {
+        try
+        {
+            if (!File.Exists(sourcePath)) return "source=missing";
+            using var fs = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            long length = fs.Length;
+            int tailLen = (int)Math.Min(length, TrailerScanWindowBytes);
+            byte[] buffer = new byte[tailLen];
+            fs.Seek(Math.Max(0, length - tailLen), SeekOrigin.Begin);
+            int read = fs.Read(buffer, 0, tailLen);
+            string text = Encoding.ASCII.GetString(buffer, 0, read);
+
+            bool inlineEncrypt = InlineEncryptRegex().IsMatch(text);
+            string v = VersionRegex().Match(text) is { Success: true } vm ? vm.Groups[1].Value : "?";
+            string r = RevisionRegex().Match(text) is { Success: true } rm ? rm.Groups[1].Value : "?";
+            return $"V={v} R={r} inlineEncrypt={inlineEncrypt}";
+        }
+        catch
+        {
+            return "V=? R=? inlineEncrypt=?";
+        }
+    }
+
+    private static bool Fail(string sourcePath, string outputPath, string reason, out string? failureReason)
+    {
+        TryDeleteFile(outputPath);
+        string encSummary = InspectEncryptionSummary(sourcePath);
+        ClickraLog.Warn("PdfUnlock", $"Unlocked output validation failed ({encSummary}): {reason}");
+        failureReason = reason;
+        return false;
+    }
+
+    internal static void TryDeleteFile(string path)
+    {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+        try { File.Delete(path); }
+        catch { /* Best-effort cleanup */ }
+    }
+}

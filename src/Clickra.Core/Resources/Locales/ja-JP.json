@@ -137,6 +137,7 @@
   "core_compress_progress_tidying": "ファイルの内容を整理しています…",
   "core_decrypt_done": "パスワードまたは使用制限を解除しました",
   "core_decrypt_progress_removing": "パスワードまたは使用制限を解除しています…",
+  "core_unlock_unsupported": "Clickra はまだこの PDF のパスワードや使用制限を解除できません",
   "core_history_reason_skipped_needs_password": "{count} 件スキップ、パスワードが必要",
   "core_image_already_target": "「{name}」はすでに {format} のためスキップしました",
   "core_image_progress_file": "「{name}」を処理しています（{current}/{total}）…",
