@@ -33,6 +33,8 @@ static partial class TestSuite
         runner.Run("DelegateConversionInteraction: defaults to Skip when prompt is absent", TestDelegateConversionInteractionDefaultsToSkip);
         runner.Run("PerFileConversionUseCaseBase: supports skip and reports SkippedFiles", TestPerFileConversionUseCaseBaseSkipSupport);
         runner.Run("PerFileConversionUseCaseBase: fails when all files are skipped", TestPerFileConversionUseCaseBaseAllSkipped);
+        runner.Run("PdfUnlockValidator: rejects corrupt or encrypted output and deletes file", TestPdfUnlockValidatorRejectsCorruptOutput);
+        runner.Run("PdfUnlockStep: unreadable inline-Encrypt PDF fails without leaving output or temp files across workflows", TestInlineEncryptUnreadablePdfFailsCleanly);
         runner.Run("MergePdf: unlocks password-protected file and merges all", TestMergePdfUnlockSuccess);
         runner.Run("MergePdf: skips password-protected file and merges remaining files", TestMergePdfUnlockSkip);
         runner.Run("MergePdf: cancel stops merge and produces no output", TestMergePdfUnlockCancel);
@@ -748,5 +750,150 @@ static partial class TestSuite
         public IReadOnlyList<string> GetInstalledPrinters() => ["MockPrinter"];
         public IReadOnlyList<string> GetSupportedPaperSizes(string? printerName = null) => ["A4"];
         public bool CanDuplex(string? printerName = null) => false;
+    }
+
+    private static void TestPdfUnlockValidatorRejectsCorruptOutput()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "clickra-unlock-val-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string sourcePath = CreateTestPdf("unlock-val-src", null);
+        try
+        {
+            // 1. Corrupt stream bytes inside an otherwise valid PDF shell (exact xref offsets)
+            string corruptOut = Path.Combine(tempDir, "corrupt_out.pdf");
+            var sb = new System.Text.StringBuilder();
+            sb.Append("%PDF-1.4\n");
+            int o1 = sb.Length; sb.Append("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+            int o2 = sb.Length; sb.Append("2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n");
+            int o3 = sb.Length; sb.Append("3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Contents 4 0 R>>endobj\n");
+            int o4 = sb.Length; sb.Append("4 0 obj<</Length 12/Filter/FlateDecode>>stream\nNOTVALIDZLIB\nendstream\nendobj\n");
+            int xref = sb.Length;
+            sb.Append($"xref\n0 5\n0000000000 65535 f \n{o1:D10} 00000 n \n{o2:D10} 00000 n \n{o3:D10} 00000 n \n{o4:D10} 00000 n \n");
+            sb.Append($"trailer<</Size 5/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF");
+            File.WriteAllText(corruptOut, sb.ToString(), System.Text.Encoding.ASCII);
+
+            bool ok = Clickra.Core.Modules.Pdf.Decrypt.Processing.PdfUnlockValidator.ValidateUnlockedOutput(
+                sourcePath, expectedPageCount: 1, corruptOut, out string? reason);
+            Assert.False(ok, "Corrupt compressed content stream must fail validation.");
+            Assert.True(!string.IsNullOrEmpty(reason), "Validation failure must return a diagnostic reason.");
+            Assert.False(File.Exists(corruptOut), "Failed validation must delete the corrupt output file.");
+
+            // 2. Still-encrypted output must fail validation and be deleted
+            string encryptedTemp = CreateTestPdf("unlock-val-enc", SampleUnlockValue);
+            string encryptedOut = Path.Combine(tempDir, "still_encrypted.pdf");
+            File.Copy(encryptedTemp, encryptedOut, overwrite: true);
+            File.Delete(encryptedTemp);
+            bool okEnc = Clickra.Core.Modules.Pdf.Decrypt.Processing.PdfUnlockValidator.ValidateUnlockedOutput(
+                sourcePath, expectedPageCount: 1, encryptedOut, out _);
+            Assert.False(okEnc, "Still-encrypted output must fail validation.");
+            Assert.False(File.Exists(encryptedOut), "Failed validation must delete the still-encrypted output file.");
+        }
+        finally
+        {
+            CleanupBestEffort(sourcePath, isDirectory: false);
+            CleanupBestEffort(tempDir, isDirectory: true);
+        }
+    }
+
+    private static void TestInlineEncryptUnreadablePdfFailsCleanly()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "clickra-inline-enc-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string unlockTempDir = StorageRuntime.UnlockTempDirectory;
+        Directory.CreateDirectory(unlockTempDir);
+        var tempFilesBefore = new HashSet<string>(Directory.GetFiles(unlockTempDir, "*.pdf"), StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            string baseEncrypted = CreateTestPdf("inline-base-enc", SampleUnlockValue);
+            string ascii = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(baseEncrypted));
+            Assert.True(ascii.Contains("/Encrypt", StringComparison.Ordinal), "Base encrypted PDF must contain /Encrypt.");
+            CleanupBestEffort(baseEncrypted, isDirectory: false);
+
+            // Inline /Encrypt in trailer (pymupdf-style) with exact xref/startxref offsets and undecodable stream payload
+            var sb = new System.Text.StringBuilder();
+            sb.Append("%PDF-1.4\n");
+            int o1 = sb.Length; sb.Append("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+            int o2 = sb.Length; sb.Append("2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n");
+            int o3 = sb.Length; sb.Append("3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Contents 4 0 R>>endobj\n");
+            int o4 = sb.Length; sb.Append("4 0 obj<</Length 12/Filter/FlateDecode>>stream\nNOTVALIDZLIB\nendstream\nendobj\n");
+            int xref = sb.Length;
+            sb.Append($"xref\n0 5\n0000000000 65535 f \n{o1:D10} 00000 n \n{o2:D10} 00000 n \n{o3:D10} 00000 n \n{o4:D10} 00000 n \n");
+            sb.Append($"trailer<</Size 5/Root 1 0 R/ID[<0123456789ABCDEF0123456789ABCDEF><0123456789ABCDEF0123456789ABCDEF>]/Encrypt<</Filter/Standard/V 5/R 6/Length 256/P -4/O<00>/U<00>>>>>\nstartxref\n{xref}\n%%EOF");
+            string badInlinePath = Path.Combine(tempDir, "inline_unreadable.pdf");
+            File.WriteAllText(badInlinePath, sb.ToString(), System.Text.Encoding.Latin1);
+
+            var interaction = new MockPasswordInteraction();
+            string outDir = Path.Combine(tempDir, "out");
+            Directory.CreateDirectory(outDir);
+
+            // 1. Decrypt
+            var decryptUseCase = new DecryptPdfUseCase();
+            var decryptPlan = CreateUnlockTestPlan(decryptUseCase, DecryptPdfUseCase.CommandName, [badInlinePath], outDir);
+            var decryptRes = decryptUseCase.ExecuteAsync(decryptPlan, interaction, progress: null).GetAwaiter().GetResult();
+            Assert.True(decryptRes.Status != ConversionResultStatus.Succeeded, "decrypt-pdf must not succeed on unreadable inline-Encrypt PDF.");
+            Assert.Equal(0L, (long)Directory.GetFiles(outDir).Length);
+
+            // 2. Compress
+            var compressUseCase = new Clickra.Core.Modules.Pdf.Compression.Application.CompressPdfUseCase();
+            var compressPlan = CreateUnlockTestPlan(compressUseCase, Clickra.Core.Modules.Pdf.Compression.Application.CompressPdfUseCase.CommandName, [badInlinePath], outDir);
+            var compressRes = compressUseCase.ExecuteAsync(compressPlan, interaction, progress: null).GetAwaiter().GetResult();
+            Assert.True(compressRes.Status != ConversionResultStatus.Succeeded, "compress-pdf must not succeed on unreadable inline-Encrypt PDF.");
+            Assert.Equal(0L, (long)Directory.GetFiles(outDir).Length);
+
+            // 3. Merge (2 copies)
+            var mergeUseCase = new Clickra.Core.Modules.Pdf.Merge.Application.MergePdfUseCase();
+            var mergePlan = CreateUnlockTestPlan(mergeUseCase, Clickra.Core.Modules.Pdf.Merge.Application.MergePdfUseCase.CommandName, [badInlinePath, badInlinePath], outDir);
+            var mergeRes = mergeUseCase.ExecuteAsync(mergePlan, interaction, progress: null).GetAwaiter().GetResult();
+            Assert.True(mergeRes.Status != ConversionResultStatus.Succeeded, "merge-pdf must not succeed on unreadable inline-Encrypt PDF.");
+            Assert.Equal(0L, (long)Directory.GetFiles(outDir).Length);
+
+            // 4. Split
+            var splitUseCase = new Clickra.Core.Modules.Pdf.Split.Application.SplitPdfUseCase();
+            var splitPlan = CreateUnlockTestPlan(
+                splitUseCase,
+                Clickra.Core.Modules.Pdf.Split.Application.SplitPdfUseCase.CommandName,
+                [badInlinePath],
+                outDir,
+                new Dictionary<string, object> { ["pages"] = "1" });
+            var splitRes = splitUseCase.ExecuteAsync(splitPlan, interaction, progress: null).GetAwaiter().GetResult();
+            Assert.True(splitRes.Status != ConversionResultStatus.Succeeded, "split-pdf must not succeed on unreadable inline-Encrypt PDF.");
+            Assert.Equal(0L, (long)Directory.GetFiles(outDir).Length);
+
+            // 5. PDF to Image
+            var imgUseCase = new Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageUseCase();
+            var imgPlan = CreateUnlockTestPlan(imgUseCase, Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageUseCase.CommandName, [badInlinePath], outDir);
+            var imgRes = imgUseCase.ExecuteAsync(imgPlan, interaction, progress: null).GetAwaiter().GetResult();
+            Assert.True(imgRes.Status != ConversionResultStatus.Succeeded, "pdf2img must not succeed on unreadable inline-Encrypt PDF.");
+            Assert.Equal(0L, (long)Directory.GetFiles(outDir).Length);
+
+            var tempFilesAfter = Directory.GetFiles(unlockTempDir, "*.pdf")
+                .Where(f => !tempFilesBefore.Contains(f))
+                .ToArray();
+            Assert.Equal(0L, (long)tempFilesAfter.Length);
+        }
+        finally
+        {
+            CleanupBestEffort(tempDir, isDirectory: true);
+        }
+    }
+
+    private static void CleanupBestEffort(string path, bool isDirectory)
+    {
+        try
+        {
+            if (isDirectory)
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            }
+            else if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Best-effort cleanup skipped for {path}: {ex.Message}");
+        }
     }
 }

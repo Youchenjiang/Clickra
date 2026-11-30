@@ -56,12 +56,15 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
             PasswordCache.Add(text);
         }
 
+        string lang = ExecutionLocalizationOptions.ReadLanguage(plan.NormalizedOptions);
+
         using var unlock = await PdfUnlockStep.UnlockAsync(
             index,
             plan.Inputs[index],
             interaction,
             PasswordCache,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            lang).ConfigureAwait(false);
 
         if (unlock.Status == PdfUnlockStatus.NotEncrypted)
         {
@@ -73,7 +76,6 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
             throw new ConversionFileSkippedException(ConversionSkipReason.NeedsPassword);
         }
 
-        string lang = ExecutionLocalizationOptions.ReadLanguage(plan.NormalizedOptions);
         ReportFileProgress(plan, index, progress, 50, ExecutionLocalizationOptions.Text(lang, "core_decrypt_progress_removing"));
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -85,7 +87,20 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
             Directory.CreateDirectory(targetDir);
         }
 
-        System.IO.File.Copy(unlock.EffectivePath, targetOutput, overwrite: true);
+        string stagedTarget = $"{targetOutput}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            System.IO.File.Copy(unlock.EffectivePath, stagedTarget, overwrite: true);
+            if (!PdfUnlockValidator.ValidateUnlockedOutput(plan.Inputs[index], expectedPageCount: 0, stagedTarget, out _))
+            {
+                throw new InvalidOperationException(Localization.T("core_unlock_unsupported", lang));
+            }
+            System.IO.File.Move(stagedTarget, targetOutput, overwrite: true);
+        }
+        finally
+        {
+            PdfUnlockValidator.TryDeleteFile(stagedTarget);
+        }
 
         ReportFileProgress(plan, index, progress, 100, ExecutionLocalizationOptions.Text(lang, "core_decrypt_done"));
     }

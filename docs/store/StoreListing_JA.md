@@ -1,6 +1,6 @@
 # Microsoft Store リスト - 日本語
 
-以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v3.24.0.0 対応）。
+以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v3.24.1.0 対応）。
 
 ---
 
@@ -15,7 +15,7 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 破損した Office ファイル（Word、Excel、PowerPoint）を開いた際に「Office がインストールされていない」と誤判定される問題を修正し、ファイルを開けない・破損している可能性がある旨を明確に表示するようにしました。
+- 一部の暗号化 PDF（トレーラー内に暗号化辞書を持つファイルなど）で解除後に開けないファイルが生成されて成功と表示される問題を修正しました。解除後の出力を検証し、解除できない場合は破損ファイルを残さず明確に通知します。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
