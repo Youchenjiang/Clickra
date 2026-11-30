@@ -150,13 +150,14 @@ public sealed class ExecutionResultItemViewModel : ViewModelBase
     public bool Succeeded { get; set; }
     public bool NeedsPassword { get; set; }
     public bool IsSkipped { get; set; }
+    public bool HasNotice { get; set; }
     public string DetailText { get; set; }
     public string PasswordInput { get; set; } = "";
 
     public bool ShowSuccessIcon => Succeeded && !IsSkipped;
     public bool ShowFailedIcon => !Succeeded && !IsSkipped;
 
-    public ExecutionResultItemViewModel(string path, bool succeeded, string detail = "", bool needsPassword = false, bool isSkipped = false)
+    public ExecutionResultItemViewModel(string path, bool succeeded, string detail = "", bool needsPassword = false, bool isSkipped = false, bool hasNotice = false)
     {
         FullPath = path;
         FileName = System.IO.Path.GetFileName(path);
@@ -164,6 +165,7 @@ public sealed class ExecutionResultItemViewModel : ViewModelBase
         DetailText = detail;
         NeedsPassword = needsPassword;
         IsSkipped = isSkipped;
+        HasNotice = hasNotice;
     }
 }
 

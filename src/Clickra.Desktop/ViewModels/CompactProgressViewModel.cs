@@ -138,7 +138,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         }
     }
 
-    public bool ShowAutoCloseHint => IsSucceeded && !IsPointerHovered;
+    public bool ShowAutoCloseHint => IsSucceeded && !HasFallbackNotice && !IsPointerHovered;
+    public string FallbackNoticeText => Execution.ResultItems.FirstOrDefault(r => r.HasNotice)?.DetailText ?? "";
+    public bool HasFallbackNotice => !string.IsNullOrEmpty(FallbackNoticeText);
 
     public string CurrentFileName
     {
@@ -502,8 +504,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         if (outcome == ConversionExecutionOutcome.Succeeded)
         {
             State = CompactWindowState.Succeeded;
+            OnPropertyChanged(nameof(FallbackNoticeText));
+            OnPropertyChanged(nameof(HasFallbackNotice));
             OnPropertyChanged(nameof(ShowAutoCloseHint));
-            SucceededAutoCloseRequested?.Invoke(this, EventArgs.Empty);
+            if (!HasFallbackNotice)
+            {
+                SucceededAutoCloseRequested?.Invoke(this, EventArgs.Empty);
+            }
             return;
         }
         if (outcome == ConversionExecutionOutcome.HasSkipped)

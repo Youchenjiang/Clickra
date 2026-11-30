@@ -125,6 +125,9 @@
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding FallbackNoticeText}" FontSize="13"
+                               Foreground="{DynamicResource Clk.Warning}" TextWrapping="Wrap"
+                               IsVisible="{Binding HasFallbackNotice}" />
                 </StackPanel>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
                     <TextBlock Grid.Column="0" Text="{l:T ui_compact_auto_close_5s}" Classes="caption"
