@@ -35,6 +35,9 @@ static partial class TestSuite
         runner.Run("PerFileConversionUseCaseBase: fails when all files are skipped", TestPerFileConversionUseCaseBaseAllSkipped);
         runner.Run("PdfUnlockValidator: rejects corrupt or encrypted output and deletes file", TestPdfUnlockValidatorRejectsCorruptOutput);
         runner.Run("PdfUnlockStep: unreadable inline-Encrypt PDF fails without leaving output or temp files across workflows", TestInlineEncryptUnreadablePdfFailsCleanly);
+        runner.Run("PdfUnlockStep: PdfPig fallback with bookmarks emits notice, history reason, and INFO log", TestPdfPigFallbackNoticeWithBookmarks);
+        runner.Run("PdfUnlockStep: PdfPig fallback without bookmarks emits no notice and INFO log", TestPdfPigFallbackNoNoticeWithoutBookmarks);
+        runner.Run("PdfUnlockStep: normal PDFsharp unlock with bookmarks emits no fallback notice", TestNormalUnlockNoFallbackNoticeWithBookmarks);
         runner.Run("MergePdf: unlocks password-protected file and merges all", TestMergePdfUnlockSuccess);
         runner.Run("MergePdf: skips password-protected file and merges remaining files", TestMergePdfUnlockSkip);
         runner.Run("MergePdf: cancel stops merge and produces no output", TestMergePdfUnlockCancel);
@@ -874,6 +877,171 @@ static partial class TestSuite
         }
         finally
         {
+            CleanupBestEffort(tempDir, isDirectory: true);
+        }
+    }
+
+    private static void RestoreHistory(string histPath, byte[]? backup)
+    {
+        try
+        {
+            if (backup is null)
+            {
+                if (File.Exists(histPath)) File.Delete(histPath);
+            }
+            else
+            {
+                File.WriteAllBytes(histPath, backup);
+            }
+        }
+        catch { /* best effort */ }
+    }
+
+    private static string CreateInlineEncryptPdfFromPdfSharp(string path, bool withBookmarks, string password = "")
+    {
+        using (var doc = new PdfDocument())
+        {
+            var page = doc.AddPage();
+            using (var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page))
+            {
+                gfx.DrawString("Fallback test page", new PdfSharp.Drawing.XFont("Arial", 14), PdfSharp.Drawing.XBrushes.Black, 40, 60);
+            }
+            if (withBookmarks)
+            {
+                doc.Outlines.Add("Chapter 1", page, true);
+            }
+            doc.SecuritySettings.OwnerPassword = "owner_only_secret";
+            if (!string.IsNullOrEmpty(password))
+            {
+                doc.SecuritySettings.UserPassword = password;
+            }
+            doc.Save(path);
+        }
+
+        // Convert indirect `/Encrypt N 0 R` to an inline `/Encrypt <<...>>` dictionary in the trailer
+        // while preserving valid xref offsets, triggering PDFsharp's broken stream output -> PdfPig fallback.
+        byte[] raw = File.ReadAllBytes(path);
+        string text = System.Text.Encoding.Latin1.GetString(raw);
+        var refMatch = System.Text.RegularExpressions.Regex.Match(text, @"/Encrypt\s+(\d+)\s+0\s+R");
+        if (!refMatch.Success) throw new InvalidOperationException("Expected /Encrypt indirect reference.");
+        string objNum = refMatch.Groups[1].Value;
+        var objMatch = System.Text.RegularExpressions.Regex.Match(
+            text,
+            $@"(?s)\b{objNum}\s+0\s+obj\s*(<<.*?>>)\s*endobj");
+        if (!objMatch.Success) throw new InvalidOperationException("Expected /Encrypt object dictionary.");
+        string dictText = objMatch.Groups[1].Value;
+
+        int trailerIdx = text.LastIndexOf("trailer", StringComparison.Ordinal);
+        string trailerSection = text[trailerIdx..];
+        int startxrefIdx = trailerSection.IndexOf("startxref", StringComparison.Ordinal);
+        string trailerDict = trailerSection[..startxrefIdx];
+        string updatedTrailerDict = System.Text.RegularExpressions.Regex.Replace(
+            trailerDict,
+            @"/Encrypt\s+\d+\s+0\s+R",
+            "/Encrypt " + dictText);
+        // Append incremental-style updated trailer pointing to the original xref so PdfPig reads inline /Encrypt
+        // and PDFsharp still opens it without throwing.
+        int origStartXrefIdx = text.IndexOf("startxref", trailerIdx, StringComparison.Ordinal);
+        string eofPart = text[origStartXrefIdx..];
+        string updated = text[..trailerIdx] + updatedTrailerDict + eofPart;
+        File.WriteAllBytes(path, System.Text.Encoding.Latin1.GetBytes(updated));
+        return path;
+    }
+
+    private static void TestPdfPigFallbackNoticeWithBookmarks()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "clickra-pig-bm-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string logDir = Path.Combine(Path.GetDirectoryName(StorageRuntime.HistoryFilePath)!, "logs");
+        string histPath = StorageRuntime.HistoryFilePath;
+        byte[]? histBackup = File.Exists(histPath) ? File.ReadAllBytes(histPath) : null;
+        try
+        {
+            string input = CreateInlineEncryptPdfFromPdfSharp(Path.Combine(tempDir, "bm_inline.pdf"), withBookmarks: true);
+            string outPath = Path.Combine(tempDir, "bm_inline_decrypted.pdf");
+            var useCase = new DecryptPdfUseCase();
+            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = "zh-TW" };
+            var plan = useCase.Plan(new ConversionRequest("decrypt-pdf", new[] { input }, Options: options, OutputOverride: outPath));
+            var res = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
+
+            Assert.True(res.Status == ConversionResultStatus.Succeeded, $"Expected Succeeded, got {res.Status}: {res.Error}");
+            Assert.True(res.FileNotices.Count == 1, $"Expected 1 file notice for bookmarked fallback PDF, got {res.FileNotices.Count}.");
+            Assert.True(res.FileNotices[0].Message.Contains("書籤、表單欄位或附件無法保留", StringComparison.Ordinal), "Notice must mention lost features.");
+
+            // Verify history record carries the notice
+            string? histLine = File.ReadLines(StorageRuntime.HistoryFilePath).LastOrDefault(l => l.Contains("bm_inline.pdf", StringComparison.Ordinal));
+            Assert.True(histLine is not null && histLine.Contains("書籤、表單欄位或附件無法保留", StringComparison.Ordinal),
+                "History record must include fallback notice.");
+
+            // Verify ClickraLog INFO entry
+            string todayLog = Path.Combine(logDir, $"clickra-{DateTime.Now:yyyy-MM-dd}.log");
+            string logText = File.ReadAllText(todayLog);
+            Assert.True(logText.Contains("PdfPig fallback succeeded (lostFeatures=Bookmarks)", StringComparison.Ordinal), "ClickraLog must record INFO with lostFeatures=Bookmarks.");
+        }
+        finally
+        {
+            RestoreHistory(histPath, histBackup);
+            CleanupBestEffort(tempDir, isDirectory: true);
+        }
+    }
+
+    private static void TestPdfPigFallbackNoNoticeWithoutBookmarks()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "clickra-pig-nobm-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string histPath = StorageRuntime.HistoryFilePath;
+        byte[]? histBackup = File.Exists(histPath) ? File.ReadAllBytes(histPath) : null;
+        try
+        {
+            string input = CreateInlineEncryptPdfFromPdfSharp(Path.Combine(tempDir, "nobm_inline.pdf"), withBookmarks: false);
+            string outPath = Path.Combine(tempDir, "nobm_inline_decrypted.pdf");
+            var useCase = new DecryptPdfUseCase();
+            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = "zh-TW" };
+            var plan = useCase.Plan(new ConversionRequest("decrypt-pdf", new[] { input }, Options: options, OutputOverride: outPath));
+            var res = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
+
+            Assert.True(res.Status == ConversionResultStatus.Succeeded, $"Expected Succeeded, got {res.Status}: {res.Error}");
+            Assert.True(res.FileNotices.Count == 0, $"Expected 0 file notices when source has no bookmarks/forms/attachments, got {res.FileNotices.Count}.");
+
+            string? histLine = File.ReadLines(StorageRuntime.HistoryFilePath).LastOrDefault(l => l.Contains("nobm_inline.pdf", StringComparison.Ordinal));
+            Assert.True(histLine is not null && !histLine.Contains("無法保留", StringComparison.Ordinal),
+                "History record must not include fallback notice when nothing was lost.");
+        }
+        finally
+        {
+            RestoreHistory(histPath, histBackup);
+            CleanupBestEffort(tempDir, isDirectory: true);
+        }
+    }
+
+    private static void TestNormalUnlockNoFallbackNoticeWithBookmarks()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "clickra-norm-bm-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string histPath = StorageRuntime.HistoryFilePath;
+        byte[]? histBackup = File.Exists(histPath) ? File.ReadAllBytes(histPath) : null;
+        try
+        {
+            string input = Path.Combine(tempDir, "normal_bm.pdf");
+            using (var doc = new PdfDocument())
+            {
+                var page = doc.AddPage();
+                doc.Outlines.Add("Normal Chapter", page, true);
+                doc.SecuritySettings.OwnerPassword = "owner_only_secret";
+                doc.Save(input);
+            }
+            string outPath = Path.Combine(tempDir, "normal_bm_decrypted.pdf");
+            var useCase = new DecryptPdfUseCase();
+            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = "zh-TW" };
+            var plan = useCase.Plan(new ConversionRequest("decrypt-pdf", new[] { input }, Options: options, OutputOverride: outPath));
+            var res = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
+
+            Assert.True(res.Status == ConversionResultStatus.Succeeded, $"Expected Succeeded, got {res.Status}: {res.Error}");
+            Assert.True(res.FileNotices.Count == 0, "Normal PDFsharp unlock must not emit fallback notice.");
+        }
+        finally
+        {
+            RestoreHistory(histPath, histBackup);
             CleanupBestEffort(tempDir, isDirectory: true);
         }
     }
