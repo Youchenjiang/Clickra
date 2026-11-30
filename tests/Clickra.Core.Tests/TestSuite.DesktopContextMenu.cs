@@ -17,6 +17,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: password skip summary formatting uses agreed localization keys", TestPasswordSkipSummaryFormatting);
         runner.Run("Context-menu mode: compact window stagger calculation offsets by 28 px and clamps", TestCompactWindowStaggerCalculation);
         runner.Run("Context-menu mode: ClickraLauncher routes to Clickra.Desktop.exe when present and falls back to Clickra.exe when absent", TestLauncherContextMenuFallback);
+        runner.Run("Context-menu mode: ClickraLauncher retries transient Win32 access errors and shows localized error dialogs", TestLauncherRetryAndLocalizedErrorDialogs);
     }
 
     private static void GuardContextMenuIsolation()
@@ -130,7 +131,7 @@ static partial class TestSuite
             "CompactProgressWindow must wrap stagger offset and clamp within the screen working area.");
     }
 
-    private static void TestLauncherContextMenuFallback()
+    private static Type CompileLauncherProgramType()
     {
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
@@ -147,8 +148,9 @@ static partial class TestSuite
             if (!loadedAsm.IsDynamic && !string.IsNullOrEmpty(loadedAsm.Location))
                 references.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(loadedAsm.Location));
         }
-        // Ensure System.Diagnostics.Process is loaded for ProcessStartInfo
         references.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(System.Diagnostics.Process).Assembly.Location));
+        references.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(System.ComponentModel.Win32Exception).Assembly.Location));
+        references.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(System.Globalization.CultureInfo).Assembly.Location));
 
         var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
             "ClickraLauncherTestAsm",
@@ -168,7 +170,13 @@ static partial class TestSuite
         var asm = System.Reflection.Assembly.Load(ms.ToArray());
         var programType = asm.GetType("Clickra.Launcher.Program");
         Assert.True(programType is not null, "Clickra.Launcher.Program type must exist.");
-        var resolveMethod = programType!.GetMethod(
+        return programType!;
+    }
+
+    private static void TestLauncherContextMenuFallback()
+    {
+        var programType = CompileLauncherProgramType();
+        var resolveMethod = programType.GetMethod(
             "ResolveTargetExe",
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         Assert.True(resolveMethod is not null, "ResolveTargetExe method must exist.");
@@ -204,6 +212,118 @@ static partial class TestSuite
         finally
         {
             try { Directory.Delete(tempRoot, recursive: true); } catch { /* best effort */ }
+        }
+    }
+
+    private static void TestLauncherRetryAndLocalizedErrorDialogs()
+    {
+        var programType = CompileLauncherProgramType();
+        var launchMethod = programType.GetMethod(
+            "LaunchDesktop",
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        Assert.True(launchMethod is not null, "LaunchDesktop method must exist.");
+
+        const string pkgDir = @"C:\Program Files\WindowsApps\g1014308.Clickra_4.0.0.0_neutral__mgcm3zc7fc0ty";
+        string exePath = Path.Combine(pkgDir, "Clickra.Desktop.exe");
+
+        // 1. NativeErrorCode 5 fails twice then succeeds -> exit 0, 3 attempts, no dialog shown, WorkingDirectory == pkgDir.
+        {
+            int attempts = 0;
+            string? observedWorkingDir = null;
+            var sleeps = new List<int>();
+            var dialogs = new List<string>();
+            var logs = new List<string>();
+
+            Func<System.Diagnostics.ProcessStartInfo, bool> start = psi =>
+            {
+                observedWorkingDir = psi.WorkingDirectory;
+                attempts++;
+                if (attempts <= 2) throw new System.ComponentModel.Win32Exception(5, "Access is denied.");
+                return true;
+            };
+            Action<int> sleep = ms => sleeps.Add(ms);
+            Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
+            Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
+
+            int rc = (int)launchMethod!.Invoke(null, new object?[]
+            {
+                exePath, new[] { "compress-pdf", "a.pdf" }, pkgDir, start, sleep, showBox, writeLog, "zh-TW"
+            })!;
+
+            Assert.Equal(0, rc);
+            Assert.Equal(3, attempts);
+            Assert.Equal(pkgDir, observedWorkingDir ?? "");
+            Assert.Equal(2, sleeps.Count);
+            Assert.Equal(0, dialogs.Count);
+            Assert.Equal(0, logs.Count);
+        }
+
+        // 2. NativeErrorCode 5 always fails -> retries 4 times (3000 ms total), shows localized message (a), logs full details.
+        {
+            int attempts = 0;
+            var sleeps = new List<int>();
+            var dialogs = new List<string>();
+            var logs = new List<string>();
+
+            Func<System.Diagnostics.ProcessStartInfo, bool> start = _ =>
+            {
+                attempts++;
+                throw new System.ComponentModel.Win32Exception(5, "Access is denied.");
+            };
+            Action<int> sleep = ms => sleeps.Add(ms);
+            Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
+            Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
+
+            int rc = (int)launchMethod!.Invoke(null, new object?[]
+            {
+                exePath, Array.Empty<string>(), pkgDir, start, sleep, showBox, writeLog, "zh-TW"
+            })!;
+
+            Assert.Equal(1, rc);
+            Assert.Equal(5, attempts);
+            Assert.Equal(4, sleeps.Count);
+            Assert.Equal(3000, sleeps.Sum());
+            Assert.Equal(1, dialogs.Count);
+            Assert.True(dialogs[0].Contains("Clickra 還沒準備好", StringComparison.Ordinal), "Expected transient access message (a).");
+            Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains("Access is denied", StringComparison.OrdinalIgnoreCase),
+                "Error dialog must not expose paths or raw exception text.");
+            Assert.Equal(1, logs.Count);
+            Assert.True(logs[0].Contains("NativeErrorCode=5", StringComparison.Ordinal), "Log must record NativeErrorCode=5.");
+            Assert.True(logs[0].Contains("HResult=0x", StringComparison.Ordinal), "Log must record HResult.");
+            Assert.True(logs[0].Contains("attempts=5", StringComparison.Ordinal), "Log must record attempts.");
+            Assert.True(logs[0].Contains(pkgDir, StringComparison.Ordinal), "Log must record workingDir.");
+        }
+
+        // 3. NativeErrorCode 2 (file not found) -> no retry, shows localized message (b), logs details.
+        {
+            int attempts = 0;
+            var sleeps = new List<int>();
+            var dialogs = new List<string>();
+            var logs = new List<string>();
+
+            Func<System.Diagnostics.ProcessStartInfo, bool> start = _ =>
+            {
+                attempts++;
+                throw new System.ComponentModel.Win32Exception(2, "The system cannot find the file specified.");
+            };
+            Action<int> sleep = ms => sleeps.Add(ms);
+            Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
+            Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
+
+            int rc = (int)launchMethod!.Invoke(null, new object?[]
+            {
+                exePath, Array.Empty<string>(), pkgDir, start, sleep, showBox, writeLog, "en-US"
+            })!;
+
+            Assert.Equal(1, rc);
+            Assert.Equal(1, attempts);
+            Assert.Equal(0, sleeps.Count);
+            Assert.Equal(1, dialogs.Count);
+            Assert.True(dialogs[0].Contains("Could not open Clickra", StringComparison.Ordinal), "Expected general launch error message (b).");
+            Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains("cannot find", StringComparison.OrdinalIgnoreCase),
+                "Error dialog must not expose paths or raw exception text.");
+            Assert.Equal(1, logs.Count);
+            Assert.True(logs[0].Contains("NativeErrorCode=2", StringComparison.Ordinal), "Log must record NativeErrorCode=2.");
         }
     }
 }
