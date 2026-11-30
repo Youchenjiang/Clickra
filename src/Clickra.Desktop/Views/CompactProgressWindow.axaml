@@ -124,7 +124,8 @@
                         <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputLocationFullPath}" />
                     <TextBlock Text="{Binding FallbackNoticeText}" FontSize="13"
                                Foreground="{DynamicResource Clk.Warning}" TextWrapping="Wrap"
                                IsVisible="{Binding HasFallbackNotice}" />
@@ -163,7 +164,8 @@
                         <Run Text="{Binding HighlightReason}" Foreground="{DynamicResource Clk.Warning}" />
                     </TextBlock>
                     <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
-                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
+                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputLocationFullPath}" />
                 </StackPanel>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
                     <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_result_rerun}"
@@ -208,7 +210,8 @@
                     <TextBlock Text="{Binding ResultDetail}" FontSize="13" TextTrimming="CharacterEllipsis"
                                IsVisible="{Binding ShowStoppedDetail}" />
                     <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
-                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
+                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputLocationFullPath}" />
                 </StackPanel>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
                     <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_compact_open_full_window}"

@@ -89,6 +89,13 @@ public partial class ConvertPage : UserControl
         SplitPreviewScroll.AddHandler(PointerWheelChangedEvent, OnSplitPreviewWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         OptionsScroller.SizeChanged += (_, _) => QueueFitOptionGap();
         OptionsCard.SizeChanged += (_, _) => QueueFitOptionGap();
+        PrintWorkspaceCard.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && PrintWorkspaceCard.IsVisible)
+            {
+                PrintOptionsScroller.Offset = default;
+            }
+        };
 
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);

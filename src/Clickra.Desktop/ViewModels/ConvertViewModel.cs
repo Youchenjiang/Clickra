@@ -360,6 +360,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
             OnPropertyChanged(nameof(StartButtonText));
             OnPropertyChanged(nameof(IsRenameAction));
             OnPropertyChanged(nameof(IsOptionsAction));
+            OnPropertyChanged(nameof(IsNonPrintOptionsAction));
             OnPropertyChanged(nameof(IsOrderAction));
             OnPropertyChanged(nameof(IsSplitAction));
             OnPropertyChanged(nameof(ShowsOutputLocation));
@@ -418,6 +419,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     public RenameWorkspaceViewModel Rename { get; } = new();
     public bool IsRenameAction => string.Equals(SelectedAction?.Command, ConvertWorkspaceController.BatchRenameCommand, StringComparison.OrdinalIgnoreCase);
     public bool IsOptionsAction => SelectedAction is not null && !IsRenameAction && !IsOrderAction && !IsSplitAction;
+    public bool IsNonPrintOptionsAction => IsOptionsAction && !Options.IsPrint;
 
     /// <summary>PDF 分割: page thumbnails and cut points (spec 4.6).</summary>
     public SplitWorkspaceViewModel Split { get; } = new();

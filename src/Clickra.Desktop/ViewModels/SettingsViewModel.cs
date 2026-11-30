@@ -513,5 +513,7 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    public string AboutVersionText => $"Clickra {ExternalOpen.AppVersion}";
+
     private static void OpenPath(string path) => ExternalOpen.Path(path);
 }

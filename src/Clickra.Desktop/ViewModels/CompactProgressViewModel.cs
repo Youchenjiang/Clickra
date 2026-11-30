@@ -221,6 +221,21 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public IReadOnlyList<string> GetSkippedFiles() =>
         Execution.ResultItems.Where(r => r.IsSkipped).Select(r => r.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+    public string OutputLocationFullPath
+    {
+        get
+        {
+            var pref = SettingsController.OutputDirectory;
+            return pref.Kind switch
+            {
+                OutputDirectoryKind.Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                OutputDirectoryKind.Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+                OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) => pref.CustomPath,
+                _ => Path.GetDirectoryName(Files.FirstOrDefault() ?? "") ?? string.Empty
+            };
+        }
+    }
+
     public string OutputLocationDisplay
     {
         get
@@ -231,9 +246,10 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 OutputDirectoryKind.Desktop => Strings.T("ui_start_bar_save_to_desktop"),
                 OutputDirectoryKind.Downloads => Strings.T("ui_start_bar_save_to_downloads"),
                 OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) =>
-                    Strings.F("ui_compact_saved_in_path", ("path", pref.CustomPath)),
-                _ => Strings.F("ui_compact_saved_in_path",
-                    ("path", Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } dir ? dir : Strings.T("ui_start_bar_save_to_the_original_folder")))
+                    FormatSavedLocation(pref.CustomPath, othersCount: null),
+                _ => Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } dir
+                    ? FormatSavedLocation(dir, othersCount: null)
+                    : Strings.F("ui_compact_saved_in_path", ("path", Strings.T("ui_start_bar_save_to_the_original_folder")))
             };
         }
     }
@@ -245,8 +261,31 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             int count = SucceededCount;
             if (count <= 0) return "";
             string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.FirstOrDefault());
-            return Strings.F("ui_compact_others_saved_in_path", ("count", count), ("path", dir));
+            return FormatSavedLocation(dir, othersCount: count);
         }
+    }
+
+    internal static string FormatSavedLocation(string dirPath, int? othersCount)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(dirPath);
+        string? root = Path.GetPathRoot(dirPath);
+        bool isRoot = !string.IsNullOrEmpty(root) &&
+            (string.Equals(dirPath, root, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(trimmed + Path.DirectorySeparatorChar, root, StringComparison.OrdinalIgnoreCase) ||
+             string.IsNullOrEmpty(Path.GetFileName(trimmed)));
+
+        if (isRoot)
+        {
+            string rootDisplay = root ?? dirPath;
+            return othersCount.HasValue
+                ? Strings.F("ui_compact_others_saved_in_path", ("count", othersCount.Value), ("path", rootDisplay))
+                : Strings.F("ui_compact_saved_in_path", ("path", rootDisplay));
+        }
+
+        string folderName = Path.GetFileName(trimmed);
+        return othersCount.HasValue
+            ? Strings.F("ui_compact_others_saved_in_folder", ("count", othersCount.Value), ("folder", folderName))
+            : Strings.F("ui_compact_saved_in_folder", ("folder", folderName));
     }
 
     public string MissingOfficeFilesText
