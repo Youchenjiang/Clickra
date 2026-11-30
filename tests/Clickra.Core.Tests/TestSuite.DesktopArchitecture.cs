@@ -15,6 +15,7 @@ static partial class TestSuite
         runner.RunGuard("Universal desktop: motion and shell navigation wire destination highlighting and dynamic motion preference contracts", GuardDesktopMotionAndNavigation);
         runner.RunGuard("Universal desktop: history resume guards busy state and returns claimed tasks on concurrency", GuardDesktopResumeConcurrencyContracts);
         runner.RunGuard("Universal desktop: ConvertPage enforces file row back button and drag overlay hit test invariants", GuardDesktopConvertPageInvariants);
+        runner.RunGuard("Universal desktop: About version string contains no prerelease tag", GuardDesktopAboutVersionHasNoPrereleaseTag);
     }
 
     private static void GuardDesktopProjectContracts()
@@ -185,5 +186,28 @@ static partial class TestSuite
         string csText = File.ReadAllText(csPath);
         Assert.True(csText.Contains("BackToStartButton.Click += (_, _) => GetViewModel()?.ResetToStart();", StringComparison.Ordinal),
             "ConvertPage.axaml.cs must wire BackToStartButton.Click to ResetToStart().");
+    }
+
+    private static void GuardDesktopAboutVersionHasNoPrereleaseTag()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+
+        string settingsAxaml = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "SettingsPage.axaml"));
+        string settingsVm = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "SettingsViewModel.cs"));
+        string externalOpen = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "ExternalOpen.cs"));
+
+        Assert.True(settingsAxaml.Contains("AboutVersionText", StringComparison.Ordinal),
+            "SettingsPage.axaml must bind the About version to AboutVersionText instead of hardcoding a version string.");
+        Assert.True(settingsVm.Contains("AboutVersionText", StringComparison.Ordinal),
+            "SettingsViewModel must expose AboutVersionText.");
+
+        foreach (string tag in new[] { "preview", "alpha", "beta" })
+        {
+            Assert.False(settingsAxaml.Contains($"Clickra ", StringComparison.Ordinal) && settingsAxaml.Contains(tag, StringComparison.OrdinalIgnoreCase),
+                $"SettingsPage.axaml must not contain prerelease tag '{tag}' in version display.");
+            Assert.False(externalOpen.Contains(tag, StringComparison.OrdinalIgnoreCase),
+                $"ExternalOpen.cs AppVersion must not contain prerelease tag '{tag}'.");
+        }
     }
 }
