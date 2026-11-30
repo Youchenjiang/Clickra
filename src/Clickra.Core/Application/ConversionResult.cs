@@ -1,5 +1,53 @@
 namespace Clickra.Core.Application;
 
+/// <summary>Application-level notice for a file that completed with a caveat (e.g., fallback dropped metadata).</summary>
+public sealed record FileNoticeInfo(string Path, string Message);
+
+internal sealed class ConversionFileNoticeScope : IDisposable
+{
+    private static readonly AsyncLocal<ConversionFileNoticeScope?> CurrentScope = new();
+    private readonly ConversionFileNoticeScope? _previous;
+    private readonly List<FileNoticeInfo> _notices = new();
+
+    public string Language { get; }
+
+    private ConversionFileNoticeScope(string language)
+    {
+        Language = language;
+        _previous = CurrentScope.Value;
+        CurrentScope.Value = this;
+    }
+
+    public static ConversionFileNoticeScope Begin(string language) => new(language);
+
+    public static void AddNotice(string path, string messageKey)
+    {
+        var scope = CurrentScope.Value;
+        if (scope is null || string.IsNullOrWhiteSpace(path)) return;
+        string message = Localization.T(messageKey, scope.Language);
+        lock (scope._notices)
+        {
+            if (!scope._notices.Any(n => string.Equals(n.Path, path, StringComparison.OrdinalIgnoreCase) && string.Equals(n.Message, message, StringComparison.Ordinal)))
+            {
+                scope._notices.Add(new FileNoticeInfo(path, message));
+            }
+        }
+    }
+
+    public IReadOnlyList<FileNoticeInfo> Snapshot()
+    {
+        lock (_notices)
+        {
+            return _notices.Count == 0 ? Array.Empty<FileNoticeInfo>() : _notices.ToArray();
+        }
+    }
+
+    public void Dispose()
+    {
+        CurrentScope.Value = _previous;
+    }
+}
+
 /// <summary>Application-level outcome returned to presentation code.</summary>
 public sealed record ConversionResult(
     ConversionResultStatus Status,
@@ -9,9 +57,24 @@ public sealed record ConversionResult(
     int CompletedFiles,
     string TaskId,
     ConversionFailureKind FailureKind = ConversionFailureKind.None,
-    IReadOnlyList<SkippedFileInfo>? SkippedFiles = null)
+    IReadOnlyList<SkippedFileInfo>? SkippedFiles = null,
+    IReadOnlyList<FileNoticeInfo>? FileNotices = null)
 {
+    public ConversionResult(
+        ConversionResultStatus status,
+        IReadOnlyList<string> outputs,
+        string? error,
+        TimeSpan duration,
+        int completedFiles,
+        string taskId,
+        ConversionFailureKind failureKind,
+        IReadOnlyList<SkippedFileInfo>? skippedFiles)
+        : this(status, outputs, error, duration, completedFiles, taskId, failureKind, skippedFiles, null)
+    {
+    }
+
     public IReadOnlyList<SkippedFileInfo> SkippedFiles { get; init; } = SkippedFiles ?? Array.Empty<SkippedFileInfo>();
+    public IReadOnlyList<FileNoticeInfo> FileNotices { get; init; } = FileNotices ?? Array.Empty<FileNoticeInfo>();
 }
 
 public enum ConversionResultStatus

@@ -1066,5 +1066,6 @@
   "ui_tray_processing": "處理中 {percent}%",
   "ui_tray_processing_n_of_total": "處理中 {percent}%（第 {current}/{total} 個）",
   "ui_tray_show_window": "顯示視窗",
-  "ui_tray_tooltip": "Clickra：{text}"
+  "ui_tray_tooltip": "Clickra：{text}",
+  "core_unlock_fallback_lost_features": "完成，但書籤、表單欄位或附件無法保留"
 }

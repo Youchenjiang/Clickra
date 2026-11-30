@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using Clickra.Core.Application;
 using Clickra.Core.Processors;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -134,13 +135,17 @@ public class PdfDecryptProcessor : SingleFileProcessorBase
             else
             {
                 string? password = options?.TryGetValue(PasswordOptionKey, out var pwdObj) == true ? pwdObj as string : null;
-                if (!PdfUnlockValidator.TryDecryptWithPdfPig(fullPath, password, targetOutputPath, out bool wrongPassword, cancellationToken))
+                if (!PdfUnlockValidator.TryDecryptWithPdfPig(fullPath, password, targetOutputPath, out bool wrongPassword, out PdfFallbackLostFeatures lostFeatures, cancellationToken))
                 {
                     if (wrongPassword)
                     {
                         throw new PdfReaderException("A password is required to open the PDF document.");
                     }
                     throw new InvalidOperationException(Localization.T("core_unlock_unsupported", lang));
+                }
+                if (lostFeatures != PdfFallbackLostFeatures.None)
+                {
+                    ConversionFileNoticeScope.AddNotice(fullPath, "core_unlock_fallback_lost_features");
                 }
             }
         }
