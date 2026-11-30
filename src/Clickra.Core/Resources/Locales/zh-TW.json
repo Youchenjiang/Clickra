@@ -845,7 +845,7 @@
   "ui_print_next_sheet": "下一張紙",
   "ui_print_no_printers_are_available_on": "這台電腦沒有可用的印表機",
   "ui_print_no_selected_pages": "選的頁碼都不在這些檔案裡",
-  "ui_print_one_page": "1 頁",
+  "ui_print_one_page": "1",
   "ui_print_one_sided": "單面",
   "ui_print_order": "排列",
   "ui_print_order_columns": "先直排 N",

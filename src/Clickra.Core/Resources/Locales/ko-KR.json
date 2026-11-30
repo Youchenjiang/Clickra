@@ -845,7 +845,7 @@
   "ui_print_next_sheet": "다음 장",
   "ui_print_no_printers_are_available_on": "이 PC에서 사용할 수 있는 프린터가 없습니다",
   "ui_print_no_selected_pages": "선택한 페이지가 어느 파일에도 없습니다",
-  "ui_print_one_page": "1페이지",
+  "ui_print_one_page": "1",
   "ui_print_one_sided": "단면",
   "ui_print_order": "순서",
   "ui_print_order_columns": "세로 먼저(N)",

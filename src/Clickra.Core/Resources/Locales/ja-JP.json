@@ -845,7 +845,7 @@
   "ui_print_next_sheet": "次の用紙",
   "ui_print_no_printers_are_available_on": "このパソコンで使えるプリンターがありません",
   "ui_print_no_selected_pages": "選んだページはどのファイルにもありません",
-  "ui_print_one_page": "1 ページ",
+  "ui_print_one_page": "1",
   "ui_print_one_sided": "片面",
   "ui_print_order": "並び順",
   "ui_print_order_columns": "縦が先（N）",

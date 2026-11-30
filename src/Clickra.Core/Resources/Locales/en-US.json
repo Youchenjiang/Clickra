@@ -845,7 +845,7 @@
   "ui_print_next_sheet": "Next sheet",
   "ui_print_no_printers_are_available_on": "No printers are available on this computer",
   "ui_print_no_selected_pages": "None of the selected pages are in these files",
-  "ui_print_one_page": "1 page",
+  "ui_print_one_page": "1",
   "ui_print_one_sided": "One-sided",
   "ui_print_order": "Order",
   "ui_print_order_columns": "Down first (N)",

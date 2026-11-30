@@ -845,7 +845,7 @@
   "ui_print_next_sheet": "下一张纸",
   "ui_print_no_printers_are_available_on": "这台电脑没有可用的打印机",
   "ui_print_no_selected_pages": "选的页码都不在这些文件里",
-  "ui_print_one_page": "1 页",
+  "ui_print_one_page": "1",
   "ui_print_one_sided": "单面",
   "ui_print_order": "排列",
   "ui_print_order_columns": "先竖排 N",
