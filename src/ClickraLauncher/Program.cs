@@ -1,5 +1,7 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -41,40 +43,162 @@ internal static class Program
         string? desktopExe = ResolveTargetExe(exeDir, args);
         if (desktopExe is null)
         {
-            string msg = $"Could not find {DesktopExe} in \"{exeDir}\". Please reinstall Clickra.";
-            WriteLog("ERROR", "Launcher", msg);
-            ShowMessageBox(msg, MbIconError);
+            string logMsg = $"Could not find {DesktopExe} in \"{exeDir}\".";
+            WriteLog("ERROR", "Launcher", logMsg);
+            ShowMessageBox(GetLocalizedErrorMessage(isTransientAccessError: false, ReadPreferredLanguage()), MbIconError);
             return 1;
         }
 
-        try
-        {
-            var psi = new ProcessStartInfo(desktopExe)
-            {
-                UseShellExecute = false,
-            };
-            psi.Environment[RoutedEnvironmentVariable] = "1";
-            foreach (string arg in args)
-                psi.ArgumentList.Add(arg);
+        string workingDir = Path.GetDirectoryName(desktopExe) ?? exeDir ?? string.Empty;
+        return LaunchDesktop(
+            desktopExe,
+            args,
+            workingDir,
+            StartDesktopProcess,
+            Thread.Sleep,
+            ShowMessageBox,
+            WriteLog);
+    }
 
-            using Process? process = Process.Start(psi);
-            if (process is null)
+    private static readonly int[] RetryDelaysMs = { 200, 500, 1000, 1300 };
+
+    private static bool StartDesktopProcess(ProcessStartInfo psi)
+    {
+        using Process? process = Process.Start(psi);
+        return process is not null;
+    }
+
+    public static int LaunchDesktop(
+        string desktopExe,
+        string[] args,
+        string workingDir,
+        Func<ProcessStartInfo, bool> startProcess,
+        Action<int> sleep,
+        Action<string, uint> showMessageBox,
+        Action<string, string, string> writeLog,
+        string? languageOverride = null)
+    {
+        var psi = new ProcessStartInfo(desktopExe)
+        {
+            UseShellExecute = false,
+            WorkingDirectory = workingDir,
+        };
+        psi.Environment[RoutedEnvironmentVariable] = "1";
+        foreach (string arg in args)
+            psi.ArgumentList.Add(arg);
+
+        int maxAttempts = 1 + RetryDelaysMs.Length;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
             {
-                string msg = $"Failed to start {DesktopExe} (process handle was null).";
-                WriteLog("ERROR", "Launcher", msg);
-                ShowMessageBox(msg, MbIconError);
+                if (startProcess(psi))
+                    return 0;
+
+                string nullMsg = $"Failed to start {DesktopExe} (attempts={attempt}, workingDir=\"{workingDir}\"): process handle was null.";
+                writeLog("ERROR", "Launcher", nullMsg);
+                showMessageBox(GetLocalizedErrorMessage(isTransientAccessError: false, languageOverride ?? ReadPreferredLanguage()), MbIconError);
                 return 1;
             }
+            catch (Win32Exception ex) when (IsTransientAccessError(ex.NativeErrorCode) && attempt < maxAttempts)
+            {
+                sleep(RetryDelaysMs[attempt - 1]);
+            }
+            catch (Exception ex)
+            {
+                int? nativeCode = ex is Win32Exception w32 ? w32.NativeErrorCode : null;
+                bool isTransient = nativeCode.HasValue && IsTransientAccessError(nativeCode.Value);
+                string nativeText = nativeCode.HasValue ? nativeCode.Value.ToString(CultureInfo.InvariantCulture) : "none";
+                string logMsg = $"Failed to start {DesktopExe} (attempts={attempt}, retries={attempt - 1}, workingDir=\"{workingDir}\"): {ex.GetType().FullName} (HResult=0x{ex.HResult:X8}, NativeErrorCode={nativeText}): {ex.Message}";
+                writeLog("ERROR", "Launcher", logMsg);
+                showMessageBox(GetLocalizedErrorMessage(isTransient, languageOverride ?? ReadPreferredLanguage()), MbIconError);
+                return 1;
+            }
+        }
 
-            return 0;
-        }
-        catch (Exception ex)
+        return 1;
+    }
+
+    private static bool IsTransientAccessError(int nativeErrorCode) =>
+        nativeErrorCode is 5 or 32;
+
+    internal static string GetLocalizedErrorMessage(bool isTransientAccessError, string language)
+    {
+        string lang = NormalizeLanguage(language);
+        if (isTransientAccessError)
         {
-            string msg = $"Failed to start {DesktopExe}: {ex.Message}";
-            WriteLog("ERROR", "Launcher", msg);
-            ShowMessageBox(msg, MbIconError);
-            return 1;
+            return lang switch
+            {
+                "zh-TW" => "Clickra 還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
+                "zh-CN" => "Clickra 尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
+                "ja-JP" => "Clickra の準備がまだできていません。更新直後の可能性があります。1 分ほど待ってからもう一度お試しください。",
+                "ko-KR" => "Clickra가 아직 준비되지 않았습니다. 업데이트가 막 끝났을 수 있습니다. 1분 정도 기다린 후 다시 시도해 주세요.",
+                _ => "Clickra isn't ready yet—it may have just finished updating. Please wait a minute and try again.",
+            };
         }
+
+        return lang switch
+        {
+            "zh-TW" => "無法開啟 Clickra。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝 Clickra。",
+            "zh-CN" => "无法打开 Clickra。请重启电脑后再试一次；如果仍然不行，请重新安装 Clickra。",
+            "ja-JP" => "Clickra を開けません。パソコンを再起動してからもう一度お試しください。それでも解決しない場合は、Clickra を再インストールしてください。",
+            "ko-KR" => "Clickra를 열 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도해 주세요. 그래도 되지 않으면 Clickra를 다시 설치해 주세요.",
+            _ => "Could not open Clickra. Please restart your computer and try again; if it still doesn't work, reinstall Clickra.",
+        };
+    }
+
+    private static string NormalizeLanguage(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            raw = CultureInfo.CurrentUICulture.Name;
+        if (raw.Equals("zh-CN", StringComparison.OrdinalIgnoreCase) ||
+            raw.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase))
+            return "zh-CN";
+        if (raw.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            return "zh-TW";
+        if (raw.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+            return "ja-JP";
+        if (raw.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
+            return "ko-KR";
+        return "en-US";
+    }
+
+    private static string ResolveDataDir()
+    {
+        string? overrideDir = Environment.GetEnvironmentVariable("CLICKRA_DATA_DIR");
+        if (!string.IsNullOrWhiteSpace(overrideDir))
+            return overrideDir;
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return string.IsNullOrEmpty(localAppData) ? string.Empty : Path.Combine(localAppData, "Clickra");
+    }
+
+    private static string ReadPreferredLanguage()
+    {
+        try
+        {
+            string dataDir = ResolveDataDir();
+            if (!string.IsNullOrEmpty(dataDir))
+            {
+                string confPath = Path.Combine(dataDir, "settings.conf");
+                if (File.Exists(confPath))
+                {
+                    foreach (string line in File.ReadLines(confPath))
+                    {
+                        if (line.StartsWith("Language=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string val = line["Language=".Length..].Trim();
+                            if (val.Length > 0) return val;
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Fall back to system UI culture.
+        }
+
+        return CultureInfo.CurrentUICulture.Name;
     }
 
     public static bool IsVersionFlag(string arg) =>
@@ -165,10 +289,10 @@ internal static class Program
     {
         try
         {
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (string.IsNullOrEmpty(localAppData)) return;
+            string dataDir = ResolveDataDir();
+            if (string.IsNullOrEmpty(dataDir)) return;
 
-            string logsDir = Path.Combine(localAppData, "Clickra", "logs");
+            string logsDir = Path.Combine(dataDir, "logs");
             Directory.CreateDirectory(logsDir);
 
             DateTimeOffset now = DateTimeOffset.Now;
