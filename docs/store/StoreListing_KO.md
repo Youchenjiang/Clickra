@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v3.24.0.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v3.24.1.0 기준).
 
 ---
 
@@ -15,7 +15,7 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 손상된 Office 파일(Word, Excel, PowerPoint)을 열 때 Office가 설치되지 않은 것으로 잘못 표시되던 문제를 수정하여, 파일을 열 수 없거나 손상되었을 수 있음을 명확히 안내합니다.
+- 특정 암호화 PDF(예: 트레일러 인라인 암호화 사전이 있는 파일)의 암호를 제거할 때 열리지 않는 파일이 생성되고 성공으로 표시되던 문제를 수정했습니다. 이제 잠금 해제 출력을 검증하며 해제할 수 없는 경우 손상된 파일을 남기지 않고 명확히 안내합니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

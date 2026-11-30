@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v3.24.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v3.24.1.0.
 
 ---
 
@@ -15,7 +15,7 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Fixed an issue where damaged Word, Excel, or PowerPoint files could be misreported as missing Microsoft Office; Clickra now clearly reports when a file cannot be opened or may be damaged.
+- Fixed an issue where certain encrypted PDFs (such as files with inline trailer encryption dictionaries) could produce an unreadable file while reporting success: Clickra now verifies unlocked outputs, applies a fallback decoder, and clearly reports when a PDF cannot be unlocked.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

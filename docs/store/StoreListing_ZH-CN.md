@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v3.24.0.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v3.24.1.0。
 
 ---
 
@@ -15,7 +15,7 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 修复损坏的 Office 文件（Word、Excel、PowerPoint）不再被误报为未安装 Office，改为清楚提示文件无法打开或可能已损坏。
+- 修复特定加密 PDF（例如将加密字典写在 trailer 内的文件）在移除密码或前置解锁时可能产出损坏文件却显示成功的问题：现在会重新验证解锁输出并启用备援解锁，无法解锁时明确提示而不产生坏档。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
