@@ -81,9 +81,11 @@ public static class PdfUnlockStep
         string inputPath,
         IConversionInteraction interaction,
         ConversionPasswordCache? passwordCache,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? language = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        string effectiveLang = string.IsNullOrWhiteSpace(language) ? SettingsController.Language : language;
 
         if (!File.Exists(inputPath) ||
             !inputPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ||
@@ -100,19 +102,19 @@ public static class PdfUnlockStep
             // Case 2: Only usage restrictions (no open password needed)
             if (!PdfEncryptionQuery.NeedsOpenPassword(inputPath))
             {
-                DecryptAttemptStatus ownerAttempt = TryDecryptToTemp(inputPath, password: null, tempPath);
+                DecryptAttemptStatus ownerAttempt = TryDecryptToTemp(inputPath, password: null, tempPath, cancellationToken);
                 if (ownerAttempt == DecryptAttemptStatus.Success)
                 {
                     return PdfUnlockResult.Unlocked(tempPath, hadOpenPassword: false);
                 }
                 if (ownerAttempt == DecryptAttemptStatus.Unsupported)
                 {
-                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", SettingsController.Language));
+                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", effectiveLang));
                 }
             }
 
             // Case 3: Needs open password
-            if (TryUnlockWithKnownPasswords(inputPath, tempPath, passwordCache, cancellationToken))
+            if (TryUnlockWithKnownPasswords(inputPath, tempPath, passwordCache, effectiveLang, cancellationToken))
             {
                 return PdfUnlockResult.Unlocked(tempPath, hadOpenPassword: true);
             }
@@ -123,6 +125,7 @@ public static class PdfUnlockStep
                 tempPath,
                 interaction,
                 passwordCache,
+                effectiveLang,
                 cancellationToken).ConfigureAwait(false);
         }
         catch
@@ -163,20 +166,21 @@ public static class PdfUnlockStep
         string inputPath,
         string tempPath,
         ConversionPasswordCache? passwordCache,
+        string language,
         CancellationToken cancellationToken)
     {
         if (passwordCache == null) return false;
         foreach (string knownPassword in passwordCache.GetSnapshot())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            DecryptAttemptStatus attempt = TryDecryptToTemp(inputPath, knownPassword, tempPath);
+            DecryptAttemptStatus attempt = TryDecryptToTemp(inputPath, knownPassword, tempPath, cancellationToken);
             if (attempt == DecryptAttemptStatus.Success)
             {
                 return true;
             }
             if (attempt == DecryptAttemptStatus.Unsupported)
             {
-                throw new InvalidOperationException(Localization.T("core_unlock_unsupported", SettingsController.Language));
+                throw new InvalidOperationException(Localization.T("core_unlock_unsupported", language));
             }
         }
         return false;
@@ -188,6 +192,7 @@ public static class PdfUnlockStep
         string tempPath,
         IConversionInteraction interaction,
         ConversionPasswordCache? passwordCache,
+        string language,
         CancellationToken cancellationToken)
     {
         bool isRetry = false;
@@ -213,7 +218,7 @@ public static class PdfUnlockStep
             string? password = promptResult.Password;
             if (!string.IsNullOrEmpty(password))
             {
-                DecryptAttemptStatus attempt = TryDecryptToTemp(inputPath, password, tempPath);
+                DecryptAttemptStatus attempt = TryDecryptToTemp(inputPath, password, tempPath, cancellationToken);
                 if (attempt == DecryptAttemptStatus.Success)
                 {
                     passwordCache?.Add(password);
@@ -221,7 +226,7 @@ public static class PdfUnlockStep
                 }
                 if (attempt == DecryptAttemptStatus.Unsupported)
                 {
-                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", SettingsController.Language));
+                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", language));
                 }
             }
 
@@ -263,9 +268,14 @@ public static class PdfUnlockStep
         Unsupported
     }
 
-    private static DecryptAttemptStatus TryDecryptToTemp(string sourcePath, string? password, string tempPath)
+    private static DecryptAttemptStatus TryDecryptToTemp(
+        string sourcePath,
+        string? password,
+        string tempPath,
+        CancellationToken cancellationToken)
     {
         int expectedPageCount = 0;
+        bool pdfSharpWrongPassword = false;
         try
         {
             using var inDoc = string.IsNullOrEmpty(password)
@@ -284,6 +294,7 @@ public static class PdfUnlockStep
             expectedPageCount = inDoc.PageCount;
             for (int i = 0; i < expectedPageCount; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 outDoc.AddPage(inDoc.Pages[i]);
             }
 
@@ -298,23 +309,30 @@ public static class PdfUnlockStep
                 return DecryptAttemptStatus.Success;
             }
         }
+        catch (OperationCanceledException)
+        {
+            PdfUnlockValidator.TryDeleteFile(tempPath);
+            throw;
+        }
         catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase)
             || ex.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase))
         {
             PdfUnlockValidator.TryDeleteFile(tempPath);
-            return DecryptAttemptStatus.WrongPassword;
+            pdfSharpWrongPassword = true;
         }
         catch
         {
             PdfUnlockValidator.TryDeleteFile(tempPath);
         }
 
-        if (PdfUnlockValidator.TryDecryptWithPdfPig(sourcePath, password, tempPath, out bool wrongPassword))
+        if (PdfUnlockValidator.TryDecryptWithPdfPig(sourcePath, password, tempPath, out bool pigWrongPassword, cancellationToken))
         {
             return DecryptAttemptStatus.Success;
         }
 
-        return wrongPassword ? DecryptAttemptStatus.WrongPassword : DecryptAttemptStatus.Unsupported;
+        return (pigWrongPassword || pdfSharpWrongPassword)
+            ? DecryptAttemptStatus.WrongPassword
+            : DecryptAttemptStatus.Unsupported;
     }
 
     private static void CopyOutlines(PdfDocument source, PdfDocument target)

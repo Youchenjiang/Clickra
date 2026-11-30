@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Clickra.Core.Diagnostics;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Exceptions;
@@ -22,6 +23,7 @@ using File = System.IO.File;
 internal static partial class PdfUnlockValidator
 {
     private const int TrailerScanWindowBytes = 65536;
+    private const long MaxValidatedStreamBytes = 64L * 1024 * 1024;
 
     [GeneratedRegex(@"/Encrypt\s*<<", RegexOptions.CultureInvariant)]
     private static partial Regex InlineEncryptRegex();
@@ -89,9 +91,11 @@ internal static partial class PdfUnlockValidator
         string sourcePath,
         string? password,
         string outputPath,
-        out bool wrongPassword)
+        out bool wrongPassword,
+        CancellationToken cancellationToken = default)
     {
         wrongPassword = false;
+        string stagedPath = $"{outputPath}.{Guid.NewGuid():N}.tmp";
         try
         {
             var options = string.IsNullOrEmpty(password)
@@ -103,22 +107,35 @@ internal static partial class PdfUnlockValidator
             int pageCount = doc.NumberOfPages;
             for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 builder.AddPage(doc, pageNumber);
             }
 
-            File.WriteAllBytes(outputPath, builder.Build());
-            return ValidateUnlockedOutput(sourcePath, pageCount, outputPath, out _);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.WriteAllBytes(stagedPath, builder.Build());
+            if (!ValidateUnlockedOutput(sourcePath, pageCount, stagedPath, out _))
+            {
+                return false;
+            }
+
+            File.Move(stagedPath, outputPath, overwrite: true);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            TryDeleteFile(stagedPath);
+            throw;
         }
         catch (PdfDocumentEncryptedException)
         {
             wrongPassword = true;
-            TryDeleteFile(outputPath);
+            TryDeleteFile(stagedPath);
             return false;
         }
         catch (Exception ex)
         {
             ClickraLog.Warn("PdfUnlock", $"PdfPig fallback failed ({InspectEncryptionSummary(sourcePath)}): {ex.GetType().Name}");
-            TryDeleteFile(outputPath);
+            TryDeleteFile(stagedPath);
             return false;
         }
     }
@@ -130,7 +147,8 @@ internal static partial class PdfUnlockValidator
             return; // Blank page with no /Contents stream is valid.
         }
 
-        if (contentsToken is ArrayToken array)
+        IToken resolved = ResolveToken(doc, contentsToken);
+        if (resolved is ArrayToken array)
         {
             foreach (IToken item in array.Data)
             {
@@ -139,28 +157,47 @@ internal static partial class PdfUnlockValidator
             return;
         }
 
-        DecodeStreamToken(doc, contentsToken);
+        DecodeStreamToken(doc, resolved);
     }
+
+    private static IToken ResolveToken(PdfDocument doc, IToken token) =>
+        token is IndirectReferenceToken irt
+            ? (doc.Structure.GetObject(irt.Data)?.Data ?? token)
+            : token;
 
     private static void DecodeStreamToken(PdfDocument doc, IToken token)
     {
-        StreamToken? stream = token switch
+        IToken resolved = ResolveToken(doc, token);
+        if (resolved is not StreamToken stream)
         {
-            StreamToken st => st,
-            IndirectReferenceToken irt => doc.Structure.GetObject(irt.Data)?.Data as StreamToken,
-            _ => null
-        };
+            throw new InvalidDataException($"Malformed PDF /Contents token: expected stream, found {resolved.GetType().Name}.");
+        }
 
-        if (stream is not null)
+        if (HasSingleFlateFilter(stream))
         {
-            _ = stream.Decode(DefaultFilterProvider.Instance);
-            if (HasSingleFlateFilter(stream) && !stream.Data.IsEmpty)
+            VerifyBoundedFlateStream(stream);
+            return;
+        }
+
+        _ = stream.Decode(DefaultFilterProvider.Instance);
+    }
+
+    private static void VerifyBoundedFlateStream(StreamToken stream)
+    {
+        if (stream.Data.IsEmpty) return;
+
+        byte[] raw = stream.Data.ToArray();
+        using var ms = new MemoryStream(raw);
+        using var zlib = new ZLibStream(ms, CompressionMode.Decompress);
+        byte[] scratch = new byte[4096];
+        long totalRead = 0;
+        int bytesRead;
+        while ((bytesRead = zlib.Read(scratch, 0, scratch.Length)) > 0)
+        {
+            totalRead += bytesRead;
+            if (totalRead > MaxValidatedStreamBytes)
             {
-                byte[] raw = stream.Data.ToArray();
-                using var ms = new MemoryStream(raw);
-                using var zlib = new ZLibStream(ms, CompressionMode.Decompress);
-                byte[] scratch = new byte[256];
-                while (zlib.Read(scratch, 0, scratch.Length) > 0) { }
+                throw new InvalidDataException($"Decoded PDF content stream exceeded {MaxValidatedStreamBytes} bytes.");
             }
         }
     }

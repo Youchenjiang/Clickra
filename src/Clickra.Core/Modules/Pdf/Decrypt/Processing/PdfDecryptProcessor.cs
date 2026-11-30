@@ -10,6 +10,8 @@ namespace Clickra.Core.Modules.Pdf.Decrypt.Processing;
 
 public class PdfDecryptProcessor : SingleFileProcessorBase
 {
+    private const string PasswordOptionKey = "password";
+
     /// <summary>
     /// Checks whether the specified PDF file has encryption or password protection.
     /// Returns false if the file can be opened and has no security handler.
@@ -20,10 +22,27 @@ public class PdfDecryptProcessor : SingleFileProcessorBase
         try
         {
             using var doc = PdfReader.Open(filePath, PdfDocumentOpenMode.Import);
-            return doc.SecurityHandler != null && doc.SecurityHandler.Elements.Count > 0;
+            if (doc.SecurityHandler != null && doc.SecurityHandler.Elements.Count > 0)
+            {
+                return true;
+            }
         }
-        catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase)
+        catch (PdfReaderException ex) when (ex.Message.Contains(PasswordOptionKey, StringComparison.OrdinalIgnoreCase)
             || ex.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+
+        try
+        {
+            using var pigDoc = UglyToad.PdfPig.PdfDocument.Open(filePath);
+            return pigDoc.IsEncrypted;
+        }
+        catch (UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException)
         {
             return true;
         }
@@ -47,7 +66,7 @@ public class PdfDecryptProcessor : SingleFileProcessorBase
                 // PDFsharp can open certain inline-/Encrypt PDFs without throwing; verify with PdfPig.
             }
         }
-        catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase))
+        catch (PdfReaderException ex) when (ex.Message.Contains(PasswordOptionKey, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -104,25 +123,37 @@ public class PdfDecryptProcessor : SingleFileProcessorBase
 
         cancellationToken.ThrowIfCancellationRequested();
         onProgress?.Invoke(progressBase + 95, totalProgressMax, ExecutionLocalizationOptions.Text(lang, "core_progress_saving"));
-        outDoc.Save(targetOutputPath);
-        if (!PdfUnlockValidator.ValidateUnlockedOutput(fullPath, pageCount, targetOutputPath, out _))
+        string stagedOutput = $"{targetOutputPath}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            string? password = options?.TryGetValue("password", out var pwdObj) == true ? pwdObj as string : null;
-            if (!PdfUnlockValidator.TryDecryptWithPdfPig(fullPath, password, targetOutputPath, out bool wrongPassword))
+            outDoc.Save(stagedOutput);
+            if (PdfUnlockValidator.ValidateUnlockedOutput(fullPath, pageCount, stagedOutput, out _))
             {
-                if (wrongPassword)
-                {
-                    throw new PdfReaderException("A password is required to open the PDF document.");
-                }
-                throw new InvalidOperationException(Localization.T("core_unlock_unsupported", lang));
+                System.IO.File.Move(stagedOutput, targetOutputPath, overwrite: true);
             }
+            else
+            {
+                string? password = options?.TryGetValue(PasswordOptionKey, out var pwdObj) == true ? pwdObj as string : null;
+                if (!PdfUnlockValidator.TryDecryptWithPdfPig(fullPath, password, targetOutputPath, out bool wrongPassword, cancellationToken))
+                {
+                    if (wrongPassword)
+                    {
+                        throw new PdfReaderException("A password is required to open the PDF document.");
+                    }
+                    throw new InvalidOperationException(Localization.T("core_unlock_unsupported", lang));
+                }
+            }
+        }
+        finally
+        {
+            PdfUnlockValidator.TryDeleteFile(stagedOutput);
         }
         onProgress?.Invoke(progressBase + 100, totalProgressMax, ExecutionLocalizationOptions.Text(lang, "core_decrypt_done"));
     }
 
     private static PdfDocument OpenInputDocument(string fullPath, Dictionary<string, object>? options)
     {
-        string? password = options?.TryGetValue("password", out var pwdObj) == true ? pwdObj as string : null;
+        string? password = options?.TryGetValue(PasswordOptionKey, out var pwdObj) == true ? pwdObj as string : null;
         return string.IsNullOrEmpty(password)
             ? PdfReader.Open(fullPath, PdfDocumentOpenMode.Import)
             : PdfReader.Open(fullPath, password, PdfDocumentOpenMode.Import);
