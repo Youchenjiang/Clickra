@@ -15,6 +15,7 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string SampleUnlockValue = "sample-unlock";
+    private const string TraditionalChineseLocale = "zh-TW";
     private const string MergePrefix1 = "merge1";
     private const string MergePrefix2 = "merge2";
     private const string MergeTestDirPrefix = "merge-test";
@@ -590,7 +591,7 @@ static partial class TestSuite
                 var result = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
 
                 Assert.True(result.Status == ConversionResultStatus.Failed, "All unencrypted files in decrypt must fail.");
-                Assert.True(result.Error?.Contains(Localization.T("pdf_not_encrypted", "zh-TW"), StringComparison.Ordinal) == true ||
+                Assert.True(result.Error?.Contains(Localization.T("pdf_not_encrypted", TraditionalChineseLocale), StringComparison.Ordinal) == true ||
                             result.Error?.Contains(Localization.T("pdf_not_encrypted", "en-US"), StringComparison.Ordinal) == true,
                     $"Expected pdf_not_encrypted error, got: {result.Error}");
                 Assert.Equal(2L, (long)result.SkippedFiles.Count);
@@ -922,12 +923,14 @@ static partial class TestSuite
         // while preserving valid xref offsets, triggering PDFsharp's broken stream output -> PdfPig fallback.
         byte[] raw = File.ReadAllBytes(path);
         string text = System.Text.Encoding.Latin1.GetString(raw);
-        var refMatch = System.Text.RegularExpressions.Regex.Match(text, @"/Encrypt\s+(\d+)\s+0\s+R");
+        var refMatch = System.Text.RegularExpressions.Regex.Match(text, @"/Encrypt\s+(\d+)\s+0\s+R", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(2));
         if (!refMatch.Success) throw new InvalidOperationException("Expected /Encrypt indirect reference.");
         string objNum = refMatch.Groups[1].Value;
         var objMatch = System.Text.RegularExpressions.Regex.Match(
             text,
-            $@"(?s)\b{objNum}\s+0\s+obj\s*(<<.*?>>)\s*endobj");
+            $@"(?s)\b{objNum}\s+0\s+obj\s*(<<.*?>>)\s*endobj",
+            System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromSeconds(2));
         if (!objMatch.Success) throw new InvalidOperationException("Expected /Encrypt object dictionary.");
         string dictText = objMatch.Groups[1].Value;
 
@@ -938,7 +941,9 @@ static partial class TestSuite
         string updatedTrailerDict = System.Text.RegularExpressions.Regex.Replace(
             trailerDict,
             @"/Encrypt\s+\d+\s+0\s+R",
-            "/Encrypt " + dictText);
+            "/Encrypt " + dictText,
+            System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromSeconds(2));
         // Append incremental-style updated trailer pointing to the original xref so PdfPig reads inline /Encrypt
         // and PDFsharp still opens it without throwing.
         int origStartXrefIdx = text.IndexOf("startxref", trailerIdx, StringComparison.Ordinal);
@@ -952,7 +957,7 @@ static partial class TestSuite
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "clickra-pig-bm-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
-        string logDir = Path.Combine(Path.GetDirectoryName(StorageRuntime.HistoryFilePath)!, "logs");
+        string logDir = Path.Combine(Path.GetDirectoryName(StorageRuntime.HistoryFilePath) ?? tempDir, "logs");
         string histPath = StorageRuntime.HistoryFilePath;
         byte[]? histBackup = File.Exists(histPath) ? File.ReadAllBytes(histPath) : null;
         try
@@ -960,7 +965,7 @@ static partial class TestSuite
             string input = CreateInlineEncryptPdfFromPdfSharp(Path.Combine(tempDir, "bm_inline.pdf"), withBookmarks: true);
             string outPath = Path.Combine(tempDir, "bm_inline_decrypted.pdf");
             var useCase = new DecryptPdfUseCase();
-            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = "zh-TW" };
+            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = TraditionalChineseLocale };
             var plan = useCase.Plan(new ConversionRequest("decrypt-pdf", new[] { input }, Options: options, OutputOverride: outPath));
             var res = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
 
@@ -974,7 +979,7 @@ static partial class TestSuite
                 "History record must include fallback notice.");
 
             // Verify ClickraLog INFO entry
-            string todayLog = Path.Combine(logDir, $"clickra-{DateTime.Now:yyyy-MM-dd}.log");
+            string todayLog = Path.Combine(logDir, $"clickra-{DateTimeOffset.Now.LocalDateTime:yyyy-MM-dd}.log");
             string logText = File.ReadAllText(todayLog);
             Assert.True(logText.Contains("PdfPig fallback succeeded (lostFeatures=Bookmarks)", StringComparison.Ordinal), "ClickraLog must record INFO with lostFeatures=Bookmarks.");
         }
@@ -996,7 +1001,7 @@ static partial class TestSuite
             string input = CreateInlineEncryptPdfFromPdfSharp(Path.Combine(tempDir, "nobm_inline.pdf"), withBookmarks: false);
             string outPath = Path.Combine(tempDir, "nobm_inline_decrypted.pdf");
             var useCase = new DecryptPdfUseCase();
-            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = "zh-TW" };
+            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = TraditionalChineseLocale };
             var plan = useCase.Plan(new ConversionRequest("decrypt-pdf", new[] { input }, Options: options, OutputOverride: outPath));
             var res = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
 
@@ -1032,7 +1037,7 @@ static partial class TestSuite
             }
             string outPath = Path.Combine(tempDir, "normal_bm_decrypted.pdf");
             var useCase = new DecryptPdfUseCase();
-            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = "zh-TW" };
+            var options = new Dictionary<string, object> { [ConversionRequest.LanguageOptionKey] = TraditionalChineseLocale };
             var plan = useCase.Plan(new ConversionRequest("decrypt-pdf", new[] { input }, Options: options, OutputOverride: outPath));
             var res = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
 
