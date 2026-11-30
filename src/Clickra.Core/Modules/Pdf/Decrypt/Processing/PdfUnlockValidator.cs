@@ -191,7 +191,7 @@ internal static partial class PdfUnlockValidator
         using var zlib = new ZLibStream(ms, CompressionMode.Decompress);
         byte[] scratch = new byte[4096];
         long totalRead = 0;
-        int bytesRead;
+        int bytesRead = 0;
         while ((bytesRead = zlib.Read(scratch, 0, scratch.Length)) > 0)
         {
             totalRead += bytesRead;
