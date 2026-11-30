@@ -940,7 +940,7 @@
                                         <!-- Pages per sheet -->
                                         <Grid ColumnDefinitions="76,*">
                                             <TextBlock Classes="optLabel" Text="{l:T ui_print_per_sheet}" VerticalAlignment="Center" />
-                                            <ListBox Grid.Column="1" Classes="segmented" SelectedIndex="{Binding Options.PagesPerSheetIndex, Mode=TwoWay}" HorizontalAlignment="Left">
+                                            <ListBox Grid.Column="1" Classes="segmented compact" SelectedIndex="{Binding Options.PagesPerSheetIndex, Mode=TwoWay}" HorizontalAlignment="Left">
                                                 <ListBox.ItemsPanel>
                                                     <ItemsPanelTemplate>
                                                         <WrapPanel Orientation="Horizontal" />

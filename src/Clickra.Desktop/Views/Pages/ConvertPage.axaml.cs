@@ -21,6 +21,7 @@ public partial class ConvertPage : UserControl
 {
     private const double MinOptionGap = 14, MaxOptionGap = 24;
     private bool _optionGapQueued;
+    private DateTime _printOpenedUtc;
 
     private void QueueFitOptionGap()
     {
@@ -77,6 +78,16 @@ public partial class ConvertPage : UserControl
             {
                 vm.Options.TemplatePickRequested -= OnTemplatePickRequested;
                 vm.Options.TemplatePickRequested += OnTemplatePickRequested;
+                vm.Options.PropertyChanged += (_, e) =>
+                {
+                    if (PrintWorkspaceCard.IsVisible &&
+                        (e.PropertyName == nameof(vm.Options.HasPrinters) || e.PropertyName == nameof(vm.Options.IsLoadingPrinters)))
+                    {
+                        _printOpenedUtc = DateTime.UtcNow;
+                        PrintOptionsScroller.Offset = default;
+                        Dispatcher.UIThread.Post(() => PrintOptionsScroller.Offset = default, DispatcherPriority.Background);
+                    }
+                };
             }
         };
         OrderList.AddHandler(PointerPressedEvent, OnOrderPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -93,9 +104,20 @@ public partial class ConvertPage : UserControl
         {
             if (e.Property == IsVisibleProperty && PrintWorkspaceCard.IsVisible)
             {
+                _printOpenedUtc = DateTime.UtcNow;
                 PrintOptionsScroller.Offset = default;
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => PrintOptionsScroller.Offset = default,
+                    Avalonia.Threading.DispatcherPriority.Background);
             }
         };
+        PrintOptionsScroller.AddHandler(Control.RequestBringIntoViewEvent, (_, e) =>
+        {
+            if ((DateTime.UtcNow - _printOpenedUtc).TotalMilliseconds < 800)
+            {
+                e.Handled = true;
+            }
+        });
 
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
