@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v3.24.2.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.0.0.0。
 
 ---
 
@@ -15,7 +15,10 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 修正特定加密 PDF（例如將加密字典寫在 trailer 內的檔案）在移除密碼或前置解鎖時可能產出損毀檔案卻顯示成功的問題：現在會重新驗證解鎖輸出並啟用備援解鎖，無法解鎖時明確提示而不產生壞檔。
+- 全新桌面介面成為預設介面；檔案總管右鍵執行改用新的精簡小視窗，支援同時處理多批工作。
+- 移除舊的 Fluent 介面與經典儀表板。
+- 套件下載大小精簡至約 40 MB。
+- 從 3.x 升級安裝時，既有的設定、轉換歷史與右鍵選單勾選皆原樣保留。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v3.24.2.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.0.0.0.
 
 ---
 
@@ -15,7 +15,10 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Fixed an issue where certain encrypted PDFs (such as files with inline trailer encryption dictionaries) could produce an unreadable file while reporting success: Clickra now verifies unlocked outputs, applies a fallback decoder, and clearly reports when a PDF cannot be unlocked.
+- The new desktop interface is now the default UI; File Explorer context-menu actions use the new compact progress window and support running multiple batches concurrently.
+- Legacy Fluent UI and classic dashboard are no longer included.
+- Package download size reduced to approximately 40 MB.
+- Existing 3.x settings, conversion history, and context-menu selections are preserved on upgrade.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
