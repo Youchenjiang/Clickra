@@ -940,7 +940,12 @@
                                         <!-- Pages per sheet -->
                                         <Grid ColumnDefinitions="76,*">
                                             <TextBlock Classes="optLabel" Text="{l:T ui_print_per_sheet}" VerticalAlignment="Center" />
-                                            <ListBox Grid.Column="1" Classes="segmented" SelectedIndex="{Binding Options.PagesPerSheetIndex, Mode=TwoWay}">
+                                            <ListBox Grid.Column="1" Classes="segmented" SelectedIndex="{Binding Options.PagesPerSheetIndex, Mode=TwoWay}" HorizontalAlignment="Left">
+                                                <ListBox.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ListBox.ItemsPanel>
                                                 <ListBoxItem Content="{l:T ui_print_one_page}" />
                                                 <ListBoxItem Content="2" />
                                                 <ListBoxItem Content="4" />
@@ -987,7 +992,12 @@
                                         <Grid ColumnDefinitions="76,*">
                                             <TextBlock Classes="optLabel" Text="{l:T ui_print_color}" VerticalAlignment="Center" />
                                             <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <ListBox Classes="segmented" SelectedIndex="{Binding Options.ColorModeIndex, Mode=TwoWay}" Margin="0,0,12,4">
+                                                <ListBox Classes="segmented" SelectedIndex="{Binding Options.ColorModeIndex, Mode=TwoWay}" HorizontalAlignment="Left" Margin="0,0,12,4">
+                                                    <ListBox.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ListBox.ItemsPanel>
                                                     <ListBoxItem Content="{l:T ui_print_color_color}" />
                                                     <ListBoxItem Content="{l:T ui_print_color_gray}" />
                                                 </ListBox>
