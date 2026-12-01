@@ -822,17 +822,20 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         IsLoadingPrinters = false;
         CanDuplex = _printerIndex >= 0 && PrinterDiscovery.CanDuplex(_printers[_printerIndex]);
         if (!CanDuplex) _duplex = 0;
-        LoadPaperSizes();
-        // Avalonia ComboBox clears SelectedIndex to -1 via TwoWay binding when ItemsSource changes.
+        int targetPrinterIndex = _printerIndex;
+        // Reset to -1 while Printers updates so Avalonia ComboBox sees a real -1 -> target transition and renders SelectionBoxItem.
         _suppressComboReset = true;
         try
         {
-            Changed(nameof(Printers));
+            _printerIndex = -1;
+            Changed(nameof(Printers), nameof(PrinterIndex));
         }
         finally
         {
             _suppressComboReset = false;
         }
+        _printerIndex = targetPrinterIndex;
+        LoadPaperSizes();
         Changed(nameof(PrinterIndex), nameof(HasPrinters), nameof(IsLoadingPrinters), nameof(CanDuplex), nameof(DuplexIndex), nameof(PaperSizes), nameof(PaperIndex), nameof(IsReady), nameof(BlockingText), nameof(PrintIsDefault));
     }
 
