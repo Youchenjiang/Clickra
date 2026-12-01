@@ -24,6 +24,12 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            RequestedThemeVariant = Clickra.Core.Modules.Sys.Settings.Application.SettingsController.DesktopTheme switch
+            {
+                Clickra.Core.Storage.ClickraSettings.DesktopThemeDark => Avalonia.Styling.ThemeVariant.Dark,
+                Clickra.Core.Storage.ClickraSettings.DesktopThemeSystem => Avalonia.Styling.ThemeVariant.Default,
+                _ => Avalonia.Styling.ThemeVariant.Light,
+            };
             StartupArguments startup = StartupArguments.Parse(desktop.Args);
             if (startup.IsContextMenuMode && startup.Command is { } command)
             {

@@ -172,7 +172,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            string actionName = Strings.T(ConvertCommandRegistry.GetLabelKey(Command));
+            string actionName = FeatureTitle;
             return string.IsNullOrEmpty(CurrentFileName)
                 ? actionName
                 : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
@@ -335,7 +335,15 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public double ExpandedWidth => _expandedWidth;
     public double ExpandedHeight => _expandedHeight;
-    public string FeatureTitle => Strings.T(Clickra.Shared.ConvertCommandMetadata.GetLabelKey(Command));
+    public string FeatureTitle => Command.ToLowerInvariant() switch
+    {
+        "batch-rename" => Strings.T("ui_feature_batch_rename"),
+        "split-pdf" => Strings.T("ui_feature_split_pdf"),
+        "print-pdf" => Strings.T("ui_feature_print_pdf"),
+        "md2pdf" or "md-to-pdf" => "MD → PDF",
+        "md2word" or "md-to-docx" => "MD → Word",
+        _ => Strings.T(ConvertCommandRegistry.GetLabelKey(Command)),
+    };
     public string OptionsFileHeader { get => _optionsFileHeader; private set { _optionsFileHeader = value; OnPropertyChanged(); } }
     public string OptionsFooterText { get => _optionsFooterText; private set { _optionsFooterText = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasOptionsFooter)); } }
     public bool HasOptionsFooter => _optionsFooterText.Length > 0;
