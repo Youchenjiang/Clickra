@@ -52,7 +52,8 @@ public partial class App : Application
         ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
         bool isRename = string.Equals(command, "batch-rename", StringComparison.OrdinalIgnoreCase);
         bool isMarkdown = command.ToLowerInvariant() is "md2pdf" or "md2word" or "md-to-pdf" or "md-to-docx";
-        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown);
+        bool isSplit = string.Equals(command, "split-pdf", StringComparison.OrdinalIgnoreCase);
+        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit);
 
         if (startup.PreviewState is null &&
             !useCompactOptions &&
@@ -67,6 +68,7 @@ public partial class App : Application
         {
             if (isRename) compactVm.PrepareBatchRenameOptions();
             else if (isMarkdown) compactVm.PrepareMarkdownOptions();
+            else if (isSplit) compactVm.PrepareSplitOptions();
         }
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);
