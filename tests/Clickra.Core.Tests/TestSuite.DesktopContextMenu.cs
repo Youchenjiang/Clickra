@@ -17,6 +17,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: password skip summary formatting uses agreed localization keys", TestPasswordSkipSummaryFormatting);
         runner.Run("Context-menu mode: compact window stagger calculation offsets by 28 px and clamps", TestCompactWindowStaggerCalculation);
         runner.Run("Context-menu mode: compact options state and batch-rename 720x520 lifecycle", TestCompactOptionsStateAndBatchRename);
+        runner.Run("Context-menu mode: compact options state for Markdown 680x500 and Split 680x480", TestCompactOptionsMarkdownAndSplit);
         runner.Run("Context-menu mode: ClickraLauncher routes to Clickra.Desktop.exe when present and falls back to Clickra.exe when absent", TestLauncherContextMenuFallback);
         runner.Run("Context-menu mode: ClickraLauncher retries transient Win32 access errors and shows localized error dialogs", TestLauncherRetryAndLocalizedErrorDialogs);
     }
@@ -32,10 +33,19 @@ static partial class TestSuite
             Path.Combine(root, "src", DesktopDirName, "QuietContextMenuRunner.cs"),
             Path.Combine(root, "src", DesktopDirName, "ViewModels", "CompactProgressViewModel.cs"),
             Path.Combine(root, "src", DesktopDirName, "ViewModels", "RenameWorkspaceViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "ActionOptionsViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "SplitWorkspaceViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "ZoomPreviewViewModel.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml"),
             Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "MarkdownOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "MarkdownOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "SplitOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "SplitOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "ZoomPreviewOverlay.axaml"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "ZoomPreviewOverlay.axaml.cs"),
         ];
 
         string[] forbiddenMainSymbols =
@@ -188,6 +198,48 @@ static partial class TestSuite
             vmType.GetMethod("CancelOptions")!.Invoke(vm, null);
             Assert.True(cancelled, "CancelOptions must raise OptionsCancelled.");
             Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "CancelOptions must not transition into Processing.");
+        }
+    }
+
+    private static void TestCompactOptionsMarkdownAndSplit()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "Pages", "ConvertPage.axaml"));
+        Assert.True(convertSource.Contains("<rows:MarkdownOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:SplitOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:ZoomPreviewOverlay", StringComparison.Ordinal),
+            "ConvertPage must share MarkdownOptionsView, SplitOptionsView, and ZoomPreviewOverlay.");
+
+        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", "net8.0", "Clickra.Desktop.dll");
+        if (!File.Exists(desktopDll))
+            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", "net8.0", "Clickra.Desktop.dll");
+        if (File.Exists(desktopDll))
+        {
+            var asm = System.Reflection.Assembly.LoadFrom(desktopDll);
+            var vmType = asm.GetType("Clickra.Desktop.ViewModels.CompactProgressViewModel")!;
+
+            object mdVm = Activator.CreateInstance(vmType, "md2pdf", new[] { Path.Combine(root, "README.md") })!;
+            vmType.GetMethod("PrepareMarkdownOptions")!.Invoke(mdVm, null);
+            Assert.True((bool)vmType.GetProperty("IsMarkdownOptions")!.GetValue(mdVm)!, "IsMarkdownOptions must be true.");
+            Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(mdVm)! == 680.0, "Markdown ExpandedWidth must be 680.");
+            Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(mdVm)! == 500.0, "Markdown ExpandedHeight must be 500.");
+            Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(mdVm)!, "Markdown CanStartOptions must be true by default.");
+
+            string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
+            if (File.Exists(samplePdf))
+            {
+                object splitVm = Activator.CreateInstance(vmType, "split-pdf", new[] { samplePdf })!;
+                vmType.GetMethod("PrepareSplitOptions")!.Invoke(splitVm, null);
+                Assert.True((bool)vmType.GetProperty("IsSplitOptions")!.GetValue(splitVm)!, "IsSplitOptions must be true.");
+                Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(splitVm)! == 680.0, "Split ExpandedWidth must be 680.");
+                Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(splitVm)! == 480.0, "Split ExpandedHeight must be 480.");
+
+                object splitWs = vmType.GetProperty("Split")!.GetValue(splitVm)!;
+                splitWs.GetType().GetProperty("Mode")!.SetValue(splitWs, 1);
+                Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(splitVm)!, "Split CanStartOptions must be true in Mode 1.");
+            }
         }
     }
 
