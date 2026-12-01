@@ -56,6 +56,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private bool _canStartOptions = true;
     private Func<Dictionary<string, object>>? _optionsBuilder;
     private RenameWorkspaceViewModel? _rename;
+    private ActionOptionsViewModel? _options;
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -119,6 +120,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsOptions));
             OnPropertyChanged(nameof(IsRenameOptions));
+            OnPropertyChanged(nameof(IsMarkdownOptions));
             OnPropertyChanged(nameof(IsProcessing));
             OnPropertyChanged(nameof(IsWaitingForEngine));
             OnPropertyChanged(nameof(IsNeedsPassword));
@@ -377,6 +379,62 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool CanStartOptions { get => _canStartOptions; private set { _canStartOptions = value; OnPropertyChanged(); } }
     public RenameWorkspaceViewModel? Rename { get => _rename; private set { _rename = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsRenameOptions)); } }
     public bool IsRenameOptions => IsOptions && _rename is not null;
+    public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); } }
+    public bool IsMarkdownOptions => IsOptions && _options is { IsMarkdown: true };
+
+    public void PrepareMarkdownOptions()
+    {
+        string optCmd = Command.ToLowerInvariant() switch
+        {
+            "md-to-pdf" => "md2pdf",
+            "md-to-docx" => "md2word",
+            _ => Command.ToLowerInvariant(),
+        };
+        var options = new ActionOptionsViewModel();
+        options.Reset(optCmd);
+        string actionName = Strings.T(optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf");
+        string GetStartText() => options.BlockingText.Length > 0
+            ? options.BlockingText
+            : Strings.F("ui_start_bar_start_action", ("action", actionName));
+
+        options.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText))
+            {
+                UpdateOptionsActionState(GetStartText(), options.IsReady);
+            }
+        };
+        Options = options;
+        string fileHeader = Files.Count == 1
+            ? Path.GetFileName(Files[0])
+            : Strings.Count("ui_files_count_files", Files.Count);
+        EnterOptions(
+            680,
+            500,
+            fileHeader,
+            GetCompactOutputSummaryText(),
+            GetStartText(),
+            options.IsReady,
+            () =>
+            {
+                Dictionary<string, object> built = options.Build();
+                Options = null;
+                return built;
+            });
+    }
+
+    private string GetCompactOutputSummaryText()
+    {
+        var pref = SettingsController.OutputDirectory;
+        return pref.Kind switch
+        {
+            OutputDirectoryKind.Desktop => Strings.T("ui_start_bar_save_to_desktop"),
+            OutputDirectoryKind.Downloads => Strings.T("ui_start_bar_save_to_downloads"),
+            OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) =>
+                Strings.F("ui_start_bar_save_to_path", ("path", pref.CustomPath)),
+            _ => Strings.T("ui_start_bar_save_to_the_original_folder"),
+        };
+    }
 
     public void PrepareBatchRenameOptions()
     {

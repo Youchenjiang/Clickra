@@ -37,6 +37,10 @@
                 <Panel Grid.Row="1" Name="OptionsContentHost">
                     <controls:RenameOptionsView DataContext="{Binding Rename}"
                                                 IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsRenameOptions}" />
+                    <Border Classes="card" Padding="20,16" VerticalAlignment="Top"
+                            IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsMarkdownOptions}">
+                        <controls:MarkdownOptionsView DataContext="{Binding Options}" />
+                    </Border>
                 </Panel>
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,12,0,0">
                     <TextBlock Grid.Column="0" Text="{Binding OptionsFooterText}" IsVisible="{Binding HasOptionsFooter}"

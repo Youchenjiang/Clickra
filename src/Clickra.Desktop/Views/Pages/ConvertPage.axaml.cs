@@ -76,8 +76,6 @@ public partial class ConvertPage : UserControl
         {
             if (DataContext is ConvertViewModel vm)
             {
-                vm.Options.TemplatePickRequested -= OnTemplatePickRequested;
-                vm.Options.TemplatePickRequested += OnTemplatePickRequested;
                 vm.Options.PropertyChanged += (_, e) =>
                 {
                     if (PrintWorkspaceCard.IsVisible &&
