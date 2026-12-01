@@ -1066,5 +1066,6 @@
   "ui_tray_processing": "처리 중 {percent}%",
   "ui_tray_processing_n_of_total": "처리 중 {percent}% ({total}개 중 {current}번째)",
   "ui_tray_show_window": "창 표시",
-  "ui_tray_tooltip": "Clickra: {text}"
+  "ui_tray_tooltip": "Clickra: {text}",
+  "core_unlock_fallback_lost_features": "완료되었지만 책갈피, 양식 필드 또는 첨부 파일은 유지할 수 없었습니다"
 }

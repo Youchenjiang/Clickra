@@ -30,9 +30,11 @@ public sealed record ConversionExecutionPresentationResult(
     string? Error,
     string TaskId,
     IReadOnlyList<string> Outputs,
-    IReadOnlyList<SkippedFileInfo>? SkippedFiles = null)
+    IReadOnlyList<SkippedFileInfo>? SkippedFiles = null,
+    IReadOnlyList<FileNoticeInfo>? FileNotices = null)
 {
     public IReadOnlyList<SkippedFileInfo> SkippedFiles { get; init; } = SkippedFiles ?? Array.Empty<SkippedFileInfo>();
+    public IReadOnlyList<FileNoticeInfo> FileNotices { get; init; } = FileNotices ?? Array.Empty<FileNoticeInfo>();
 }
 
 public sealed record ConversionExecutionCallbacks(
@@ -130,7 +132,8 @@ public sealed class ConversionExecutionController
             result.Error,
             result.TaskId,
             result.Outputs,
-            result.SkippedFiles);
+            result.SkippedFiles,
+            result.FileNotices);
     }
 
     private sealed class PresentationExecutionObserver(ConversionExecutionCallbacks callbacks) : IConversionExecutionObserver

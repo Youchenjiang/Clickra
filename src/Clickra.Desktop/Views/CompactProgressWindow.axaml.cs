@@ -47,7 +47,7 @@ public partial class CompactProgressWindow : Window
             if (DataContext is CompactProgressViewModel vm)
             {
                 vm.IsPointerHovered = false;
-                if (vm.IsSucceeded) StartAutoCloseTimer();
+                if (vm.IsSucceeded && !vm.HasFallbackNotice) StartAutoCloseTimer();
             }
         };
     }

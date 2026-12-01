@@ -325,8 +325,12 @@ public static class PdfUnlockStep
             PdfUnlockValidator.TryDeleteFile(tempPath);
         }
 
-        if (PdfUnlockValidator.TryDecryptWithPdfPig(sourcePath, password, tempPath, out bool pigWrongPassword, cancellationToken))
+        if (PdfUnlockValidator.TryDecryptWithPdfPig(sourcePath, password, tempPath, out bool pigWrongPassword, out PdfFallbackLostFeatures lostFeatures, cancellationToken))
         {
+            if (lostFeatures != PdfFallbackLostFeatures.None)
+            {
+                ConversionFileNoticeScope.AddNotice(sourcePath, "core_unlock_fallback_lost_features");
+            }
             return DecryptAttemptStatus.Success;
         }
 

@@ -255,10 +255,20 @@ internal static class ConversionLifecycleResultRunner
         string optionsSummary = ClickraLog.FormatOptionsSummary(plan.NormalizedOptions);
         ClickraLog.Info(plan.Command, $"started files={plan.Inputs.Count}" + (optionsSummary.Length > 0 ? $" options=[{optionsSummary}]" : string.Empty));
 
+        string lang = plan.NormalizedOptions.TryGetValue(ConversionRequest.LanguageOptionKey, out object? langVal)
+            ? Convert.ToString(langVal) ?? ""
+            : "";
+        using var noticeScope = ConversionFileNoticeScope.Begin(lang);
+
         try
         {
             await executeAsync(lifecycle);
+            IReadOnlyList<FileNoticeInfo> notices = noticeScope.Snapshot();
             string? reason = completionReason?.Invoke();
+            if (string.IsNullOrEmpty(reason) && notices.Count > 0)
+            {
+                reason = string.Join("; ", notices.Select(n => n.Message).Distinct(StringComparer.Ordinal));
+            }
             if (string.IsNullOrEmpty(reason))
                 lifecycle?.CompleteSuccess(outputRecord);
             else
@@ -268,7 +278,7 @@ internal static class ConversionLifecycleResultRunner
             int skippedCount = skippedList?.Count ?? 0;
             int doneCount = Math.Max(0, completedFiles() - skippedCount);
             ClickraLog.Info(plan.Command, $"completed succeeded={doneCount} skipped={skippedCount} elapsedMs={stopwatch.ElapsedMilliseconds}");
-            return Result(ConversionResultStatus.Succeeded, null);
+            return Result(ConversionResultStatus.Succeeded, null, fileNotices: notices);
         }
         catch (ConversionParkedException ex) when (parkOnSignal)
         {
@@ -299,7 +309,8 @@ internal static class ConversionLifecycleResultRunner
         ConversionResult Result(
             ConversionResultStatus status,
             string? error,
-            ConversionFailureKind failureKind = ConversionFailureKind.None) =>
+            ConversionFailureKind failureKind = ConversionFailureKind.None,
+            IReadOnlyList<FileNoticeInfo>? fileNotices = null) =>
             new(
                 status,
                 effectiveOutputs?.Invoke() ?? plan.Outputs,
@@ -308,6 +319,7 @@ internal static class ConversionLifecycleResultRunner
                 completedFiles(),
                 lifecycle?.TaskId ?? "",
                 failureKind,
-                skippedFiles?.Invoke());
+                skippedFiles?.Invoke(),
+                fileNotices ?? noticeScope.Snapshot());
     }
 }

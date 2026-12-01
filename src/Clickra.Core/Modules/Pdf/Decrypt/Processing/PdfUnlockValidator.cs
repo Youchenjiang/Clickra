@@ -16,6 +16,15 @@ namespace Clickra.Core.Modules.Pdf.Decrypt.Processing;
 
 using File = System.IO.File;
 
+[Flags]
+internal enum PdfFallbackLostFeatures
+{
+    None = 0,
+    Bookmarks = 1,
+    FormFields = 2,
+    Attachments = 4
+}
+
 /// <summary>
 /// Verifies that unlocked or decrypted PDF outputs are genuinely unencrypted and readable,
 /// and provides a PdfPig page-copy fallback when PDFsharp cannot decode an encryption variant.
@@ -92,9 +101,19 @@ internal static partial class PdfUnlockValidator
         string? password,
         string outputPath,
         out bool wrongPassword,
+        CancellationToken cancellationToken = default) =>
+        TryDecryptWithPdfPig(sourcePath, password, outputPath, out wrongPassword, out _, cancellationToken);
+
+    public static bool TryDecryptWithPdfPig(
+        string sourcePath,
+        string? password,
+        string outputPath,
+        out bool wrongPassword,
+        out PdfFallbackLostFeatures lostFeatures,
         CancellationToken cancellationToken = default)
     {
         wrongPassword = false;
+        lostFeatures = PdfFallbackLostFeatures.None;
         string stagedPath = $"{outputPath}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -103,6 +122,7 @@ internal static partial class PdfUnlockValidator
                 : new ParsingOptions { Password = password };
 
             using var doc = PdfDocument.Open(sourcePath, options);
+            lostFeatures = DetectLostFeatures(doc);
             using var builder = new PdfDocumentBuilder();
             int pageCount = doc.NumberOfPages;
             for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++)
@@ -119,6 +139,9 @@ internal static partial class PdfUnlockValidator
             }
 
             File.Move(stagedPath, outputPath, overwrite: true);
+            ClickraLog.Info(
+                "PdfUnlock",
+                $"PdfPig fallback succeeded (lostFeatures={(lostFeatures == PdfFallbackLostFeatures.None ? "none" : lostFeatures.ToString())}).");
             return true;
         }
         catch (OperationCanceledException)
@@ -136,6 +159,61 @@ internal static partial class PdfUnlockValidator
         {
             ClickraLog.Warn("PdfUnlock", $"PdfPig fallback failed ({InspectEncryptionSummary(sourcePath)}): {ex.GetType().Name}");
             TryDeleteFile(stagedPath);
+            return false;
+        }
+    }
+
+    private static PdfFallbackLostFeatures DetectLostFeatures(PdfDocument doc)
+    {
+        PdfFallbackLostFeatures lost = PdfFallbackLostFeatures.None;
+        DictionaryToken catalog = doc.Structure.Catalog.CatalogDictionary;
+        if (HasBookmarks(doc, catalog)) lost |= PdfFallbackLostFeatures.Bookmarks;
+        if (HasFormFields(doc, catalog)) lost |= PdfFallbackLostFeatures.FormFields;
+        if (HasAttachments(doc, catalog)) lost |= PdfFallbackLostFeatures.Attachments;
+        return lost;
+    }
+
+    private static bool HasBookmarks(PdfDocument doc, DictionaryToken catalog)
+    {
+        try
+        {
+            return doc.TryGetBookmarks(out var bookmarks) && bookmarks.Roots.Count > 0;
+        }
+        catch
+        {
+            return catalog.ContainsKey(NameToken.Outlines);
+        }
+    }
+
+    private static bool HasFormFields(PdfDocument doc, DictionaryToken catalog)
+    {
+        try
+        {
+            return doc.TryGetForm(out var form) && form.Fields.Count > 0;
+        }
+        catch
+        {
+            return catalog.ContainsKey(NameToken.AcroForm);
+        }
+    }
+
+    private static bool HasAttachments(PdfDocument doc, DictionaryToken catalog)
+    {
+        try
+        {
+            if (!catalog.TryGet(NameToken.Names, out IToken? namesToken))
+                return false;
+
+            DictionaryToken? namesDict = namesToken switch
+            {
+                DictionaryToken d => d,
+                IndirectReferenceToken ir => doc.Structure.GetObject(ir.Data)?.Data as DictionaryToken,
+                _ => null
+            };
+            return namesDict is not null && namesDict.ContainsKey(NameToken.Create("EmbeddedFiles"));
+        }
+        catch
+        {
             return false;
         }
     }

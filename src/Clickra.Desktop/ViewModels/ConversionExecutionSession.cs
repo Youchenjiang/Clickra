@@ -293,7 +293,10 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         }
 
         var skippedMap = result.SkippedFiles.ToDictionary(s => s.Path, s => s, StringComparer.OrdinalIgnoreCase);
-        int succeeded = AppendProcessedResults(result, files, plannedOutputs, skippedMap, error, hadOpenPassword);
+        var noticeMap = result.FileNotices
+            .GroupBy(n => n.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Message, StringComparer.OrdinalIgnoreCase);
+        int succeeded = AppendProcessedResults(result, files, plannedOutputs, skippedMap, noticeMap, error, hadOpenPassword);
         int skipped = AppendSkippedResults(files, skippedMap);
         int failed = files.Length - succeeded - skipped;
 
@@ -322,6 +325,7 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         IReadOnlyList<string> files,
         IReadOnlyList<string> plannedOutputs,
         Dictionary<string, SkippedFileInfo> skippedMap,
+        Dictionary<string, string> noticeMap,
         string error,
         Func<string, bool>? hadOpenPassword)
     {
@@ -335,21 +339,40 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
             if (skippedMap.ContainsKey(file) || HasResultItem(file)) continue;
 
             bool fileOk = ok || (perFile && File.Exists(plannedOutputs[i]) && result.Outputs.Contains(plannedOutputs[i], StringComparer.OrdinalIgnoreCase));
-            if (fileOk)
+            if (AddProcessedFileResult(file, fileOk, noticeMap, error, hadOpenPassword))
             {
                 succeeded++;
-                bool hadPassword = hadOpenPassword?.Invoke(file) == true;
-                string detail = hadPassword ? Strings.T("ui_result_completed_no_password") : Strings.T("ui_result_done");
-                ResultItems.Add(new ExecutionResultItemViewModel(file, true, detail));
-            }
-            else
-            {
-                string fallback = error.Length > 0 ? error : Strings.T("ui_result_not_completed");
-                ResultItems.Add(new ExecutionResultItemViewModel(file, false, fallback));
             }
         }
 
         return succeeded;
+    }
+
+    private bool AddProcessedFileResult(
+        string file,
+        bool fileOk,
+        Dictionary<string, string> noticeMap,
+        string error,
+        Func<string, bool>? hadOpenPassword)
+    {
+        if (!fileOk)
+        {
+            string fallback = error.Length > 0 ? error : Strings.T("ui_result_not_completed");
+            ResultItems.Add(new ExecutionResultItemViewModel(file, false, fallback));
+            return false;
+        }
+
+        bool hasNotice = noticeMap.TryGetValue(file, out string? noticeMsg) && !string.IsNullOrEmpty(noticeMsg);
+        bool hadPassword = hadOpenPassword?.Invoke(file) == true;
+        string detail = FormatProcessedDetail(hasNotice, noticeMsg, hadPassword);
+        ResultItems.Add(new ExecutionResultItemViewModel(file, true, detail, hasNotice: hasNotice));
+        return true;
+    }
+
+    private static string FormatProcessedDetail(bool hasNotice, string? noticeMsg, bool hadPassword)
+    {
+        if (hasNotice) return noticeMsg!;
+        return hadPassword ? Strings.T("ui_result_completed_no_password") : Strings.T("ui_result_done");
     }
 
     private int AppendSkippedResults(
