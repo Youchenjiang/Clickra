@@ -55,6 +55,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private string _optionsStartText = "";
     private bool _canStartOptions = true;
     private Func<Dictionary<string, object>>? _optionsBuilder;
+    private RenameWorkspaceViewModel? _rename;
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -117,6 +118,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             _state = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsOptions));
+            OnPropertyChanged(nameof(IsRenameOptions));
             OnPropertyChanged(nameof(IsProcessing));
             OnPropertyChanged(nameof(IsWaitingForEngine));
             OnPropertyChanged(nameof(IsNeedsPassword));
@@ -339,6 +341,38 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool HasOptionsFooter => _optionsFooterText.Length > 0;
     public string OptionsStartText { get => _optionsStartText; private set { _optionsStartText = value; OnPropertyChanged(); } }
     public bool CanStartOptions { get => _canStartOptions; private set { _canStartOptions = value; OnPropertyChanged(); } }
+    public RenameWorkspaceViewModel? Rename { get => _rename; private set { _rename = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsRenameOptions)); } }
+    public bool IsRenameOptions => IsOptions && _rename is not null;
+
+    public void PrepareBatchRenameOptions()
+    {
+        var rename = new RenameWorkspaceViewModel();
+        rename.SetFiles(Files);
+        rename.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(RenameWorkspaceViewModel.RenameButtonText) or nameof(RenameWorkspaceViewModel.CanRename))
+            {
+                UpdateOptionsActionState(rename.RenameButtonText, rename.CanRename);
+            }
+        };
+        Rename = rename;
+        string fileHeader = Files.Count == 1
+            ? Path.GetFileName(Files[0])
+            : Strings.Count("ui_files_count_files", Files.Count);
+        EnterOptions(
+            720,
+            520,
+            fileHeader,
+            Strings.T("ui_rename_files_are_renamed_in_place"),
+            rename.RenameButtonText,
+            rename.CanRename,
+            () =>
+            {
+                Dictionary<string, object> options = rename.BuildExecutionOptions();
+                Rename = null;
+                return options;
+            });
+    }
 
     public void EnterOptions(
         double width,

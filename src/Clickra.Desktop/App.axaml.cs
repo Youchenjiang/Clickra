@@ -44,7 +44,12 @@ public partial class App : Application
         string command)
     {
         ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
+        bool useCompactOptions = startup.PreviewState is null &&
+            !startup.OpenFullWindow &&
+            string.Equals(command, "batch-rename", StringComparison.OrdinalIgnoreCase);
+
         if (startup.PreviewState is null &&
+            !useCompactOptions &&
             (startup.OpenFullWindow || ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(command)))
         {
             OpenActionPageWindow(desktop, command, startup.Files);
@@ -52,6 +57,10 @@ public partial class App : Application
         }
 
         var compactVm = new CompactProgressViewModel(command, startup.Files);
+        if (useCompactOptions)
+        {
+            compactVm.PrepareBatchRenameOptions();
+        }
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);
 
@@ -59,7 +68,7 @@ public partial class App : Application
         {
             compactVm.ApplyPreviewState(preview);
         }
-        else
+        else if (!compactVm.IsOptions)
         {
             compactWindow.Opened += (_, _) => _ = compactVm.StartAsync();
         }

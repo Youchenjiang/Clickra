@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Clickra.Desktop.ViewModels"
+        xmlns:controls="using:Clickra.Desktop.Views.Controls"
         xmlns:l="using:Clickra.Desktop.L10n"
         x:Class="Clickra.Desktop.Views.CompactProgressWindow"
         x:DataType="vm:CompactProgressViewModel"
@@ -33,7 +34,10 @@
                     <TextBlock Text="{Binding OptionsFileHeader}" Classes="secondary" FontSize="14"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <Panel Grid.Row="1" Name="OptionsContentHost" />
+                <Panel Grid.Row="1" Name="OptionsContentHost">
+                    <controls:RenameOptionsView DataContext="{Binding Rename}"
+                                                IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsRenameOptions}" />
+                </Panel>
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,12,0,0">
                     <TextBlock Grid.Column="0" Text="{Binding OptionsFooterText}" IsVisible="{Binding HasOptionsFooter}"
                                Classes="secondary" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
