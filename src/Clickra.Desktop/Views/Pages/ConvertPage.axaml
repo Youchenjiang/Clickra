@@ -168,6 +168,71 @@
             <Setter Property="IsIndeterminate" Value="True" />
             <Setter Property="Foreground" Value="{DynamicResource Clk.TextTertiary}" />
         </Style>
+        <!-- Split page gap button: 2px dashed + 22px hollow circle (uncut), 26px accent solid on hover/focus,
+             3px accent solid + 24px scissors circle (cut); read-only mode hides the circle. -->
+        <Style Selector="Button.splitGap /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap Line.gapDash">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Button.splitGap Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Line.gapDash, Button.splitGap:pointerover Line.gapDash, Button.splitGap:focus-visible Line.gapDash, Button.splitGap.readonly Line.gapDash">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Rectangle.gapSolid, Button.splitGap:pointerover Rectangle.gapSolid, Button.splitGap:focus-visible Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Button.splitGap.readonly:not(.cut) Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap Border.gapCircle">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Card}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.TextSecondary}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Border.gapCircle">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover Border.gapCircle, Button.splitGap:focus-visible Border.gapCircle">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.splitGap.cut:pointerover Border.gapCircle, Button.splitGap.cut:focus-visible Border.gapCircle">
+            <Setter Property="Background" Value="{DynamicResource Clk.AccentHover}" />
+        </Style>
+        <Style Selector="Button.splitGap.readonly Border.gapCircle">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap Path.gapPlus">
+            <Setter Property="Stroke" Value="{DynamicResource Clk.Text}" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover Path.gapPlus, Button.splitGap:focus-visible Path.gapPlus">
+            <Setter Property="Stroke" Value="{DynamicResource Clk.OnAccent}" />
+        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -573,14 +638,43 @@
                                                         </Panel>
                                                         <TextBlock Text="{Binding Number}" FontSize="12" Classes="secondary" HorizontalAlignment="Center" />
                                                     </StackPanel>
-                                                    <!-- The gap after a page: a cut shows as a dashed line with scissors-like marks. -->
-                                                    <Button Width="18" Height="108" Padding="0" Margin="2,0" VerticalAlignment="Top"
+                                                    <!-- The gap after a page: dashed + "+" circle when uncut, accent solid + scissors when cut. -->
+                                                    <Button Classes="splitGap"
+                                                            Classes.cut="{Binding CutAfter}"
+                                                            Classes.readonly="{Binding !CanEditGap}"
+                                                            Width="32" Height="108" Padding="0" Margin="0" VerticalAlignment="Top"
                                                             Background="Transparent" BorderThickness="0" IsVisible="{Binding HasGap}"
                                                             IsEnabled="{Binding CanEditGap}" Command="{Binding ToggleCut}"
-                                                            ToolTip.Tip="{Binding GapTip}">
-                                                        <Panel>
-                                                            <Rectangle Width="2" Height="96" Fill="{DynamicResource Clk.Danger}" IsVisible="{Binding CutAfter}" />
-                                                            <Rectangle Width="1" Height="96" Fill="{DynamicResource Clk.Divider}" IsVisible="{Binding !CutAfter}" />
+                                                            ToolTip.Tip="{Binding GapTip}"
+                                                            AutomationProperties.Name="{Binding GapTip}">
+                                                        <Panel Width="32" Height="108">
+                                                            <Line Classes="gapDash" StartPoint="0,4" EndPoint="0,104"
+                                                                  Stroke="{DynamicResource Clk.TextSecondary}"
+                                                                  StrokeThickness="2" StrokeDashArray="3,2.5"
+                                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <Rectangle Classes="gapSolid" Width="3" Height="100"
+                                                                       RadiusX="1.5" RadiusY="1.5"
+                                                                       Fill="{DynamicResource Clk.Accent}"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <Border Classes="gapCircle" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                <Panel>
+                                                                    <Viewbox Classes="ic" Width="12" Height="12" IsVisible="{Binding !CutAfter}">
+                                                                        <Canvas Width="24" Height="24">
+                                                                            <Path Classes="gapPlus" Data="M12,5 V19 M5,12 H19" StrokeThickness="2.5" />
+                                                                        </Canvas>
+                                                                    </Viewbox>
+                                                                    <Viewbox Classes="ic" Width="13" Height="13" IsVisible="{Binding CutAfter}">
+                                                                        <Canvas Width="24" Height="24">
+                                                                            <Ellipse Canvas.Left="3.5" Canvas.Top="3.5" Width="5" Height="5"
+                                                                                     StrokeThickness="2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                            <Ellipse Canvas.Left="3.5" Canvas.Top="15.5" Width="5" Height="5"
+                                                                                     StrokeThickness="2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                            <Path Data="M8.12,8.12 L12,12 M20,4 L8.12,15.88 M14.8,14.8 L20,20"
+                                                                                  StrokeThickness="2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                        </Canvas>
+                                                                    </Viewbox>
+                                                                </Panel>
+                                                            </Border>
                                                         </Panel>
                                                     </Button>
                                                 </StackPanel>
