@@ -145,7 +145,7 @@
                                 <Path Data="M5,12.5 L9.5,17 L19,7.5" Stroke="{DynamicResource Clk.Success}" />
                             </Canvas>
                         </Viewbox>
-                        <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Grid.Column="1" Text="{Binding SucceededTitleText}" FontSize="16" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis"

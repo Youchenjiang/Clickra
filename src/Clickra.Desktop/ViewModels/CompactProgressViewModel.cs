@@ -173,8 +173,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         get
         {
             string actionName = FeatureTitle;
-            return string.IsNullOrEmpty(CurrentFileName)
-                ? actionName
+            if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
+            return string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase)
+                ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
                 : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
         }
     }
@@ -209,6 +210,10 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     }
 
     public string ResultSummary => Execution.ResultSummary;
+    public string SucceededTitleText =>
+        string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase) && Files.Count > 0
+            ? Strings.Count("ui_compact_renamed_count", Files.Count)
+            : ResultSummary;
     public string ResultDetail => Execution.ResultDetail;
     public bool HasResultDetail => Execution.HasResultDetail;
 
@@ -254,6 +259,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
+            if (string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } renameDir
+                    ? FormatInLocation(renameDir)
+                    : string.Empty;
+            }
+
             var pref = SettingsController.OutputDirectory;
             return pref.Kind switch
             {
@@ -266,6 +278,20 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                     : Strings.F("ui_compact_saved_in_path", ("path", Strings.T("ui_start_bar_save_to_the_original_folder")))
             };
         }
+    }
+
+    private static string FormatInLocation(string dirPath)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(dirPath);
+        string? root = Path.GetPathRoot(dirPath);
+        bool isRoot = !string.IsNullOrEmpty(root) &&
+            (string.Equals(dirPath, root, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(trimmed + Path.DirectorySeparatorChar, root, StringComparison.OrdinalIgnoreCase) ||
+             string.IsNullOrEmpty(Path.GetFileName(trimmed)));
+
+        return isRoot
+            ? Strings.F("ui_compact_in_path", ("path", root ?? dirPath))
+            : Strings.F("ui_compact_in_folder", ("folder", Path.GetFileName(trimmed)));
     }
 
     public string OthersSavedText
@@ -648,6 +674,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         if (outcome == ConversionExecutionOutcome.Succeeded)
         {
             State = CompactWindowState.Succeeded;
+            OnPropertyChanged(nameof(SucceededTitleText));
             OnPropertyChanged(nameof(FallbackNoticeText));
             OnPropertyChanged(nameof(HasFallbackNotice));
             OnPropertyChanged(nameof(ShowAutoCloseHint));
