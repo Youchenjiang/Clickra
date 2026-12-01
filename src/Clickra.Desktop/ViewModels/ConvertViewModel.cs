@@ -175,7 +175,7 @@ public sealed class ShowTaskEventArgs(string taskId) : EventArgs
     public string TaskId { get; } = taskId;
 }
 
-public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
+public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, IPrintOptionsHost
 {
     private const string ImageDomain = "image";
     private const string ImageFormatPrefix = "img-to-";
@@ -389,6 +389,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
 
     /// <summary>The options card of the open action (spec 4.9).</summary>
     public ActionOptionsViewModel Options { get; } = new();
+    ActionOptionsViewModel? IPrintOptionsHost.Options => Options;
 
     /// <summary>Print preview layout and sheet planning (spec 4.9, print_preview_plan.md).</summary>
     public PrintPreviewViewModel PrintPreview { get; } = new();

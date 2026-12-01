@@ -43,6 +43,8 @@
                     </Border>
                     <controls:SplitOptionsView DataContext="{Binding Split}"
                                                IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsSplitOptions}" />
+                    <controls:PrintOptionsView DataContext="{Binding}"
+                                               IsVisible="{Binding IsPrintOptions}" />
                 </Panel>
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,12,0,0">
                     <TextBlock Grid.Column="0" Text="{Binding OptionsFooterText}" IsVisible="{Binding HasOptionsFooter}"
@@ -282,7 +284,7 @@
 
             <!-- 9. Zoom preview overlay (covers entire expanded Options body) -->
             <controls:ZoomPreviewOverlay DataContext="{Binding ActiveZoomPreview}"
-                                         IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsSplitZoomOpen}" />
+                                         IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsZoomOpen}" />
 
         </Panel>
     </Grid>

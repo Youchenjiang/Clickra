@@ -53,7 +53,8 @@ public partial class App : Application
         bool isRename = string.Equals(command, "batch-rename", StringComparison.OrdinalIgnoreCase);
         bool isMarkdown = command.ToLowerInvariant() is "md2pdf" or "md2word" or "md-to-pdf" or "md-to-docx";
         bool isSplit = string.Equals(command, "split-pdf", StringComparison.OrdinalIgnoreCase);
-        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit);
+        bool isPrint = string.Equals(command, "print-pdf", StringComparison.OrdinalIgnoreCase);
+        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit || isPrint);
 
         if (startup.PreviewState is null &&
             !useCompactOptions &&
@@ -69,6 +70,7 @@ public partial class App : Application
             if (isRename) compactVm.PrepareBatchRenameOptions();
             else if (isMarkdown) compactVm.PrepareMarkdownOptions();
             else if (isSplit) compactVm.PrepareSplitOptions();
+            else if (isPrint) compactVm.PreparePrintOptions();
         }
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);

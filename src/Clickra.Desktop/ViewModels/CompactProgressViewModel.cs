@@ -29,7 +29,7 @@ public enum CompactWindowState
     MissingOfficeTool,
 }
 
-public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
+public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession, IPrintOptionsHost
 {
     private const string DefaultEngineName = "PowerPoint";
     private const string EngineParamKey = "engine";
@@ -58,6 +58,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private RenameWorkspaceViewModel? _rename;
     private ActionOptionsViewModel? _options;
     private SplitWorkspaceViewModel? _split;
+    private PrintPreviewViewModel? _printPreview;
     private int _splitPartCount;
     private bool _isPointerHovered;
     private bool _isStopped;
@@ -124,7 +125,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             OnPropertyChanged(nameof(IsRenameOptions));
             OnPropertyChanged(nameof(IsMarkdownOptions));
             OnPropertyChanged(nameof(IsSplitOptions));
+            OnPropertyChanged(nameof(IsPrintOptions));
             OnPropertyChanged(nameof(IsSplitZoomOpen));
+            OnPropertyChanged(nameof(IsZoomOpen));
             OnPropertyChanged(nameof(IsProcessing));
             OnPropertyChanged(nameof(IsWaitingForEngine));
             OnPropertyChanged(nameof(IsNeedsPassword));
@@ -392,10 +395,89 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool IsRenameOptions => IsOptions && _rename is not null;
     public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); } }
     public bool IsMarkdownOptions => IsOptions && _options is { IsMarkdown: true };
-    public SplitWorkspaceViewModel? Split { get => _split; private set { _split = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsSplitOptions)); OnPropertyChanged(nameof(IsSplitZoomOpen)); OnPropertyChanged(nameof(ActiveZoomPreview)); } }
+    public SplitWorkspaceViewModel? Split { get => _split; private set { _split = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsSplitOptions)); OnPropertyChanged(nameof(IsSplitZoomOpen)); OnPropertyChanged(nameof(IsZoomOpen)); OnPropertyChanged(nameof(ActiveZoomPreview)); } }
     public bool IsSplitOptions => IsOptions && _split is not null;
+    public bool IsPrintOptions => IsOptions && _options is { IsPrint: true };
+    public PrintPreviewViewModel PrintPreview => _printPreview ??= new();
     public bool IsSplitZoomOpen => IsSplitOptions && _split is { IsPreviewOpen: true };
-    public ZoomPreviewViewModel? ActiveZoomPreview => _split?.Zoom;
+    public bool IsZoomOpen => IsSplitZoomOpen || (IsPrintOptions && _printPreview is { IsPreviewOpen: true });
+    public ZoomPreviewViewModel? ActiveZoomPreview =>
+        IsPrintOptions && _printPreview is { IsPreviewOpen: true } ? _printPreview.Zoom : _split?.Zoom;
+
+    public void PreparePrintOptions()
+    {
+        var options = new ActionOptionsViewModel();
+        options.Reset("print-pdf");
+        var preview = PrintPreview;
+        preview.Update(Files, options);
+
+        string GetStartText()
+        {
+            if (options.BlockingText.Length > 0) return options.BlockingText;
+            if (!preview.CanPrint && !string.IsNullOrEmpty(preview.BlockingText)) return preview.BlockingText;
+            return Strings.F("ui_start_bar_start_action", ("action", Strings.T("ui_catalog_print")));
+        }
+
+        bool CanStart() => options.IsReady && preview.CanPrint;
+
+        string GetFileHeader() => Files.Count == 1
+            ? (preview.CurrentFile is { TotalPages: > 0 } current
+                ? $"{Path.GetFileName(Files[0])}  {Strings.Count("ui_order_pages", current.TotalPages)}"
+                : Path.GetFileName(Files[0]))
+            : Strings.Count("ui_files_count_files", Files.Count);
+
+        preview.Zoom.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ZoomPreviewViewModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsZoomOpen));
+                OnPropertyChanged(nameof(ActiveZoomPreview));
+            }
+        };
+        preview.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(PrintPreviewViewModel.CanPrint) or nameof(PrintPreviewViewModel.BlockingText))
+            {
+                UpdateOptionsActionState(GetStartText(), CanStart());
+            }
+        };
+        options.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ActionOptionsViewModel.IsLoadingPrinters)
+                or nameof(ActionOptionsViewModel.PrintPages)
+                or nameof(ActionOptionsViewModel.PaperIndex)
+                or nameof(ActionOptionsViewModel.OrientationIndex)
+                or nameof(ActionOptionsViewModel.PagesPerSheetIndex)
+                or nameof(ActionOptionsViewModel.PageOrderIndex)
+                or nameof(ActionOptionsViewModel.PageBorder)
+                or nameof(ActionOptionsViewModel.ScaleModeIndex)
+                or nameof(ActionOptionsViewModel.ScalePercent)
+                or nameof(ActionOptionsViewModel.ColorModeIndex)
+                or nameof(ActionOptionsViewModel.DarkenText)
+                or nameof(ActionOptionsViewModel.PrinterIndex))
+            {
+                preview.Update(Files, options);
+                OptionsFileHeader = GetFileHeader();
+            }
+            UpdateOptionsActionState(GetStartText(), CanStart());
+        };
+
+        Options = options;
+        EnterOptions(
+            760,
+            560,
+            GetFileHeader(),
+            "",
+            GetStartText(),
+            CanStart(),
+            () =>
+            {
+                Dictionary<string, object> built = options.Build();
+                preview.Zoom.Close();
+                Options = null;
+                return built;
+            });
+    }
 
     public void PrepareSplitOptions()
     {

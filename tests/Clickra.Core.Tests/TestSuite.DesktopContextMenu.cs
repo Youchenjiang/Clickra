@@ -36,6 +36,8 @@ static partial class TestSuite
             Path.Combine(root, "src", DesktopDirName, "ViewModels", "ActionOptionsViewModel.cs"),
             Path.Combine(root, "src", DesktopDirName, "ViewModels", "SplitWorkspaceViewModel.cs"),
             Path.Combine(root, "src", DesktopDirName, "ViewModels", "ZoomPreviewViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "IPrintOptionsHost.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "PrintPreviewViewModel.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml"),
             Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml"),
@@ -44,6 +46,8 @@ static partial class TestSuite
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "MarkdownOptionsView.axaml.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "SplitOptionsView.axaml"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "SplitOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "PrintOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "PrintOptionsView.axaml.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "ZoomPreviewOverlay.axaml"),
             Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "ZoomPreviewOverlay.axaml.cs"),
         ];
@@ -209,8 +213,9 @@ static partial class TestSuite
         string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "Pages", "ConvertPage.axaml"));
         Assert.True(convertSource.Contains("<rows:MarkdownOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:SplitOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:PrintOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:ZoomPreviewOverlay", StringComparison.Ordinal),
-            "ConvertPage must share MarkdownOptionsView, SplitOptionsView, and ZoomPreviewOverlay.");
+            "ConvertPage must share MarkdownOptionsView, SplitOptionsView, PrintOptionsView, and ZoomPreviewOverlay.");
 
         string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", "net8.0", "Clickra.Desktop.dll");
         if (!File.Exists(desktopDll))
@@ -256,6 +261,13 @@ static partial class TestSuite
                     zoom.GetType().GetMethod("Close")!.Invoke(zoom, null);
                     Assert.True(!(bool)vmType.GetProperty("IsSplitZoomOpen")!.GetValue(splitVm)!, "IsSplitZoomOpen must be false after Close.");
                 }
+
+                object printVm = Activator.CreateInstance(vmType, "print-pdf", new[] { samplePdf })!;
+                vmType.GetMethod("PreparePrintOptions")!.Invoke(printVm, null);
+                Assert.True((bool)vmType.GetProperty("IsPrintOptions")!.GetValue(printVm)!, "IsPrintOptions must be true.");
+                Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(printVm)! == 760.0, "Print ExpandedWidth must be 760.");
+                Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(printVm)! == 560.0, "Print ExpandedHeight must be 560.");
+                Assert.True(!(bool)vmType.GetProperty("HasOptionsFooter")!.GetValue(printVm)!, "Print must not show output location footer.");
             }
         }
     }
