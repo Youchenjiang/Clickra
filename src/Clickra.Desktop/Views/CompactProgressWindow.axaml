@@ -25,6 +25,26 @@
         <!-- Body -->
         <Panel Grid.Row="1" Margin="20,6,20,16">
 
+            <!-- 0. Options (expanded state before execution) -->
+            <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsOptions}">
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,12">
+                    <Image Source="{Binding FeatureIcon}" Width="28" Height="28" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding FeatureTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding OptionsFileHeader}" Classes="secondary" FontSize="14"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Panel Grid.Row="1" Name="OptionsContentHost" />
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,12,0,0">
+                    <TextBlock Grid.Column="0" Text="{Binding OptionsFooterText}" IsVisible="{Binding HasOptionsFooter}"
+                               Classes="secondary" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="secondary" Content="{l:T ui_common_cancel}"
+                            Command="{Binding CancelOptions}" MinHeight="40" Padding="20,0" FontSize="14" />
+                    <Button Grid.Column="2" Classes="primary" Content="{Binding OptionsStartText}"
+                            IsEnabled="{Binding CanStartOptions}" Command="{Binding ConfirmOptions}"
+                            MinHeight="40" Padding="24,0" FontSize="14" />
+                </Grid>
+            </Grid>
+
             <!-- 1. Processing -->
             <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsProcessing}">
                 <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="8">
