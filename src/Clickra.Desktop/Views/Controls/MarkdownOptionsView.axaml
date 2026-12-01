@@ -131,14 +131,19 @@
                 <Button Classes="secondary" Content="{l:T ui_action_change_template}" Command="{Binding RequestTemplatePick}" />
             </WrapPanel>
         </StackPanel>
-        <controls:OptionRow MinItemWidth="160">
+        <controls:OptionRow MinItemWidth="180">
             <StackPanel Spacing="6" IsVisible="{Binding IsMarkdownPdf}">
                 <TextBlock Classes="optLabel" Text="{l:T ui_markdown_paper}" />
                 <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding MarkdownPaperIndex, Mode=TwoWay}"><ListBoxItem Content="A4" /><ListBoxItem Content="Letter" /></ListBox>
             </StackPanel>
             <StackPanel Spacing="6">
                 <TextBlock Classes="optLabel" Text="{l:T ui_markdown_text_scale}" />
-                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding MarkdownTextSizeIndex, Mode=TwoWay}"><ListBoxItem Content="{l:T ui_markdown_0_9}" /><ListBoxItem Content="{l:T ui_markdown_1}" /><ListBoxItem Content="{l:T ui_markdown_1_12}" /></ListBox>
+                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding MarkdownTextSizeIndex, Mode=TwoWay}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBoxItem Content="{l:T ui_markdown_0_9}" /><ListBoxItem Content="{l:T ui_markdown_1}" /><ListBoxItem Content="{l:T ui_markdown_1_12}" />
+                </ListBox>
             </StackPanel>
             <StackPanel Spacing="6">
                 <TextBlock Classes="optLabel" Text="{l:T ui_markdown_code_block_colors}" />
