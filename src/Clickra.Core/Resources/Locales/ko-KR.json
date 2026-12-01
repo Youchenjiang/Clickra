@@ -624,6 +624,8 @@
   "ui_compact_renaming_file": "{name} 이름 변경 중",
   "ui_compact_renamed_count": "파일 {count}개 이름 변경됨",
   "ui_compact_renamed_count_one": "파일 {count}개 이름 변경됨",
+  "ui_compact_split_done_count": "{count}개 파일로 분할됨",
+  "ui_compact_split_done_count_one": "{count}개 파일로 분할됨",
   "ui_compact_in_folder": "“{folder}” 폴더",
   "ui_compact_in_path": "{path}",
   "ui_compact_saved_in_folder": "“{folder}” 폴더에 저장됨",

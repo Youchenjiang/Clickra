@@ -624,6 +624,8 @@
   "ui_compact_renaming_file": "{name} の名前を変更しています",
   "ui_compact_renamed_count": "{count} 件のファイル名を変更しました",
   "ui_compact_renamed_count_one": "{count} 件のファイル名を変更しました",
+  "ui_compact_split_done_count": "{count} つに分割しました",
+  "ui_compact_split_done_count_one": "{count} つに分割しました",
   "ui_compact_in_folder": "「{folder}」フォルダー内",
   "ui_compact_in_path": "{path} 内",
   "ui_compact_saved_in_folder": "「{folder}」フォルダーに保存",

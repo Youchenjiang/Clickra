@@ -242,6 +242,28 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     public void ZoomInPreview() => Zoom.ZoomIn();
     public void ZoomOutPreview() => Zoom.ZoomOut();
 
+    public void DisposeThumbnails()
+    {
+        _thumbnailsCts?.Cancel();
+        _thumbnailsCts?.Dispose();
+        _thumbnailsCts = null;
+        ClosePreview();
+        if (Zoom.Image is IDisposable zoomImg)
+        {
+            zoomImg.Dispose();
+            Zoom.Image = null;
+        }
+        foreach (SplitPageViewModel page in Pages)
+        {
+            if (page.Thumbnail is IDisposable img)
+            {
+                img.Dispose();
+            }
+            page.Thumbnail = null;
+        }
+        Pages.Clear();
+    }
+
     internal void SetPreviewViewport(double width, double height, double renderScaling)
     {
         Zoom.SetViewport(width, height, renderScaling);

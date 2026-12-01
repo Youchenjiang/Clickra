@@ -58,6 +58,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private RenameWorkspaceViewModel? _rename;
     private ActionOptionsViewModel? _options;
     private SplitWorkspaceViewModel? _split;
+    private int _splitPartCount;
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -215,10 +216,17 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     }
 
     public string ResultSummary => Execution.ResultSummary;
-    public string SucceededTitleText =>
-        string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase) && Files.Count > 0
-            ? Strings.Count("ui_compact_renamed_count", Files.Count)
-            : ResultSummary;
+    public string SucceededTitleText
+    {
+        get
+        {
+            if (string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase) && Files.Count > 0)
+                return Strings.Count("ui_compact_renamed_count", Files.Count);
+            if (string.Equals(Command, "split-pdf", StringComparison.OrdinalIgnoreCase) && _splitPartCount > 0)
+                return Strings.Count("ui_compact_split_done_count", _splitPartCount);
+            return ResultSummary;
+        }
+    }
     public string ResultDetail => Execution.ResultDetail;
     public bool HasResultDetail => Execution.HasResultDetail;
 
@@ -433,8 +441,10 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             () =>
             {
                 Dictionary<string, object> built = split.BuildOptions();
-                split.ClosePreview();
+                _splitPartCount = split.PartCount;
+                split.DisposeThumbnails();
                 Split = null;
+                GC.Collect(2, GCCollectionMode.Forced, blocking: false);
                 return built;
             });
     }
@@ -466,7 +476,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             ? Path.GetFileName(Files[0])
             : Strings.Count("ui_files_count_files", Files.Count);
         EnterOptions(
-            680,
+            720,
             500,
             fileHeader,
             GetCompactOutputSummaryText(),

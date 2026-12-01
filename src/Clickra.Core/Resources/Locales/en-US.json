@@ -624,6 +624,8 @@
   "ui_compact_renaming_file": "Renaming {name}",
   "ui_compact_renamed_count": "Renamed {count} files",
   "ui_compact_renamed_count_one": "Renamed {count} file",
+  "ui_compact_split_done_count": "Split into {count} parts",
+  "ui_compact_split_done_count_one": "Split into {count} part",
   "ui_compact_in_folder": "In “{folder}”",
   "ui_compact_in_path": "In {path}",
   "ui_compact_saved_in_folder": "Saved in “{folder}”",

@@ -79,6 +79,7 @@ public partial class CompactProgressWindow : Window
             }
             vm.OptionsConfirmed += (_, _) =>
             {
+                OptionsContentHost.Children.Clear();
                 Width = 440;
                 Height = 200;
                 ShowActivated = false;

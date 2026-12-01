@@ -223,7 +223,7 @@ static partial class TestSuite
             object mdVm = Activator.CreateInstance(vmType, "md2pdf", new[] { Path.Combine(root, "README.md") })!;
             vmType.GetMethod("PrepareMarkdownOptions")!.Invoke(mdVm, null);
             Assert.True((bool)vmType.GetProperty("IsMarkdownOptions")!.GetValue(mdVm)!, "IsMarkdownOptions must be true.");
-            Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(mdVm)! == 680.0, "Markdown ExpandedWidth must be 680.");
+            Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(mdVm)! == 720.0, "Markdown ExpandedWidth must be 720.");
             Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(mdVm)! == 500.0, "Markdown ExpandedHeight must be 500.");
             Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(mdVm)!, "Markdown CanStartOptions must be true by default.");
 
@@ -239,6 +239,23 @@ static partial class TestSuite
                 object splitWs = vmType.GetProperty("Split")!.GetValue(splitVm)!;
                 splitWs.GetType().GetProperty("Mode")!.SetValue(splitWs, 1);
                 Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(splitVm)!, "Split CanStartOptions must be true in Mode 1.");
+
+                var pages = (System.Collections.IList)splitWs.GetType().GetProperty("Pages")!.GetValue(splitWs)!;
+                if (pages.Count >= 2)
+                {
+                    object page1 = pages[0]!;
+                    page1.GetType().GetMethod("OpenPreview")!.Invoke(page1, null);
+                    Assert.True((bool)vmType.GetProperty("IsSplitZoomOpen")!.GetValue(splitVm)!, "IsSplitZoomOpen must be true after OpenPreview.");
+
+                    object zoom = vmType.GetProperty("ActiveZoomPreview")!.GetValue(splitVm)!;
+                    string title1 = (string)zoom.GetType().GetProperty("Title")!.GetValue(zoom)!;
+                    zoom.GetType().GetMethod("Next")!.Invoke(zoom, null);
+                    string title2 = (string)zoom.GetType().GetProperty("Title")!.GetValue(zoom)!;
+                    Assert.True(!string.Equals(title1, title2, StringComparison.Ordinal), "Zoom Next must advance page title.");
+
+                    zoom.GetType().GetMethod("Close")!.Invoke(zoom, null);
+                    Assert.True(!(bool)vmType.GetProperty("IsSplitZoomOpen")!.GetValue(splitVm)!, "IsSplitZoomOpen must be false after Close.");
+                }
             }
         }
     }
