@@ -521,6 +521,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     private int _paperIndex;
 
     private bool _isLoadingPrinters;
+    private bool _suppressComboReset;
     public bool IsLoadingPrinters
     {
         get => _isLoadingPrinters;
@@ -541,6 +542,10 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         get => _printerIndex;
         set
         {
+            if ((_suppressComboReset || _isLoadingPrinters) && value < 0)
+            {
+                return;
+            }
             _printerIndex = value >= 0 && value < _printers.Count ? value : -1;
             CanDuplex = _printerIndex >= 0 && PrinterDiscovery.CanDuplex(_printers[_printerIndex]);
             if (!CanDuplex)
@@ -569,7 +574,19 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public bool FitToPage { get => ScaleMode == "fit"; set => ScaleModeIndex = value ? 0 : 1; }
     public bool DarkenText { get => _darkenText; set { _darkenText = value; Changed(nameof(DarkenText), nameof(PrintIsDefault)); } }
     public IReadOnlyList<string> PaperSizes => _paperSizes;
-    public int PaperIndex { get => _paperIndex; set { _paperIndex = Math.Clamp(value, 0, Math.Max(0, _paperSizes.Count - 1)); Changed(nameof(PaperIndex), nameof(PrintIsDefault)); } }
+    public int PaperIndex
+    {
+        get => _paperIndex;
+        set
+        {
+            if (_suppressComboReset && value < 0)
+            {
+                return;
+            }
+            _paperIndex = Math.Clamp(value, 0, Math.Max(0, _paperSizes.Count - 1));
+            Changed(nameof(PaperIndex), nameof(PrintIsDefault));
+        }
+    }
 
     private static readonly int[] PagesPerSheetValues = [1, 2, 4, 6, 9, 16];
     private int _pagesPerSheetIndex;
@@ -806,7 +823,17 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         CanDuplex = _printerIndex >= 0 && PrinterDiscovery.CanDuplex(_printers[_printerIndex]);
         if (!CanDuplex) _duplex = 0;
         LoadPaperSizes();
-        Changed(nameof(Printers), nameof(PrinterIndex), nameof(HasPrinters), nameof(IsLoadingPrinters), nameof(CanDuplex), nameof(DuplexIndex), nameof(PaperSizes), nameof(PaperIndex), nameof(IsReady), nameof(BlockingText), nameof(PrintIsDefault));
+        // Avalonia ComboBox clears SelectedIndex to -1 via TwoWay binding when ItemsSource changes.
+        _suppressComboReset = true;
+        try
+        {
+            Changed(nameof(Printers));
+        }
+        finally
+        {
+            _suppressComboReset = false;
+        }
+        Changed(nameof(PrinterIndex), nameof(HasPrinters), nameof(IsLoadingPrinters), nameof(CanDuplex), nameof(DuplexIndex), nameof(PaperSizes), nameof(PaperIndex), nameof(IsReady), nameof(BlockingText), nameof(PrintIsDefault));
     }
 
     private void LoadPaperSizes()
@@ -823,7 +850,15 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         _paperSizes = sizes;
         string savedPaper = SettingsController.PrintPaper;
         _paperIndex = savedPaper.Length == 0 ? 0 : Math.Max(0, sizes.FindIndex(p => p.Equals(savedPaper, StringComparison.OrdinalIgnoreCase)));
-        OnPropertyChanged(nameof(PaperSizes));
+        _suppressComboReset = true;
+        try
+        {
+            OnPropertyChanged(nameof(PaperSizes));
+        }
+        finally
+        {
+            _suppressComboReset = false;
+        }
         OnPropertyChanged(nameof(PaperIndex));
     }
 
