@@ -660,19 +660,21 @@
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                             <Border Classes="gapCircle" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                                 <Panel>
-                                                                    <Viewbox Classes="ic" Width="12" Height="12" IsVisible="{Binding !CutAfter}">
+                                                                    <Viewbox Width="12" Height="12" IsVisible="{Binding !CutAfter}">
                                                                         <Canvas Width="24" Height="24">
-                                                                            <Path Classes="gapPlus" Data="M12,5 V19 M5,12 H19" StrokeThickness="2.5" />
+                                                                            <Path Classes="gapPlus" Data="M12,5 V19 M5,12 H19"
+                                                                                  StrokeThickness="2.5" StrokeLineCap="Round" StrokeJoin="Round" />
                                                                         </Canvas>
                                                                     </Viewbox>
-                                                                    <Viewbox Classes="ic" Width="15" Height="15" IsVisible="{Binding CutAfter}">
+                                                                    <Viewbox Width="15" Height="15" IsVisible="{Binding CutAfter}">
                                                                         <Canvas Width="24" Height="24">
                                                                             <Ellipse Canvas.Left="2" Canvas.Top="2.5" Width="6.5" Height="6.5"
-                                                                                     StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                                     Fill="Transparent" StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
                                                                             <Ellipse Canvas.Left="2" Canvas.Top="15" Width="6.5" Height="6.5"
-                                                                                     StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                                     Fill="Transparent" StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
                                                                             <Path Data="M8.2,8.2 L21,18.5 M21,5.5 L8.2,15.8"
-                                                                                  StrokeThickness="2.4" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                                  StrokeThickness="2.4" Stroke="{DynamicResource Clk.OnAccent}"
+                                                                                  StrokeLineCap="Round" StrokeJoin="Round" />
                                                                         </Canvas>
                                                                     </Viewbox>
                                                                 </Panel>
