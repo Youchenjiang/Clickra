@@ -825,7 +825,7 @@
   "ui_preview_whole_page": "전체 페이지",
   "ui_preview_zoom_in_ctrl_scroll": "확대(Ctrl+휠)",
   "ui_preview_zoom_out_ctrl_scroll": "축소(Ctrl+휠)",
-  "ui_print_all_pages": "모든 페이지",
+  "ui_print_all_pages": "모두",
   "ui_print_auto": "자동",
   "ui_print_cant_find_the_printer": "프린터를 찾을 수 없습니다",
   "ui_print_choose_a_printer_first": "먼저 프린터를 선택하세요",
