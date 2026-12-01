@@ -16,6 +16,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: quiet mode executes without Avalonia windows and skips passwords", TestQuietModeNoWindowsAndPasswordSkip);
         runner.Run("Context-menu mode: password skip summary formatting uses agreed localization keys", TestPasswordSkipSummaryFormatting);
         runner.Run("Context-menu mode: compact window stagger calculation offsets by 28 px and clamps", TestCompactWindowStaggerCalculation);
+        runner.Run("Context-menu mode: compact options state and batch-rename 720x520 lifecycle", TestCompactOptionsStateAndBatchRename);
         runner.Run("Context-menu mode: ClickraLauncher routes to Clickra.Desktop.exe when present and falls back to Clickra.exe when absent", TestLauncherContextMenuFallback);
         runner.Run("Context-menu mode: ClickraLauncher retries transient Win32 access errors and shows localized error dialogs", TestLauncherRetryAndLocalizedErrorDialogs);
     }
@@ -30,8 +31,11 @@ static partial class TestSuite
             Path.Combine(root, "src", DesktopDirName, "StartupArguments.cs"),
             Path.Combine(root, "src", DesktopDirName, "QuietContextMenuRunner.cs"),
             Path.Combine(root, "src", DesktopDirName, "ViewModels", "CompactProgressViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, "ViewModels", "RenameWorkspaceViewModel.cs"),
             Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml"),
             Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml.cs"),
         ];
 
         string[] forbiddenMainSymbols =
@@ -129,6 +133,62 @@ static partial class TestSuite
         Assert.True(winSource.Contains("_activeCountAtLaunch % 5", StringComparison.Ordinal) &&
                     winSource.Contains("Math.Clamp(", StringComparison.Ordinal),
             "CompactProgressWindow must wrap stagger offset and clamp within the screen working area.");
+    }
+
+    private static void TestCompactOptionsStateAndBatchRename()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+
+        string vmSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "ViewModels", "CompactProgressViewModel.cs"));
+        string winCsSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"));
+        string appSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "App.axaml.cs"));
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "Pages", "ConvertPage.axaml"));
+
+        Assert.True(vmSource.Contains("CompactWindowState.Options", StringComparison.Ordinal) &&
+                    vmSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
+            "CompactProgressViewModel must support Options state and PrepareBatchRenameOptions.");
+        Assert.True(winCsSource.Contains("PositionCenteredOnCursorScreen()", StringComparison.Ordinal) &&
+                    winCsSource.Contains("Width = 440;", StringComparison.Ordinal) &&
+                    winCsSource.Contains("Height = 200;", StringComparison.Ordinal),
+            "CompactProgressWindow must center Options on the cursor screen and shrink in-place to 440x200 on confirm.");
+        Assert.True(appSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
+            "App.axaml.cs must route batch-rename context menu launches to CompactProgressWindow Options.");
+        Assert.True(convertSource.Contains("<rows:RenameOptionsView", StringComparison.Ordinal),
+            "ConvertPage must share RenameOptionsView instead of duplicating batch-rename XAML.");
+
+        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", "net8.0", "Clickra.Desktop.dll");
+        if (!File.Exists(desktopDll))
+        {
+            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", "net8.0", "Clickra.Desktop.dll");
+        }
+        if (File.Exists(desktopDll))
+        {
+            var asm = System.Reflection.Assembly.LoadFrom(desktopDll);
+            var vmType = asm.GetType("Clickra.Desktop.ViewModels.CompactProgressViewModel")!;
+            object vm = Activator.CreateInstance(vmType, "batch-rename", new[] { Path.Combine(root, "README.md") })!;
+            vmType.GetMethod("PrepareBatchRenameOptions")!.Invoke(vm, null);
+
+            Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "IsOptions must be true after PrepareBatchRenameOptions.");
+            Assert.True((bool)vmType.GetProperty("IsRenameOptions")!.GetValue(vm)!, "IsRenameOptions must be true.");
+            Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(vm)! == 720.0, "ExpandedWidth must be 720.");
+            Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(vm)! == 520.0, "ExpandedHeight must be 520.");
+            Assert.True(!(bool)vmType.GetProperty("CanStartOptions")!.GetValue(vm)!, "CanStartOptions must be false when no rename rule changes names.");
+
+            object renameVm = vmType.GetProperty("Rename")!.GetValue(vm)!;
+            var renameType = renameVm.GetType();
+            renameType.GetProperty("UseAffix")!.SetValue(renameVm, true);
+            renameType.GetProperty("Prefix")!.SetValue(renameVm, "test_");
+            Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(vm)!, "CanStartOptions must become true when prefix changes names.");
+
+            bool cancelled = false;
+            var cancelEvent = vmType.GetEvent("OptionsCancelled")!;
+            EventHandler handler = (_, _) => cancelled = true;
+            cancelEvent.AddEventHandler(vm, handler);
+            vmType.GetMethod("CancelOptions")!.Invoke(vm, null);
+            Assert.True(cancelled, "CancelOptions must raise OptionsCancelled.");
+            Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "CancelOptions must not transition into Processing.");
+        }
     }
 
     private static Type CompileLauncherProgramType()
