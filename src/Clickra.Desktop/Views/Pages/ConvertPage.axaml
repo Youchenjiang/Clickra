@@ -607,18 +607,20 @@
                                 <TextBlock Text="{l:T ui_split_switched_to_custom_split_points}" FontSize="13" />
                             </Border>
                         </WrapPanel>
-                        <Border Grid.Row="1" Classes="card" Padding="12">
+                        <Border Grid.Row="1" Classes="card" Padding="12,10">
                             <Panel>
                                 <TextBlock IsVisible="{Binding Split.HasMessage}" Text="{Binding Split.Message}" Classes="secondary"
                                            FontSize="14" TextWrapping="Wrap" />
-                                <ScrollViewer IsVisible="{Binding !Split.HasMessage}">
-                                    <ItemsControl ItemsSource="{Binding Split.Pages}">
+                                <ScrollViewer IsVisible="{Binding !Split.HasMessage}"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Split.Pages}" Margin="0,0,0,-6">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:SplitPageViewModel">
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                                     <StackPanel Width="{Binding TileWidth}" Spacing="4">
                                                         <!-- Double-click: a large preview over the workspace (spec 4.6). The tile is as wide as the
                                                              page's shape at a fixed height, so landscape slides are not boxed into a portrait tile. -->
@@ -663,14 +665,14 @@
                                                                             <Path Classes="gapPlus" Data="M12,5 V19 M5,12 H19" StrokeThickness="2.5" />
                                                                         </Canvas>
                                                                     </Viewbox>
-                                                                    <Viewbox Classes="ic" Width="13" Height="13" IsVisible="{Binding CutAfter}">
+                                                                    <Viewbox Classes="ic" Width="15" Height="15" IsVisible="{Binding CutAfter}">
                                                                         <Canvas Width="24" Height="24">
-                                                                            <Ellipse Canvas.Left="3.5" Canvas.Top="3.5" Width="5" Height="5"
-                                                                                     StrokeThickness="2" Stroke="{DynamicResource Clk.OnAccent}" />
-                                                                            <Ellipse Canvas.Left="3.5" Canvas.Top="15.5" Width="5" Height="5"
-                                                                                     StrokeThickness="2" Stroke="{DynamicResource Clk.OnAccent}" />
-                                                                            <Path Data="M8.12,8.12 L12,12 M20,4 L8.12,15.88 M14.8,14.8 L20,20"
-                                                                                  StrokeThickness="2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                            <Ellipse Canvas.Left="2" Canvas.Top="2.5" Width="6.5" Height="6.5"
+                                                                                     StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                            <Ellipse Canvas.Left="2" Canvas.Top="15" Width="6.5" Height="6.5"
+                                                                                     StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                                            <Path Data="M8.2,8.2 L21,18.5 M21,5.5 L8.2,15.8"
+                                                                                  StrokeThickness="2.4" Stroke="{DynamicResource Clk.OnAccent}" />
                                                                         </Canvas>
                                                                     </Viewbox>
                                                                 </Panel>

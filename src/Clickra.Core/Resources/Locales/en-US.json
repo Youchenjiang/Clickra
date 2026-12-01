@@ -1011,7 +1011,7 @@
   "ui_settings_menu_some_shown": "{shown} shown, {hidden} hidden",
   "ui_split_add_a_split_between_pages": "Add a split between pages first",
   "ui_split_cant_read_the_pages_of": "Can't read the pages of this PDF",
-  "ui_split_click_between_pages_to_add": "Click between pages to add or remove a split; double-click a page to zoom",
+  "ui_split_click_between_pages_to_add": "Click \"+\" to split; double-click a page to zoom",
   "ui_split_click_between_pages_to_change": "Click between pages to change splits; double-click a page to zoom",
   "ui_split_custom_split_points": "Custom split points",
   "ui_split_double_click_to_zoom": "Double-click to zoom",

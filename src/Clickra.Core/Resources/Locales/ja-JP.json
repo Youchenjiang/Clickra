@@ -1011,7 +1011,7 @@
   "ui_settings_menu_some_shown": "{shown} 項目を表示、{hidden} 項目を非表示",
   "ui_split_add_a_split_between_pages": "先にページの間に分割位置を追加してください",
   "ui_split_cant_read_the_pages_of": "この PDF のページを読み込めません",
-  "ui_split_click_between_pages_to_add": "ページの間をクリックして分割位置を追加・解除。ページをダブルクリックすると拡大します",
+  "ui_split_click_between_pages_to_add": "「＋」をクリックして分割、ページをダブルクリックで拡大",
   "ui_split_click_between_pages_to_change": "ページの間をクリックすると分割位置を変更でき、ダブルクリックで拡大します",
   "ui_split_custom_split_points": "分割位置を指定",
   "ui_split_double_click_to_zoom": "ダブルクリックで拡大",

@@ -1011,7 +1011,7 @@
   "ui_settings_menu_some_shown": "显示 {shown} 项，已隐藏 {hidden} 项",
   "ui_split_add_a_split_between_pages": "先在页面之间添加分割点",
   "ui_split_cant_read_the_pages_of": "读取不到这个 PDF 的页面",
-  "ui_split_click_between_pages_to_add": "点击两页之间的缝隙添加或取消分割点；双击页面放大",
+  "ui_split_click_between_pages_to_add": "点「＋」分割；双击页面放大",
   "ui_split_click_between_pages_to_change": "点击缝隙可以增减分割点，双击页面放大",
   "ui_split_custom_split_points": "自定义分割点",
   "ui_split_double_click_to_zoom": "双击放大",

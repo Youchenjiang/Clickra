@@ -1011,7 +1011,7 @@
   "ui_settings_menu_some_shown": "{shown}개 표시, {hidden}개 숨김",
   "ui_split_add_a_split_between_pages": "먼저 페이지 사이에 분할 지점을 추가하세요",
   "ui_split_cant_read_the_pages_of": "이 PDF의 페이지를 읽을 수 없습니다",
-  "ui_split_click_between_pages_to_add": "페이지 사이를 클릭해 분할 지점을 추가하거나 취소하고, 페이지를 두 번 클릭하면 확대됩니다",
+  "ui_split_click_between_pages_to_add": "'+'를 클릭하여 분할, 페이지를 두 번 클릭하면 확대",
   "ui_split_click_between_pages_to_change": "페이지 사이를 클릭해 분할 지점을 바꾸고, 두 번 클릭하면 확대됩니다",
   "ui_split_custom_split_points": "분할 지점 직접 지정",
   "ui_split_double_click_to_zoom": "두 번 클릭해 확대",
