@@ -17,6 +17,7 @@ namespace Clickra.Desktop.ViewModels;
 
 public enum CompactWindowState
 {
+    Options,
     Processing,
     WaitingForEngine,
     NeedsPassword,
@@ -47,6 +48,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private string _highlightReason = "";
     private string _waitingEngineName = DefaultEngineName;
     private string _waitingMessage = "";
+    private double _expandedWidth = 440;
+    private double _expandedHeight = 200;
+    private string _optionsFileHeader = "";
+    private string _optionsFooterText = "";
+    private string _optionsStartText = "";
+    private bool _canStartOptions = true;
+    private Func<Dictionary<string, object>>? _optionsBuilder;
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -97,6 +105,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public event EventHandler? PasswordPromptOpened;
     public event EventHandler? OpenFullWindowRequested;
     public event EventHandler? SucceededAutoCloseRequested;
+    public event EventHandler? OptionsConfirmed;
+    public event EventHandler? OptionsCancelled;
 
     public CompactWindowState State
     {
@@ -106,6 +116,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (_state == value) return;
             _state = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsOptions));
             OnPropertyChanged(nameof(IsProcessing));
             OnPropertyChanged(nameof(IsWaitingForEngine));
             OnPropertyChanged(nameof(IsNeedsPassword));
@@ -116,6 +127,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         }
     }
 
+    public bool IsOptions => State == CompactWindowState.Options;
     public bool IsProcessing => State == CompactWindowState.Processing;
     public bool IsWaitingForEngine => State == CompactWindowState.WaitingForEngine;
     public bool IsNeedsPassword => State is CompactWindowState.NeedsPassword or CompactWindowState.NeedsPasswordSingle or CompactWindowState.NeedsPasswordMultiple;
@@ -319,6 +331,55 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         }
     }
 
+    public double ExpandedWidth => _expandedWidth;
+    public double ExpandedHeight => _expandedHeight;
+    public string FeatureTitle => Strings.T(Clickra.Shared.ConvertCommandMetadata.GetLabelKey(Command));
+    public string OptionsFileHeader { get => _optionsFileHeader; private set { _optionsFileHeader = value; OnPropertyChanged(); } }
+    public string OptionsFooterText { get => _optionsFooterText; private set { _optionsFooterText = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasOptionsFooter)); } }
+    public bool HasOptionsFooter => _optionsFooterText.Length > 0;
+    public string OptionsStartText { get => _optionsStartText; private set { _optionsStartText = value; OnPropertyChanged(); } }
+    public bool CanStartOptions { get => _canStartOptions; private set { _canStartOptions = value; OnPropertyChanged(); } }
+
+    public void EnterOptions(
+        double width,
+        double height,
+        string fileHeader,
+        string footerText,
+        string startText,
+        bool canStart = true,
+        Func<Dictionary<string, object>>? optionsBuilder = null)
+    {
+        _expandedWidth = width;
+        _expandedHeight = height;
+        OptionsFileHeader = fileHeader;
+        OptionsFooterText = footerText;
+        OptionsStartText = startText;
+        CanStartOptions = canStart;
+        _optionsBuilder = optionsBuilder;
+        State = CompactWindowState.Options;
+    }
+
+    public void UpdateOptionsActionState(string startText, bool canStart)
+    {
+        OptionsStartText = startText;
+        CanStartOptions = canStart;
+    }
+
+    public void ConfirmOptions()
+    {
+        if (!IsOptions || !CanStartOptions) return;
+        Dictionary<string, object>? explicitOptions = _optionsBuilder?.Invoke();
+        State = CompactWindowState.Processing;
+        OptionsConfirmed?.Invoke(this, EventArgs.Empty);
+        _ = StartAsync(explicitOptions);
+    }
+
+    public void CancelOptions()
+    {
+        if (!IsOptions) return;
+        OptionsCancelled?.Invoke(this, EventArgs.Empty);
+    }
+
     public string PasswordFileName { get => _passwordFileName; private set { _passwordFileName = value; OnPropertyChanged(); OnPropertyChanged(nameof(PasswordSubtitleText)); } }
     public string PasswordInput { get => _passwordInput; set { _passwordInput = value ?? ""; OnPropertyChanged(); } }
     public string PasswordError { get => _passwordError; private set { _passwordError = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasPasswordError)); } }
@@ -326,7 +387,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool CanSkipPassword { get => _canSkipPassword; private set { _canSkipPassword = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowCloseSkipsHint)); } }
     public bool ShowCloseSkipsHint => !CanSkipPassword;
 
-    public async Task StartAsync()
+    public Task StartAsync() => StartAsync(explicitOptions: null);
+
+    public async Task StartAsync(Dictionary<string, object>? explicitOptions)
     {
         if (_started || Files.Count == 0) return;
         _started = true;
@@ -342,7 +405,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         _doneBeforePassword = 0;
         CanSkipPassword = !string.Equals(Command, "merge-pdf", StringComparison.OrdinalIgnoreCase) && openProtectedCount >= 2;
 
-        var options = BuildDefaultOptions(Command);
+        var options = explicitOptions ?? BuildDefaultOptions(Command);
         ConversionExecutionOutcome outcome = await Execution.RunAsync(
             Command,
             orderedFiles,
