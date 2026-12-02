@@ -52,6 +52,8 @@ public partial class ZoomPreviewOverlay : UserControl
                 zoom.ZoomIn(); e.Handled = true; break;
             case Key.OemMinus or Key.Subtract when e.KeyModifiers.HasFlag(KeyModifiers.Control):
                 zoom.ZoomOut(); e.Handled = true; break;
+            default:
+                break;
         }
     }
 

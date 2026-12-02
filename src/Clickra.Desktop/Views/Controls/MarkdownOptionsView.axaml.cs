@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -31,10 +32,10 @@ public partial class MarkdownOptionsView : UserControl
         }
     }
 
-    private void OnTemplatePickRequested(object? sender, EventArgs e)
-        => HandleTemplatePickRequest(this, sender);
+    private async void OnTemplatePickRequested(object? sender, EventArgs e)
+        => await HandleTemplatePickRequestAsync(this, sender);
 
-    internal static async void HandleTemplatePickRequest(Visual host, object? sender)
+    internal static async Task HandleTemplatePickRequestAsync(Visual host, object? sender)
     {
         if (sender is not ActionOptionsViewModel options || TopLevel.GetTopLevel(host) is not { } top) return;
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions

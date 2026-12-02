@@ -125,8 +125,8 @@ public partial class ConvertPage : UserControl
     private bool _startRows = true;
 
     /// <summary>選擇 Word 範本: a .docx picker; cancelling keeps the previous template (spec 4.9).</summary>
-    private void OnTemplatePickRequested(object? sender, EventArgs e)
-        => Controls.MarkdownOptionsView.HandleTemplatePickRequest(this, sender);
+    private async void OnTemplatePickRequested(object? sender, EventArgs e)
+        => await Controls.MarkdownOptionsView.HandleTemplatePickRequestAsync(this, sender);
 
     // ---- Dragging rows of the merge/stitch order list by their handle (spec 4.6). ----
     private OrderItemViewModel? _dragItem;
