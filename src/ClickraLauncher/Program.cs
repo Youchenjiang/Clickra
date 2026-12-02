@@ -13,6 +13,8 @@ namespace Clickra.Launcher;
 internal static class Program
 {
     private const string DesktopExe = "Clickra.Desktop.exe";
+    private const string LogAreaLauncher = "Launcher";
+    private const string LangZhCn = "zh-CN";
     private const string LogMutexName = "Local\\ClickraLogMutex_v1";
     private const uint AttachParentProcess = 0xFFFFFFFF;
     private const uint MbOk = 0x00000000;
@@ -44,16 +46,14 @@ internal static class Program
         if (desktopExe is null)
         {
             string logMsg = $"Could not find {DesktopExe} in \"{exeDir}\".";
-            WriteLog("ERROR", "Launcher", logMsg);
+            WriteLog("ERROR", LogAreaLauncher, logMsg);
             ShowMessageBox(GetLocalizedErrorMessage(isTransientAccessError: false, ReadPreferredLanguage()), MbIconError);
             return 1;
         }
 
-        string workingDir = Path.GetDirectoryName(desktopExe) ?? exeDir ?? string.Empty;
         return LaunchDesktop(
             desktopExe,
             args,
-            workingDir,
             StartDesktopProcess,
             Thread.Sleep,
             ShowMessageBox,
@@ -71,13 +71,13 @@ internal static class Program
     public static int LaunchDesktop(
         string desktopExe,
         string[] args,
-        string workingDir,
         Func<ProcessStartInfo, bool> startProcess,
         Action<int> sleep,
         Action<string, uint> showMessageBox,
         Action<string, string, string> writeLog,
         string? languageOverride = null)
     {
+        string workingDir = Path.GetDirectoryName(desktopExe) ?? string.Empty;
         var psi = new ProcessStartInfo(desktopExe)
         {
             UseShellExecute = false,
@@ -96,7 +96,7 @@ internal static class Program
                     return 0;
 
                 string nullMsg = $"Failed to start {DesktopExe} (attempts={attempt}, workingDir=\"{workingDir}\"): process handle was null.";
-                writeLog("ERROR", "Launcher", nullMsg);
+                writeLog("ERROR", LogAreaLauncher, nullMsg);
                 showMessageBox(GetLocalizedErrorMessage(isTransientAccessError: false, languageOverride ?? ReadPreferredLanguage()), MbIconError);
                 return 1;
             }
@@ -106,17 +106,28 @@ internal static class Program
             }
             catch (Exception ex)
             {
-                int? nativeCode = ex is Win32Exception w32 ? w32.NativeErrorCode : null;
-                bool isTransient = nativeCode.HasValue && IsTransientAccessError(nativeCode.Value);
-                string nativeText = nativeCode.HasValue ? nativeCode.Value.ToString(CultureInfo.InvariantCulture) : "none";
-                string logMsg = $"Failed to start {DesktopExe} (attempts={attempt}, retries={attempt - 1}, workingDir=\"{workingDir}\"): {ex.GetType().FullName} (HResult=0x{ex.HResult:X8}, NativeErrorCode={nativeText}): {ex.Message}";
-                writeLog("ERROR", "Launcher", logMsg);
-                showMessageBox(GetLocalizedErrorMessage(isTransient, languageOverride ?? ReadPreferredLanguage()), MbIconError);
+                ReportLaunchException(ex, attempt, workingDir, languageOverride, showMessageBox, writeLog);
                 return 1;
             }
         }
 
         return 1;
+    }
+
+    private static void ReportLaunchException(
+        Exception ex,
+        int attempt,
+        string workingDir,
+        string? languageOverride,
+        Action<string, uint> showMessageBox,
+        Action<string, string, string> writeLog)
+    {
+        int? nativeCode = ex is Win32Exception w32 ? w32.NativeErrorCode : null;
+        bool isTransient = nativeCode.HasValue && IsTransientAccessError(nativeCode.Value);
+        string nativeText = nativeCode.HasValue ? nativeCode.Value.ToString(CultureInfo.InvariantCulture) : "none";
+        string logMsg = $"Failed to start {DesktopExe} (attempts={attempt}, retries={attempt - 1}, workingDir=\"{workingDir}\"): {ex.GetType().FullName} (HResult=0x{ex.HResult:X8}, NativeErrorCode={nativeText}): {ex.Message}";
+        writeLog("ERROR", LogAreaLauncher, logMsg);
+        showMessageBox(GetLocalizedErrorMessage(isTransient, languageOverride ?? ReadPreferredLanguage()), MbIconError);
     }
 
     private static bool IsTransientAccessError(int nativeErrorCode) =>
@@ -130,7 +141,7 @@ internal static class Program
             return lang switch
             {
                 "zh-TW" => "Clickra 還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
-                "zh-CN" => "Clickra 尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
+                LangZhCn => "Clickra 尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
                 "ja-JP" => "Clickra の準備がまだできていません。更新直後の可能性があります。1 分ほど待ってからもう一度お試しください。",
                 "ko-KR" => "Clickra가 아직 준비되지 않았습니다. 업데이트가 막 끝났을 수 있습니다. 1분 정도 기다린 후 다시 시도해 주세요.",
                 _ => "Clickra isn't ready yet—it may have just finished updating. Please wait a minute and try again.",
@@ -140,7 +151,7 @@ internal static class Program
         return lang switch
         {
             "zh-TW" => "無法開啟 Clickra。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝 Clickra。",
-            "zh-CN" => "无法打开 Clickra。请重启电脑后再试一次；如果仍然不行，请重新安装 Clickra。",
+            LangZhCn => "无法打开 Clickra。请重启电脑后再试一次；如果仍然不行，请重新安装 Clickra。",
             "ja-JP" => "Clickra を開けません。パソコンを再起動してからもう一度お試しください。それでも解決しない場合は、Clickra を再インストールしてください。",
             "ko-KR" => "Clickra를 열 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도해 주세요. 그래도 되지 않으면 Clickra를 다시 설치해 주세요.",
             _ => "Could not open Clickra. Please restart your computer and try again; if it still doesn't work, reinstall Clickra.",
@@ -151,9 +162,9 @@ internal static class Program
     {
         if (string.IsNullOrWhiteSpace(raw))
             raw = CultureInfo.CurrentUICulture.Name;
-        if (raw.Equals("zh-CN", StringComparison.OrdinalIgnoreCase) ||
+        if (raw.Equals(LangZhCn, StringComparison.OrdinalIgnoreCase) ||
             raw.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase))
-            return "zh-CN";
+            return LangZhCn;
         if (raw.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
             return "zh-TW";
         if (raw.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
@@ -177,20 +188,13 @@ internal static class Program
         try
         {
             string dataDir = ResolveDataDir();
-            if (!string.IsNullOrEmpty(dataDir))
+            if (string.IsNullOrEmpty(dataDir)) return string.Empty;
+            string confPath = Path.Combine(dataDir, "settings.conf");
+            if (!File.Exists(confPath)) return string.Empty;
+            foreach (string line in System.Linq.Enumerable.Where(File.ReadLines(confPath), l => l.StartsWith("Language=", StringComparison.OrdinalIgnoreCase)))
             {
-                string confPath = Path.Combine(dataDir, "settings.conf");
-                if (File.Exists(confPath))
-                {
-                    foreach (string line in File.ReadLines(confPath))
-                    {
-                        if (line.StartsWith("Language=", StringComparison.OrdinalIgnoreCase))
-                        {
-                            string val = line["Language=".Length..].Trim();
-                            if (val.Length > 0) return val;
-                        }
-                    }
-                }
+                string val = line["Language=".Length..].Trim();
+                if (val.Length > 0) return val;
             }
         }
         catch
