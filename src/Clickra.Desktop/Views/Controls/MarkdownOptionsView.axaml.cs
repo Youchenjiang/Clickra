@@ -1,4 +1,5 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Clickra.Desktop.L10n;
@@ -13,24 +14,29 @@ public partial class MarkdownOptionsView : UserControl
     public MarkdownOptionsView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) =>
-        {
-            if (_subscribedOptions is not null)
-            {
-                _subscribedOptions.TemplatePickRequested -= OnTemplatePickRequested;
-                _subscribedOptions = null;
-            }
-            if (DataContext is ActionOptionsViewModel options)
-            {
-                options.TemplatePickRequested += OnTemplatePickRequested;
-                _subscribedOptions = options;
-            }
-        };
+        DataContextChanged += OnDataContextChanged;
     }
 
-    private async void OnTemplatePickRequested(object? sender, EventArgs e)
+    private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (sender is not ActionOptionsViewModel options || TopLevel.GetTopLevel(this) is not { } top) return;
+        if (_subscribedOptions is not null)
+        {
+            _subscribedOptions.TemplatePickRequested -= OnTemplatePickRequested;
+            _subscribedOptions = null;
+        }
+        if (DataContext is ActionOptionsViewModel options)
+        {
+            options.TemplatePickRequested += OnTemplatePickRequested;
+            _subscribedOptions = options;
+        }
+    }
+
+    private void OnTemplatePickRequested(object? sender, EventArgs e)
+        => HandleTemplatePickRequest(this, sender);
+
+    internal static async void HandleTemplatePickRequest(Visual host, object? sender)
+    {
+        if (sender is not ActionOptionsViewModel options || TopLevel.GetTopLevel(host) is not { } top) return;
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = Strings.T("ui_markdown_choose_a_word_template"),

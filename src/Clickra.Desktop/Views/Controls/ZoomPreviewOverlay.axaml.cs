@@ -16,24 +16,28 @@ public partial class ZoomPreviewOverlay : UserControl
         SplitPreviewScroll.SizeChanged += (_, _) => UpdateViewport();
         SplitPreviewScroll.AddHandler(PointerWheelChangedEvent, OnPreviewWheel, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => UpdateViewport();
-        AttachedToVisualTree += (_, _) =>
+        AttachedToVisualTree += OnAttachedToVisualTree;
+        DetachedFromVisualTree += OnDetachedFromVisualTree;
+    }
+
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top && !ReferenceEquals(top, _hookedTopLevel))
         {
-            if (TopLevel.GetTopLevel(this) is { } top && !ReferenceEquals(top, _hookedTopLevel))
-            {
-                if (_hookedTopLevel is not null) _hookedTopLevel.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
-                top.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
-                _hookedTopLevel = top;
-            }
-            UpdateViewport();
-        };
-        DetachedFromVisualTree += (_, _) =>
+            if (_hookedTopLevel is not null) _hookedTopLevel.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
+            top.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+            _hookedTopLevel = top;
+        }
+        UpdateViewport();
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (_hookedTopLevel is not null)
         {
-            if (_hookedTopLevel is not null)
-            {
-                _hookedTopLevel.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
-                _hookedTopLevel = null;
-            }
-        };
+            _hookedTopLevel.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
+            _hookedTopLevel = null;
+        }
     }
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)

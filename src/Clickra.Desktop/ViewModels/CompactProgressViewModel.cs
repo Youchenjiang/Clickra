@@ -306,7 +306,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
              string.IsNullOrEmpty(Path.GetFileName(trimmed)));
 
         return isRoot
-            ? Strings.F("ui_compact_in_path", ("path", root ?? dirPath))
+            ? Strings.F("ui_compact_in_path", ("path", root!))
             : Strings.F("ui_compact_in_folder", ("folder", Path.GetFileName(trimmed)));
     }
 
@@ -332,7 +332,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
         if (isRoot)
         {
-            string rootDisplay = root ?? dirPath;
+            string rootDisplay = root!;
             return othersCount.HasValue
                 ? Strings.F("ui_compact_others_saved_in_path", ("count", othersCount.Value), ("path", rootDisplay))
                 : Strings.F("ui_compact_saved_in_path", ("path", rootDisplay));
@@ -443,18 +443,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         };
         options.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(ActionOptionsViewModel.IsLoadingPrinters)
-                or nameof(ActionOptionsViewModel.PrintPages)
-                or nameof(ActionOptionsViewModel.PaperIndex)
-                or nameof(ActionOptionsViewModel.OrientationIndex)
-                or nameof(ActionOptionsViewModel.PagesPerSheetIndex)
-                or nameof(ActionOptionsViewModel.PageOrderIndex)
-                or nameof(ActionOptionsViewModel.PageBorder)
-                or nameof(ActionOptionsViewModel.ScaleModeIndex)
-                or nameof(ActionOptionsViewModel.ScalePercent)
-                or nameof(ActionOptionsViewModel.ColorModeIndex)
-                or nameof(ActionOptionsViewModel.DarkenText)
-                or nameof(ActionOptionsViewModel.PrinterIndex))
+            if (IsPrintPreviewAffectingOption(e.PropertyName))
             {
                 preview.Update(Files, options);
                 OptionsFileHeader = GetFileHeader();
@@ -478,6 +467,20 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 return built;
             });
     }
+
+    private static bool IsPrintPreviewAffectingOption(string? propertyName) =>
+        propertyName is nameof(ActionOptionsViewModel.IsLoadingPrinters)
+            or nameof(ActionOptionsViewModel.PrintPages)
+            or nameof(ActionOptionsViewModel.PaperIndex)
+            or nameof(ActionOptionsViewModel.OrientationIndex)
+            or nameof(ActionOptionsViewModel.PagesPerSheetIndex)
+            or nameof(ActionOptionsViewModel.PageOrderIndex)
+            or nameof(ActionOptionsViewModel.PageBorder)
+            or nameof(ActionOptionsViewModel.ScaleModeIndex)
+            or nameof(ActionOptionsViewModel.ScalePercent)
+            or nameof(ActionOptionsViewModel.ColorModeIndex)
+            or nameof(ActionOptionsViewModel.DarkenText)
+            or nameof(ActionOptionsViewModel.PrinterIndex);
 
     public void PrepareSplitOptions()
     {

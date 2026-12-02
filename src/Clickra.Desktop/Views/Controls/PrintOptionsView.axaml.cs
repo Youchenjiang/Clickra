@@ -24,19 +24,7 @@ public partial class PrintOptionsView : UserControl
             }
         };
 
-        DataContextChanged += (_, _) =>
-        {
-            if (_subscribedOptions is not null)
-            {
-                _subscribedOptions.PropertyChanged -= OnOptionsPropertyChanged;
-                _subscribedOptions = null;
-            }
-            if (DataContext is IPrintOptionsHost { Options: { } options })
-            {
-                options.PropertyChanged += OnOptionsPropertyChanged;
-                _subscribedOptions = options;
-            }
-        };
+        DataContextChanged += OnDataContextChanged;
 
         PrintOptionsScroller.AddHandler(RequestBringIntoViewEvent, (_, e) =>
         {
@@ -45,6 +33,20 @@ public partial class PrintOptionsView : UserControl
                 e.Handled = true;
             }
         });
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_subscribedOptions is not null)
+        {
+            _subscribedOptions.PropertyChanged -= OnOptionsPropertyChanged;
+            _subscribedOptions = null;
+        }
+        if (DataContext is IPrintOptionsHost { Options: { } options })
+        {
+            options.PropertyChanged += OnOptionsPropertyChanged;
+            _subscribedOptions = options;
+        }
     }
 
     private void OnOptionsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
