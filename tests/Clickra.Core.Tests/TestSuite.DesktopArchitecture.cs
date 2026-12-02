@@ -204,7 +204,7 @@ static partial class TestSuite
 
         foreach (string tag in new[] { "preview", "alpha", "beta" })
         {
-            Assert.False(settingsAxaml.Contains($"Clickra ", StringComparison.Ordinal) && settingsAxaml.Contains(tag, StringComparison.OrdinalIgnoreCase),
+            Assert.False(settingsAxaml.Contains("Clickra ", StringComparison.Ordinal) && settingsAxaml.Contains(tag, StringComparison.OrdinalIgnoreCase),
                 $"SettingsPage.axaml must not contain prerelease tag '{tag}' in version display.");
             Assert.False(externalOpen.Contains(tag, StringComparison.OrdinalIgnoreCase),
                 $"ExternalOpen.cs AppVersion must not contain prerelease tag '{tag}'.");
