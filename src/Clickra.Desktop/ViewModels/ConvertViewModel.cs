@@ -186,7 +186,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private string _customOutputPath = "";
     private bool _isCustomOutput;
 
-    public ConversionExecutionSession Execution { get; }
+    private ConversionExecutionSession _execution = null!;
+    public ConversionExecutionSession Execution => _execution;
 
     public ObservableCollection<FileItemViewModel> SelectedFiles { get; } = [];
     public ObservableCollection<ActionItemViewModel> AvailableActions { get; } = [];
@@ -216,22 +217,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public ConvertViewModel(ConversionExecutionSession? sharedExecution = null)
     {
-        Execution = sharedExecution ?? new ConversionExecutionSession();
         IsBusy = () => IsExecuting;
-        Execution.Changed += (_, e) => Changed?.Invoke(this, e);
-        Execution.Finished += (_, e) => Finished?.Invoke(this, e);
-        Execution.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent)
-                or nameof(ConversionExecutionSession.ProgressMessage)
-                or nameof(ConversionExecutionSession.ResultSummary)
-                or nameof(ConversionExecutionSession.ResultDetail)
-                or nameof(ConversionExecutionSession.HasResultDetail)
-                or nameof(ConversionExecutionSession.HasSkippedResults))
-            {
-                OnPropertyChanged(e.PropertyName);
-            }
-        };
+        SetActiveSession(sharedExecution ?? new ConversionExecutionSession());
         Options.PropertyChanged += OnOptionsPropertyChanged;
         PrintPreview.PropertyChanged += OnPrintPreviewPropertyChanged;
         Split.Zoom.PropertyChanged += OnZoomPropertyChanged;
@@ -240,6 +227,60 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         Order.PropertyChanged += OnOrderPropertyChanged;
         Rename.PropertyChanged += OnRenamePropertyChanged;
         RefreshRecentHistory();
+    }
+
+    private void SetActiveSession(ConversionExecutionSession session)
+    {
+        if (ReferenceEquals(_execution, session)) return;
+
+        if (_execution is not null)
+        {
+            _execution.Changed -= OnSessionChanged;
+            _execution.Finished -= OnSessionFinished;
+            _execution.PropertyChanged -= OnSessionPropertyChanged;
+        }
+
+        _execution = session;
+        _execution.Changed += OnSessionChanged;
+        _execution.Finished += OnSessionFinished;
+        _execution.PropertyChanged += OnSessionPropertyChanged;
+
+        NotifyActiveSessionChanged();
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs e) => Changed?.Invoke(this, e);
+
+    private void OnSessionFinished(object? sender, EventArgs e) => Finished?.Invoke(this, e);
+
+    private void OnSessionPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent)
+            or nameof(ConversionExecutionSession.ProgressMessage)
+            or nameof(ConversionExecutionSession.ResultSummary)
+            or nameof(ConversionExecutionSession.ResultDetail)
+            or nameof(ConversionExecutionSession.HasResultDetail)
+            or nameof(ConversionExecutionSession.HasSkippedResults))
+        {
+            OnPropertyChanged(e.PropertyName);
+        }
+    }
+
+    private void NotifyActiveSessionChanged()
+    {
+        OnPropertyChanged(nameof(Execution));
+        OnPropertyChanged(nameof(ResultItems));
+        OnPropertyChanged(nameof(TaskId));
+        OnPropertyChanged(nameof(FileIndex));
+        OnPropertyChanged(nameof(FileCount));
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(RemainingCount));
+        OnPropertyChanged(nameof(CanPause));
+        OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(ProgressMessage));
+        OnPropertyChanged(nameof(ResultSummary));
+        OnPropertyChanged(nameof(ResultDetail));
+        OnPropertyChanged(nameof(HasResultDetail));
+        OnPropertyChanged(nameof(HasSkippedResults));
     }
 
     private void OnOptionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -666,6 +707,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         if (SelectedAction is null || !CanStart) return;
 
         var files = (IsOrderAction ? Order.GetOrderedFiles() : SelectedFiles.Select(f => f.Path)).ToArray();
+        SetActiveSession(new ConversionExecutionSession());
         State = ConvertWorkflowState.Executing;
         MarkFileSteps(files, resumeStartIndex);
 
