@@ -55,7 +55,15 @@ public partial class CompactProgressWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        PositionBottomRightStaggered();
+        if (DataContext is CompactProgressViewModel { IsOptions: true })
+        {
+            PositionCenteredOnCursorScreen();
+            Activate();
+        }
+        else
+        {
+            PositionBottomRightStaggered();
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -63,6 +71,24 @@ public partial class CompactProgressWindow : Window
         base.OnDataContextChanged(e);
         if (DataContext is CompactProgressViewModel vm)
         {
+            if (vm.IsOptions)
+            {
+                Width = vm.ExpandedWidth;
+                Height = vm.ExpandedHeight;
+                ShowActivated = true;
+            }
+            vm.OptionsConfirmed += (_, _) =>
+            {
+                OptionsContentHost.Children.Clear();
+                Width = 440;
+                Height = 200;
+                ShowActivated = false;
+            };
+            vm.OptionsCancelled += (_, _) =>
+            {
+                CloseHandler.ConfirmClose();
+                Close();
+            };
             vm.PasswordPromptOpened += (_, _) => FlashTaskbar();
             vm.SucceededAutoCloseRequested += (_, _) =>
             {
@@ -90,6 +116,11 @@ public partial class CompactProgressWindow : Window
         if (CloseHandler.IsCloseConfirmed || e.CloseReason == WindowCloseReason.OSShutdown) return;
         if (DataContext is not CompactProgressViewModel vm) return;
 
+        if (vm.IsOptions)
+        {
+            return;
+        }
+
         if (vm.IsNeedsPassword)
         {
             e.Cancel = true;
@@ -108,8 +139,7 @@ public partial class CompactProgressWindow : Window
 
         double scale = screen.Scaling;
         PixelRect area = screen.WorkingArea;
-        int w = (int)(Width * scale);
-        int h = (int)(Height * scale);
+        (int w, int h) = ClampToWorkingArea(area, scale);
         int margin = (int)(ScreenMarginPx * scale);
         int step = (int)(StaggerStepPx * scale);
 
@@ -125,6 +155,46 @@ public partial class CompactProgressWindow : Window
         y = Math.Clamp(y, area.Y + margin, Math.Max(area.Y, area.Bottom - h - margin));
         Position = new PixelPoint(x, y);
     }
+
+    private void PositionCenteredOnCursorScreen()
+    {
+        Screen? screen = null;
+        if (OperatingSystem.IsWindows() && GetCursorPos(out NativePoint pt))
+        {
+            screen = Screens.ScreenFromPoint(new PixelPoint(pt.X, pt.Y));
+        }
+        screen ??= Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+
+        double scale = screen.Scaling;
+        PixelRect area = screen.WorkingArea;
+        (int w, int h) = ClampToWorkingArea(area, scale);
+        int x = area.X + (area.Width - w) / 2;
+        int y = area.Y + (area.Height - h) / 2;
+
+        x = Math.Clamp(x, area.X, Math.Max(area.X, area.Right - w));
+        y = Math.Clamp(y, area.Y, Math.Max(area.Y, area.Bottom - h));
+        Position = new PixelPoint(x, y);
+    }
+
+    private (int WidthPx, int HeightPx) ClampToWorkingArea(PixelRect area, double scale)
+    {
+        double maxLogicalW = Math.Max(440, area.Width / scale);
+        double maxLogicalH = Math.Max(200, area.Height / scale);
+        if (Width > maxLogicalW) Width = maxLogicalW;
+        if (Height > maxLogicalH) Height = maxLogicalH;
+        return ((int)(Width * scale), (int)(Height * scale));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct NativePoint
+    {
+        public readonly int X;
+        public readonly int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out NativePoint lpPoint);
 
     private void StartAutoCloseTimer()
     {

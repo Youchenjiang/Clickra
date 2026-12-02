@@ -111,10 +111,6 @@ function Copy-AssemblyLayout {
     Copy-Item "$PackagingDir/AppxManifest.xml" "$LayoutDir/AppxManifest.xml"
     Copy-Item -Recurse "$PackagingDir/Assets" "$LayoutDir/"
     Copy-Item -Recurse "$PackagingDir/Strings" "$LayoutDir/"
-    Copy-Item "$PublishDir/cli/Clickra.exe" "$LayoutDir/"
-    foreach ($runtimeFile in $script:WebpRuntimeFiles) {
-        Copy-Item "$PublishDir/cli/$runtimeFile" "$LayoutDir/"
-    }
     Copy-Item "$PublishDir/launcher/ClickraLauncher.exe" "$LayoutDir/"
     Copy-Item "$PublishDir/shell/ClickraShell.dll" "$LayoutDir/"
     if (Test-Path "$PublishDir/desktop/Clickra.Desktop.exe") {
@@ -132,6 +128,31 @@ function Copy-AssemblyLayout {
         Copy-Item "$PublishDir/$bin" "$LayoutDir/"
     }
     Copy-IconAssets -PackagingDir $PackagingDir -LayoutDir $LayoutDir
+}
+
+function Write-MsixSizeReport {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$MsixPath
+    )
+    if (-not (Test-Path $MsixPath)) { return }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $totalBytes = (Get-Item $MsixPath).Length
+    $totalMb = [math]::Round($totalBytes / 1MB, 2)
+    Write-Host "`n[Size] $MsixPath : $totalMb MB ($totalBytes bytes)" -ForegroundColor Cyan
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($MsixPath)
+    try {
+        $zip.Entries |
+            Sort-Object CompressedLength -Descending |
+            ForEach-Object {
+                $compKb = [math]::Round($_.CompressedLength / 1KB, 1)
+                $rawKb = [math]::Round($_.Length / 1KB, 1)
+                Write-Host ("  {0,8:N1} KB compressed  ({1,8:N1} KB raw)  {2}" -f $compKb, $rawKb, $_.FullName) -ForegroundColor Gray
+            }
+    }
+    finally {
+        $zip.Dispose()
+    }
 }
 
 function New-PriResources {
@@ -158,7 +179,10 @@ function New-PriResources {
 function Test-LayoutComplete {
     param([string]$LayoutDir)
     $required = @(
-        "Clickra.exe",
+        "Clickra.Desktop.exe",
+        "libSkiaSharp.dll",
+        "av_libglesv2.dll",
+        "libHarfBuzzSharp.dll",
         "ClickraLauncher.exe",
         "ClickraShell.dll",
         "AppxManifest.xml",

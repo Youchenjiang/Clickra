@@ -39,7 +39,7 @@ static partial class TestSuite
                 "reinstall_msix.ps1 must target the exact main MSIX identity from AppxManifest.xml, not a display name or wildcard.");
         });
 
-        runner.RunGuard("ClickraLauncher: activation arguments with whitespace are quoted", () =>
+        runner.RunGuard("ClickraLauncher: arguments are forwarded safely via ArgumentList", () =>
         {
             string? root = FindRepoRoot();
             if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
@@ -47,10 +47,6 @@ static partial class TestSuite
             string launcherPath = Path.Combine(root, "src", "ClickraLauncher", "Program.cs");
             string source = File.ReadAllText(launcherPath);
 
-            Assert.True(source.Contains("QuoteArgument", StringComparison.Ordinal),
-                "ClickraLauncher must quote activation arguments to protect paths and tokens containing spaces.");
-            Assert.True(source.Contains("backslashes * 2", StringComparison.Ordinal),
-                "ClickraLauncher must escape trailing backslashes before closing quotes.");
             Assert.True(source.Contains("psi.ArgumentList.Add(arg)", StringComparison.Ordinal),
                 "ClickraLauncher must pass arguments via ArgumentList for native process launches.");
         });

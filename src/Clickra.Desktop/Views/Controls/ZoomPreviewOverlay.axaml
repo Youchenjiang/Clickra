@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:Clickra.Desktop.L10n"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Clickra.Desktop.ViewModels"
+             x:Class="Clickra.Desktop.Views.Controls.ZoomPreviewOverlay"
+             x:DataType="vm:ZoomPreviewViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="ProgressBar.minimalSpinner">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="IsIndeterminate" Value="True" />
+            <Setter Property="Foreground" Value="{DynamicResource Clk.TextTertiary}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- 共用放大預覽 (spec 4.6, 5.3): ← → turn pages/sheets, Esc closes, Ctrl+wheel zooms. -->
+    <Border Padding="12,8,12,12" CornerRadius="16"
+            Background="{DynamicResource Clk.Surface}" BorderThickness="1" BorderBrush="{DynamicResource Clk.CardBorder}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,Auto" ColumnSpacing="12">
+                <Button Grid.Column="0" Classes="link back" Content="{l:T ui_preview_back_to_all_pages}" FontSize="15" VerticalAlignment="Center"
+                        Command="{Binding Close}" ToolTip.Tip="Esc" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
+                            Command="{Binding Previous}" IsEnabled="{Binding CanPrevious}"
+                            ToolTip.Tip="{l:T ui_preview_previous_page}">
+                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M15,5 L8,12 L15,19" /></Canvas></Viewbox>
+                    </Button>
+                    <TextBlock Text="{Binding Title}" MinWidth="112" TextAlignment="Center" VerticalAlignment="Center" />
+                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
+                            Command="{Binding Next}" IsEnabled="{Binding CanNext}"
+                            ToolTip.Tip="{l:T ui_preview_next_page}">
+                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M9,5 L16,12 L9,19" /></Canvas></Viewbox>
+                    </Button>
+                </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
+                            Command="{Binding ZoomOut}" ToolTip.Tip="{l:T ui_preview_zoom_out_ctrl_scroll}">
+                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M6,12 H18" /></Canvas></Viewbox>
+                    </Button>
+                    <Button Classes="secondary" Content="{Binding ZoomText}" MinWidth="88" Height="40"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            Command="{Binding ToggleFit}" ToolTip.Tip="{l:T ui_preview_switch_between_whole_page_and}" />
+                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
+                            Command="{Binding ZoomIn}" ToolTip.Tip="{l:T ui_preview_zoom_in_ctrl_scroll}">
+                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M12,6 V18 M6,12 H18" /></Canvas></Viewbox>
+                    </Button>
+                </StackPanel>
+                <Panel Grid.Column="5" IsVisible="{Binding HasCustomAction}" VerticalAlignment="Center">
+                    <Button Classes="secondary" Content="{Binding CustomActionText}" Height="40" Padding="16,0" VerticalContentAlignment="Center"
+                            IsVisible="{Binding !IsCustomActionActive}" Command="{Binding ExecuteCustomAction}" />
+                    <Button Classes="primary" Content="{Binding CustomActionActiveText}" Height="40" Padding="16,0" VerticalContentAlignment="Center"
+                            IsVisible="{Binding IsCustomActionActive}" Command="{Binding ExecuteCustomAction}"
+                            ToolTip.Tip="{Binding CustomActionTooltip}" />
+                </Panel>
+            </Grid>
+            <Border Grid.Row="1" CornerRadius="12" Background="{DynamicResource Clk.Card}" ClipToBounds="True">
+                <ScrollViewer Name="SplitPreviewScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <Border Background="#FFFFFF" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            BorderThickness="1" BorderBrush="{DynamicResource Clk.CardBorder}"
+                            Width="{Binding PageWidth}" Height="{Binding PageHeight}">
+                        <Panel>
+                            <Image Source="{Binding Image}" Stretch="Fill" IsVisible="{Binding HasImage}" />
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsVisible="{Binding !HasImage}">
+                                <ProgressBar Classes="minimalSpinner" HorizontalAlignment="Center" />
+                                <TextBlock Text="{l:T ui_print_loading_preview}" Foreground="{DynamicResource Clk.TextTertiary}" FontSize="12" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Panel>
+                    </Border>
+                </ScrollViewer>
+            </Border>
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                <Border Background="{DynamicResource Clk.ChipOn}" CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
+                        IsVisible="{Binding HasSubTitle}">
+                    <TextBlock Text="{Binding SubTitle}" FontSize="13" />
+                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                    <TextBlock Text="{l:T ui_preview_change_page}" Classes="secondary" FontSize="12" />
+                    <TextBlock Text="{l:T ui_preview_esc_back_to_all_pages}" Classes="secondary" FontSize="12" />
+                    <TextBlock Text="{l:T ui_preview_ctrl_scroll_zoom}" Classes="secondary" FontSize="12" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

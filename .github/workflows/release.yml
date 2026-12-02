@@ -40,6 +40,10 @@ jobs:
             project: src/ClickraLauncher/ClickraLauncher.csproj
             artifact: clickra-launcher
             output: launcher
+          - name: Desktop
+            project: src/Clickra.Desktop/Clickra.Desktop.csproj
+            artifact: clickra-desktop
+            output: desktop
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,12 +205,6 @@ jobs:
             echo "is_release=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Download CLI artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: clickra-cli
-          path: publish/cli
-
       - name: Download Shell Extension artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -218,6 +216,12 @@ jobs:
         with:
           name: clickra-launcher
           path: publish/launcher
+
+      - name: Download Desktop artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: clickra-desktop
+          path: publish/desktop
 
       - name: Assemble Main MSIX
         shell: pwsh
@@ -241,6 +245,8 @@ jobs:
           if (-not (Test-Path "./Clickra.msix")) {
               throw "Main MSIX was not produced."
           }
+
+          Write-MsixSizeReport -MsixPath "$script:Root/Clickra.msix"
 
       - name: Upload release package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

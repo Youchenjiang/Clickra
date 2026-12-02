@@ -33,6 +33,10 @@ public sealed class PrintSheetControl : Control
             {
                 cvm.PrintPreview.OpenZoom();
             }
+            else if (DataContext is IPrintOptionsHost host)
+            {
+                host.PrintPreview.OpenZoom();
+            }
             else if (DataContext is PrintPreviewViewModel pvm)
             {
                 pvm.OpenZoom();

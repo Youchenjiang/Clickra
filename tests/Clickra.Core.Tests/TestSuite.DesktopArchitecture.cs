@@ -15,6 +15,7 @@ static partial class TestSuite
         runner.RunGuard("Universal desktop: motion and shell navigation wire destination highlighting and dynamic motion preference contracts", GuardDesktopMotionAndNavigation);
         runner.RunGuard("Universal desktop: history resume guards busy state and returns claimed tasks on concurrency", GuardDesktopResumeConcurrencyContracts);
         runner.RunGuard("Universal desktop: ConvertPage enforces file row back button and drag overlay hit test invariants", GuardDesktopConvertPageInvariants);
+        runner.RunGuard("Universal desktop: About version string contains no prerelease tag", GuardDesktopAboutVersionHasNoPrereleaseTag);
     }
 
     private static void GuardDesktopProjectContracts()
@@ -92,16 +93,18 @@ static partial class TestSuite
         Assert.True(File.Exists(launcherPath), "ClickraLauncher Program.cs must exist.");
 
         string launcherSource = File.ReadAllText(launcherPath);
-        int fluentIdx = launcherSource.IndexOf("TryActivateFluent", StringComparison.Ordinal);
-        int desktopIdx = launcherSource.IndexOf("Fallback to Clickra.Desktop", StringComparison.Ordinal);
-        Assert.True(fluentIdx >= 0 && desktopIdx >= 0 && fluentIdx < desktopIdx,
-            "ClickraLauncher must prioritize packaged Fluent activation over Desktop fallback during preview phase.");
-        Assert.True(launcherSource.Contains("CLICKRA_DESKTOP", StringComparison.Ordinal) ||
-                    launcherSource.Contains("--desktop", StringComparison.Ordinal),
-            "ClickraLauncher must support explicit opt-in preview for Clickra.Desktop.");
+        Assert.True(launcherSource.Contains("Clickra.Desktop.exe", StringComparison.Ordinal),
+            "ClickraLauncher must route GUI and context-menu invocations to Clickra.Desktop.exe.");
+        Assert.False(launcherSource.Contains("TryActivateFluent", StringComparison.Ordinal) ||
+                     launcherSource.Contains("Clickra.exe", StringComparison.Ordinal),
+            "ClickraLauncher must not reference Fluent or Clickra.exe after Desktop became the default UI.");
         Assert.True(launcherSource.Contains("psi.ArgumentList.Add", StringComparison.Ordinal) &&
-                    launcherSource.Contains("IsCliOnlyInvocation", StringComparison.Ordinal),
-            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe while keeping CLI-only flags on Clickra.exe.");
+                    launcherSource.Contains("IsVersionFlag", StringComparison.Ordinal) &&
+                    launcherSource.Contains("IsDeployFlag", StringComparison.Ordinal),
+            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe and handle --version / --deploy itself.");
+        Assert.True(launcherSource.Contains("MessageBoxW", StringComparison.Ordinal) &&
+                    launcherSource.Contains("WriteLog", StringComparison.Ordinal),
+            "ClickraLauncher must show a system error dialog and write to ClickraLog if Clickra.Desktop.exe cannot be started.");
     }
 
     private static void GuardDesktopMotionAndNavigation()
@@ -117,7 +120,7 @@ static partial class TestSuite
             "Motion.Enabled must dynamically evaluate system motion preference.");
 
         // 2. SettingsPage must subscribe to SettingsSectionRequested and bring destination into view
-        string settingsPagePath = Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "SettingsPage.axaml.cs");
+        string settingsPagePath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "SettingsPage.axaml.cs");
         Assert.True(File.Exists(settingsPagePath), "SettingsPage.axaml.cs must exist.");
         string settingsSource = File.ReadAllText(settingsPagePath);
         Assert.True(settingsSource.Contains("SettingsSectionRequested", StringComparison.Ordinal),
@@ -138,13 +141,13 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string hostPath = Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "HistoryRowHost.cs");
+        string hostPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "HistoryRowHost.cs");
         Assert.True(File.Exists(hostPath), "HistoryRowHost.cs must exist.");
         string hostText = File.ReadAllText(hostPath);
         Assert.True(hostText.Contains("if (IsBusy?.Invoke() == true)", StringComparison.Ordinal),
             "HistoryRowHost must recheck busy state in deferred resume callbacks.");
 
-        string convertPath = Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "ConvertViewModel.cs");
+        string convertPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "ConvertViewModel.cs");
         Assert.True(File.Exists(convertPath), "ConvertViewModel.cs must exist.");
         string convertText = File.ReadAllText(convertPath);
         Assert.True(convertText.Contains("ReturnToParked(task.TaskId", StringComparison.Ordinal),
@@ -156,7 +159,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string axamlPath = Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "ConvertPage.axaml");
+        string axamlPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml");
         Assert.True(File.Exists(axamlPath), "ConvertPage.axaml must exist.");
         string axamlText = File.ReadAllText(axamlPath);
 
@@ -178,10 +181,33 @@ static partial class TestSuite
             "DragOverlay Panel must set IsHitTestVisible='False' to avoid blocking file drop routing.");
 
         // 3. Code-behind click handler
-        string csPath = Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "ConvertPage.axaml.cs");
+        string csPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml.cs");
         Assert.True(File.Exists(csPath), "ConvertPage.axaml.cs must exist.");
         string csText = File.ReadAllText(csPath);
         Assert.True(csText.Contains("BackToStartButton.Click += (_, _) => GetViewModel()?.ResetToStart();", StringComparison.Ordinal),
             "ConvertPage.axaml.cs must wire BackToStartButton.Click to ResetToStart().");
+    }
+
+    private static void GuardDesktopAboutVersionHasNoPrereleaseTag()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+
+        string settingsAxaml = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "SettingsPage.axaml"));
+        string settingsVm = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "SettingsViewModel.cs"));
+        string externalOpen = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "ExternalOpen.cs"));
+
+        Assert.True(settingsAxaml.Contains("AboutVersionText", StringComparison.Ordinal),
+            "SettingsPage.axaml must bind the About version to AboutVersionText instead of hardcoding a version string.");
+        Assert.True(settingsVm.Contains("AboutVersionText", StringComparison.Ordinal),
+            "SettingsViewModel must expose AboutVersionText.");
+
+        foreach (string tag in new[] { "preview", "alpha", "beta" })
+        {
+            Assert.False(settingsAxaml.Contains("Clickra ", StringComparison.Ordinal) && settingsAxaml.Contains(tag, StringComparison.OrdinalIgnoreCase),
+                $"SettingsPage.axaml must not contain prerelease tag '{tag}' in version display.");
+            Assert.False(externalOpen.Contains(tag, StringComparison.OrdinalIgnoreCase),
+                $"ExternalOpen.cs AppVersion must not contain prerelease tag '{tag}'.");
+        }
     }
 }

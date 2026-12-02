@@ -1,0 +1,231 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:Clickra.Desktop.L10n"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Clickra.Desktop.ViewModels"
+             xmlns:controls="using:Clickra.Desktop.Controls"
+             x:Class="Clickra.Desktop.Views.Controls.PrintOptionsView"
+             x:DataType="vm:IPrintOptionsHost">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.optLabel">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- PDF 列印 (Bounded height so preview scales proportionally and left column scrolls independently) -->
+    <Border Classes="card" Name="PrintWorkspaceCard" Padding="20,16" VerticalAlignment="Stretch">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="420" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Column Options (scrollable) -->
+            <ScrollViewer Grid.Column="0" Name="PrintOptionsScroller"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Classes="optGap" Spacing="14" Margin="0,0,4,0">
+                    <StackPanel Spacing="6" IsVisible="{Binding !Options.HasPrinters}">
+                        <TextBlock Classes="optLabel" Text="{l:T ui_print_printer}" />
+                        <TextBlock Classes="secondary" FontSize="14" Text="{l:T ui_print_no_printers_are_available_on}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="12" IsVisible="{Binding Options.HasPrinters}">
+                        <!-- Printer -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_printer}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Options.Printers}" SelectedIndex="{Binding Options.PrinterIndex, Mode=TwoWay}"
+                                      IsEnabled="{Binding !Options.IsLoadingPrinters}" HorizontalAlignment="Stretch" />
+                        </Grid>
+                        <!-- Pages & Copies -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_pages}" VerticalAlignment="Center" />
+                            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <TextBox Text="{Binding Options.PrintPages}" PlaceholderText="{l:T ui_print_all_pages}" ToolTip.Tip="{l:T ui_pdf2img_e_g_1_3_5}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="{l:T ui_print_copies}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
+                                    <NumericUpDown Value="{Binding Options.Copies, Mode=TwoWay}" Minimum="1" Maximum="99" Increment="1" FormatString="0" Width="100" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                        <!-- Paper -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_paper}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Options.PaperSizes}" SelectedIndex="{Binding Options.PaperIndex, Mode=TwoWay}"
+                                      IsEnabled="{Binding !Options.IsLoadingPrinters}" HorizontalAlignment="Stretch" />
+                        </Grid>
+                        <!-- Orientation -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_orientation}" VerticalAlignment="Center" />
+                            <ListBox Grid.Column="1" Classes="segmented" SelectedIndex="{Binding Options.OrientationIndex, Mode=TwoWay}" HorizontalAlignment="Left">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBoxItem Content="{l:T ui_print_auto}" />
+                                <ListBoxItem Content="{l:T ui_print_portrait}" />
+                                <ListBoxItem Content="{l:T ui_print_landscape}" />
+                            </ListBox>
+                        </Grid>
+                        <!-- Duplex -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_two_sided}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" SelectedIndex="{Binding Options.DuplexIndex, Mode=TwoWay}" IsEnabled="{Binding Options.CanDuplex}" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="{l:T ui_print_one_sided}" />
+                                <ComboBoxItem Content="{l:T ui_print_two_sided_flip_on_long}" />
+                                <ComboBoxItem Content="{l:T ui_print_two_sided_flip_on_short}" />
+                            </ComboBox>
+                        </Grid>
+                        <!-- Pages per sheet -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_per_sheet}" VerticalAlignment="Center" />
+                            <ListBox Grid.Column="1" Classes="segmented compact" SelectedIndex="{Binding Options.PagesPerSheetIndex, Mode=TwoWay}" HorizontalAlignment="Left">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBoxItem Content="{l:T ui_print_one_page}" />
+                                <ListBoxItem Content="2" />
+                                <ListBoxItem Content="4" />
+                                <ListBoxItem Content="6" />
+                                <ListBoxItem Content="9" />
+                                <ListBoxItem Content="16" />
+                            </ListBox>
+                        </Grid>
+                        <!-- Order (Z / N + Border) -->
+                        <Grid ColumnDefinitions="76,*" IsVisible="{Binding Options.IsMultiPagePerSheet}">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_order}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                                <ListBox Classes="segmented" SelectedIndex="{Binding Options.PageOrderIndex, Mode=TwoWay}">
+                                    <ListBoxItem Content="{l:T ui_print_order_rows}" />
+                                    <ListBoxItem Content="{l:T ui_print_order_columns}" />
+                                </ListBox>
+                                <CheckBox Content="{l:T ui_print_page_border}" IsChecked="{Binding Options.PageBorder}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <!-- Size -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_size}" VerticalAlignment="Center" />
+                            <Panel Grid.Column="1">
+                                <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding !Options.IsMultiPagePerSheet}">
+                                    <ListBox Classes="segmented" SelectedIndex="{Binding Options.ScaleModeIndex, Mode=TwoWay}" HorizontalAlignment="Left">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBoxItem Content="{l:T ui_print_size_fit}" />
+                                        <ListBoxItem Content="{l:T ui_print_size_actual}" />
+                                        <ListBoxItem Content="{l:T ui_print_size_custom}" />
+                                    </ListBox>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Options.IsCustomScale}">
+                                        <NumericUpDown Value="{Binding Options.ScalePercent, Mode=TwoWay}" Minimum="1" Maximum="500" Increment="5" FormatString="0" Width="110" />
+                                        <TextBlock Text="%" VerticalAlignment="Center" Classes="secondary" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Classes="secondary" FontSize="13" Text="{l:T ui_print_size_fixed_multi}" VerticalAlignment="Center" IsVisible="{Binding Options.IsMultiPagePerSheet}" />
+                            </Panel>
+                        </Grid>
+                        <!-- Color -->
+                        <Grid ColumnDefinitions="76,*">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_color}" VerticalAlignment="Center" />
+                            <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ListBox Classes="segmented" SelectedIndex="{Binding Options.ColorModeIndex, Mode=TwoWay}" HorizontalAlignment="Left" Margin="0,0,8,0">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBoxItem Content="{l:T ui_print_color_color}" />
+                                    <ListBoxItem Content="{l:T ui_print_color_gray}" />
+                                </ListBox>
+                                <CheckBox Content="{l:T ui_print_darken_light_text}" IsChecked="{Binding Options.DarkenText}" VerticalAlignment="Center" />
+                            </WrapPanel>
+                        </Grid>
+                        <!-- When copies (Collate) -->
+                        <Grid ColumnDefinitions="76,*" IsVisible="{Binding Options.CanCollate}">
+                            <TextBlock Classes="optLabel" Text="{l:T ui_print_when_copies}" VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1" Content="{l:T ui_print_collate}" IsChecked="{Binding Options.Collate}" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Right Column (Print Preview) -->
+            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" ClipToBounds="True">
+                <!-- 1. Header -->
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Grid.Column="0" Text="{l:T ui_print_preview_title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{l:T ui_print_preview_double_click}" Classes="secondary" FontSize="12"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <!-- 2. File Switcher (multi-file) -->
+                <Border Grid.Row="1" Background="{DynamicResource Clk.Paper}" CornerRadius="8" Padding="12,8"
+                        IsVisible="{Binding PrintPreview.HasMultipleFiles}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M14,2 H6 A2,2 0 0,0 4,4 V20 A2,2 0 0,0 6,22 H18 A2,2 0 0,0 20,20 V8 Z M14,2 V8 H20" Stroke="{DynamicResource Clk.TextSecondary}" />
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PrintPreview.CurrentFileName}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding PrintPreview.FileDetailsText}" FontSize="12"
+                                       Classes="secondary" IsVisible="{Binding !PrintPreview.IsCurrentFileSkipped}" />
+                            <TextBlock Text="{Binding PrintPreview.FileDetailsText}" FontSize="12"
+                                       Foreground="{DynamicResource Clk.Warning}" IsVisible="{Binding PrintPreview.IsCurrentFileSkipped}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PrintPreview.FileIndicatorText}" Classes="secondary" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <Button Classes="subtle" Width="28" Height="28" Padding="0"
+                                    Command="{Binding PrintPreview.PreviousFile}" IsEnabled="{Binding PrintPreview.CanPreviousFile}"
+                                    ToolTip.Tip="{l:T ui_print_previous_file}">
+                                <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M15,18 L9,12 L15,6" /></Canvas></Viewbox>
+                            </Button>
+                            <Button Classes="subtle" Width="28" Height="28" Padding="0"
+                                    Command="{Binding PrintPreview.NextFile}" IsEnabled="{Binding PrintPreview.CanNextFile}"
+                                    ToolTip.Tip="{l:T ui_print_next_file}">
+                                <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M9,6 L15,12 L9,18" /></Canvas></Viewbox>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 3. Paper View: PrintSheetControl -->
+                <Border Grid.Row="2" Background="{DynamicResource Clk.Card}" CornerRadius="8" Padding="10"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True">
+                    <controls:PrintSheetControl Sheet="{Binding PrintPreview.CurrentSheet}"
+                                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                </Border>
+
+                <!-- 4. Paging Footer -->
+                <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
+                    <Button Grid.Column="0" Classes="subtle" Width="28" Height="28" Padding="0"
+                            Command="{Binding PrintPreview.PreviousSheet}" IsEnabled="{Binding PrintPreview.CanPreviousSheet}"
+                            ToolTip.Tip="{l:T ui_print_previous_sheet}">
+                        <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M15,18 L9,12 L15,6" /></Canvas></Viewbox>
+                    </Button>
+                    <TextBlock Grid.Column="1" Text="{Binding PrintPreview.SheetIndicatorText}" FontSize="13" VerticalAlignment="Center" Margin="4,0" />
+                    <Button Grid.Column="2" Classes="subtle" Width="28" Height="28" Padding="0"
+                            Command="{Binding PrintPreview.NextSheet}" IsEnabled="{Binding PrintPreview.CanNextSheet}"
+                            ToolTip.Tip="{l:T ui_print_next_sheet}">
+                        <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M9,6 L15,12 L9,18" /></Canvas></Viewbox>
+                    </Button>
+                    <TextBlock Grid.Column="3" Text="{Binding PrintPreview.SheetDetailsText}" FontSize="12" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding PrintPreview.SheetDetailsText}"
+                               Classes="secondary" IsVisible="{Binding !PrintPreview.IsSheetOverflow}" />
+                    <TextBlock Grid.Column="3" Text="{Binding PrintPreview.SheetDetailsText}" FontSize="12" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding PrintPreview.SheetDetailsText}"
+                               Foreground="{DynamicResource Clk.Warning}" IsVisible="{Binding PrintPreview.IsSheetOverflow}" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

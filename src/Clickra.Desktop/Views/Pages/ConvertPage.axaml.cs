@@ -71,22 +71,11 @@ public partial class ConvertPage : UserControl
 
         SizeChanged += (_, e) => LimitBottom(BottomSection, e.NewSize.Height, _startRows);
         CatalogScroll.SizeChanged += (_, _) => FitCatalog();
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is ConvertViewModel vm)
-            {
-                vm.Options.TemplatePickRequested -= OnTemplatePickRequested;
-                vm.Options.TemplatePickRequested += OnTemplatePickRequested;
-            }
-        };
         OrderList.AddHandler(PointerPressedEvent, OnOrderPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         OrderList.AddHandler(PointerMovedEvent, OnOrderPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         OrderList.AddHandler(PointerReleasedEvent, (_, _) => _dragItem = null, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         OrderList.AddHandler(PointerCaptureLostEvent, (_, _) => _dragItem = null);
         CatalogItems.LayoutUpdated += (_, _) => FitCatalog();
-        AddHandler(KeyDownEvent, OnSplitPreviewKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        SplitPreviewScroll.SizeChanged += (_, _) => UpdateSplitPreviewViewport();
-        SplitPreviewScroll.AddHandler(PointerWheelChangedEvent, OnSplitPreviewWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         OptionsScroller.SizeChanged += (_, _) => QueueFitOptionGap();
         OptionsCard.SizeChanged += (_, _) => QueueFitOptionGap();
 
@@ -137,18 +126,7 @@ public partial class ConvertPage : UserControl
 
     /// <summary>選擇 Word 範本: a .docx picker; cancelling keeps the previous template (spec 4.9).</summary>
     private async void OnTemplatePickRequested(object? sender, EventArgs e)
-    {
-        if (sender is not ActionOptionsViewModel options || TopLevel.GetTopLevel(this) is not { } top) return;
-        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = Strings.T("ui_markdown_choose_a_word_template"),
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType(Strings.T("ui_markdown_word_file_type")) { Patterns = ["*.docx"] }],
-        });
-        string? path = files.Count > 0 ? files[0].Path.LocalPath : null;
-        if (string.IsNullOrWhiteSpace(path)) options.CancelTemplatePick();
-        else options.SetTemplate(path);
-    }
+        => await Controls.MarkdownOptionsView.HandleTemplatePickRequestAsync(this, sender);
 
     // ---- Dragging rows of the merge/stitch order list by their handle (spec 4.6). ----
     private OrderItemViewModel? _dragItem;
@@ -394,51 +372,6 @@ public partial class ConvertPage : UserControl
     }
 
     // ===== 分割：放大預覽 (spec 4.6) =====
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "XAML event handler")]
-    private void OnSplitPageDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is SplitPageViewModel page) page.OpenPreview();
-    }
-
-    private void OnSplitPreviewKeyDown(object? sender, KeyEventArgs e)
-    {
-        var zoom = GetViewModel()?.ActiveZoomPreview;
-        if (zoom is null || !zoom.IsOpen) return;
-        switch (e.Key)
-        {
-            case Key.Left: zoom.Previous(); e.Handled = true; break;
-            case Key.Right: zoom.Next(); e.Handled = true; break;
-            case Key.Escape: zoom.Close(); e.Handled = true; break;
-            case Key.OemPlus or Key.Add when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                zoom.ZoomIn(); e.Handled = true; break;
-            case Key.OemMinus or Key.Subtract when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                zoom.ZoomOut(); e.Handled = true; break;
-            default:
-                // Unhandled keys pass through to standard navigation
-                break;
-        }
-    }
-
-    /// <summary>Ctrl+wheel zooms the preview; a plain wheel still scrolls the page.</summary>
-    private void OnSplitPreviewWheel(object? sender, PointerWheelEventArgs e)
-    {
-        var zoom = GetViewModel()?.ActiveZoomPreview;
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || zoom is null || !zoom.IsOpen) return;
-        if (e.Delta.Y > 0) zoom.ZoomIn();
-        else if (e.Delta.Y < 0) zoom.ZoomOut();
-        e.Handled = true;
-    }
-
-    /// <summary>The page is sized from the preview area (minus the 16 px margin on each side) and drawn sharp for
-    /// the screen's scaling.</summary>
-    private void UpdateSplitPreviewViewport()
-    {
-        var zoom = GetViewModel()?.ActiveZoomPreview;
-        if (zoom is null) return;
-        Size size = SplitPreviewScroll.Bounds.Size;
-        zoom.SetViewport(size.Width - 32, size.Height - 32, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
-    }
 
     // ===== State D: files dragged over the window (spec 4.1) =====
 

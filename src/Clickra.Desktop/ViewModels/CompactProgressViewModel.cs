@@ -17,6 +17,7 @@ namespace Clickra.Desktop.ViewModels;
 
 public enum CompactWindowState
 {
+    Options,
     Processing,
     WaitingForEngine,
     NeedsPassword,
@@ -28,11 +29,13 @@ public enum CompactWindowState
     MissingOfficeTool,
 }
 
-public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
+public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession, IPrintOptionsHost
 {
     private const string DefaultEngineName = "PowerPoint";
     private const string EngineParamKey = "engine";
     private const string ResultDoneKey = "ui_result_done";
+    private const string BatchRenameCommand = "batch-rename";
+    private const string CountParam = "count";
 
     private CompactWindowState _state = CompactWindowState.Processing;
     private string _currentFileName;
@@ -47,6 +50,18 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private string _highlightReason = "";
     private string _waitingEngineName = DefaultEngineName;
     private string _waitingMessage = "";
+    private double _expandedWidth = 440;
+    private double _expandedHeight = 200;
+    private string _optionsFileHeader = "";
+    private string _optionsFooterText = "";
+    private string _optionsStartText = "";
+    private bool _canStartOptions = true;
+    private Func<Dictionary<string, object>>? _optionsBuilder;
+    private RenameWorkspaceViewModel? _rename;
+    private ActionOptionsViewModel? _options;
+    private SplitWorkspaceViewModel? _split;
+    private PrintPreviewViewModel? _printPreview;
+    private int _splitPartCount;
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -97,6 +112,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public event EventHandler? PasswordPromptOpened;
     public event EventHandler? OpenFullWindowRequested;
     public event EventHandler? SucceededAutoCloseRequested;
+    public event EventHandler? OptionsConfirmed;
+    public event EventHandler? OptionsCancelled;
 
     public CompactWindowState State
     {
@@ -106,6 +123,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (_state == value) return;
             _state = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsOptions));
+            OnPropertyChanged(nameof(IsRenameOptions));
+            OnPropertyChanged(nameof(IsMarkdownOptions));
+            OnPropertyChanged(nameof(IsSplitOptions));
+            OnPropertyChanged(nameof(IsPrintOptions));
+            OnPropertyChanged(nameof(IsSplitZoomOpen));
+            OnPropertyChanged(nameof(IsZoomOpen));
             OnPropertyChanged(nameof(IsProcessing));
             OnPropertyChanged(nameof(IsWaitingForEngine));
             OnPropertyChanged(nameof(IsNeedsPassword));
@@ -116,6 +140,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         }
     }
 
+    public bool IsOptions => State == CompactWindowState.Options;
     public bool IsProcessing => State == CompactWindowState.Processing;
     public bool IsWaitingForEngine => State == CompactWindowState.WaitingForEngine;
     public bool IsNeedsPassword => State is CompactWindowState.NeedsPassword or CompactWindowState.NeedsPasswordSingle or CompactWindowState.NeedsPasswordMultiple;
@@ -158,9 +183,10 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            string actionName = Strings.T(ConvertCommandRegistry.GetLabelKey(Command));
-            return string.IsNullOrEmpty(CurrentFileName)
-                ? actionName
+            string actionName = FeatureTitle;
+            if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
+            return string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase)
+                ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
                 : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
         }
     }
@@ -195,6 +221,17 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     }
 
     public string ResultSummary => Execution.ResultSummary;
+    public string SucceededTitleText
+    {
+        get
+        {
+            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase) && Files.Count > 0)
+                return Strings.Count("ui_compact_renamed_count", Files.Count);
+            if (string.Equals(Command, "split-pdf", StringComparison.OrdinalIgnoreCase) && _splitPartCount > 0)
+                return Strings.Count("ui_compact_split_done_count", _splitPartCount);
+            return ResultSummary;
+        }
+    }
     public string ResultDetail => Execution.ResultDetail;
     public bool HasResultDetail => Execution.HasResultDetail;
 
@@ -221,21 +258,58 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public IReadOnlyList<string> GetSkippedFiles() =>
         Execution.ResultItems.Where(r => r.IsSkipped).Select(r => r.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-    public string OutputLocationDisplay
+    public string OutputLocationFullPath
     {
         get
         {
             var pref = SettingsController.OutputDirectory;
             return pref.Kind switch
             {
+                OutputDirectoryKind.Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                OutputDirectoryKind.Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+                OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) => pref.CustomPath,
+                _ => Path.GetDirectoryName(Files.FirstOrDefault() ?? "") ?? string.Empty
+            };
+        }
+    }
+
+    public string OutputLocationDisplay
+    {
+        get
+        {
+            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } renameDir
+                    ? FormatInLocation(renameDir)
+                    : string.Empty;
+            }
+
+            var pref = SettingsController.OutputDirectory;
+            return pref.Kind switch
+            {
                 OutputDirectoryKind.Desktop => Strings.T("ui_start_bar_save_to_desktop"),
                 OutputDirectoryKind.Downloads => Strings.T("ui_start_bar_save_to_downloads"),
                 OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) =>
-                    Strings.F("ui_compact_saved_in_path", ("path", pref.CustomPath)),
-                _ => Strings.F("ui_compact_saved_in_path",
-                    ("path", Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } dir ? dir : Strings.T("ui_start_bar_save_to_the_original_folder")))
+                    FormatSavedLocation(pref.CustomPath, othersCount: null),
+                _ => Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } dir
+                    ? FormatSavedLocation(dir, othersCount: null)
+                    : Strings.F("ui_compact_saved_in_path", ("path", Strings.T("ui_start_bar_save_to_the_original_folder")))
             };
         }
+    }
+
+    private static string FormatInLocation(string dirPath)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(dirPath);
+        string? root = Path.GetPathRoot(dirPath);
+        bool isRoot = !string.IsNullOrEmpty(root) &&
+            (string.Equals(dirPath, root, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(trimmed + Path.DirectorySeparatorChar, root, StringComparison.OrdinalIgnoreCase) ||
+             string.IsNullOrEmpty(Path.GetFileName(trimmed)));
+
+        return isRoot
+            ? Strings.F("ui_compact_in_path", ("path", root!))
+            : Strings.F("ui_compact_in_folder", ("folder", Path.GetFileName(trimmed)));
     }
 
     public string OthersSavedText
@@ -245,8 +319,31 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             int count = SucceededCount;
             if (count <= 0) return "";
             string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.FirstOrDefault());
-            return Strings.F("ui_compact_others_saved_in_path", ("count", count), ("path", dir));
+            return FormatSavedLocation(dir, othersCount: count);
         }
+    }
+
+    internal static string FormatSavedLocation(string dirPath, int? othersCount)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(dirPath);
+        string? root = Path.GetPathRoot(dirPath);
+        bool isRoot = !string.IsNullOrEmpty(root) &&
+            (string.Equals(dirPath, root, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(trimmed + Path.DirectorySeparatorChar, root, StringComparison.OrdinalIgnoreCase) ||
+             string.IsNullOrEmpty(Path.GetFileName(trimmed)));
+
+        if (isRoot)
+        {
+            string rootDisplay = root!;
+            return othersCount.HasValue
+                ? Strings.F("ui_compact_others_saved_in_path", (CountParam, othersCount.Value), ("path", rootDisplay))
+                : Strings.F("ui_compact_saved_in_path", ("path", rootDisplay));
+        }
+
+        string folderName = Path.GetFileName(trimmed);
+        return othersCount.HasValue
+            ? Strings.F("ui_compact_others_saved_in_folder", (CountParam, othersCount.Value), ("folder", folderName))
+            : Strings.F("ui_compact_saved_in_folder", ("folder", folderName));
     }
 
     public string MissingOfficeFilesText
@@ -256,13 +353,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (Files.Count == 0) return "";
             string first = Path.GetFileName(Files[0]);
             return Files.Count > 1
-                ? Strings.F("ui_compact_missing_office_files", ("name", first), ("count", Files.Count))
+                ? Strings.F("ui_compact_missing_office_files", ("name", first), (CountParam, Files.Count))
                 : first;
         }
     }
 
     public string PasswordTitleText => _doneBeforePassword > 0
-        ? Strings.F("ui_compact_password_summary", ("done", _doneBeforePassword), ("count", Math.Max(1, _passwordTotalCount)))
+        ? Strings.F("ui_compact_password_summary", ("done", _doneBeforePassword), (CountParam, Math.Max(1, _passwordTotalCount)))
         : Strings.Count("ui_compact_password_summary_none_done", Math.Max(1, _passwordTotalCount));
 
     public string PasswordSubtitleText
@@ -280,6 +377,300 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         }
     }
 
+    public double ExpandedWidth => _expandedWidth;
+    public double ExpandedHeight => _expandedHeight;
+    public string FeatureTitle => Command.ToLowerInvariant() switch
+    {
+        BatchRenameCommand => Strings.T("ui_feature_batch_rename"),
+        "split-pdf" => Strings.T("ui_feature_split_pdf"),
+        "print-pdf" => Strings.T("ui_feature_print_pdf"),
+        "md2pdf" or "md-to-pdf" => "MD → PDF",
+        "md2word" or "md-to-docx" => "MD → Word",
+        _ => Strings.T(ConvertCommandRegistry.GetLabelKey(Command)),
+    };
+    public string OptionsFileHeader { get => _optionsFileHeader; private set { _optionsFileHeader = value; OnPropertyChanged(); } }
+    public string OptionsFooterText { get => _optionsFooterText; private set { _optionsFooterText = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasOptionsFooter)); } }
+    public bool HasOptionsFooter => _optionsFooterText.Length > 0;
+    public string OptionsStartText { get => _optionsStartText; private set { _optionsStartText = value; OnPropertyChanged(); } }
+    public bool CanStartOptions { get => _canStartOptions; private set { _canStartOptions = value; OnPropertyChanged(); } }
+    public RenameWorkspaceViewModel? Rename { get => _rename; private set { _rename = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsRenameOptions)); } }
+    public bool IsRenameOptions => IsOptions && _rename is not null;
+    public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); } }
+    public bool IsMarkdownOptions => IsOptions && _options is { IsMarkdown: true };
+    public SplitWorkspaceViewModel? Split { get => _split; private set { _split = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsSplitOptions)); OnPropertyChanged(nameof(IsSplitZoomOpen)); OnPropertyChanged(nameof(IsZoomOpen)); OnPropertyChanged(nameof(ActiveZoomPreview)); } }
+    public bool IsSplitOptions => IsOptions && _split is not null;
+    public bool IsPrintOptions => IsOptions && _options is { IsPrint: true };
+    public PrintPreviewViewModel PrintPreview => _printPreview ??= new();
+    public bool IsSplitZoomOpen => IsSplitOptions && _split is { IsPreviewOpen: true };
+    public bool IsZoomOpen => IsSplitZoomOpen || (IsPrintOptions && _printPreview is { IsPreviewOpen: true });
+    public ZoomPreviewViewModel? ActiveZoomPreview =>
+        IsPrintOptions && _printPreview is { IsPreviewOpen: true } ? _printPreview.Zoom : _split?.Zoom;
+
+    public void PreparePrintOptions()
+    {
+        var options = new ActionOptionsViewModel();
+        options.Reset("print-pdf");
+        var preview = PrintPreview;
+        preview.Update(Files, options);
+
+        string GetStartText() => GetPrintStartText(options, preview);
+
+        bool CanStart() => options.IsReady && preview.CanPrint;
+
+        string GetFileHeader() => FormatFileHeader(preview.CurrentFile?.TotalPages ?? 0);
+
+        preview.Zoom.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ZoomPreviewViewModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsZoomOpen));
+                OnPropertyChanged(nameof(ActiveZoomPreview));
+            }
+        };
+        preview.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(PrintPreviewViewModel.SummaryText))
+            {
+                OptionsFooterText = preview.SummaryText;
+            }
+            if (e.PropertyName is "" or nameof(PrintPreviewViewModel.CanPrint) or nameof(PrintPreviewViewModel.BlockingText))
+            {
+                UpdateOptionsActionState(GetStartText(), CanStart());
+            }
+        };
+        options.PropertyChanged += (_, e) =>
+        {
+            if (IsPrintPreviewAffectingOption(e.PropertyName))
+            {
+                preview.Update(Files, options);
+                OptionsFileHeader = GetFileHeader();
+            }
+            UpdateOptionsActionState(GetStartText(), CanStart());
+        };
+
+        Options = options;
+        EnterOptions(
+            760,
+            620,
+            GetFileHeader(),
+            preview.SummaryText,
+            GetStartText(),
+            CanStart(),
+            () =>
+            {
+                Dictionary<string, object> built = options.Build();
+                preview.Zoom.Close();
+                Options = null;
+                return built;
+            });
+    }
+
+    private static string GetPrintStartText(ActionOptionsViewModel options, PrintPreviewViewModel preview)
+    {
+        if (options.BlockingText.Length > 0) return options.BlockingText;
+        if (!preview.CanPrint && !string.IsNullOrEmpty(preview.BlockingText)) return preview.BlockingText;
+        return Strings.F("ui_start_bar_start_action", ("action", Strings.T("ui_catalog_print")));
+    }
+
+    private static bool IsPrintPreviewAffectingOption(string? propertyName) =>
+        propertyName is nameof(ActionOptionsViewModel.IsLoadingPrinters)
+            or nameof(ActionOptionsViewModel.PrintPages)
+            or nameof(ActionOptionsViewModel.PaperIndex)
+            or nameof(ActionOptionsViewModel.OrientationIndex)
+            or nameof(ActionOptionsViewModel.PagesPerSheetIndex)
+            or nameof(ActionOptionsViewModel.PageOrderIndex)
+            or nameof(ActionOptionsViewModel.PageBorder)
+            or nameof(ActionOptionsViewModel.ScaleModeIndex)
+            or nameof(ActionOptionsViewModel.ScalePercent)
+            or nameof(ActionOptionsViewModel.ColorModeIndex)
+            or nameof(ActionOptionsViewModel.DarkenText)
+            or nameof(ActionOptionsViewModel.PrinterIndex);
+
+    public void PrepareSplitOptions()
+    {
+        var split = new SplitWorkspaceViewModel();
+        split.SetFiles(Files);
+
+        string GetFileHeader() => FormatFileHeader(split.TotalPages);
+
+        string GetStartText() => split.BlockingText.Length > 0 ? split.BlockingText : split.StartText;
+
+        split.Zoom.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ZoomPreviewViewModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsSplitZoomOpen));
+                OnPropertyChanged(nameof(ActiveZoomPreview));
+            }
+        };
+        split.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(SplitWorkspaceViewModel.TotalPages))
+            {
+                OptionsFileHeader = GetFileHeader();
+            }
+            if (e.PropertyName is "" or nameof(SplitWorkspaceViewModel.IsReady) or nameof(SplitWorkspaceViewModel.StartText) or nameof(SplitWorkspaceViewModel.BlockingText))
+            {
+                UpdateOptionsActionState(GetStartText(), split.IsReady);
+            }
+        };
+
+        Split = split;
+        EnterOptions(
+            680,
+            480,
+            GetFileHeader(),
+            GetCompactOutputSummaryText(),
+            GetStartText(),
+            split.IsReady,
+            () =>
+            {
+                Dictionary<string, object> built = split.BuildOptions();
+                _splitPartCount = split.PartCount;
+                split.DisposeThumbnails();
+                Split = null;
+                return built;
+            });
+    }
+
+    private string FormatFileHeader(int totalPages)
+    {
+        if (Files.Count != 1)
+        {
+            return Strings.Count("ui_files_count_files", Files.Count);
+        }
+        string fileName = Path.GetFileName(Files[0]);
+        if (totalPages > 0)
+        {
+            return $"{fileName}  {Strings.Count("ui_order_pages", totalPages)}";
+        }
+        return fileName;
+    }
+
+    public void PrepareMarkdownOptions()
+    {
+        string optCmd = Command.ToLowerInvariant() switch
+        {
+            "md-to-pdf" => "md2pdf",
+            "md-to-docx" => "md2word",
+            _ => Command.ToLowerInvariant(),
+        };
+        var options = new ActionOptionsViewModel();
+        options.Reset(optCmd);
+        string actionName = Strings.T(optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf");
+        string GetStartText() => options.BlockingText.Length > 0
+            ? options.BlockingText
+            : Strings.F("ui_start_bar_start_action", ("action", actionName));
+
+        options.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText))
+            {
+                UpdateOptionsActionState(GetStartText(), options.IsReady);
+            }
+        };
+        Options = options;
+        string fileHeader = Files.Count == 1
+            ? Path.GetFileName(Files[0])
+            : Strings.Count("ui_files_count_files", Files.Count);
+        EnterOptions(
+            720,
+            500,
+            fileHeader,
+            GetCompactOutputSummaryText(),
+            GetStartText(),
+            options.IsReady,
+            () =>
+            {
+                Dictionary<string, object> built = options.Build();
+                Options = null;
+                return built;
+            });
+    }
+
+    private static string GetCompactOutputSummaryText()
+    {
+        var pref = SettingsController.OutputDirectory;
+        return pref.Kind switch
+        {
+            OutputDirectoryKind.Desktop => Strings.T("ui_start_bar_save_to_desktop"),
+            OutputDirectoryKind.Downloads => Strings.T("ui_start_bar_save_to_downloads"),
+            OutputDirectoryKind.Custom when !string.IsNullOrWhiteSpace(pref.CustomPath) =>
+                Strings.F("ui_start_bar_save_to_path", ("path", pref.CustomPath)),
+            _ => Strings.T("ui_start_bar_save_to_the_original_folder"),
+        };
+    }
+
+    public void PrepareBatchRenameOptions()
+    {
+        var rename = new RenameWorkspaceViewModel();
+        rename.SetFiles(Files);
+        rename.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(RenameWorkspaceViewModel.RenameButtonText) or nameof(RenameWorkspaceViewModel.CanRename))
+            {
+                UpdateOptionsActionState(rename.RenameButtonText, rename.CanRename);
+            }
+        };
+        Rename = rename;
+        string fileHeader = Files.Count == 1
+            ? Path.GetFileName(Files[0])
+            : Strings.Count("ui_files_count_files", Files.Count);
+        EnterOptions(
+            720,
+            520,
+            fileHeader,
+            Strings.T("ui_rename_files_are_renamed_in_place"),
+            rename.RenameButtonText,
+            rename.CanRename,
+            () =>
+            {
+                Dictionary<string, object> options = rename.BuildExecutionOptions();
+                Rename = null;
+                return options;
+            });
+    }
+
+    public void EnterOptions(
+        double width,
+        double height,
+        string fileHeader,
+        string footerText,
+        string startText,
+        bool canStart = true,
+        Func<Dictionary<string, object>>? optionsBuilder = null)
+    {
+        _expandedWidth = width;
+        _expandedHeight = height;
+        OptionsFileHeader = fileHeader;
+        OptionsFooterText = footerText;
+        OptionsStartText = startText;
+        CanStartOptions = canStart;
+        _optionsBuilder = optionsBuilder;
+        State = CompactWindowState.Options;
+    }
+
+    public void UpdateOptionsActionState(string startText, bool canStart)
+    {
+        OptionsStartText = startText;
+        CanStartOptions = canStart;
+    }
+
+    public void ConfirmOptions()
+    {
+        if (!IsOptions || !CanStartOptions) return;
+        Dictionary<string, object>? explicitOptions = _optionsBuilder?.Invoke();
+        State = CompactWindowState.Processing;
+        OptionsConfirmed?.Invoke(this, EventArgs.Empty);
+        _ = StartAsync(explicitOptions);
+    }
+
+    public void CancelOptions()
+    {
+        if (!IsOptions) return;
+        OptionsCancelled?.Invoke(this, EventArgs.Empty);
+    }
+
     public string PasswordFileName { get => _passwordFileName; private set { _passwordFileName = value; OnPropertyChanged(); OnPropertyChanged(nameof(PasswordSubtitleText)); } }
     public string PasswordInput { get => _passwordInput; set { _passwordInput = value ?? ""; OnPropertyChanged(); } }
     public string PasswordError { get => _passwordError; private set { _passwordError = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasPasswordError)); } }
@@ -287,7 +678,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool CanSkipPassword { get => _canSkipPassword; private set { _canSkipPassword = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowCloseSkipsHint)); } }
     public bool ShowCloseSkipsHint => !CanSkipPassword;
 
-    public async Task StartAsync()
+    public Task StartAsync() => StartAsync(explicitOptions: null);
+
+    public async Task StartAsync(Dictionary<string, object>? explicitOptions)
     {
         if (_started || Files.Count == 0) return;
         _started = true;
@@ -303,7 +696,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         _doneBeforePassword = 0;
         CanSkipPassword = !string.Equals(Command, "merge-pdf", StringComparison.OrdinalIgnoreCase) && openProtectedCount >= 2;
 
-        var options = BuildDefaultOptions(Command);
+        var options = explicitOptions ?? BuildDefaultOptions(Command);
         ConversionExecutionOutcome outcome = await Execution.RunAsync(
             Command,
             orderedFiles,
@@ -504,6 +897,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         if (outcome == ConversionExecutionOutcome.Succeeded)
         {
             State = CompactWindowState.Succeeded;
+            OnPropertyChanged(nameof(SucceededTitleText));
             OnPropertyChanged(nameof(FallbackNoticeText));
             OnPropertyChanged(nameof(HasFallbackNotice));
             OnPropertyChanged(nameof(ShowAutoCloseHint));

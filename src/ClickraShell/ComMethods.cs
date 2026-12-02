@@ -323,7 +323,7 @@ namespace ClickraShell
             string launcher = Path.Combine(moduleDir, "ClickraLauncher.exe");
             if (File.Exists(launcher))
             {
-                try { Process.Start(new ProcessStartInfo(launcher, arguments) { UseShellExecute = false })?.Dispose(); }
+                try { Process.Start(new ProcessStartInfo(launcher, arguments) { UseShellExecute = false, WorkingDirectory = moduleDir })?.Dispose(); }
                 catch { /* launcher locked during update — fall through to direct exe */ }
                 return 0;
             }
@@ -333,7 +333,7 @@ namespace ClickraShell
             string app = Path.Combine(moduleDir, "Clickra.exe");
             if (File.Exists(app))
             {
-                try { Process.Start(new ProcessStartInfo(app, arguments) { UseShellExecute = false })?.Dispose(); }
+                try { Process.Start(new ProcessStartInfo(app, arguments) { UseShellExecute = false, WorkingDirectory = moduleDir })?.Dispose(); }
                 catch { /* Launcher or app may be locked during update. */ }
             }
             return 0;

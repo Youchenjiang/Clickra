@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:Clickra.Desktop.L10n"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Clickra.Desktop.ViewModels"
+             x:Class="Clickra.Desktop.Views.Controls.SplitOptionsView"
+             x:DataType="vm:SplitWorkspaceViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Button.splitGap /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap Line.gapDash">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Button.splitGap Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Line.gapDash, Button.splitGap:pointerover Line.gapDash, Button.splitGap:focus-visible Line.gapDash, Button.splitGap.readonly Line.gapDash">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Rectangle.gapSolid, Button.splitGap:pointerover Rectangle.gapSolid, Button.splitGap:focus-visible Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Button.splitGap.readonly:not(.cut) Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap Border.gapCircle">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Card}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.TextSecondary}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Border.gapCircle">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover Border.gapCircle, Button.splitGap:focus-visible Border.gapCircle">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.splitGap.cut:pointerover Border.gapCircle, Button.splitGap.cut:focus-visible Border.gapCircle">
+            <Setter Property="Background" Value="{DynamicResource Clk.AccentHover}" />
+        </Style>
+        <Style Selector="Button.splitGap.readonly Border.gapCircle">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap Path.gapPlus">
+            <Setter Property="Stroke" Value="{DynamicResource Clk.Text}" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover Path.gapPlus, Button.splitGap:focus-visible Path.gapPlus">
+            <Setter Property="Stroke" Value="{DynamicResource Clk.OnAccent}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- PDF 分割 (spec 4.6): three ways to split on top, page tiles below (the only part that scrolls). -->
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <WrapPanel Grid.Row="0" Orientation="Horizontal">
+            <ListBox Classes="segmented" SelectedIndex="{Binding Mode, Mode=TwoWay}" Margin="0,0,10,0">
+                <ListBoxItem Content="{l:T ui_split_custom_split_points}" IsEnabled="{Binding IsSingleFile}" />
+                <ListBoxItem Content="{l:T ui_split_one_pdf_per_page}" />
+                <ListBoxItem Content="{l:T ui_split_every_n_pages}" />
+            </ListBox>
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsFixed}" VerticalAlignment="Center" Margin="0,0,10,0">
+                <TextBlock Text="{Binding EveryPagesBefore}" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding PagesPerPart, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0"
+                               Width="110" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding EveryPagesAfter}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding Hint}" Classes="secondary" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Border IsVisible="{Binding ConvertedToCustom}" Background="{DynamicResource Clk.ChipOn}" CornerRadius="6"
+                    Padding="10,4" VerticalAlignment="Center">
+                <TextBlock Text="{l:T ui_split_switched_to_custom_split_points}" FontSize="13" />
+            </Border>
+        </WrapPanel>
+        <Border Grid.Row="1" Classes="card" Padding="12,10">
+            <Panel>
+                <TextBlock IsVisible="{Binding HasMessage}" Text="{Binding Message}" Classes="secondary"
+                           FontSize="14" TextWrapping="Wrap" />
+                <ScrollViewer IsVisible="{Binding !HasMessage}"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Pages}" Margin="0,0,0,-6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SplitPageViewModel">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Width="{Binding TileWidth}" Spacing="4">
+                                        <Border Height="108" CornerRadius="4" BorderThickness="1"
+                                                BorderBrush="{DynamicResource Clk.CardBorder}" Background="#FFFFFF" ClipToBounds="True"
+                                                Cursor="Hand" ToolTip.Tip="{l:T ui_split_double_click_to_zoom}" DoubleTapped="OnSplitPageDoubleTapped">
+                                            <Panel>
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" IsVisible="{Binding HasThumbnail}" />
+                                                <TextBlock Text="{Binding Number}" Foreground="#9AA0A6" FontSize="20"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasThumbnail}" />
+                                            </Panel>
+                                        </Border>
+                                        <Panel Height="4">
+                                            <Border CornerRadius="2" Background="{DynamicResource Clk.Accent}" IsVisible="{Binding IsOddPart}" />
+                                            <Border CornerRadius="2" Background="#F2A33A" IsVisible="{Binding !IsOddPart}" />
+                                        </Panel>
+                                        <TextBlock Text="{Binding Number}" FontSize="12" Classes="secondary" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <Button Classes="splitGap"
+                                            Classes.cut="{Binding CutAfter}"
+                                            Classes.readonly="{Binding !CanEditGap}"
+                                            Width="32" Height="108" Padding="0" Margin="0" VerticalAlignment="Top"
+                                            Background="Transparent" BorderThickness="0" IsVisible="{Binding HasGap}"
+                                            IsEnabled="{Binding CanEditGap}" Command="{Binding ToggleCut}"
+                                            ToolTip.Tip="{Binding GapTip}"
+                                            AutomationProperties.Name="{Binding GapTip}">
+                                        <Panel Width="32" Height="108">
+                                            <Line Classes="gapDash" StartPoint="0,4" EndPoint="0,104"
+                                                  Stroke="{DynamicResource Clk.TextSecondary}"
+                                                  StrokeThickness="2" StrokeDashArray="3,2.5"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Rectangle Classes="gapSolid" Width="3" Height="100"
+                                                       RadiusX="1.5" RadiusY="1.5"
+                                                       Fill="{DynamicResource Clk.Accent}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Border Classes="gapCircle" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Panel>
+                                                    <Viewbox Width="12" Height="12" IsVisible="{Binding !CutAfter}">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Classes="gapPlus" Data="M12,5 V19 M5,12 H19"
+                                                                  StrokeThickness="2.5" StrokeLineCap="Round" StrokeJoin="Round" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                    <Viewbox Width="15" Height="15" IsVisible="{Binding CutAfter}">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Ellipse Canvas.Left="2" Canvas.Top="2.5" Width="6.5" Height="6.5"
+                                                                     Fill="Transparent" StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                            <Ellipse Canvas.Left="2" Canvas.Top="15" Width="6.5" Height="6.5"
+                                                                     Fill="Transparent" StrokeThickness="2.2" Stroke="{DynamicResource Clk.OnAccent}" />
+                                                            <Path Data="M8.2,8.2 L21,18.5 M21,5.5 L8.2,15.8"
+                                                                  StrokeThickness="2.4" Stroke="{DynamicResource Clk.OnAccent}"
+                                                                  StrokeLineCap="Round" StrokeJoin="Round" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                </Panel>
+                                            </Border>
+                                        </Panel>
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -16,7 +16,6 @@ Write-Host "[Build] Starting Clickra MSIX Build..." -ForegroundColor Cyan
 Clear-BuildArtifacts -Root $root
 
 # 2. Build Binaries
-Invoke-NativePublish "src/Clickra.CLI/Clickra.csproj" "$publishDir/cli"
 Invoke-NativePublish "src/ClickraShell/ClickraShell.csproj" "$publishDir/shell"
 Invoke-LauncherPublish -OutputDir "$publishDir/launcher"
 & "$PSScriptRoot/build_desktop.ps1"
@@ -32,4 +31,5 @@ $msixPath = New-AndSignMsix `
     -LayoutDir $layoutDir `
     -SkipSigning:$SkipSigning
 
+Write-MsixSizeReport -MsixPath "$root/Clickra.msix"
 Write-Host "`n[Done] Clickra MSIX Build Complete: $msixPath" -ForegroundColor Green

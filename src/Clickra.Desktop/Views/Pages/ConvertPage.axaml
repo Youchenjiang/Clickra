@@ -168,6 +168,71 @@
             <Setter Property="IsIndeterminate" Value="True" />
             <Setter Property="Foreground" Value="{DynamicResource Clk.TextTertiary}" />
         </Style>
+        <!-- Split page gap button: 2px dashed + 22px hollow circle (uncut), 26px accent solid on hover/focus,
+             3px accent solid + 24px scissors circle (cut); read-only mode hides the circle. -->
+        <Style Selector="Button.splitGap /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.splitGap Line.gapDash">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Button.splitGap Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Line.gapDash, Button.splitGap:pointerover Line.gapDash, Button.splitGap:focus-visible Line.gapDash, Button.splitGap.readonly Line.gapDash">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Rectangle.gapSolid, Button.splitGap:pointerover Rectangle.gapSolid, Button.splitGap:focus-visible Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Button.splitGap.readonly:not(.cut) Rectangle.gapSolid">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap Border.gapCircle">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Card}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.TextSecondary}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.splitGap.cut Border.gapCircle">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover Border.gapCircle, Button.splitGap:focus-visible Border.gapCircle">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Background" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.splitGap.cut:pointerover Border.gapCircle, Button.splitGap.cut:focus-visible Border.gapCircle">
+            <Setter Property="Background" Value="{DynamicResource Clk.AccentHover}" />
+        </Style>
+        <Style Selector="Button.splitGap.readonly Border.gapCircle">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.splitGap Path.gapPlus">
+            <Setter Property="Stroke" Value="{DynamicResource Clk.Text}" />
+        </Style>
+        <Style Selector="Button.splitGap:pointerover Path.gapPlus, Button.splitGap:focus-visible Path.gapPlus">
+            <Setter Property="Stroke" Value="{DynamicResource Clk.OnAccent}" />
+        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -406,191 +471,12 @@
                     </Grid>
 
                     <!-- 批次重新命名: full workspace, rules left and live preview right (spec 4.6). -->
-                    <Grid Grid.Row="1" IsVisible="{Binding IsRenameAction}" ColumnDefinitions="300,16,*">
-                        <ScrollViewer Grid.Column="0">
-                            <StackPanel Spacing="8" Margin="0,0,8,0">
-                                <CheckBox Content="{l:T ui_rename_replace_text}" IsChecked="{Binding Rename.UseReplace}" />
-                                <Grid IsVisible="{Binding Rename.UseReplace}" ColumnDefinitions="56,*" RowDefinitions="Auto,Auto,Auto"
-                                      RowSpacing="6" Margin="28,0,0,6">
-                                    <TextBlock Text="{l:T ui_rename_find}" VerticalAlignment="Center" Classes="secondary" />
-                                    <TextBox Grid.Column="1" Text="{Binding Rename.FindText}" />
-                                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_replace_with}" VerticalAlignment="Center" Classes="secondary" />
-                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Rename.ReplaceWith}" />
-                                    <StackPanel Grid.Row="2" Grid.Column="1">
-                                        <CheckBox Content="{l:T ui_rename_match_case}" IsChecked="{Binding Rename.MatchCase}" />
-                                        <CheckBox Content="{l:T ui_rename_use_regular_expressions}" IsChecked="{Binding Rename.UseRegex}" />
-                                    </StackPanel>
-                                </Grid>
+                    <rows:RenameOptionsView Grid.Row="1" DataContext="{Binding Rename}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).IsRenameAction}" />
 
-                                <CheckBox Content="{l:T ui_rename_add_numbers}" IsChecked="{Binding Rename.UseNumbering}" />
-                                <Grid IsVisible="{Binding Rename.UseNumbering}" ColumnDefinitions="56,*" RowDefinitions="Auto,Auto"
-                                      RowSpacing="6" Margin="28,0,0,6">
-                                    <TextBlock Text="{l:T ui_rename_start_at}" VerticalAlignment="Center" Classes="secondary" />
-                                    <TextBox Grid.Column="1" Text="{Binding Rename.StartNumber}" Width="80" HorizontalAlignment="Left"
-                                             ToolTip.Tip="{l:T ui_rename_type_01_for_two_digits}" />
-                                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_position}" VerticalAlignment="Center" Classes="secondary" />
-                                    <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding Rename.NumberPosition, Mode=TwoWay}">
-                                        <ComboBoxItem Content="{l:T ui_rename_before_the_name}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_after_the_name}" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <CheckBox Content="{l:T ui_rename_add_date}" IsChecked="{Binding Rename.UseDate}" />
-                                <Grid IsVisible="{Binding Rename.UseDate}" ColumnDefinitions="56,*" RowDefinitions="Auto,Auto"
-                                      RowSpacing="6" Margin="28,0,0,6">
-                                    <TextBlock Text="{l:T ui_rename_date}" VerticalAlignment="Center" Classes="secondary" />
-                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding Rename.DateSource, Mode=TwoWay}">
-                                        <ComboBoxItem Content="{l:T ui_rename_date_modified}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_date_created}" />
-                                    </ComboBox>
-                                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_position}" VerticalAlignment="Center" Classes="secondary" />
-                                    <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding Rename.DatePosition, Mode=TwoWay}">
-                                        <ComboBoxItem Content="{l:T ui_rename_before_the_name}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_after_the_name}" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <CheckBox Content="{l:T ui_rename_add_text_before_or_after}" IsChecked="{Binding Rename.UseAffix}" />
-                                <Grid IsVisible="{Binding Rename.UseAffix}" ColumnDefinitions="56,*" RowDefinitions="Auto,Auto"
-                                      RowSpacing="6" Margin="28,0,0,6">
-                                    <TextBlock Text="{l:T ui_rename_before}" VerticalAlignment="Center" Classes="secondary" />
-                                    <TextBox Grid.Column="1" Text="{Binding Rename.Prefix}" />
-                                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_after}" VerticalAlignment="Center" Classes="secondary" />
-                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Rename.Suffix}" />
-                                </Grid>
-
-                                <!-- Case and extension apply to every name, so they are always shown (D2: no 進階選項). -->
-                                <Border Classes="divider" Margin="0,4" />
-                                <Grid ColumnDefinitions="56,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                                    <TextBlock Text="{l:T ui_rename_case}" VerticalAlignment="Center" Classes="secondary" />
-                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding Rename.CaseIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                        <ComboBoxItem Content="{l:T ui_rename_unchanged}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_lowercase}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_uppercase}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_capitalize_each_word}" />
-                                    </ComboBox>
-                                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_extension}" VerticalAlignment="Center" Classes="secondary" />
-                                    <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding Rename.ExtensionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                        <ComboBoxItem Content="{l:T ui_rename_unchanged_2}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_lowercase_2}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_uppercase_2}" />
-                                        <ComboBoxItem Content="{l:T ui_rename_change_to}" />
-                                    </ComboBox>
-                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Rename.CustomExtension}"
-                                             IsVisible="{Binding Rename.IsCustomExtension}" PlaceholderText="{l:T ui_rename_e_g_jpg}" />
-                                </Grid>
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <Border Grid.Column="2" Classes="card" Padding="0">
-                            <Grid RowDefinitions="Auto,*">
-                                <Grid ColumnDefinitions="*,Auto" Margin="14,10">
-                                    <TextBlock Text="{l:T ui_rename_preview}" FontSize="14" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Rename.PreviewSummary}" FontSize="13"
-                                               Classes="secondary" IsVisible="{Binding !Rename.HasProblems}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Rename.PreviewSummary}" FontSize="13"
-                                               Foreground="{DynamicResource Clk.Danger}" IsVisible="{Binding Rename.HasProblems}" />
-                                </Grid>
-                                <!-- The only part that scrolls (spec 4.6). -->
-                                <ScrollViewer Grid.Row="1">
-                                    <ItemsControl ItemsSource="{Binding Rename.Preview}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:RenamePreviewRow">
-                                                <Border BorderBrush="{DynamicResource Clk.Divider}" BorderThickness="0,1,0,0" Padding="14,7">
-                                                    <StackPanel Spacing="2">
-                                                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-                                                            <TextBlock Text="{Binding OldName}" FontSize="13" Classes="secondary"
-                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                            <TextBlock Grid.Column="1" Text="→" FontSize="13" Classes="secondary" VerticalAlignment="Center" />
-                                                            <TextBlock Grid.Column="2" Text="{Binding NewName}" FontSize="13"
-                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                                                       IsVisible="{Binding !IsUnchanged}" />
-                                                            <TextBlock Grid.Column="2" Text="{l:T ui_rename_unchanged}" FontSize="13" Classes="secondary"
-                                                                       VerticalAlignment="Center" IsVisible="{Binding IsUnchanged}" />
-                                                        </Grid>
-                                                        <TextBlock Text="{Binding Problem}" FontSize="12" IsVisible="{Binding IsProblem}"
-                                                                   Foreground="{DynamicResource Clk.Danger}" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Grid>
-                        </Border>
-                    </Grid>
-
-                    <!-- PDF 分割 (spec 4.6): three ways to split on top, page tiles below (the only part that scrolls).
-                         Custom mode: click the gap between two pages to add or remove a cut. The band under each page
-                         shows which part it goes to, alternating two colours. -->
-                    <Grid Grid.Row="1" IsVisible="{Binding IsSplitAction}" RowDefinitions="Auto,*" RowSpacing="12">
-                        <WrapPanel Grid.Row="0" Orientation="Horizontal">
-                            <ListBox Classes="segmented" SelectedIndex="{Binding Split.Mode, Mode=TwoWay}" Margin="0,0,10,0">
-                                <ListBoxItem Content="{l:T ui_split_custom_split_points}" IsEnabled="{Binding Split.IsSingleFile}" />
-                                <ListBoxItem Content="{l:T ui_split_one_pdf_per_page}" />
-                                <ListBoxItem Content="{l:T ui_split_every_n_pages}" />
-                            </ListBox>
-                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Split.IsFixed}" VerticalAlignment="Center" Margin="0,0,10,0">
-                                <TextBlock Text="{Binding Split.EveryPagesBefore}" VerticalAlignment="Center" />
-                                <NumericUpDown Value="{Binding Split.PagesPerPart, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0"
-                                               Width="110" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Split.EveryPagesAfter}" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding Split.Hint}" Classes="secondary" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <Border IsVisible="{Binding Split.ConvertedToCustom}" Background="{DynamicResource Clk.ChipOn}" CornerRadius="6"
-                                    Padding="10,4" VerticalAlignment="Center">
-                                <TextBlock Text="{l:T ui_split_switched_to_custom_split_points}" FontSize="13" />
-                            </Border>
-                        </WrapPanel>
-                        <Border Grid.Row="1" Classes="card" Padding="12">
-                            <Panel>
-                                <TextBlock IsVisible="{Binding Split.HasMessage}" Text="{Binding Split.Message}" Classes="secondary"
-                                           FontSize="14" TextWrapping="Wrap" />
-                                <ScrollViewer IsVisible="{Binding !Split.HasMessage}">
-                                    <ItemsControl ItemsSource="{Binding Split.Pages}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:SplitPageViewModel">
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                                    <StackPanel Width="{Binding TileWidth}" Spacing="4">
-                                                        <!-- Double-click: a large preview over the workspace (spec 4.6). The tile is as wide as the
-                                                             page's shape at a fixed height, so landscape slides are not boxed into a portrait tile. -->
-                                                        <Border Height="108" CornerRadius="4" BorderThickness="1"
-                                                                BorderBrush="{DynamicResource Clk.CardBorder}" Background="#FFFFFF" ClipToBounds="True"
-                                                                Cursor="Hand" ToolTip.Tip="{l:T ui_split_double_click_to_zoom}" DoubleTapped="OnSplitPageDoubleTapped">
-                                                            <Panel>
-                                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" IsVisible="{Binding HasThumbnail}" />
-                                                                <TextBlock Text="{Binding Number}" Foreground="#9AA0A6" FontSize="20"
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           IsVisible="{Binding !HasThumbnail}" />
-                                                            </Panel>
-                                                        </Border>
-                                                        <Panel Height="4">
-                                                            <Border CornerRadius="2" Background="{DynamicResource Clk.Accent}" IsVisible="{Binding IsOddPart}" />
-                                                            <Border CornerRadius="2" Background="#F2A33A" IsVisible="{Binding !IsOddPart}" />
-                                                        </Panel>
-                                                        <TextBlock Text="{Binding Number}" FontSize="12" Classes="secondary" HorizontalAlignment="Center" />
-                                                    </StackPanel>
-                                                    <!-- The gap after a page: a cut shows as a dashed line with scissors-like marks. -->
-                                                    <Button Width="18" Height="108" Padding="0" Margin="2,0" VerticalAlignment="Top"
-                                                            Background="Transparent" BorderThickness="0" IsVisible="{Binding HasGap}"
-                                                            IsEnabled="{Binding CanEditGap}" Command="{Binding ToggleCut}"
-                                                            ToolTip.Tip="{Binding GapTip}">
-                                                        <Panel>
-                                                            <Rectangle Width="2" Height="96" Fill="{DynamicResource Clk.Danger}" IsVisible="{Binding CutAfter}" />
-                                                            <Rectangle Width="1" Height="96" Fill="{DynamicResource Clk.Divider}" IsVisible="{Binding !CutAfter}" />
-                                                        </Panel>
-                                                    </Button>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Panel>
-                        </Border>
-                    </Grid>
+                    <!-- PDF 分割 (spec 4.6): three ways to split on top, page tiles below (the only part that scrolls). -->
+                    <rows:SplitOptionsView Grid.Row="1" DataContext="{Binding Split}"
+                                           IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).IsSplitAction}" />
 
                     <!-- 合併與拼接 (spec 4.6): the order list is the only part that scrolls. Rows are dragged by the
                          handle or moved with ↑ ↓; the small title row is left-aligned with its buttons right after it. -->
@@ -663,7 +549,7 @@
                          OptionRow and wrap when the window is narrow. Values start from the feature defaults and
                          change only this run; 設為預設值 at the bottom saves what is on the card. The gap between options
                          grows from 14 up to 24 when the window has room (FitOptionGap). -->
-                    <ScrollViewer Grid.Row="1" Name="OptionsScroller" IsVisible="{Binding IsOptionsAction}">
+                    <ScrollViewer Grid.Row="1" Name="OptionsScroller" IsVisible="{Binding IsNonPrintOptionsAction}">
                         <Border Classes="card" Name="OptionsCard" Padding="20,16" VerticalAlignment="Top">
                             <StackPanel>
                                     <!-- PDF 壓縮 -->
@@ -783,279 +669,19 @@
                                         </ListBox>
                                     </StackPanel>
 
-                                    <!-- Markdown 轉成 PDF／Word (canvas MarkdownB / MarkdownWordB / MarkdownWordFailB, D2): template cards, what was read from a Word template, then paper, text size and code blocks side by side -->
-                                    <StackPanel Classes="optGap" Spacing="14" IsVisible="{Binding Options.IsMarkdown}">
-                                        <StackPanel Spacing="10">
-                                        <TextBlock Classes="optLabel" Text="{l:T ui_markdown_document_template}" />
-                                        <ListBox Classes="templateCards" ItemsSource="{Binding Options.TemplateCards}" Margin="-6,0"
-                                                 SelectedIndex="{Binding Options.MarkdownThemeIndex, Mode=TwoWay}">
-                                            <ListBox.ItemsPanel>
-                                                <ItemsPanelTemplate><UniformGrid Rows="1" Columns="4" /></ItemsPanelTemplate>
-                                            </ListBox.ItemsPanel>
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:TemplateCardViewModel">
-                                                    <Border Classes="tplTile">
-                                                        <StackPanel Spacing="8">
-                                                            <Border Classes="tplPage" Height="84">
-                                                                <Panel>
-                                                                    <Border Classes="tplPaper" IsVisible="{Binding ShowPaper}" />
-                                                                    <Image Source="{Binding Preview}" Stretch="UniformToFill" VerticalAlignment="Top"
-                                                                           IsVisible="{Binding HasPreview}" />
-                                                                    <controls:PageSketch Lines="{Binding Sketch}" Padding="{Binding SketchPadding}"
-                                                                                         IsVisible="{Binding ShowSketch}" />
-                                                                    <!-- Word 範本 before a file is chosen: 「＋ .docx」 in a dashed box. -->
-                                                                    <Panel IsVisible="{Binding ShowAddDocx}">
-                                                                        <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1.5" StrokeDashArray="4,3"
-                                                                                   Stroke="{DynamicResource Clk.ControlBorder}" />
-                                                                        <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                            <Viewbox Classes="ic" Width="20" Height="20" HorizontalAlignment="Center">
-                                                                                <Canvas Width="24" Height="24">
-                                                                                    <Path Data="M12,5 V19 M5,12 H19" Stroke="{DynamicResource Clk.TextSecondary}" />
-                                                                                </Canvas>
-                                                                            </Viewbox>
-                                                                            <TextBlock Text=".docx" FontSize="12" Classes="secondary" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Panel>
-                                                                    <!-- A file that cannot be used: warning in a dashed box (the reason is below the cards). -->
-                                                                    <Panel IsVisible="{Binding ShowBroken}">
-                                                                        <Rectangle RadiusX="6" RadiusY="6" StrokeThickness="1.5" StrokeDashArray="4,3"
-                                                                                   Stroke="{DynamicResource Clk.Danger}" Opacity="0.5" />
-                                                                        <Viewbox Classes="ic" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                            <Canvas Width="24" Height="24">
-                                                                                <Ellipse Canvas.Left="3" Canvas.Top="3" Width="18" Height="18" StrokeThickness="2"
-                                                                                         Stroke="{DynamicResource Clk.Danger}" />
-                                                                                <Path Data="M12,7.5 V13 M12,16.5 V17" Stroke="{DynamicResource Clk.Danger}" />
-                                                                            </Canvas>
-                                                                        </Viewbox>
-                                                                    </Panel>
-                                                                    <!-- A usable Word template: a W mark in the corner of its sketch. -->
-                                                                    <Border IsVisible="{Binding ShowWordMark}" Width="20" Height="20" CornerRadius="4" Margin="0,0,6,6"
-                                                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#185ABD">
-                                                                        <TextBlock Text="W" Foreground="#FFFFFF" FontSize="11" FontWeight="SemiBold"
-                                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                                    </Border>
-                                                                </Panel>
-                                                            </Border>
-                                                            <TextBlock Classes="tplName" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                        <!-- The chosen Word template: what was read from it, or why it cannot be used. -->
-                                        <!-- What was read, with 換一個範本 right after it on the same line (wraps when narrow). -->
-                                        <WrapPanel IsVisible="{Binding Options.UsesWordTemplate}">
-                                            <TextBlock Text="{Binding Options.TemplateSummary}" Classes="secondary" FontSize="12" VerticalAlignment="Center"
-                                                       Margin="0,0,12,0" IsVisible="{Binding Options.ShowTemplateSummary}" />
-                                            <TextBlock Text="{Binding Options.TemplateError}" Foreground="{DynamicResource Clk.Danger}" FontSize="13"
-                                                       VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap" IsVisible="{Binding Options.HasTemplateError}" />
-                                            <Button Classes="secondary" Content="{l:T ui_action_change_template}" Command="{Binding Options.RequestTemplatePick}" />
-                                        </WrapPanel>
-                                        </StackPanel>
-                                        <controls:OptionRow MinItemWidth="160">
-                                            <StackPanel Spacing="6" IsVisible="{Binding Options.IsMarkdownPdf}">
-                                                <TextBlock Classes="optLabel" Text="{l:T ui_markdown_paper}" />
-                                                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding Options.MarkdownPaperIndex, Mode=TwoWay}"><ListBoxItem Content="A4" /><ListBoxItem Content="Letter" /></ListBox>
-                                            </StackPanel>
-                                            <StackPanel Spacing="6">
-                                                <TextBlock Classes="optLabel" Text="{l:T ui_markdown_text_scale}" />
-                                                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding Options.MarkdownTextSizeIndex, Mode=TwoWay}"><ListBoxItem Content="{l:T ui_markdown_0_9}" /><ListBoxItem Content="{l:T ui_markdown_1}" /><ListBoxItem Content="{l:T ui_markdown_1_12}" /></ListBox>
-                                            </StackPanel>
-                                            <StackPanel Spacing="6">
-                                                <TextBlock Classes="optLabel" Text="{l:T ui_markdown_code_block_colors}" />
-                                                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding Options.MarkdownCodeIndex, Mode=TwoWay}"><ListBoxItem Content="{l:T ui_markdown_dark}" /><ListBoxItem Content="{l:T ui_markdown_light}" /></ListBox>
-                                            </StackPanel>
-                                        </controls:OptionRow>
-                                    </StackPanel>
+                                    <!-- Markdown 轉成 PDF／Word (canvas MarkdownB / MarkdownWordB / MarkdownWordFailB, D2) -->
+                                    <rows:MarkdownOptionsView DataContext="{Binding Options}" IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).Options.IsMarkdown}" />
 
                                     <!-- Office 轉成 PDF：沒有選項 -->
                                     <TextBlock IsVisible="{Binding Options.IsOffice}" Classes="secondary" FontSize="14"
                                                Text="{l:T ui_action_no_options_for_this_action}" />
 
-                                    <!-- PDF 列印 (Left Column Options + Right Column Preview) -->
-                                    <Grid ColumnDefinitions="420,24,*" IsVisible="{Binding Options.IsPrint}">
-                                        <!-- Left Column Options (scrollable) -->
-                                        <ScrollViewer Grid.Column="0" MaxHeight="460" VerticalScrollBarVisibility="Auto">
-                                            <StackPanel Classes="optGap" Spacing="14" Margin="0,0,8,0">
-                                                <StackPanel Spacing="6" IsVisible="{Binding !Options.HasPrinters}">
-                                                    <TextBlock Classes="optLabel" Text="{l:T ui_print_printer}" />
-                                                    <TextBlock Classes="secondary" FontSize="14" Text="{l:T ui_print_no_printers_are_available_on}" />
-                                                </StackPanel>
-
-                                                <StackPanel Spacing="12" IsVisible="{Binding Options.HasPrinters}">
-                                                    <!-- Printer -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_printer}" VerticalAlignment="Center" />
-                                                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options.Printers}" SelectedIndex="{Binding Options.PrinterIndex, Mode=TwoWay}"
-                                                                  IsEnabled="{Binding !Options.IsLoadingPrinters}" HorizontalAlignment="Stretch" />
-                                                    </Grid>
-                                                    <!-- Pages & Copies -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_pages}" VerticalAlignment="Center" />
-                                                        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                                            <TextBox Text="{Binding Options.PrintPages}" PlaceholderText="{l:T ui_print_all_pages}" />
-                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                                <TextBlock Text="{l:T ui_print_copies}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
-                                                                <NumericUpDown Value="{Binding Options.Copies, Mode=TwoWay}" Minimum="1" Maximum="99" Increment="1" FormatString="0" Width="100" />
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Grid>
-                                                    <!-- Paper -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_paper}" VerticalAlignment="Center" />
-                                                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options.PaperSizes}" SelectedIndex="{Binding Options.PaperIndex, Mode=TwoWay}"
-                                                                  IsEnabled="{Binding !Options.IsLoadingPrinters}" HorizontalAlignment="Stretch" />
-                                                    </Grid>
-                                                    <!-- Orientation -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_orientation}" VerticalAlignment="Center" />
-                                                        <ListBox Grid.Column="1" Classes="segmented" SelectedIndex="{Binding Options.OrientationIndex, Mode=TwoWay}">
-                                                            <ListBoxItem Content="{l:T ui_print_auto}" />
-                                                            <ListBoxItem Content="{l:T ui_print_portrait}" />
-                                                            <ListBoxItem Content="{l:T ui_print_landscape}" />
-                                                        </ListBox>
-                                                    </Grid>
-                                                    <!-- Duplex -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_two_sided}" VerticalAlignment="Center" />
-                                                        <ComboBox Grid.Column="1" SelectedIndex="{Binding Options.DuplexIndex, Mode=TwoWay}" IsEnabled="{Binding Options.CanDuplex}" HorizontalAlignment="Stretch">
-                                                            <ComboBoxItem Content="{l:T ui_print_one_sided}" />
-                                                            <ComboBoxItem Content="{l:T ui_print_two_sided_flip_on_long}" />
-                                                            <ComboBoxItem Content="{l:T ui_print_two_sided_flip_on_short}" />
-                                                        </ComboBox>
-                                                    </Grid>
-                                                    <!-- Pages per sheet -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_per_sheet}" VerticalAlignment="Center" />
-                                                        <ListBox Grid.Column="1" Classes="segmented" SelectedIndex="{Binding Options.PagesPerSheetIndex, Mode=TwoWay}">
-                                                            <ListBoxItem Content="{l:T ui_print_one_page}" />
-                                                            <ListBoxItem Content="2" />
-                                                            <ListBoxItem Content="4" />
-                                                            <ListBoxItem Content="6" />
-                                                            <ListBoxItem Content="9" />
-                                                            <ListBoxItem Content="16" />
-                                                        </ListBox>
-                                                    </Grid>
-                                                    <!-- Order (Z / N + Border) -->
-                                                    <Grid ColumnDefinitions="76,*" IsVisible="{Binding Options.IsMultiPagePerSheet}">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_order}" VerticalAlignment="Center" />
-                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                                            <ListBox Classes="segmented" SelectedIndex="{Binding Options.PageOrderIndex, Mode=TwoWay}">
-                                                                <ListBoxItem Content="{l:T ui_print_order_rows}" />
-                                                                <ListBoxItem Content="{l:T ui_print_order_columns}" />
-                                                            </ListBox>
-                                                            <CheckBox Content="{l:T ui_print_page_border}" IsChecked="{Binding Options.PageBorder}" VerticalAlignment="Center" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                    <!-- Size -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_size}" VerticalAlignment="Center" />
-                                                        <Panel Grid.Column="1">
-                                                            <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding !Options.IsMultiPagePerSheet}">
-                                                                <ListBox Classes="segmented" SelectedIndex="{Binding Options.ScaleModeIndex, Mode=TwoWay}" HorizontalAlignment="Left">
-                                                                    <ListBoxItem Content="{l:T ui_print_size_fit}" />
-                                                                    <ListBoxItem Content="{l:T ui_print_size_actual}" />
-                                                                    <ListBoxItem Content="{l:T ui_print_size_custom}" />
-                                                                </ListBox>
-                                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Options.IsCustomScale}">
-                                                                    <NumericUpDown Value="{Binding Options.ScalePercent, Mode=TwoWay}" Minimum="1" Maximum="500" Increment="5" FormatString="0" Width="110" />
-                                                                    <TextBlock Text="%" VerticalAlignment="Center" Classes="secondary" />
-                                                                </StackPanel>
-                                                            </StackPanel>
-                                                            <TextBlock Classes="secondary" FontSize="13" Text="{l:T ui_print_size_fixed_multi}" VerticalAlignment="Center" IsVisible="{Binding Options.IsMultiPagePerSheet}" />
-                                                        </Panel>
-                                                    </Grid>
-                                                    <!-- Color -->
-                                                    <Grid ColumnDefinitions="76,*">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_color}" VerticalAlignment="Center" />
-                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                                            <ListBox Classes="segmented" SelectedIndex="{Binding Options.ColorModeIndex, Mode=TwoWay}">
-                                                                <ListBoxItem Content="{l:T ui_print_color_color}" />
-                                                                <ListBoxItem Content="{l:T ui_print_color_gray}" />
-                                                            </ListBox>
-                                                            <CheckBox Content="{l:T ui_print_darken_light_text}" IsChecked="{Binding Options.DarkenText}" VerticalAlignment="Center" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                    <!-- When copies (Collate) -->
-                                                    <Grid ColumnDefinitions="76,*" IsVisible="{Binding Options.CanCollate}">
-                                                        <TextBlock Classes="optLabel" Text="{l:T ui_print_when_copies}" VerticalAlignment="Center" />
-                                                        <CheckBox Grid.Column="1" Content="{l:T ui_print_collate}" IsChecked="{Binding Options.Collate}" VerticalAlignment="Center" />
-                                                    </Grid>
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </ScrollViewer>
-
-                                        <!-- Right Column (Print Preview) -->
-                                        <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10" MinWidth="260">
-                                            <!-- 1. Header -->
-                                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                                                <TextBlock Grid.Column="0" Text="{l:T ui_print_preview_title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" Text="{l:T ui_print_preview_double_click}" Classes="secondary" FontSize="12" VerticalAlignment="Center" />
-                                            </Grid>
-
-                                            <!-- 2. File Switcher (multi-file) -->
-                                            <Border Grid.Row="1" Background="{DynamicResource Clk.Paper}" CornerRadius="8" Padding="12,8"
-                                                    IsVisible="{Binding PrintPreview.HasMultipleFiles}">
-                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                    <Viewbox Grid.Column="0" Classes="ic" Width="20" Height="20" VerticalAlignment="Center">
-                                                        <Canvas Width="24" Height="24">
-                                                            <Path Data="M14,2 H6 A2,2 0 0,0 4,4 V20 A2,2 0 0,0 6,22 H18 A2,2 0 0,0 20,20 V8 Z M14,2 V8 H20" Stroke="{DynamicResource Clk.TextSecondary}" />
-                                                        </Canvas>
-                                                    </Viewbox>
-                                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding PrintPreview.CurrentFileName}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding PrintPreview.FileDetailsText}" FontSize="12"
-                                                                   Classes="secondary" IsVisible="{Binding !PrintPreview.IsCurrentFileSkipped}" />
-                                                        <TextBlock Text="{Binding PrintPreview.FileDetailsText}" FontSize="12"
-                                                                   Foreground="{DynamicResource Clk.Warning}" IsVisible="{Binding PrintPreview.IsCurrentFileSkipped}" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding PrintPreview.FileIndicatorText}" Classes="secondary" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0" />
-                                                        <Button Classes="subtle" Width="28" Height="28" Padding="0"
-                                                                Command="{Binding PrintPreview.PreviousFile}" IsEnabled="{Binding PrintPreview.CanPreviousFile}"
-                                                                ToolTip.Tip="{l:T ui_print_previous_file}">
-                                                            <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M15,18 L9,12 L15,6" /></Canvas></Viewbox>
-                                                        </Button>
-                                                        <Button Classes="subtle" Width="28" Height="28" Padding="0"
-                                                                Command="{Binding PrintPreview.NextFile}" IsEnabled="{Binding PrintPreview.CanNextFile}"
-                                                                ToolTip.Tip="{l:T ui_print_next_file}">
-                                                            <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M9,6 L15,12 L9,18" /></Canvas></Viewbox>
-                                                        </Button>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-
-                                            <!-- 3. Paper View: PrintSheetControl -->
-                                            <Border Grid.Row="2" Background="{DynamicResource Clk.Card}" CornerRadius="8" Padding="12"
-                                                    MinHeight="220" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                                                <controls:PrintSheetControl Sheet="{Binding PrintPreview.CurrentSheet}"
-                                                                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-                                            </Border>
-
-                                            <!-- 4. Paging Footer -->
-                                            <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
-                                                <Button Grid.Column="0" Classes="subtle" Width="28" Height="28" Padding="0"
-                                                        Command="{Binding PrintPreview.PreviousSheet}" IsEnabled="{Binding PrintPreview.CanPreviousSheet}"
-                                                        ToolTip.Tip="{l:T ui_print_previous_sheet}">
-                                                    <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M15,18 L9,12 L15,6" /></Canvas></Viewbox>
-                                                </Button>
-                                                <TextBlock Grid.Column="1" Text="{Binding PrintPreview.SheetIndicatorText}" FontSize="13" VerticalAlignment="Center" Margin="8,0" />
-                                                <Button Grid.Column="2" Classes="subtle" Width="28" Height="28" Padding="0"
-                                                        Command="{Binding PrintPreview.NextSheet}" IsEnabled="{Binding PrintPreview.CanNextSheet}"
-                                                        ToolTip.Tip="{l:T ui_print_next_sheet}">
-                                                    <Viewbox Classes="ic" Width="14" Height="14"><Canvas Width="24" Height="24"><Path Data="M9,6 L15,12 L9,18" /></Canvas></Viewbox>
-                                                </Button>
-                                                <TextBlock Grid.Column="4" Text="{Binding PrintPreview.SheetDetailsText}" FontSize="12" VerticalAlignment="Center"
-                                                           Classes="secondary" IsVisible="{Binding !PrintPreview.IsSheetOverflow}" />
-                                                <TextBlock Grid.Column="4" Text="{Binding PrintPreview.SheetDetailsText}" FontSize="12" VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource Clk.Warning}" IsVisible="{Binding PrintPreview.IsSheetOverflow}" />
-                                            </Grid>
-                                        </Grid>
-                                    </Grid>
-
                             </StackPanel>
                         </Border>
                     </ScrollViewer>
+
+                    <!-- PDF 列印 (Bounded height so preview scales proportionally and left column scrolls independently) -->
+                    <rows:PrintOptionsView Grid.Row="1" DataContext="{Binding}" IsVisible="{Binding Options.IsPrint}" />
 
                     <!-- Bottom Bar: Output Path + Start Button -->
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,16,0,0" VerticalAlignment="Bottom">
@@ -1228,76 +854,8 @@
 
     <!-- 共用放大預覽 (spec 4.6, 5.3): covers the file row, the title and the bottom bar so the page gets
          the whole content area; Split and Print share this overlay. ← → turn pages/sheets, Esc closes, Ctrl+wheel zooms. -->
-    <Border Name="SplitPreviewOverlay" Margin="0,0,0,24" Padding="12,8,12,12" CornerRadius="16"
-            Background="{DynamicResource Clk.Surface}" BorderThickness="1" BorderBrush="{DynamicResource Clk.CardBorder}"
-            IsVisible="{Binding IsZoomPreviewOpen}">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
-            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,Auto" ColumnSpacing="12">
-                <Button Grid.Column="0" Classes="link back" Content="{l:T ui_preview_back_to_all_pages}" FontSize="15" VerticalAlignment="Center"
-                        Command="{Binding ActiveZoomPreview.Close}" ToolTip.Tip="Esc" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <!-- Every toolbar button is 40 high with line icons on the 24 grid (spec 7) -->
-                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding ActiveZoomPreview.Previous}" IsEnabled="{Binding ActiveZoomPreview.CanPrevious}"
-                            ToolTip.Tip="{l:T ui_preview_previous_page}">
-                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M15,5 L8,12 L15,19" /></Canvas></Viewbox>
-                    </Button>
-                    <TextBlock Text="{Binding ActiveZoomPreview.Title}" MinWidth="112" TextAlignment="Center" VerticalAlignment="Center" />
-                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding ActiveZoomPreview.Next}" IsEnabled="{Binding ActiveZoomPreview.CanNext}"
-                            ToolTip.Tip="{l:T ui_preview_next_page}">
-                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M9,5 L16,12 L9,19" /></Canvas></Viewbox>
-                    </Button>
-                </StackPanel>
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding ActiveZoomPreview.ZoomOut}" ToolTip.Tip="{l:T ui_preview_zoom_out_ctrl_scroll}">
-                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M6,12 H18" /></Canvas></Viewbox>
-                    </Button>
-                    <Button Classes="secondary" Content="{Binding ActiveZoomPreview.ZoomText}" MinWidth="88" Height="40"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                            Command="{Binding ActiveZoomPreview.ToggleFit}" ToolTip.Tip="{l:T ui_preview_switch_between_whole_page_and}" />
-                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding ActiveZoomPreview.ZoomIn}" ToolTip.Tip="{l:T ui_preview_zoom_in_ctrl_scroll}">
-                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M12,6 V18 M6,12 H18" /></Canvas></Viewbox>
-                    </Button>
-                </StackPanel>
-                <Panel Grid.Column="5" IsVisible="{Binding ActiveZoomPreview.HasCustomAction}" VerticalAlignment="Center">
-                    <Button Classes="secondary" Content="{Binding ActiveZoomPreview.CustomActionText}" Height="40" Padding="16,0" VerticalContentAlignment="Center"
-                            IsVisible="{Binding !ActiveZoomPreview.IsCustomActionActive}" Command="{Binding ActiveZoomPreview.ExecuteCustomAction}" />
-                    <Button Classes="primary" Content="{Binding ActiveZoomPreview.CustomActionActiveText}" Height="40" Padding="16,0" VerticalContentAlignment="Center"
-                            IsVisible="{Binding ActiveZoomPreview.IsCustomActionActive}" Command="{Binding ActiveZoomPreview.ExecuteCustomAction}"
-                            ToolTip.Tip="{Binding ActiveZoomPreview.CustomActionTooltip}" />
-                </Panel>
-            </Grid>
-            <Border Grid.Row="1" CornerRadius="12" Background="{DynamicResource Clk.Card}" ClipToBounds="True">
-                <ScrollViewer Name="SplitPreviewScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <Border Background="#FFFFFF" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            BorderThickness="1" BorderBrush="{DynamicResource Clk.CardBorder}"
-                            Width="{Binding ActiveZoomPreview.PageWidth}" Height="{Binding ActiveZoomPreview.PageHeight}">
-                        <Panel>
-                            <Image Source="{Binding ActiveZoomPreview.Image}" Stretch="Fill" IsVisible="{Binding ActiveZoomPreview.HasImage}" />
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsVisible="{Binding !ActiveZoomPreview.HasImage}">
-                                <ProgressBar Classes="minimalSpinner" HorizontalAlignment="Center" />
-                                <TextBlock Text="{l:T ui_print_loading_preview}" Foreground="{DynamicResource Clk.TextTertiary}" FontSize="12" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Panel>
-                    </Border>
-                </ScrollViewer>
-            </Border>
-            <!-- Details / Hints -->
-            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                <Border Background="{DynamicResource Clk.ChipOn}" CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
-                        IsVisible="{Binding ActiveZoomPreview.HasSubTitle}">
-                    <TextBlock Text="{Binding ActiveZoomPreview.SubTitle}" FontSize="13" />
-                </Border>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                    <TextBlock Text="{l:T ui_preview_change_page}" Classes="secondary" FontSize="12" />
-                    <TextBlock Text="{l:T ui_preview_esc_back_to_all_pages}" Classes="secondary" FontSize="12" />
-                    <TextBlock Text="{l:T ui_preview_ctrl_scroll_zoom}" Classes="secondary" FontSize="12" />
-                </StackPanel>
-            </Grid>
-        </Grid>
-    </Border>
+    <rows:ZoomPreviewOverlay Name="SplitPreviewOverlay" Margin="0,0,0,24"
+                             DataContext="{Binding ActiveZoomPreview}"
+                             IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).IsZoomPreviewOpen}" />
     </Panel>
 </UserControl>

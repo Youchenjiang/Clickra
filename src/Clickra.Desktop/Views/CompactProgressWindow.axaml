@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Clickra.Desktop.ViewModels"
+        xmlns:controls="using:Clickra.Desktop.Views.Controls"
         xmlns:l="using:Clickra.Desktop.L10n"
         x:Class="Clickra.Desktop.Views.CompactProgressWindow"
         x:DataType="vm:CompactProgressViewModel"
@@ -24,6 +25,37 @@
 
         <!-- Body -->
         <Panel Grid.Row="1" Margin="20,6,20,16">
+
+            <!-- 0. Options (expanded state before execution) -->
+            <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsOptions}">
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,12">
+                    <Image Source="{Binding FeatureIcon}" Width="28" Height="28" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding FeatureTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding OptionsFileHeader}" Classes="secondary" FontSize="14"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Panel Grid.Row="1" Name="OptionsContentHost">
+                    <controls:RenameOptionsView DataContext="{Binding Rename}"
+                                                IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsRenameOptions}" />
+                    <Border Classes="card" Padding="20,16" VerticalAlignment="Top"
+                            IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsMarkdownOptions}">
+                        <controls:MarkdownOptionsView DataContext="{Binding Options}" />
+                    </Border>
+                    <controls:SplitOptionsView DataContext="{Binding Split}"
+                                               IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsSplitOptions}" />
+                    <controls:PrintOptionsView DataContext="{Binding}"
+                                               IsVisible="{Binding IsPrintOptions}" />
+                </Panel>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,12,0,0">
+                    <TextBlock Grid.Column="0" Text="{Binding OptionsFooterText}" IsVisible="{Binding HasOptionsFooter}"
+                               Classes="secondary" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="secondary" Content="{l:T ui_common_cancel}"
+                            Command="{Binding CancelOptions}" MinHeight="40" Padding="20,0" FontSize="14" />
+                    <Button Grid.Column="2" Classes="primary" Content="{Binding OptionsStartText}"
+                            IsEnabled="{Binding CanStartOptions}" Command="{Binding ConfirmOptions}"
+                            MinHeight="40" Padding="24,0" FontSize="14" />
+                </Grid>
+            </Grid>
 
             <!-- 1. Processing -->
             <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsProcessing}">
@@ -121,10 +153,11 @@
                                 <Path Data="M5,12.5 L9.5,17 L19,7.5" Stroke="{DynamicResource Clk.Success}" />
                             </Canvas>
                         </Viewbox>
-                        <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Grid.Column="1" Text="{Binding SucceededTitleText}" FontSize="16" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding OutputLocationDisplay}" Classes="caption" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputLocationFullPath}" />
                     <TextBlock Text="{Binding FallbackNoticeText}" FontSize="13"
                                Foreground="{DynamicResource Clk.Warning}" TextWrapping="Wrap"
                                IsVisible="{Binding HasFallbackNotice}" />
@@ -163,7 +196,8 @@
                         <Run Text="{Binding HighlightReason}" Foreground="{DynamicResource Clk.Warning}" />
                     </TextBlock>
                     <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
-                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
+                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputLocationFullPath}" />
                 </StackPanel>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
                     <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_result_rerun}"
@@ -208,7 +242,8 @@
                     <TextBlock Text="{Binding ResultDetail}" FontSize="13" TextTrimming="CharacterEllipsis"
                                IsVisible="{Binding ShowStoppedDetail}" />
                     <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
-                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis" />
+                               IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding OutputLocationFullPath}" />
                 </StackPanel>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
                     <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_compact_open_full_window}"
@@ -246,6 +281,10 @@
                             Command="{Binding OpenFullWindow}" MinHeight="36" Padding="16,0" FontSize="13" />
                 </Grid>
             </Grid>
+
+            <!-- 9. Zoom preview overlay (covers entire expanded Options body) -->
+            <controls:ZoomPreviewOverlay DataContext="{Binding ActiveZoomPreview}"
+                                         IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsZoomOpen}" />
 
         </Panel>
     </Grid>

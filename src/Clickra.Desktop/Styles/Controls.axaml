@@ -181,6 +181,10 @@
     <Setter Property="Background" Value="{DynamicResource Clk.HoverFill}" />
     <Setter Property="Foreground" Value="{DynamicResource Clk.Text}" />
   </Style>
+  <Style Selector="Button.subtle:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
 
   <!-- Link: navigation only (switch tab / open website). Underlined. -->
   <Style Selector="Button.link">
@@ -270,6 +274,10 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource Clk.TextSecondary}" />
     <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ListBox.segmented.compact ListBoxItem">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Margin" Value="1,0" />
   </Style>
   <Style Selector="ListBox.segmented ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Clk.HoverFill}" />

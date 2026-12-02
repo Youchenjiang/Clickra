@@ -24,6 +24,12 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            RequestedThemeVariant = Clickra.Core.Modules.Sys.Settings.Application.SettingsController.DesktopTheme switch
+            {
+                Clickra.Core.Storage.ClickraSettings.DesktopThemeDark => Avalonia.Styling.ThemeVariant.Dark,
+                Clickra.Core.Storage.ClickraSettings.DesktopThemeSystem => Avalonia.Styling.ThemeVariant.Default,
+                _ => Avalonia.Styling.ThemeVariant.Light,
+            };
             StartupArguments startup = StartupArguments.Parse(desktop.Args);
             if (startup.IsContextMenuMode && startup.Command is { } command)
             {
@@ -44,7 +50,14 @@ public partial class App : Application
         string command)
     {
         ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
+        bool isRename = string.Equals(command, "batch-rename", StringComparison.OrdinalIgnoreCase);
+        bool isMarkdown = command.ToLowerInvariant() is "md2pdf" or "md2word" or "md-to-pdf" or "md-to-docx";
+        bool isSplit = string.Equals(command, "split-pdf", StringComparison.OrdinalIgnoreCase);
+        bool isPrint = string.Equals(command, "print-pdf", StringComparison.OrdinalIgnoreCase);
+        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit || isPrint);
+
         if (startup.PreviewState is null &&
+            !useCompactOptions &&
             (startup.OpenFullWindow || ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(command)))
         {
             OpenActionPageWindow(desktop, command, startup.Files);
@@ -52,6 +65,13 @@ public partial class App : Application
         }
 
         var compactVm = new CompactProgressViewModel(command, startup.Files);
+        if (useCompactOptions)
+        {
+            if (isRename) compactVm.PrepareBatchRenameOptions();
+            else if (isMarkdown) compactVm.PrepareMarkdownOptions();
+            else if (isSplit) compactVm.PrepareSplitOptions();
+            else if (isPrint) compactVm.PreparePrintOptions();
+        }
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);
 
@@ -59,7 +79,7 @@ public partial class App : Application
         {
             compactVm.ApplyPreviewState(preview);
         }
-        else
+        else if (!compactVm.IsOptions)
         {
             compactWindow.Opened += (_, _) => _ = compactVm.StartAsync();
         }

@@ -175,7 +175,7 @@ public sealed class ShowTaskEventArgs(string taskId) : EventArgs
     public string TaskId { get; } = taskId;
 }
 
-public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
+public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, IPrintOptionsHost
 {
     private const string ImageDomain = "image";
     private const string ImageFormatPrefix = "img-to-";
@@ -360,6 +360,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
             OnPropertyChanged(nameof(StartButtonText));
             OnPropertyChanged(nameof(IsRenameAction));
             OnPropertyChanged(nameof(IsOptionsAction));
+            OnPropertyChanged(nameof(IsNonPrintOptionsAction));
             OnPropertyChanged(nameof(IsOrderAction));
             OnPropertyChanged(nameof(IsSplitAction));
             OnPropertyChanged(nameof(ShowsOutputLocation));
@@ -388,6 +389,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
 
     /// <summary>The options card of the open action (spec 4.9).</summary>
     public ActionOptionsViewModel Options { get; } = new();
+    ActionOptionsViewModel? IPrintOptionsHost.Options => Options;
 
     /// <summary>Print preview layout and sheet planning (spec 4.9, print_preview_plan.md).</summary>
     public PrintPreviewViewModel PrintPreview { get; } = new();
@@ -418,6 +420,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession
     public RenameWorkspaceViewModel Rename { get; } = new();
     public bool IsRenameAction => string.Equals(SelectedAction?.Command, ConvertWorkspaceController.BatchRenameCommand, StringComparison.OrdinalIgnoreCase);
     public bool IsOptionsAction => SelectedAction is not null && !IsRenameAction && !IsOrderAction && !IsSplitAction;
+    public bool IsNonPrintOptionsAction => IsOptionsAction && !Options.IsPrint;
 
     /// <summary>PDF 分割: page thumbnails and cut points (spec 4.6).</summary>
     public SplitWorkspaceViewModel Split { get; } = new();

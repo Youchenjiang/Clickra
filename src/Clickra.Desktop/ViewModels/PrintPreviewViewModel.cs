@@ -237,8 +237,8 @@ public sealed class PrintPreviewViewModel : ViewModelBase
                 return Strings.F(multiKey, ("paper", _paperName), (CountParam, _pagesPerSheet));
             }
 
-            string key = sheet.Landscape ? "ui_print_sheet_landscape" : "ui_print_sheet_portrait";
-            return Strings.F(key, ("paper", _paperName));
+            string orientation = Strings.T(sheet.Landscape ? "ui_print_landscape" : "ui_print_portrait");
+            return Strings.F("ui_print_sheet_paper_orientation", ("paper", _paperName), ("orientation", orientation));
         }
     }
 

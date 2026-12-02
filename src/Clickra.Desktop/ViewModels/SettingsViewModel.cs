@@ -513,5 +513,8 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2325", Justification = "Avalonia compiled XAML binding requires an instance property.")]
+    public string AboutVersionText => $"Clickra {ExternalOpen.AppVersion}";
+
     private static void OpenPath(string path) => ExternalOpen.Path(path);
 }

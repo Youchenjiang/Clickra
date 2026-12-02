@@ -40,8 +40,7 @@ public static class PrintTextKeys
     public const string FilePagesSelected = "ui_print_file_pages_selected";
     public const string FileSkipped = "ui_print_file_skipped";
     public const string FileSkippedOne = "ui_print_file_skipped_one";
-    public const string SheetPortrait = "ui_print_sheet_portrait";
-    public const string SheetLandscape = "ui_print_sheet_landscape";
+    public const string SheetPaperOrientation = "ui_print_sheet_paper_orientation";
     public const string SheetPortraitMulti = "ui_print_sheet_portrait_multi";
     public const string SheetLandscapeMulti = "ui_print_sheet_landscape_multi";
     public const string OutsideNotPrinted = "ui_print_outside_not_printed";

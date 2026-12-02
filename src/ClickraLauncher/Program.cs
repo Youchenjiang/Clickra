@@ -1,301 +1,352 @@
+using System;
+using System.ComponentModel;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using System.Runtime.CompilerServices;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 
 namespace Clickra.Launcher;
 
-/// <summary>
-/// Clickra Launcher — NativeAOT entry point, zero dependency.
-/// COM activation via IApplicationActivationManager for packaged Fluent optional app.
-/// Direct activation for unpackaged Fluent development.
-/// Fallback — NativeAOT Dashboard.
-/// </summary>
 internal static class Program
 {
-    private const string AotExe = "Clickra.exe";
-    private const int FluentTimeoutMs = 5000;
+    private const string DesktopExe = "Clickra.Desktop.exe";
+    private const string LogAreaLauncher = "Launcher";
+    private const string LangZhCn = "zh-CN";
+    private const string LogMutexName = "Local\\ClickraLogMutex_v1";
+    private const uint AttachParentProcess = 0xFFFFFFFF;
+    private const uint MbOk = 0x00000000;
+    private const uint MbIconError = 0x00000010;
+    private const uint MbIconWarning = 0x00000030;
+    private const uint MbIconInformation = 0x00000040;
+
     internal const string RoutedEnvironmentVariable = "CLICKRA_LAUNCHER_ROUTED";
 
     private static int Main(string[] args)
     {
+        if (args.Length > 0 && IsVersionFlag(args[0]))
+        {
+            HandleVersion();
+            return 0;
+        }
+
+        if (args.Length > 0 && IsDeployFlag(args[0]))
+        {
+            HandleUnsupportedDeploy();
+            return 1;
+        }
+
         string? exeDir = AppContext.BaseDirectory;
         if (string.IsNullOrEmpty(exeDir))
             exeDir = Path.GetDirectoryName(Environment.ProcessPath);
 
-        // Explicit opt-in preview or non-packaged fallback for Clickra.Desktop
-        bool forceDesktop = Environment.GetEnvironmentVariable("CLICKRA_DESKTOP") == "1" ||
-                            args.Contains("--desktop", StringComparer.OrdinalIgnoreCase);
-        string[] cleanArgs = args.Where(a => !string.Equals(a, "--desktop", StringComparison.OrdinalIgnoreCase)).ToArray();
-
-        // Context-menu / argument-bearing invocations (except CLI-only --version / --deploy) go to Clickra.Desktop.exe
-        // when present in the package; otherwise continue through the normal Fluent -> Clickra.exe flow.
-        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]) && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out _))
+        string? desktopExe = ResolveTargetExe(exeDir, args);
+        if (desktopExe is null)
         {
-            return 0;
+            string logMsg = $"Could not find {DesktopExe} in \"{exeDir}\".";
+            WriteLog("ERROR", LogAreaLauncher, logMsg);
+            ShowMessageBox(GetLocalizedErrorMessage(isTransientAccessError: false, ReadPreferredLanguage()), MbIconError);
+            return 1;
         }
 
-        if (forceDesktop && exeDir != null && TryLaunchDesktop(exeDir, cleanArgs, out uint forcePid) && IsFluentRunning(forcePid))
-        {
-            return 0;
-        }
-
-        // 1. Try COM activation for packaged Fluent optional package (default functional UI)
-        bool launchedFluent = TryActivateFluent(args, out uint pid);
-
-        // 2. Fallback to direct activation for unpackaged Fluent development
-        if (!launchedFluent && exeDir != null)
-        {
-            launchedFluent = TryLaunchUnpackagedFluent(exeDir, args, out pid);
-        }
-
-        if (launchedFluent && IsFluentRunning(pid))
-        {
-            return 0;
-        }
-
-        // 3. Fallback to Clickra.Desktop if present (when Fluent is not available)
-        if (exeDir != null && TryLaunchDesktop(exeDir, args, out uint desktopPid) && IsFluentRunning(desktopPid))
-        {
-            return 0;
-        }
-
-        return LaunchNativeFallback(exeDir, args);
+        return LaunchDesktop(
+            desktopExe,
+            args,
+            StartDesktopProcess,
+            Thread.Sleep,
+            ShowMessageBox,
+            WriteLog);
     }
 
-    private static bool IsCliOnlyInvocation(string firstArg) =>
-        string.Equals(firstArg, "--version", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(firstArg, "-v", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(firstArg, "--deploy", StringComparison.OrdinalIgnoreCase);
+    private static readonly int[] RetryDelaysMs = { 200, 500, 1000, 1300 };
 
-    public static string? ResolveContextMenuTargetExe(string? exeDir, string[] cleanArgs)
+    private static bool StartDesktopProcess(ProcessStartInfo psi)
     {
-        if (string.IsNullOrEmpty(exeDir)) return null;
-        if (cleanArgs.Length > 0 && !IsCliOnlyInvocation(cleanArgs[0]))
-        {
-            string desktopExe = Path.Combine(exeDir, "Clickra.Desktop.exe");
-            if (File.Exists(desktopExe)) return desktopExe;
-        }
-        return null;
+        using Process? process = Process.Start(psi);
+        return process is not null;
     }
 
-    private static bool TryLaunchDesktop(string exeDir, string[] cleanArgs, out uint processId)
+    public static int LaunchDesktop(
+        string desktopExe,
+        string[] args,
+        Func<ProcessStartInfo, bool> startProcess,
+        Action<int> sleep,
+        Action<string, uint> showMessageBox,
+        Action<string, string, string> writeLog,
+        string? languageOverride = null)
     {
-        processId = 0;
-        string desktopExe = Path.Combine(exeDir, "Clickra.Desktop.exe");
-        if (!File.Exists(desktopExe))
-            return false;
-
-        try
+        string workingDir = Path.GetDirectoryName(desktopExe) ?? string.Empty;
+        var psi = new ProcessStartInfo(desktopExe)
         {
-            var psi = new ProcessStartInfo(desktopExe)
-            {
-                UseShellExecute = false,
-            };
-            foreach (string arg in cleanArgs)
-            {
-                psi.ArgumentList.Add(arg);
-            }
-            psi.Environment[RoutedEnvironmentVariable] = "1";
-            using var proc = Process.Start(psi);
-            if (proc is null) return false;
-            processId = (uint)proc.Id;
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool IsFluentRunning(uint pid)
-    {
-        try
-        {
-            var proc = Process.GetProcessById((int)pid);
-            const int pollIntervalMs = 100;
-            int elapsedMs = 0;
-            while (elapsedMs < FluentTimeoutMs)
-            {
-                if (proc.HasExited)
-                {
-                    // Fluent exited or crashed early — immediately break to native fallback.
-                    return false;
-                }
-                Thread.Sleep(pollIntervalMs);
-                elapsedMs += pollIntervalMs;
-            }
-            return !proc.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            // Process already exited or invalid PID — safe to fall back.
-            return false;
-        }
-    }
-
-    private static int LaunchNativeFallback(string? exeDir, string[] args)
-    {
-        if (exeDir == null) return 1;
-        string? aotPath = FindExe(exeDir, AotExe);
-        if (aotPath == null) return 1;
-
-        var psi = new ProcessStartInfo(aotPath) { UseShellExecute = false };
+            UseShellExecute = false,
+            WorkingDirectory = workingDir,
+        };
         psi.Environment[RoutedEnvironmentVariable] = "1";
         foreach (string arg in args)
             psi.ArgumentList.Add(arg);
-        Process.Start(psi)?.Dispose();
-        return 0;
+
+        int maxAttempts = 1 + RetryDelaysMs.Length;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                if (startProcess(psi))
+                    return 0;
+
+                string nullMsg = $"Failed to start {DesktopExe} (attempts={attempt}, workingDir=\"{workingDir}\"): process handle was null.";
+                writeLog("ERROR", LogAreaLauncher, nullMsg);
+                showMessageBox(GetLocalizedErrorMessage(isTransientAccessError: false, languageOverride ?? ReadPreferredLanguage()), MbIconError);
+                return 1;
+            }
+            catch (Win32Exception ex) when (IsTransientAccessError(ex.NativeErrorCode) && attempt < maxAttempts)
+            {
+                sleep(RetryDelaysMs[attempt - 1]);
+            }
+            catch (Exception ex)
+            {
+                ReportLaunchException(ex, attempt, workingDir, languageOverride, showMessageBox, writeLog);
+                return 1;
+            }
+        }
+
+        return 1;
     }
 
-    private static bool TryLaunchUnpackagedFluent(string exeDir, string[] args, out uint processId)
+    private static void ReportLaunchException(
+        Exception ex,
+        int attempt,
+        string workingDir,
+        string? languageOverride,
+        Action<string, uint> showMessageBox,
+        Action<string, string, string> writeLog)
     {
-        processId = 0;
-        string fluentExe = Path.Combine(exeDir, "Clickra.Fluent.exe");
-        if (!File.Exists(fluentExe))
-            return false;
+        int? nativeCode = ex is Win32Exception w32 ? w32.NativeErrorCode : null;
+        bool isTransient = nativeCode.HasValue && IsTransientAccessError(nativeCode.Value);
+        string nativeText = nativeCode.HasValue ? nativeCode.Value.ToString(CultureInfo.InvariantCulture) : "none";
+        string logMsg = $"Failed to start {DesktopExe} (attempts={attempt}, retries={attempt - 1}, workingDir=\"{workingDir}\"): {ex.GetType().FullName} (HResult=0x{ex.HResult:X8}, NativeErrorCode={nativeText}): {ex.Message}";
+        writeLog("ERROR", LogAreaLauncher, logMsg);
+        showMessageBox(GetLocalizedErrorMessage(isTransient, languageOverride ?? ReadPreferredLanguage()), MbIconError);
+    }
 
+    private static bool IsTransientAccessError(int nativeErrorCode) =>
+        nativeErrorCode is 5 or 32;
+
+    internal static string GetLocalizedErrorMessage(bool isTransientAccessError, string language)
+    {
+        string lang = NormalizeLanguage(language);
+        if (isTransientAccessError)
+        {
+            return lang switch
+            {
+                "zh-TW" => "Clickra 還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
+                LangZhCn => "Clickra 尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
+                "ja-JP" => "Clickra の準備がまだできていません。更新直後の可能性があります。1 分ほど待ってからもう一度お試しください。",
+                "ko-KR" => "Clickra가 아직 준비되지 않았습니다. 업데이트가 막 끝났을 수 있습니다. 1분 정도 기다린 후 다시 시도해 주세요.",
+                _ => "Clickra isn't ready yet—it may have just finished updating. Please wait a minute and try again.",
+            };
+        }
+
+        return lang switch
+        {
+            "zh-TW" => "無法開啟 Clickra。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝 Clickra。",
+            LangZhCn => "无法打开 Clickra。请重启电脑后再试一次；如果仍然不行，请重新安装 Clickra。",
+            "ja-JP" => "Clickra を開けません。パソコンを再起動してからもう一度お試しください。それでも解決しない場合は、Clickra を再インストールしてください。",
+            "ko-KR" => "Clickra를 열 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도해 주세요. 그래도 되지 않으면 Clickra를 다시 설치해 주세요.",
+            _ => "Could not open Clickra. Please restart your computer and try again; if it still doesn't work, reinstall Clickra.",
+        };
+    }
+
+    private static string NormalizeLanguage(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            raw = CultureInfo.CurrentUICulture.Name;
+        if (raw.Equals(LangZhCn, StringComparison.OrdinalIgnoreCase) ||
+            raw.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase))
+            return LangZhCn;
+        if (raw.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            return "zh-TW";
+        if (raw.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+            return "ja-JP";
+        if (raw.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
+            return "ko-KR";
+        return "en-US";
+    }
+
+    private static string ResolveDataDir()
+    {
+        string? overrideDir = Environment.GetEnvironmentVariable("CLICKRA_DATA_DIR");
+        if (!string.IsNullOrWhiteSpace(overrideDir))
+            return overrideDir;
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return string.IsNullOrEmpty(localAppData) ? string.Empty : Path.Combine(localAppData, "Clickra");
+    }
+
+    private static string ReadPreferredLanguage()
+    {
         try
         {
-            var psi = new ProcessStartInfo(fluentExe)
+            string dataDir = ResolveDataDir();
+            if (string.IsNullOrEmpty(dataDir)) return string.Empty;
+            string confPath = Path.Combine(dataDir, "settings.conf");
+            if (!File.Exists(confPath)) return string.Empty;
+            foreach (string line in System.Linq.Enumerable.Where(File.ReadLines(confPath), l => l.StartsWith("Language=", StringComparison.OrdinalIgnoreCase)))
             {
-                UseShellExecute = false,
-            };
-            foreach (string arg in args)
-                psi.ArgumentList.Add(arg);
-            using var proc = Process.Start(psi);
-            if (proc is null) return false;
-            processId = (uint)proc.Id;
-            return true;
+                string val = line["Language=".Length..].Trim();
+                if (val.Length > 0) return val;
+            }
         }
         catch
         {
-            return false;
+            // Fall back to system UI culture.
         }
+
+        return CultureInfo.CurrentUICulture.Name;
     }
 
-    private static bool TryActivateFluent(string[] args, out uint processId)
-    {
-        processId = 0;
-        int hr = CoInitializeEx(IntPtr.Zero, 0x2);
-        // RPC_E_CHANGED_MODE means COM is already initialized with another apartment model, which
-        // is fine for activation. The literal needs an unchecked cast: 0x80010106 does not fit in
-        // int, so comparing against it directly caused a compile-time type/constant-conversion error.
-        const int RpcChangedMode = unchecked((int)0x80010106);
-        if (hr != 0 && hr != 1 && hr != RpcChangedMode) return false;
-        bool coInitSuccess = hr == 0 || hr == 1;
+    public static bool IsVersionFlag(string arg) =>
+        string.Equals(arg, "--version", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(arg, "-v", StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsDeployFlag(string arg) =>
+        string.Equals(arg, "--deploy", StringComparison.OrdinalIgnoreCase);
+
+    public static string? ResolveTargetExe(string? exeDir, string[] args)
+    {
+        if (args.Length > 0 && (IsVersionFlag(args[0]) || IsDeployFlag(args[0])))
+            return null;
+
+        return FindExe(exeDir, DesktopExe);
+    }
+
+    private static void HandleVersion()
+    {
+        string versionText = $"Clickra v{ReadLauncherVersion()}";
+        if (TryWriteToConsole(versionText))
+            return;
+
+        ShowMessageBox(versionText, MbIconInformation);
+    }
+
+    private static void HandleUnsupportedDeploy()
+    {
+        const string message =
+            "Clickra --deploy is only supported in the standalone clickra-cli package, not the MSIX desktop launcher.";
+        WriteLog("WARN", "Launcher", message);
+        if (TryWriteToConsole(message))
+            return;
+
+        ShowMessageBox(message, MbIconWarning);
+    }
+
+    private static string ReadLauncherVersion()
+    {
+        Assembly asm = typeof(Program).Assembly;
+        string? info = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(info))
+        {
+            int plusIdx = info.IndexOf('+');
+            return plusIdx > 0 ? info[..plusIdx] : info;
+        }
+
+        return asm.GetName().Version?.ToString(3) ?? "Unknown";
+    }
+
+    private static bool TryWriteToConsole(string text)
+    {
         try
         {
-            Guid clsid = new(0x45ba127d, 0x10a8, 0x46ea, 0x8a, 0xb7, 0x56, 0xea, 0x90, 0x78, 0x94, 0x3c);
-            Guid iid = new(0x2e941141, 0x7f97, 0x4756, 0xba, 0x1d, 0x9d, 0xec, 0xde, 0x89, 0x4a, 0x3d);
-
-            hr = CoCreateInstance(ref clsid, IntPtr.Zero, 0x1, ref iid, out IntPtr pMgr);
-            if (hr < 0 || pMgr == IntPtr.Zero) return false;
-
-            try
+            if (Console.IsOutputRedirected || AttachConsole(AttachParentProcess))
             {
-                string? familyName = GetPackageFamilyName();
-                if (string.IsNullOrEmpty(familyName)) return false;
-
-                string aumid = familyName + "!FluentApp";
-                string activationArgs = args.Length > 0
-                    ? string.Join(" ", args.Select(QuoteArgument))
-                    : string.Empty;
-                hr = ActivateApplication(pMgr, aumid, activationArgs, 0, out processId);
-                return hr == 0 && processId != 0;
-            }
-            finally { Marshal.Release(pMgr); }
-        }
-        finally
-        {
-            if (coInitSuccess)
-            {
-                CoUninitialize();
+                Console.WriteLine(text);
+                return true;
             }
         }
-    }
-
-    private static string? GetPackageFamilyName()
-    {
-        try
+        catch
         {
-            uint len = 0;
-            int r = GetCurrentPackageFamilyName(ref len, null);
-            if (r != 120 || len == 0) return null;
-            Span<char> name = stackalloc char[(int)len];
-            r = GetCurrentPackageFamilyName(ref len, name);
-            return r == 0 ? name.ToString() : null;
+            // Fall back to MessageBox when no console is available.
         }
-        catch { return null; }
+
+        return false;
     }
 
-    [SuppressMessage("SonarQube", "S6640", Justification = "NativeAOT COM vtable interop requires unsafe code")]
-    private static unsafe int ActivateApplication(IntPtr p, string a, string? b, uint c, out uint d)
+    private static string? FindExe(string? dir, string name)
     {
-        d = 0;
-        IntPtr vt = Marshal.ReadIntPtr(p);
-        IntPtr fn = Marshal.ReadIntPtr(vt, 3 * IntPtr.Size);
-        delegate* unmanaged[Stdcall]<IntPtr, char*, char*, uint, out uint, int> act =
-            (delegate* unmanaged[Stdcall]<IntPtr, char*, char*, uint, out uint, int>)fn;
-        fixed (char* pa = a) fixed (char* pb = b ?? "")
-            return act(p, pa, pb, c, out d);
-    }
+        if (!string.IsNullOrEmpty(dir))
+        {
+            string p = Path.Combine(dir, name);
+            if (File.Exists(p)) return p;
+        }
 
-    private static string? FindExe(string dir, string name)
-    {
-        string p = Path.Combine(dir, name);
-        if (File.Exists(p)) return p;
         string? pd = Path.GetDirectoryName(Environment.ProcessPath);
-        if (pd != null) { p = Path.Combine(pd, name); if (File.Exists(p)) return p; }
+        if (!string.IsNullOrEmpty(pd))
+        {
+            string p = Path.Combine(pd, name);
+            if (File.Exists(p)) return p;
+        }
+
         return null;
     }
 
-    internal static string QuoteArgument(string arg)
+    private static void WriteLog(string level, string area, string message)
     {
-        if (string.IsNullOrEmpty(arg)) return "\"\"";
-        if (!arg.Contains(' ') && !arg.Contains('\t') && !arg.Contains('"')) return arg;
+        try
+        {
+            string dataDir = ResolveDataDir();
+            if (string.IsNullOrEmpty(dataDir)) return;
 
-        var sb = new System.Text.StringBuilder();
-        sb.Append('"');
-        int backslashes = 0;
-        for (int i = 0; i < arg.Length; i++)
-        {
-            char c = arg[i];
-            if (c == '\\')
+            string logsDir = Path.Combine(dataDir, "logs");
+            Directory.CreateDirectory(logsDir);
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            string logPath = Path.Combine(logsDir, $"clickra-{now.LocalDateTime:yyyy-MM-dd}.log");
+            string line = $"{now:yyyy-MM-dd HH:mm:ss.fff zzz} [{level}] [launcher] [{area}] {message}{Environment.NewLine}";
+
+            using var mutex = new Mutex(false, LogMutexName);
+            bool acquired = false;
+            try
             {
-                backslashes++;
+                acquired = mutex.WaitOne(500);
             }
-            else if (c == '"')
+            catch (AbandonedMutexException)
             {
-                sb.Append('\\', backslashes * 2 + 1);
-                sb.Append('"');
-                backslashes = 0;
+                acquired = true;
             }
-            else
+
+            try
             {
-                if (backslashes > 0)
-                {
-                    sb.Append('\\', backslashes);
-                    backslashes = 0;
-                }
-                sb.Append(c);
+                using var stream = new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                writer.Write(line);
+            }
+            finally
+            {
+                if (acquired) mutex.ReleaseMutex();
             }
         }
-        if (backslashes > 0)
+        catch
         {
-            sb.Append('\\', backslashes * 2);
+            // Best-effort diagnostics; never block error reporting.
         }
-        sb.Append('"');
-        return sb.ToString();
     }
 
-    // skipcq: CS-R1138
-    [DllImport("ole32.dll", ExactSpelling = true)] private static extern int CoInitializeEx(IntPtr r, uint m);
-    [DllImport("ole32.dll", ExactSpelling = true)] private static extern void CoUninitialize();
-    // skipcq: CS-R1138
-    [DllImport("ole32.dll", ExactSpelling = true)] private static extern int CoCreateInstance(ref Guid rclsid, IntPtr pUnkOuter, uint dwClsContext, ref Guid riid, out IntPtr ppv);
-    // skipcq: CS-R1138
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetCurrentPackageFamilyName(ref uint l, Span<char> n);
+    private static void ShowMessageBox(string message, uint iconFlag)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            _ = MessageBoxW(IntPtr.Zero, message, "Clickra", MbOk | iconFlag);
+        }
+        catch
+        {
+            // Best-effort UI notification.
+        }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int MessageBoxW(IntPtr hWnd, string lpText, string lpCaption, uint uType);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern bool AttachConsole(uint dwProcessId);
 }
