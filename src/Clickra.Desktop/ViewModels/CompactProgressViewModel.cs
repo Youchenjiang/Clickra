@@ -34,6 +34,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private const string DefaultEngineName = "PowerPoint";
     private const string EngineParamKey = "engine";
     private const string ResultDoneKey = "ui_result_done";
+    private const string BatchRenameCommand = "batch-rename";
+    private const string CountParam = "count";
 
     private CompactWindowState _state = CompactWindowState.Processing;
     private string _currentFileName;
@@ -183,7 +185,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             string actionName = FeatureTitle;
             if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
-            return string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase)
+            return string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase)
                 ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
                 : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
         }
@@ -223,7 +225,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            if (string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase) && Files.Count > 0)
+            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase) && Files.Count > 0)
                 return Strings.Count("ui_compact_renamed_count", Files.Count);
             if (string.Equals(Command, "split-pdf", StringComparison.OrdinalIgnoreCase) && _splitPartCount > 0)
                 return Strings.Count("ui_compact_split_done_count", _splitPartCount);
@@ -275,7 +277,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            if (string.Equals(Command, "batch-rename", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase))
             {
                 return Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } renameDir
                     ? FormatInLocation(renameDir)
@@ -334,13 +336,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             string rootDisplay = root!;
             return othersCount.HasValue
-                ? Strings.F("ui_compact_others_saved_in_path", ("count", othersCount.Value), ("path", rootDisplay))
+                ? Strings.F("ui_compact_others_saved_in_path", (CountParam, othersCount.Value), ("path", rootDisplay))
                 : Strings.F("ui_compact_saved_in_path", ("path", rootDisplay));
         }
 
         string folderName = Path.GetFileName(trimmed);
         return othersCount.HasValue
-            ? Strings.F("ui_compact_others_saved_in_folder", ("count", othersCount.Value), ("folder", folderName))
+            ? Strings.F("ui_compact_others_saved_in_folder", (CountParam, othersCount.Value), ("folder", folderName))
             : Strings.F("ui_compact_saved_in_folder", ("folder", folderName));
     }
 
@@ -351,13 +353,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (Files.Count == 0) return "";
             string first = Path.GetFileName(Files[0]);
             return Files.Count > 1
-                ? Strings.F("ui_compact_missing_office_files", ("name", first), ("count", Files.Count))
+                ? Strings.F("ui_compact_missing_office_files", ("name", first), (CountParam, Files.Count))
                 : first;
         }
     }
 
     public string PasswordTitleText => _doneBeforePassword > 0
-        ? Strings.F("ui_compact_password_summary", ("done", _doneBeforePassword), ("count", Math.Max(1, _passwordTotalCount)))
+        ? Strings.F("ui_compact_password_summary", ("done", _doneBeforePassword), (CountParam, Math.Max(1, _passwordTotalCount)))
         : Strings.Count("ui_compact_password_summary_none_done", Math.Max(1, _passwordTotalCount));
 
     public string PasswordSubtitleText
@@ -379,7 +381,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public double ExpandedHeight => _expandedHeight;
     public string FeatureTitle => Command.ToLowerInvariant() switch
     {
-        "batch-rename" => Strings.T("ui_feature_batch_rename"),
+        BatchRenameCommand => Strings.T("ui_feature_batch_rename"),
         "split-pdf" => Strings.T("ui_feature_split_pdf"),
         "print-pdf" => Strings.T("ui_feature_print_pdf"),
         "md2pdf" or "md-to-pdf" => "MD → PDF",
@@ -411,12 +413,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         var preview = PrintPreview;
         preview.Update(Files, options);
 
-        string GetStartText()
-        {
-            if (options.BlockingText.Length > 0) return options.BlockingText;
-            if (!preview.CanPrint && !string.IsNullOrEmpty(preview.BlockingText)) return preview.BlockingText;
-            return Strings.F("ui_start_bar_start_action", ("action", Strings.T("ui_catalog_print")));
-        }
+        string GetStartText() => GetPrintStartText(options, preview);
 
         bool CanStart() => options.IsReady && preview.CanPrint;
 
@@ -466,6 +463,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 Options = null;
                 return built;
             });
+    }
+
+    private static string GetPrintStartText(ActionOptionsViewModel options, PrintPreviewViewModel preview)
+    {
+        if (options.BlockingText.Length > 0) return options.BlockingText;
+        if (!preview.CanPrint && !string.IsNullOrEmpty(preview.BlockingText)) return preview.BlockingText;
+        return Strings.F("ui_start_bar_start_action", ("action", Strings.T("ui_catalog_print")));
     }
 
     private static bool IsPrintPreviewAffectingOption(string? propertyName) =>
@@ -584,7 +588,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             });
     }
 
-    private string GetCompactOutputSummaryText()
+    private static string GetCompactOutputSummaryText()
     {
         var pref = SettingsController.OutputDirectory;
         return pref.Kind switch
