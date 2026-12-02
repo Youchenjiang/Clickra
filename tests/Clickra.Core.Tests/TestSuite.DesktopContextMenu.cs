@@ -166,7 +166,7 @@ static partial class TestSuite
         string vmSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "CompactProgressViewModel.cs"));
         string winCsSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"));
         string appSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "App.axaml.cs"));
-        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "Pages", "ConvertPage.axaml"));
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml"));
 
         Assert.True(vmSource.Contains("CompactWindowState.Options", StringComparison.Ordinal) &&
                     vmSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
@@ -219,7 +219,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "Pages", "ConvertPage.axaml"));
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml"));
         Assert.True(convertSource.Contains("<rows:MarkdownOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:SplitOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:PrintOptionsView", StringComparison.Ordinal) &&
@@ -254,7 +254,7 @@ static partial class TestSuite
                 splitWs.GetType().GetProperty("Mode")!.SetValue(splitWs, 1);
                 Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(splitVm)!, "Split CanStartOptions must be true in Mode 1.");
 
-                var pages = (System.Collections.IList)splitWs.GetType().GetProperty("Pages")!.GetValue(splitWs)!;
+                var pages = (System.Collections.IList)splitWs.GetType().GetProperty(DesktopPagesDir)!.GetValue(splitWs)!;
                 if (pages.Count >= 2)
                 {
                     object page1 = pages[0]!;
