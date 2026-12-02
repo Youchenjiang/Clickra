@@ -265,7 +265,7 @@
                             </Canvas>
                         </Viewbox>
                     </Border>
-                    <TextBlock Classes="h1" FontSize="26" Text="{l:T ui_start_which_files}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="h1" FontSize="26" Text="{Binding DropZoneTitle}" HorizontalAlignment="Center" />
                     <TextBlock Classes="secondary" FontSize="15" Text="{l:T ui_start_drop_files_here_to_see}"
                                HorizontalAlignment="Center" />
                     <Button Classes="primary" Name="PickFilesButton" Content="{l:T ui_start_choose_files}" HorizontalAlignment="Center" Margin="0,8,0,0" />
@@ -329,55 +329,138 @@
 
                 <!-- STATE A: No files yet -->
                 <Panel Name="StartBottom" IsVisible="{Binding IsDropZone}">
-                    <!-- A1: 最近處理, the same rows and buttons as History (spec 4.1). The section hugs its rows
-                         (at most 3); rows that do not fit are left out, never cut (spec 5.2). -->
-                    <Grid IsVisible="{Binding HasRecentHistory}" RowDefinitions="Auto,*" VerticalAlignment="Top">
-                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,-6,0,6">
-                            <TextBlock Grid.Column="0" Text="{l:T ui_recent_recent}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Classes="link" Name="ViewAllHistoryButton" Content="{l:T ui_recent_all_history}" FontSize="13" />
-                        </Grid>
-                        <ItemsControl Grid.Row="1" ItemsSource="{Binding RecentItems}" Margin="-20,0,-20,-14">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <controls:FitStackPanel Spacing="0" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:HistoryRowViewModel">
-                                    <rows:HistoryRowView />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Grid>
+                    <Grid RowDefinitions="Auto,*" RowSpacing="14">
+                        <!-- A0: 進行中 (queue items, main_window_queue_plan.md) -->
+                        <Border Grid.Row="0" Classes="card" Padding="20,14" IsVisible="{Binding HasQueueItems}">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <TextBlock Text="{l:T ui_queue_in_progress}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding QueueHeaderSummary}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding QueueItems}" Margin="-20,0,-20,-10">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ConversionJobItemViewModel">
+                                            <Border BorderBrush="{DynamicResource Clk.Divider}" BorderThickness="0,1,0,0" Padding="16,0,12,0" MinHeight="48">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                    <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            VerticalContentAlignment="Center" Command="{Binding Inspect}">
+                                                        <Grid ColumnDefinitions="20,Auto,*" ColumnSpacing="10">
+                                                            <Panel Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center">
+                                                                <Viewbox Classes="ic" Width="18" Height="18" IsVisible="{Binding IsRunning}">
+                                                                    <Canvas Width="24" Height="24"><Path Data="M12,4 A8,8 0 1 1 4,12" Stroke="{DynamicResource Clk.Accent}" /></Canvas>
+                                                                </Viewbox>
+                                                                <Viewbox Classes="ic" Width="18" Height="18" IsVisible="{Binding IsQueued}">
+                                                                    <Canvas Width="24" Height="24"><Path Data="M12,4 A8,8 0 1 1 11.99,4 Z" Stroke="{DynamicResource Clk.TextTertiary}" /></Canvas>
+                                                                </Viewbox>
+                                                                <Viewbox Classes="ic" Width="18" Height="18" IsVisible="{Binding IsNeedsAttention}">
+                                                                    <Canvas Width="24" Height="24"><Path Data="M7,11 V8 A5,5 0 0 1 17,8 V11 M5,11 H19 V21 H5 Z" Stroke="{DynamicResource Clk.Warning}" /></Canvas>
+                                                                </Viewbox>
+                                                                <Viewbox Classes="ic" Width="18" Height="18" IsVisible="{Binding ShowCompletedSuccessIcon}">
+                                                                    <Canvas Width="24" Height="24"><Path Data="M5,12.5 L9.5,17 L19,7.5" Stroke="{DynamicResource Clk.Success}" /></Canvas>
+                                                                </Viewbox>
+                                                                <Viewbox Classes="ic" Width="18" Height="18" IsVisible="{Binding ShowCompletedWarningIcon}">
+                                                                    <Canvas Width="24" Height="24"><Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Clk.Danger}" /></Canvas>
+                                                                </Viewbox>
+                                                            </Panel>
+                                                            <Border Grid.Column="1" Height="24" MinWidth="92" Padding="8,0" CornerRadius="5"
+                                                                    BorderThickness="1" VerticalAlignment="Center"
+                                                                    Background="{Binding FeatureFill}" BorderBrush="{Binding FeatureStroke}">
+                                                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                                                                    <Image Width="14" Height="14" VerticalAlignment="Center" Source="{Binding FeatureIcon}" />
+                                                                    <TextBlock Text="{Binding FeatureName}" FontSize="12" VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <TextBlock Grid.Column="2" Text="{Binding FilesSummary}" FontSize="14"
+                                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                        </Grid>
+                                                    </Button>
 
-                    <!-- A2: First-time hint if no history -->
-                    <StackPanel IsVisible="{Binding !HasRecentHistory}" Orientation="Horizontal" Spacing="22"
-                                HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Width="132" Padding="6" CornerRadius="8" VerticalAlignment="Center"
-                                Background="{DynamicResource Clk.Card}"
-                                BorderBrush="{DynamicResource Clk.ControlBorder}" BorderThickness="1">
-                            <StackPanel Spacing="2">
-                                <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_open}" /></Border>
-                                <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_copy}" /></Border>
-                                <Border Classes="menuItem" Background="{DynamicResource Clk.SegmentSelected}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <Image Source="avares://Clickra.Desktop/Assets/clickra-64.png" Width="14" Height="14"
-                                               VerticalAlignment="Center" Margin="0,0,6,0" />
-                                        <TextBlock Grid.Column="1" Text="Clickra" FontSize="13" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="2" Text="›" FontSize="13" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-                                <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_properties}" /></Border>
+                                                    <!-- Right side: Running -->
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                                                                IsVisible="{Binding IsRunning}">
+                                                        <ProgressBar Width="96" Height="6" Minimum="0" Maximum="100"
+                                                                     Value="{Binding ProgressPercent}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding ProgressText}" Classes="secondary" FontSize="13"
+                                                                   VerticalAlignment="Center" MinWidth="92" TextAlignment="Right" />
+                                                        <Button Classes="secondary" Content="{l:T ui_common_stop}" Command="{Binding Stop}"
+                                                                MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+
+                                                    <!-- Right side: Queued / Waiting -->
+                                                    <TextBlock Grid.Column="1" Text="{Binding WaitStatusText}" Classes="secondary" FontSize="13"
+                                                               VerticalAlignment="Center" IsVisible="{Binding IsQueued}" />
+
+                                                    <!-- Right side: NeedsAttention -->
+                                                    <TextBlock Grid.Column="1" Text="{Binding NeedsAttentionText}" Foreground="{DynamicResource Clk.Warning}"
+                                                               FontSize="13" VerticalAlignment="Center" IsVisible="{Binding IsNeedsAttention}" />
+
+                                                    <!-- Right side: Completed -->
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                                                                IsVisible="{Binding IsCompleted}">
+                                                        <TextBlock Text="{Binding CompletedText}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
+                                                        <Button Classes="secondary" Content="{l:T ui_result_show_in_folder}"
+                                                                Command="{Binding OpenOutputFolder}"
+                                                                MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
-                        <StackPanel VerticalAlignment="Center" Spacing="4" MaxWidth="420">
-                            <TextBlock Text="{l:T ui_menu_intro_also_works_in_file_explorer}" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Classes="secondary" FontSize="14" TextWrapping="Wrap"
-                                       Text="{l:T ui_menu_intro_right_click_a_file_and}" />
-                            <Button Classes="link" Name="MenuSettingsLink" Content="{l:T ui_menu_intro_choose_what_the_right_click}"
-                                    HorizontalAlignment="Left" FontSize="14" />
-                        </StackPanel>
-                    </StackPanel>
+
+                        <!-- A1 & A2: 最近處理 / First-time hint -->
+                        <Panel Grid.Row="1">
+                            <Grid IsVisible="{Binding HasRecentHistory}" RowDefinitions="Auto,*" VerticalAlignment="Top">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,-6,0,6">
+                                    <TextBlock Grid.Column="0" Text="{l:T ui_recent_recent}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="link" Name="ViewAllHistoryButton" Content="{l:T ui_recent_all_history}" FontSize="13" />
+                                </Grid>
+                                <ItemsControl Grid.Row="1" ItemsSource="{Binding RecentItems}" Margin="-20,0,-20,-14">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <controls:FitStackPanel Spacing="0" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:HistoryRowViewModel">
+                                            <rows:HistoryRowView />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+
+                            <StackPanel IsVisible="{Binding !HasRecentHistory}" Orientation="Horizontal" Spacing="22"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="132" Padding="6" CornerRadius="8" VerticalAlignment="Center"
+                                        Background="{DynamicResource Clk.Card}"
+                                        BorderBrush="{DynamicResource Clk.ControlBorder}" BorderThickness="1">
+                                    <StackPanel Spacing="2">
+                                        <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_open}" /></Border>
+                                        <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_copy}" /></Border>
+                                        <Border Classes="menuItem" Background="{DynamicResource Clk.SegmentSelected}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Image Source="avares://Clickra.Desktop/Assets/clickra-64.png" Width="14" Height="14"
+                                                       VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <TextBlock Grid.Column="1" Text="Clickra" FontSize="13" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="›" FontSize="13" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_properties}" /></Border>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" Spacing="4" MaxWidth="420">
+                                    <TextBlock Text="{l:T ui_menu_intro_also_works_in_file_explorer}" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock Classes="secondary" FontSize="14" TextWrapping="Wrap"
+                                               Text="{l:T ui_menu_intro_right_click_a_file_and}" />
+                                    <Button Classes="link" Name="MenuSettingsLink" Content="{l:T ui_menu_intro_choose_what_the_right_click}"
+                                            HorizontalAlignment="Left" FontSize="14" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Panel>
+                    </Grid>
                 </Panel>
 
                 <!-- STATE B1: Action Catalog (Grid of available actions) -->
@@ -736,11 +819,18 @@
                 </Grid>
 
                 <!-- STATE E: Executing Progress -->
-                <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding IsExecuting}">
-                    <TextBlock Grid.Row="0" Text="{Binding ProgressMessage}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
-                    <ProgressBar Grid.Row="1" Height="8" Minimum="0" Maximum="100"
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" IsVisible="{Binding IsExecuting}">
+                    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                        <Button Grid.Column="0" Classes="link back" Name="BackToHomeFromExecutingButton"
+                                Content="{l:T ui_queue_process_other_files}" FontSize="14" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding OtherActiveJobsSummary}"
+                                   IsVisible="{Binding HasOtherActiveJobs}" Classes="secondary" FontSize="13"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Grid.Row="1" Text="{Binding ProgressMessage}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <ProgressBar Grid.Row="2" Height="8" Minimum="0" Maximum="100"
                                  Value="{Binding ProgressPercent}" Margin="0,0,0,24" />
-                    <ScrollViewer Grid.Row="2">
+                    <ScrollViewer Grid.Row="3">
                         <ItemsControl ItemsSource="{Binding SelectedFiles}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FileItemViewModel">
@@ -774,7 +864,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <Button Grid.Row="3" Classes="secondary" Name="CancelConversionButton" Content="{l:T ui_common_cancel}"
+                    <Button Grid.Row="4" Classes="secondary" Name="CancelConversionButton" Content="{l:T ui_common_cancel}"
                             HorizontalAlignment="Right" Margin="0,12,0,0" MinHeight="38" Padding="24,0" />
                 </Grid>
 
