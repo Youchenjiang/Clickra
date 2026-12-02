@@ -1,18 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Clickra.Shared;
 
 namespace Clickra.Desktop.ViewModels;
-
-/// <summary>Execution tool category used to enforce per-tool concurrency quotas.</summary>
-public enum ConversionToolKind
-{
-    PdfAndImage,
-    Word,
-    Excel,
-    PowerPoint,
-    LibreOffice,
-}
 
 /// <summary>Lifecycle state of a job managed by <see cref="ConversionJobQueue"/>.</summary>
 public enum ConversionJobState
@@ -40,7 +31,19 @@ public sealed record ConversionJobSpec(
     IReadOnlyList<string> Files,
     IReadOnlyDictionary<string, object> Options,
     IReadOnlyDictionary<string, string>? RenamedMap,
-    ConversionToolKind ToolKind);
+    IReadOnlySet<ConversionToolKind> ToolKinds)
+{
+    public ConversionJobSpec(
+        string command,
+        string displayTitle,
+        IReadOnlyList<string> files,
+        IReadOnlyDictionary<string, object> options,
+        IReadOnlyDictionary<string, string>? renamedMap,
+        ConversionToolKind toolKind)
+        : this(command, displayTitle, files, options, renamedMap, new HashSet<ConversionToolKind> { toolKind })
+    {
+    }
+}
 
 /// <summary>Tracked job entry inside <see cref="ConversionJobQueue"/>.</summary>
 public sealed class ConversionJobEntry
@@ -114,6 +117,14 @@ public sealed class ConversionJobQueue
         return true;
     }
 
+    public bool RemoveCompleted(Guid jobId)
+    {
+        int idx = _jobs.FindIndex(j => j.Id == jobId && j.State == ConversionJobState.Completed);
+        if (idx < 0) return false;
+        _jobs.RemoveAt(idx);
+        return true;
+    }
+
     /// <summary>
     /// Requests "先做這個" on a queued job: starts immediately if capacity &amp; engine quota allow;
     /// otherwise asks the most recently started running job to yield after its current file.
@@ -131,7 +142,7 @@ public sealed class ConversionJobQueue
             return true;
         }
 
-        ConversionJobEntry? victim = SelectPreemptionVictim(target.Spec.ToolKind);
+        ConversionJobEntry? victim = SelectPreemptionVictim(target.Spec.ToolKinds);
         if (victim is null) return false;
 
         victim.PauseForYieldRequested = true;
@@ -256,8 +267,12 @@ public sealed class ConversionJobQueue
     private bool CanStart(ConversionJobEntry job)
     {
         if (RunningCount >= MaxConcurrentJobs) return false;
-        int engineRunning = _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKind == job.Spec.ToolKind);
-        return engineRunning < GetToolQuota(job.Spec.ToolKind);
+        foreach (ConversionToolKind tool in job.Spec.ToolKinds)
+        {
+            int engineRunning = _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool));
+            if (engineRunning >= GetToolQuota(tool)) return false;
+        }
+        return true;
     }
 
     private void StartJob(ConversionJobEntry job)
@@ -274,14 +289,16 @@ public sealed class ConversionJobQueue
         }
     }
 
-    private ConversionJobEntry? SelectPreemptionVictim(ConversionToolKind targetTool)
+    private ConversionJobEntry? SelectPreemptionVictim(IReadOnlySet<ConversionToolKind> targetTools)
     {
-        int engineRunning = _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKind == targetTool);
-        bool engineBlocked = engineRunning >= GetToolQuota(targetTool);
+        var blockedTools = targetTools
+            .Where(tool => _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool)) >= GetToolQuota(tool))
+            .ToHashSet();
+
         IEnumerable<ConversionJobEntry> candidates = _jobs.Where(j => j.State == ConversionJobState.Running);
-        if (engineBlocked)
+        if (blockedTools.Count > 0)
         {
-            candidates = candidates.Where(j => j.Spec.ToolKind == targetTool);
+            candidates = candidates.Where(j => j.Spec.ToolKinds.Any(blockedTools.Contains));
         }
         return candidates.OrderByDescending(j => j.StartedSequence).FirstOrDefault();
     }
@@ -292,33 +309,48 @@ public sealed class ConversionJobQueue
         {
             if (job.State == ConversionJobState.PausedYielded)
             {
-                job.WaitReason = job.PreemptedByJobId is not null
-                    ? ConversionQueueWaitReason.YieldedToPriorityJob
-                    : GetCapacityWaitReason(job.Spec.ToolKind);
-                job.WaitingEngine = job.WaitReason == ConversionQueueWaitReason.EngineBusy ? job.Spec.ToolKind : null;
+                if (job.PreemptedByJobId is not null)
+                {
+                    job.WaitReason = ConversionQueueWaitReason.YieldedToPriorityJob;
+                    job.WaitingEngine = null;
+                }
+                else
+                {
+                    (job.WaitReason, job.WaitingEngine) = GetCapacityWaitReason(job.Spec.ToolKinds);
+                }
             }
             else if (job.State == ConversionJobState.Queued)
             {
-                job.WaitReason = GetCapacityWaitReason(job.Spec.ToolKind);
-                job.WaitingEngine = job.WaitReason == ConversionQueueWaitReason.EngineBusy ? job.Spec.ToolKind : null;
+                (job.WaitReason, job.WaitingEngine) = GetCapacityWaitReason(job.Spec.ToolKinds);
             }
         }
     }
 
-    private ConversionQueueWaitReason GetCapacityWaitReason(ConversionToolKind toolKind)
+    private (ConversionQueueWaitReason Reason, ConversionToolKind? WaitingEngine) GetCapacityWaitReason(
+        IReadOnlySet<ConversionToolKind> toolKinds)
     {
-        int quota = GetToolQuota(toolKind);
-        int engineRunning = _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKind == toolKind);
-        if (quota < MaxConcurrentJobs && engineRunning >= quota)
+        foreach (ConversionToolKind tool in toolKinds)
         {
-            return ConversionQueueWaitReason.EngineBusy;
+            if (GetToolQuota(tool) < MaxConcurrentJobs &&
+                _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool)) >= GetToolQuota(tool))
+            {
+                return (ConversionQueueWaitReason.EngineBusy, tool);
+            }
         }
+
         if (RunningCount >= MaxConcurrentJobs)
         {
-            return ConversionQueueWaitReason.ConcurrencyLimit;
+            return (ConversionQueueWaitReason.ConcurrencyLimit, null);
         }
-        return engineRunning >= quota
-            ? ConversionQueueWaitReason.EngineBusy
-            : ConversionQueueWaitReason.ConcurrencyLimit;
+
+        foreach (ConversionToolKind tool in toolKinds)
+        {
+            if (_jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool)) >= GetToolQuota(tool))
+            {
+                return (ConversionQueueWaitReason.EngineBusy, tool);
+            }
+        }
+
+        return (ConversionQueueWaitReason.ConcurrencyLimit, null);
     }
 }

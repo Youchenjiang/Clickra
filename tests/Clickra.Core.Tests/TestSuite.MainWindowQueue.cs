@@ -17,6 +17,8 @@ static partial class TestSuite
         runner.Run("MainWindow queue: prioritize yielding on last file completes instead of resuming", TestQueuePrioritizeLastFileCompletes);
         runner.Run("MainWindow queue: remove queued job and stop running job advances next", TestQueueRemoveAndStopAdvances);
         runner.Run("MainWindow queue: NeedsAttention (password) frees concurrent slot and engine quota", TestQueueNeedsAttentionFreesQuota);
+        runner.Run("MainWindow queue: GetToolKindForCommand resolves by command, file extension, and LibreOffice preference", TestToolKindResolutionByCommandAndFile);
+        runner.Run("MainWindow queue: mixed-tool job waits until all required tool quotas are free", TestQueueMixedToolSetRequiresAllQuotas);
     }
 
     private static void GuardCompactDoesNotReferenceQueue()
@@ -53,8 +55,7 @@ static partial class TestSuite
 
     private static object CreateSpec(Assembly asm, string cmd, string title, int fileCount, string toolKindName)
     {
-        Type toolEnum = asm.GetType("Clickra.Desktop.ViewModels.ConversionToolKind")!;
-        object toolKind = Enum.Parse(toolEnum, toolKindName);
+        Clickra.Shared.ConversionToolKind toolKind = Enum.Parse<Clickra.Shared.ConversionToolKind>(toolKindName);
         var files = new string[fileCount];
         for (int i = 0; i < fileCount; i++) files[i] = $"file_{i + 1}.dat";
         Type specType = asm.GetType("Clickra.Desktop.ViewModels.ConversionJobSpec")!;
@@ -216,5 +217,59 @@ static partial class TestSuite
         queueType.GetMethod("MarkNeedsAttention")!.Invoke(queue, new object[] { GetEntryId(ppt1) });
         Assert.Equal("NeedsAttention", GetEntryState(ppt1));
         Assert.Equal("Running", GetEntryState(ppt2));
+    }
+
+    private static void TestToolKindResolutionByCommandAndFile()
+    {
+        Assert.True(Clickra.Shared.ConversionToolKind.PowerPoint ==
+            Clickra.Core.Application.ConvertCommandRegistry.GetToolKindForCommand("ppt2pdf", "slides.pptx"),
+            "ppt2pdf with .pptx must resolve to PowerPoint.");
+        Assert.True(Clickra.Shared.ConversionToolKind.Word ==
+            Clickra.Core.Application.ConvertCommandRegistry.GetToolKindForCommand("batch-rename", ".docx"),
+            "batch-rename with .docx must resolve to Word.");
+        Assert.True(Clickra.Shared.ConversionToolKind.PdfAndImage ==
+            Clickra.Core.Application.ConvertCommandRegistry.GetToolKindForCommand("compress-pdf", "doc.pdf"),
+            "compress-pdf with .pdf must resolve to PdfAndImage.");
+
+        var loTools = Clickra.Core.Application.ConvertCommandRegistry.ResolveEffectiveToolKinds(
+            "word2pdf",
+            ["a.docx"],
+            Clickra.Core.Storage.ClickraSettings.OfficeEngineLibreOffice,
+            libreOfficeRemovalPending: false,
+            libreOfficePath: "");
+        Assert.True(loTools.Contains(Clickra.Shared.ConversionToolKind.LibreOffice),
+            "Explicit LibreOffice preference must resolve Word/PPT/Excel jobs to LibreOffice.");
+    }
+
+    private static void TestQueueMixedToolSetRequiresAllQuotas()
+    {
+        Assembly asm = LoadDesktopAssemblyForQueueTests();
+        Type queueType = asm.GetType("Clickra.Desktop.ViewModels.ConversionJobQueue")!;
+        object queue = Activator.CreateInstance(queueType)!;
+        MethodInfo enqueue = queueType.GetMethod("Enqueue")!;
+
+        object ppt1 = enqueue.Invoke(queue, new[] { CreateSpec(asm, "ppt2pdf", "PPT 1", 1, "PowerPoint") })!;
+
+        Type specType = asm.GetType("Clickra.Desktop.ViewModels.ConversionJobSpec")!;
+        IReadOnlySet<Clickra.Shared.ConversionToolKind> mixedTools = new HashSet<Clickra.Shared.ConversionToolKind>
+        {
+            Clickra.Shared.ConversionToolKind.Word,
+            Clickra.Shared.ConversionToolKind.PowerPoint,
+        };
+        object mixedSpec = Activator.CreateInstance(
+            specType,
+            "mixed",
+            "Mixed",
+            new[] { "a.docx", "b.pptx" },
+            new Dictionary<string, object>(),
+            null,
+            mixedTools)!;
+
+        object mixedJob = enqueue.Invoke(queue, new[] { mixedSpec })!;
+        Assert.Equal("Queued", GetEntryState(mixedJob));
+        Assert.Equal("EngineBusy", GetEntryWaitReason(mixedJob));
+
+        queueType.GetMethod("MarkCompleted")!.Invoke(queue, new object[] { GetEntryId(ppt1), true });
+        Assert.Equal("Running", GetEntryState(mixedJob));
     }
 }
