@@ -8,6 +8,15 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string DesktopDirName = "Clickra.Desktop";
+    private const string DesktopViewsDir = "Views";
+    private const string DesktopPagesDir = "Pages";
+    private const string DesktopViewModelsDir = "ViewModels";
+    private const string DesktopControlsDir = "Controls";
+    private const string DesktopNet8Tfm = "net8.0";
+    private const string DesktopDllFile = "Clickra.Desktop.dll";
+    private const string PropExpandedWidth = "ExpandedWidth";
+    private const string PropExpandedHeight = "ExpandedHeight";
+    private const string PropCanStartOptions = "CanStartOptions";
 
     public static void RegisterDesktopContextMenuTests(TestRunner runner)
     {
@@ -31,25 +40,25 @@ static partial class TestSuite
         [
             Path.Combine(root, "src", DesktopDirName, "StartupArguments.cs"),
             Path.Combine(root, "src", DesktopDirName, "QuietContextMenuRunner.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "CompactProgressViewModel.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "RenameWorkspaceViewModel.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "ActionOptionsViewModel.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "SplitWorkspaceViewModel.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "ZoomPreviewViewModel.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "IPrintOptionsHost.cs"),
-            Path.Combine(root, "src", DesktopDirName, "ViewModels", "PrintPreviewViewModel.cs"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "RenameOptionsView.axaml.cs"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "MarkdownOptionsView.axaml"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "MarkdownOptionsView.axaml.cs"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "SplitOptionsView.axaml"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "SplitOptionsView.axaml.cs"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "PrintOptionsView.axaml"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "PrintOptionsView.axaml.cs"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "ZoomPreviewOverlay.axaml"),
-            Path.Combine(root, "src", DesktopDirName, "Views", "Controls", "ZoomPreviewOverlay.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "CompactProgressViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "RenameWorkspaceViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "ActionOptionsViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "SplitWorkspaceViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "ZoomPreviewViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "IPrintOptionsHost.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "PrintPreviewViewModel.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "RenameOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "RenameOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "MarkdownOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "MarkdownOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "SplitOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "SplitOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PrintOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PrintOptionsView.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "ZoomPreviewOverlay.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "ZoomPreviewOverlay.axaml.cs"),
         ];
 
         string[] forbiddenMainSymbols =
@@ -127,7 +136,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string sessionSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "ViewModels", "ConversionExecutionSession.cs"));
+        string sessionSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "ConversionExecutionSession.cs"));
         Assert.True(sessionSource.Contains("ui_result_summary_done_and_skipped", StringComparison.Ordinal) &&
                     sessionSource.Contains("core_pdf_all_files_need_password", StringComparison.Ordinal),
             "ConversionExecutionSession must format partial and all-skipped password summaries.");
@@ -141,7 +150,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string winSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"));
+        string winSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"));
         Assert.True(winSource.Contains("StaggerStepPx = 28", StringComparison.Ordinal),
             "CompactProgressWindow must stagger by 28 px.");
         Assert.True(winSource.Contains("_activeCountAtLaunch % 5", StringComparison.Ordinal) &&
@@ -154,10 +163,10 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string vmSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "ViewModels", "CompactProgressViewModel.cs"));
-        string winCsSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "CompactProgressWindow.axaml.cs"));
+        string vmSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "CompactProgressViewModel.cs"));
+        string winCsSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"));
         string appSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "App.axaml.cs"));
-        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "Pages", "ConvertPage.axaml"));
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "Pages", "ConvertPage.axaml"));
 
         Assert.True(vmSource.Contains("CompactWindowState.Options", StringComparison.Ordinal) &&
                     vmSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
@@ -171,10 +180,10 @@ static partial class TestSuite
         Assert.True(convertSource.Contains("<rows:RenameOptionsView", StringComparison.Ordinal),
             "ConvertPage must share RenameOptionsView instead of duplicating batch-rename XAML.");
 
-        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", "net8.0", "Clickra.Desktop.dll");
+        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", DesktopNet8Tfm, DesktopDllFile);
         if (!File.Exists(desktopDll))
         {
-            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", "net8.0", "Clickra.Desktop.dll");
+            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", DesktopNet8Tfm, DesktopDllFile);
         }
         if (File.Exists(desktopDll))
         {
@@ -185,15 +194,15 @@ static partial class TestSuite
 
             Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "IsOptions must be true after PrepareBatchRenameOptions.");
             Assert.True((bool)vmType.GetProperty("IsRenameOptions")!.GetValue(vm)!, "IsRenameOptions must be true.");
-            AssertDimension(vmType, vm, "ExpandedWidth", 720.0, "ExpandedWidth must be 720.");
-            AssertDimension(vmType, vm, "ExpandedHeight", 520.0, "ExpandedHeight must be 520.");
-            Assert.True(!(bool)vmType.GetProperty("CanStartOptions")!.GetValue(vm)!, "CanStartOptions must be false when no rename rule changes names.");
+            AssertDimension(vmType, vm, PropExpandedWidth, 720.0, "ExpandedWidth must be 720.");
+            AssertDimension(vmType, vm, PropExpandedHeight, 520.0, "ExpandedHeight must be 520.");
+            Assert.True(!(bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(vm)!, "CanStartOptions must be false when no rename rule changes names.");
 
             object renameVm = vmType.GetProperty("Rename")!.GetValue(vm)!;
             var renameType = renameVm.GetType();
             renameType.GetProperty("UseAffix")!.SetValue(renameVm, true);
             renameType.GetProperty("Prefix")!.SetValue(renameVm, "test_");
-            Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(vm)!, "CanStartOptions must become true when prefix changes names.");
+            Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(vm)!, "CanStartOptions must become true when prefix changes names.");
 
             bool cancelled = false;
             var cancelEvent = vmType.GetEvent("OptionsCancelled")!;
@@ -210,16 +219,16 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Views", "Pages", "ConvertPage.axaml"));
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "Pages", "ConvertPage.axaml"));
         Assert.True(convertSource.Contains("<rows:MarkdownOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:SplitOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:PrintOptionsView", StringComparison.Ordinal) &&
                     convertSource.Contains("<rows:ZoomPreviewOverlay", StringComparison.Ordinal),
             "ConvertPage must share MarkdownOptionsView, SplitOptionsView, PrintOptionsView, and ZoomPreviewOverlay.");
 
-        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", "net8.0", "Clickra.Desktop.dll");
+        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", DesktopNet8Tfm, DesktopDllFile);
         if (!File.Exists(desktopDll))
-            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", "net8.0", "Clickra.Desktop.dll");
+            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", DesktopNet8Tfm, DesktopDllFile);
         if (File.Exists(desktopDll))
         {
             var asm = System.Reflection.Assembly.LoadFrom(desktopDll);
@@ -228,9 +237,9 @@ static partial class TestSuite
             object mdVm = Activator.CreateInstance(vmType, "md2pdf", new[] { Path.Combine(root, "README.md") })!;
             vmType.GetMethod("PrepareMarkdownOptions")!.Invoke(mdVm, null);
             Assert.True((bool)vmType.GetProperty("IsMarkdownOptions")!.GetValue(mdVm)!, "IsMarkdownOptions must be true.");
-            AssertDimension(vmType, mdVm, "ExpandedWidth", 720.0, "Markdown ExpandedWidth must be 720.");
-            AssertDimension(vmType, mdVm, "ExpandedHeight", 500.0, "Markdown ExpandedHeight must be 500.");
-            Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(mdVm)!, "Markdown CanStartOptions must be true by default.");
+            AssertDimension(vmType, mdVm, PropExpandedWidth, 720.0, "Markdown ExpandedWidth must be 720.");
+            AssertDimension(vmType, mdVm, PropExpandedHeight, 500.0, "Markdown ExpandedHeight must be 500.");
+            Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(mdVm)!, "Markdown CanStartOptions must be true by default.");
 
             string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
             if (File.Exists(samplePdf))
@@ -238,12 +247,12 @@ static partial class TestSuite
                 object splitVm = Activator.CreateInstance(vmType, "split-pdf", new[] { samplePdf })!;
                 vmType.GetMethod("PrepareSplitOptions")!.Invoke(splitVm, null);
                 Assert.True((bool)vmType.GetProperty("IsSplitOptions")!.GetValue(splitVm)!, "IsSplitOptions must be true.");
-                AssertDimension(vmType, splitVm, "ExpandedWidth", 680.0, "Split ExpandedWidth must be 680.");
-                AssertDimension(vmType, splitVm, "ExpandedHeight", 480.0, "Split ExpandedHeight must be 480.");
+                AssertDimension(vmType, splitVm, PropExpandedWidth, 680.0, "Split ExpandedWidth must be 680.");
+                AssertDimension(vmType, splitVm, PropExpandedHeight, 480.0, "Split ExpandedHeight must be 480.");
 
                 object splitWs = vmType.GetProperty("Split")!.GetValue(splitVm)!;
                 splitWs.GetType().GetProperty("Mode")!.SetValue(splitWs, 1);
-                Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(splitVm)!, "Split CanStartOptions must be true in Mode 1.");
+                Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(splitVm)!, "Split CanStartOptions must be true in Mode 1.");
 
                 var pages = (System.Collections.IList)splitWs.GetType().GetProperty("Pages")!.GetValue(splitWs)!;
                 if (pages.Count >= 2)
@@ -265,8 +274,8 @@ static partial class TestSuite
                 object printVm = Activator.CreateInstance(vmType, "print-pdf", new[] { samplePdf })!;
                 vmType.GetMethod("PreparePrintOptions")!.Invoke(printVm, null);
                 Assert.True((bool)vmType.GetProperty("IsPrintOptions")!.GetValue(printVm)!, "IsPrintOptions must be true.");
-                AssertDimension(vmType, printVm, "ExpandedWidth", 760.0, "Print ExpandedWidth must be 760.");
-                AssertDimension(vmType, printVm, "ExpandedHeight", 620.0, "Print ExpandedHeight must be 620.");
+                AssertDimension(vmType, printVm, PropExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
+                AssertDimension(vmType, printVm, PropExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
             }
         }
     }
@@ -367,71 +376,94 @@ static partial class TestSuite
         var launchMethod = programType.GetMethod(
             "LaunchDesktop",
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-        Assert.True(launchMethod is not null, "LaunchDesktop method must exist.");
+        if (launchMethod is null)
+        {
+            Assert.True(false, "LaunchDesktop method must exist.");
+            return;
+        }
 
         const string pkgDir = @"C:\Program Files\WindowsApps\g1014308.Clickra_4.0.0.0_neutral__mgcm3zc7fc0ty";
         string exePath = Path.Combine(pkgDir, "Clickra.Desktop.exe");
 
         // 1. NativeErrorCode 5 fails twice then succeeds -> exit 0, 3 attempts, no dialog shown, WorkingDirectory == pkgDir.
-        {
-            int attempts = 0;
-            string? observedWorkingDir = null;
-            var sleeps = new List<int>();
-            var dialogs = new List<string>();
-            var logs = new List<string>();
-
-            Func<System.Diagnostics.ProcessStartInfo, bool> start = psi =>
-            {
-                observedWorkingDir = psi.WorkingDirectory;
-                attempts++;
-                if (attempts <= 2) throw new System.ComponentModel.Win32Exception(5, "Access is denied.");
-                return true;
-            };
-            Action<int> sleep = ms => sleeps.Add(ms);
-            Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
-            Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
-
-            int rc = (int)launchMethod!.Invoke(null, new object?[]
-            {
-                exePath, new[] { "compress-pdf", "a.pdf" }, pkgDir, start, sleep, showBox, writeLog, "zh-TW"
-            })!;
-
-            Assert.Equal(0, rc);
-            Assert.Equal(3, attempts);
-            Assert.Equal(pkgDir, observedWorkingDir ?? "");
-            Assert.Equal(2, sleeps.Count);
-            Assert.Equal(0, dialogs.Count);
-            Assert.Equal(0, logs.Count);
-        }
+        AssertLauncherRetrySuccessCase(launchMethod, exePath, pkgDir);
 
         // 2. NativeErrorCode 5 always fails -> retries 4 times (3000 ms total), shows localized message (a), logs full details.
-        AssertLauncherFailureCase(launchMethod!, exePath, pkgDir,
-            errorCode: 5, exceptionMessage: "Access is denied.", language: "zh-TW",
-            expectedAttempts: 5, expectedSleepCount: 4, expectedSleepTotalMs: 3000,
-            expectedDialogSubstring: "Clickra 還沒準備好", expectedForbiddenSubstring: "Access is denied",
-            expectedLogErrorCode: "NativeErrorCode=5");
+        AssertLauncherFailureCase(launchMethod, exePath, pkgDir, new LauncherFailureSpec(
+            ErrorCode: 5,
+            ExceptionMessage: "Access is denied.",
+            Language: "zh-TW",
+            ExpectedAttempts: 5,
+            ExpectedSleepCount: 4,
+            ExpectedSleepTotalMs: 3000,
+            ExpectedDialogSubstring: "Clickra 還沒準備好",
+            ExpectedForbiddenSubstring: "Access is denied",
+            ExpectedLogErrorCode: "NativeErrorCode=5"));
 
         // 3. NativeErrorCode 2 (file not found) -> no retry, shows localized message (b), logs details.
-        AssertLauncherFailureCase(launchMethod!, exePath, pkgDir,
-            errorCode: 2, exceptionMessage: "The system cannot find the file specified.", language: "en-US",
-            expectedAttempts: 1, expectedSleepCount: 0, expectedSleepTotalMs: 0,
-            expectedDialogSubstring: "Could not open Clickra", expectedForbiddenSubstring: "cannot find",
-            expectedLogErrorCode: "NativeErrorCode=2");
+        AssertLauncherFailureCase(launchMethod, exePath, pkgDir, new LauncherFailureSpec(
+            ErrorCode: 2,
+            ExceptionMessage: "The system cannot find the file specified.",
+            Language: "en-US",
+            ExpectedAttempts: 1,
+            ExpectedSleepCount: 0,
+            ExpectedSleepTotalMs: 0,
+            ExpectedDialogSubstring: "Could not open Clickra",
+            ExpectedForbiddenSubstring: "cannot find",
+            ExpectedLogErrorCode: "NativeErrorCode=2"));
+    }
+
+    private sealed record LauncherFailureSpec(
+        int ErrorCode,
+        string ExceptionMessage,
+        string Language,
+        int ExpectedAttempts,
+        int ExpectedSleepCount,
+        int ExpectedSleepTotalMs,
+        string ExpectedDialogSubstring,
+        string ExpectedForbiddenSubstring,
+        string ExpectedLogErrorCode);
+
+    private static void AssertLauncherRetrySuccessCase(
+        System.Reflection.MethodInfo launchMethod,
+        string exePath,
+        string pkgDir)
+    {
+        int attempts = 0;
+        string? observedWorkingDir = null;
+        var sleeps = new List<int>();
+        var dialogs = new List<string>();
+        var logs = new List<string>();
+
+        Func<System.Diagnostics.ProcessStartInfo, bool> start = psi =>
+        {
+            observedWorkingDir = psi.WorkingDirectory;
+            attempts++;
+            if (attempts <= 2) throw new System.ComponentModel.Win32Exception(5, "Access is denied.");
+            return true;
+        };
+        Action<int> sleep = ms => sleeps.Add(ms);
+        Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
+        Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
+
+        int rc = (int)launchMethod.Invoke(null, new object?[]
+        {
+            exePath, new[] { "compress-pdf", "a.pdf" }, start, sleep, showBox, writeLog, "zh-TW"
+        })!;
+
+        Assert.Equal(0, rc);
+        Assert.Equal(3, attempts);
+        Assert.Equal(pkgDir, observedWorkingDir ?? "");
+        Assert.Equal(2, sleeps.Count);
+        Assert.Equal(0, dialogs.Count);
+        Assert.Equal(0, logs.Count);
     }
 
     private static void AssertLauncherFailureCase(
         System.Reflection.MethodInfo launchMethod,
         string exePath,
         string pkgDir,
-        int errorCode,
-        string exceptionMessage,
-        string language,
-        int expectedAttempts,
-        int expectedSleepCount,
-        int expectedSleepTotalMs,
-        string expectedDialogSubstring,
-        string expectedForbiddenSubstring,
-        string expectedLogErrorCode)
+        LauncherFailureSpec spec)
     {
         int attempts = 0;
         var sleeps = new List<int>();
@@ -441,7 +473,7 @@ static partial class TestSuite
         Func<System.Diagnostics.ProcessStartInfo, bool> start = _ =>
         {
             attempts++;
-            throw new System.ComponentModel.Win32Exception(errorCode, exceptionMessage);
+            throw new System.ComponentModel.Win32Exception(spec.ErrorCode, spec.ExceptionMessage);
         };
         Action<int> sleep = ms => sleeps.Add(ms);
         Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
@@ -449,18 +481,19 @@ static partial class TestSuite
 
         int rc = (int)launchMethod.Invoke(null, new object?[]
         {
-            exePath, Array.Empty<string>(), pkgDir, start, sleep, showBox, writeLog, language
+            exePath, Array.Empty<string>(), start, sleep, showBox, writeLog, spec.Language
         })!;
 
         Assert.Equal(1, rc);
-        Assert.Equal(expectedAttempts, attempts);
-        Assert.Equal(expectedSleepCount, sleeps.Count);
-        Assert.Equal(expectedSleepTotalMs, sleeps.Sum());
+        Assert.Equal(spec.ExpectedAttempts, attempts);
+        Assert.Equal(spec.ExpectedSleepCount, sleeps.Count);
+        Assert.Equal(spec.ExpectedSleepTotalMs, sleeps.Sum());
         Assert.Equal(1, dialogs.Count);
-        Assert.True(dialogs[0].Contains(expectedDialogSubstring, StringComparison.Ordinal), $"Expected dialog substring: {expectedDialogSubstring}");
-        Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains(expectedForbiddenSubstring, StringComparison.OrdinalIgnoreCase),
+        Assert.True(dialogs[0].Contains(spec.ExpectedDialogSubstring, StringComparison.Ordinal), $"Expected dialog substring: {spec.ExpectedDialogSubstring}");
+        Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains(spec.ExpectedForbiddenSubstring, StringComparison.OrdinalIgnoreCase),
             "Error dialog must not expose paths or raw exception text.");
         Assert.Equal(1, logs.Count);
-        Assert.True(logs[0].Contains(expectedLogErrorCode, StringComparison.Ordinal), $"Log must record {expectedLogErrorCode}.");
+        Assert.True(logs[0].Contains(spec.ExpectedLogErrorCode, StringComparison.Ordinal), $"Log must record {spec.ExpectedLogErrorCode}.");
+        Assert.True(logs[0].Contains(pkgDir, StringComparison.Ordinal), "Log must record workingDir.");
     }
 }

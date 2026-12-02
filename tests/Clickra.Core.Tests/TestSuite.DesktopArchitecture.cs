@@ -120,7 +120,7 @@ static partial class TestSuite
             "Motion.Enabled must dynamically evaluate system motion preference.");
 
         // 2. SettingsPage must subscribe to SettingsSectionRequested and bring destination into view
-        string settingsPagePath = Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "SettingsPage.axaml.cs");
+        string settingsPagePath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "SettingsPage.axaml.cs");
         Assert.True(File.Exists(settingsPagePath), "SettingsPage.axaml.cs must exist.");
         string settingsSource = File.ReadAllText(settingsPagePath);
         Assert.True(settingsSource.Contains("SettingsSectionRequested", StringComparison.Ordinal),
@@ -141,13 +141,13 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string hostPath = Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "HistoryRowHost.cs");
+        string hostPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "HistoryRowHost.cs");
         Assert.True(File.Exists(hostPath), "HistoryRowHost.cs must exist.");
         string hostText = File.ReadAllText(hostPath);
         Assert.True(hostText.Contains("if (IsBusy?.Invoke() == true)", StringComparison.Ordinal),
             "HistoryRowHost must recheck busy state in deferred resume callbacks.");
 
-        string convertPath = Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "ConvertViewModel.cs");
+        string convertPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "ConvertViewModel.cs");
         Assert.True(File.Exists(convertPath), "ConvertViewModel.cs must exist.");
         string convertText = File.ReadAllText(convertPath);
         Assert.True(convertText.Contains("ReturnToParked(task.TaskId", StringComparison.Ordinal),
@@ -159,7 +159,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string axamlPath = Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "ConvertPage.axaml");
+        string axamlPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml");
         Assert.True(File.Exists(axamlPath), "ConvertPage.axaml must exist.");
         string axamlText = File.ReadAllText(axamlPath);
 
@@ -181,7 +181,7 @@ static partial class TestSuite
             "DragOverlay Panel must set IsHitTestVisible='False' to avoid blocking file drop routing.");
 
         // 3. Code-behind click handler
-        string csPath = Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "ConvertPage.axaml.cs");
+        string csPath = Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml.cs");
         Assert.True(File.Exists(csPath), "ConvertPage.axaml.cs must exist.");
         string csText = File.ReadAllText(csPath);
         Assert.True(csText.Contains("BackToStartButton.Click += (_, _) => GetViewModel()?.ResetToStart();", StringComparison.Ordinal),
@@ -193,9 +193,9 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string settingsAxaml = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, "Views", "Pages", "SettingsPage.axaml"));
-        string settingsVm = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "SettingsViewModel.cs"));
-        string externalOpen = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, "ViewModels", "ExternalOpen.cs"));
+        string settingsAxaml = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, DesktopViewsDir, DesktopPagesDir, "SettingsPage.axaml"));
+        string settingsVm = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "SettingsViewModel.cs"));
+        string externalOpen = File.ReadAllText(Path.Combine(root, "src", DesktopProjectDir, DesktopViewModelsDir, "ExternalOpen.cs"));
 
         Assert.True(settingsAxaml.Contains("AboutVersionText", StringComparison.Ordinal),
             "SettingsPage.axaml must bind the About version to AboutVersionText instead of hardcoding a version string.");
