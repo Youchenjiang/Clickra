@@ -266,8 +266,7 @@ static partial class TestSuite
                 vmType.GetMethod("PreparePrintOptions")!.Invoke(printVm, null);
                 Assert.True((bool)vmType.GetProperty("IsPrintOptions")!.GetValue(printVm)!, "IsPrintOptions must be true.");
                 Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(printVm)! == 760.0, "Print ExpandedWidth must be 760.");
-                Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(printVm)! == 560.0, "Print ExpandedHeight must be 560.");
-                Assert.True(!(bool)vmType.GetProperty("HasOptionsFooter")!.GetValue(printVm)!, "Print must not show output location footer.");
+                Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(printVm)! == 620.0, "Print ExpandedHeight must be 620.");
             }
         }
     }

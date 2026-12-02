@@ -436,6 +436,10 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         };
         preview.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is "" or nameof(PrintPreviewViewModel.SummaryText))
+            {
+                OptionsFooterText = preview.SummaryText;
+            }
             if (e.PropertyName is "" or nameof(PrintPreviewViewModel.CanPrint) or nameof(PrintPreviewViewModel.BlockingText))
             {
                 UpdateOptionsActionState(GetStartText(), CanStart());
@@ -465,9 +469,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Options = options;
         EnterOptions(
             760,
-            560,
+            620,
             GetFileHeader(),
-            "",
+            preview.SummaryText,
             GetStartText(),
             CanStart(),
             () =>

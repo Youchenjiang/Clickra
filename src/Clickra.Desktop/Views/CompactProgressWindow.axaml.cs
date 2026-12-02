@@ -139,8 +139,7 @@ public partial class CompactProgressWindow : Window
 
         double scale = screen.Scaling;
         PixelRect area = screen.WorkingArea;
-        int w = (int)(Width * scale);
-        int h = (int)(Height * scale);
+        (int w, int h) = ClampToWorkingArea(area, scale);
         int margin = (int)(ScreenMarginPx * scale);
         int step = (int)(StaggerStepPx * scale);
 
@@ -169,14 +168,22 @@ public partial class CompactProgressWindow : Window
 
         double scale = screen.Scaling;
         PixelRect area = screen.WorkingArea;
-        int w = (int)(Width * scale);
-        int h = (int)(Height * scale);
+        (int w, int h) = ClampToWorkingArea(area, scale);
         int x = area.X + (area.Width - w) / 2;
         int y = area.Y + (area.Height - h) / 2;
 
         x = Math.Clamp(x, area.X, Math.Max(area.X, area.Right - w));
         y = Math.Clamp(y, area.Y, Math.Max(area.Y, area.Bottom - h));
         Position = new PixelPoint(x, y);
+    }
+
+    private (int WidthPx, int HeightPx) ClampToWorkingArea(PixelRect area, double scale)
+    {
+        double maxLogicalW = Math.Max(440, area.Width / scale);
+        double maxLogicalH = Math.Max(200, area.Height / scale);
+        if (Width > maxLogicalW) Width = maxLogicalW;
+        if (Height > maxLogicalH) Height = maxLogicalH;
+        return ((int)(Width * scale), (int)(Height * scale));
     }
 
     [StructLayout(LayoutKind.Sequential)]

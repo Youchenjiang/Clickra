@@ -873,7 +873,7 @@
   "ui_print_printer": "印表機",
   "ui_print_printer_setting": "依印表機設定",
   "ui_print_scale_percent": "縮放比例",
-  "ui_print_searching_printers": "正在搜尋印表機…",
+  "ui_print_searching_printers": "正在尋找印表機…",
   "ui_print_sheet_back_of": "第 {no} 張背面，共 {count} 張",
   "ui_print_sheet_front_of": "第 {no} 張正面，共 {count} 張",
   "ui_print_sheet_paper_orientation": "{paper}，{orientation}",

@@ -13,7 +13,9 @@ public partial class PrintOptionsView : UserControl
     public PrintOptionsView()
     {
         InitializeComponent();
+        _printOpenedUtc = DateTime.UtcNow;
 
+        AttachedToVisualTree += (_, _) => ResetScrollPosition();
         PropertyChanged += (_, e) =>
         {
             if (e.Property == IsVisibleProperty && IsVisible)
