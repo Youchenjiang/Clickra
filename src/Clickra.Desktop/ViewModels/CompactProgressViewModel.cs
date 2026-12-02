@@ -420,11 +420,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
         bool CanStart() => options.IsReady && preview.CanPrint;
 
-        string GetFileHeader() => Files.Count == 1
-            ? (preview.CurrentFile is { TotalPages: > 0 } current
-                ? $"{Path.GetFileName(Files[0])}  {Strings.Count("ui_order_pages", current.TotalPages)}"
-                : Path.GetFileName(Files[0]))
-            : Strings.Count("ui_files_count_files", Files.Count);
+        string GetFileHeader() => FormatFileHeader(preview.CurrentFile?.TotalPages ?? 0);
 
         preview.Zoom.PropertyChanged += (_, e) =>
         {
@@ -488,11 +484,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         var split = new SplitWorkspaceViewModel();
         split.SetFiles(Files);
 
-        string GetFileHeader() => Files.Count == 1
-            ? (split.TotalPages > 0
-                ? $"{Path.GetFileName(Files[0])}  {Strings.Count("ui_order_pages", split.TotalPages)}"
-                : Path.GetFileName(Files[0]))
-            : Strings.Count("ui_files_count_files", Files.Count);
+        string GetFileHeader() => FormatFileHeader(split.TotalPages);
 
         string GetStartText() => split.BlockingText.Length > 0 ? split.BlockingText : split.StartText;
 
@@ -530,9 +522,22 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 _splitPartCount = split.PartCount;
                 split.DisposeThumbnails();
                 Split = null;
-                GC.Collect(2, GCCollectionMode.Forced, blocking: false);
                 return built;
             });
+    }
+
+    private string FormatFileHeader(int totalPages)
+    {
+        if (Files.Count != 1)
+        {
+            return Strings.Count("ui_files_count_files", Files.Count);
+        }
+        string fileName = Path.GetFileName(Files[0]);
+        if (totalPages > 0)
+        {
+            return $"{fileName}  {Strings.Count("ui_order_pages", totalPages)}";
+        }
+        return fileName;
     }
 
     public void PrepareMarkdownOptions()
