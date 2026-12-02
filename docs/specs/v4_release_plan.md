@@ -22,10 +22,10 @@
 | 順序 | 分支 | 內容 | 合併到 `main` 後 Store 使用者的變化 |
 | :--- | :--- | :--- | :--- |
 | A | `feat/context-menu-desktop` | 新介面接手右鍵執行（[context_menu_desktop_plan.md](context_menu_desktop_plan.md)）。啟動器必須保留「找不到 `Clickra.Desktop.exe` 就走 `Clickra.exe`」並有測試 | 沒有（新介面還沒打包） |
-| **B = 4.0.0.0** | `chore/package-desktop` | 套件加入 `Clickra.Desktop.exe` 與原生 DLL；套件**不再包含** `Clickra.exe` 與 Fluent 選用套件（只改打包腳本與 `release.yml`，不刪原始碼）；啟動器一律開新介面；`build_store.ps1` 超過 50 MB 就失敗；版號 4.0.0.0、CHANGELOG、商店說明與截圖 | 主畫面與右鍵執行一次換成新介面 |
+| **B = 4.0.0.0** | `feat/package-desktop` | 套件加入 `Clickra.Desktop.exe` 與原生 DLL；套件**不再包含** `Clickra.exe` 與 Fluent 選用套件（只改打包腳本與 `release.yml`，不刪原始碼）；啟動器一律開新介面；`build_store.ps1` 超過 50 MB 就失敗；版號 4.0.0.0、CHANGELOG、商店說明與截圖 | 主畫面與右鍵執行一次換成新介面 |
 | C | `refactor/remove-legacy-ui` | 4.0 上線後：從原始碼刪除 `Clickra.Fluent`、`Clickra.CLI/Dashboard`、`Clickra.CLI/Progress` 與只屬於它們的語系鍵、設定鍵、測試、CI 步驟（總計畫清單 8 的五道檢查） | 沒有（純整理） |
 
-**驗收在 B 合併之前做**：用 `chore/package-desktop` 分支打出來的套件安裝後，照第 5 節清單跑一輪；問題修進該分支（或先進 `main`，再同步進來）。全部通過才合併 B，合併就是 4.0 上線，之後沒有舊介面可退。
+**驗收在 B 合併之前做**：用 `feat/package-desktop` 分支打出來的套件安裝後，照第 5 節清單跑一輪；問題修進該分支（或先進 `main`，再同步進來）。全部通過才合併 B，合併就是 4.0 上線，之後沒有舊介面可退。
 
 **B 合併之前不得進 `main` 的東西**：任何會讓套件加入 `Clickra.Desktop.exe`、或讓啟動器預設開新介面的變更。
 
