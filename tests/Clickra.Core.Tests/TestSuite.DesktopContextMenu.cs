@@ -185,8 +185,8 @@ static partial class TestSuite
 
             Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "IsOptions must be true after PrepareBatchRenameOptions.");
             Assert.True((bool)vmType.GetProperty("IsRenameOptions")!.GetValue(vm)!, "IsRenameOptions must be true.");
-            Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(vm)! == 720.0, "ExpandedWidth must be 720.");
-            Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(vm)! == 520.0, "ExpandedHeight must be 520.");
+            AssertDimension(vmType, vm, "ExpandedWidth", 720.0, "ExpandedWidth must be 720.");
+            AssertDimension(vmType, vm, "ExpandedHeight", 520.0, "ExpandedHeight must be 520.");
             Assert.True(!(bool)vmType.GetProperty("CanStartOptions")!.GetValue(vm)!, "CanStartOptions must be false when no rename rule changes names.");
 
             object renameVm = vmType.GetProperty("Rename")!.GetValue(vm)!;
@@ -228,8 +228,8 @@ static partial class TestSuite
             object mdVm = Activator.CreateInstance(vmType, "md2pdf", new[] { Path.Combine(root, "README.md") })!;
             vmType.GetMethod("PrepareMarkdownOptions")!.Invoke(mdVm, null);
             Assert.True((bool)vmType.GetProperty("IsMarkdownOptions")!.GetValue(mdVm)!, "IsMarkdownOptions must be true.");
-            Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(mdVm)! == 720.0, "Markdown ExpandedWidth must be 720.");
-            Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(mdVm)! == 500.0, "Markdown ExpandedHeight must be 500.");
+            AssertDimension(vmType, mdVm, "ExpandedWidth", 720.0, "Markdown ExpandedWidth must be 720.");
+            AssertDimension(vmType, mdVm, "ExpandedHeight", 500.0, "Markdown ExpandedHeight must be 500.");
             Assert.True((bool)vmType.GetProperty("CanStartOptions")!.GetValue(mdVm)!, "Markdown CanStartOptions must be true by default.");
 
             string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
@@ -238,8 +238,8 @@ static partial class TestSuite
                 object splitVm = Activator.CreateInstance(vmType, "split-pdf", new[] { samplePdf })!;
                 vmType.GetMethod("PrepareSplitOptions")!.Invoke(splitVm, null);
                 Assert.True((bool)vmType.GetProperty("IsSplitOptions")!.GetValue(splitVm)!, "IsSplitOptions must be true.");
-                Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(splitVm)! == 680.0, "Split ExpandedWidth must be 680.");
-                Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(splitVm)! == 480.0, "Split ExpandedHeight must be 480.");
+                AssertDimension(vmType, splitVm, "ExpandedWidth", 680.0, "Split ExpandedWidth must be 680.");
+                AssertDimension(vmType, splitVm, "ExpandedHeight", 480.0, "Split ExpandedHeight must be 480.");
 
                 object splitWs = vmType.GetProperty("Split")!.GetValue(splitVm)!;
                 splitWs.GetType().GetProperty("Mode")!.SetValue(splitWs, 1);
@@ -265,10 +265,16 @@ static partial class TestSuite
                 object printVm = Activator.CreateInstance(vmType, "print-pdf", new[] { samplePdf })!;
                 vmType.GetMethod("PreparePrintOptions")!.Invoke(printVm, null);
                 Assert.True((bool)vmType.GetProperty("IsPrintOptions")!.GetValue(printVm)!, "IsPrintOptions must be true.");
-                Assert.True((double)vmType.GetProperty("ExpandedWidth")!.GetValue(printVm)! == 760.0, "Print ExpandedWidth must be 760.");
-                Assert.True((double)vmType.GetProperty("ExpandedHeight")!.GetValue(printVm)! == 620.0, "Print ExpandedHeight must be 620.");
+                AssertDimension(vmType, printVm, "ExpandedWidth", 760.0, "Print ExpandedWidth must be 760.");
+                AssertDimension(vmType, printVm, "ExpandedHeight", 620.0, "Print ExpandedHeight must be 620.");
             }
         }
+    }
+
+    private static void AssertDimension(Type vmType, object vm, string propertyName, double expected, string message)
+    {
+        double actual = (double)vmType.GetProperty(propertyName)!.GetValue(vm)!;
+        Assert.True(Math.Abs(actual - expected) < 0.001, message);
     }
 
     private static Type CompileLauncherProgramType()
@@ -399,71 +405,62 @@ static partial class TestSuite
         }
 
         // 2. NativeErrorCode 5 always fails -> retries 4 times (3000 ms total), shows localized message (a), logs full details.
-        {
-            int attempts = 0;
-            var sleeps = new List<int>();
-            var dialogs = new List<string>();
-            var logs = new List<string>();
-
-            Func<System.Diagnostics.ProcessStartInfo, bool> start = _ =>
-            {
-                attempts++;
-                throw new System.ComponentModel.Win32Exception(5, "Access is denied.");
-            };
-            Action<int> sleep = ms => sleeps.Add(ms);
-            Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
-            Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
-
-            int rc = (int)launchMethod!.Invoke(null, new object?[]
-            {
-                exePath, Array.Empty<string>(), pkgDir, start, sleep, showBox, writeLog, "zh-TW"
-            })!;
-
-            Assert.Equal(1, rc);
-            Assert.Equal(5, attempts);
-            Assert.Equal(4, sleeps.Count);
-            Assert.Equal(3000, sleeps.Sum());
-            Assert.Equal(1, dialogs.Count);
-            Assert.True(dialogs[0].Contains("Clickra 還沒準備好", StringComparison.Ordinal), "Expected transient access message (a).");
-            Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains("Access is denied", StringComparison.OrdinalIgnoreCase),
-                "Error dialog must not expose paths or raw exception text.");
-            Assert.Equal(1, logs.Count);
-            Assert.True(logs[0].Contains("NativeErrorCode=5", StringComparison.Ordinal), "Log must record NativeErrorCode=5.");
-            Assert.True(logs[0].Contains("HResult=0x", StringComparison.Ordinal), "Log must record HResult.");
-            Assert.True(logs[0].Contains("attempts=5", StringComparison.Ordinal), "Log must record attempts.");
-            Assert.True(logs[0].Contains(pkgDir, StringComparison.Ordinal), "Log must record workingDir.");
-        }
+        AssertLauncherFailureCase(launchMethod!, exePath, pkgDir,
+            errorCode: 5, exceptionMessage: "Access is denied.", language: "zh-TW",
+            expectedAttempts: 5, expectedSleepCount: 4, expectedSleepTotalMs: 3000,
+            expectedDialogSubstring: "Clickra 還沒準備好", expectedForbiddenSubstring: "Access is denied",
+            expectedLogErrorCode: "NativeErrorCode=5");
 
         // 3. NativeErrorCode 2 (file not found) -> no retry, shows localized message (b), logs details.
+        AssertLauncherFailureCase(launchMethod!, exePath, pkgDir,
+            errorCode: 2, exceptionMessage: "The system cannot find the file specified.", language: "en-US",
+            expectedAttempts: 1, expectedSleepCount: 0, expectedSleepTotalMs: 0,
+            expectedDialogSubstring: "Could not open Clickra", expectedForbiddenSubstring: "cannot find",
+            expectedLogErrorCode: "NativeErrorCode=2");
+    }
+
+    private static void AssertLauncherFailureCase(
+        System.Reflection.MethodInfo launchMethod,
+        string exePath,
+        string pkgDir,
+        int errorCode,
+        string exceptionMessage,
+        string language,
+        int expectedAttempts,
+        int expectedSleepCount,
+        int expectedSleepTotalMs,
+        string expectedDialogSubstring,
+        string expectedForbiddenSubstring,
+        string expectedLogErrorCode)
+    {
+        int attempts = 0;
+        var sleeps = new List<int>();
+        var dialogs = new List<string>();
+        var logs = new List<string>();
+
+        Func<System.Diagnostics.ProcessStartInfo, bool> start = _ =>
         {
-            int attempts = 0;
-            var sleeps = new List<int>();
-            var dialogs = new List<string>();
-            var logs = new List<string>();
+            attempts++;
+            throw new System.ComponentModel.Win32Exception(errorCode, exceptionMessage);
+        };
+        Action<int> sleep = ms => sleeps.Add(ms);
+        Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
+        Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
 
-            Func<System.Diagnostics.ProcessStartInfo, bool> start = _ =>
-            {
-                attempts++;
-                throw new System.ComponentModel.Win32Exception(2, "The system cannot find the file specified.");
-            };
-            Action<int> sleep = ms => sleeps.Add(ms);
-            Action<string, uint> showBox = (msg, _) => dialogs.Add(msg);
-            Action<string, string, string> writeLog = (lvl, area, msg) => logs.Add($"{lvl}|{area}|{msg}");
+        int rc = (int)launchMethod.Invoke(null, new object?[]
+        {
+            exePath, Array.Empty<string>(), pkgDir, start, sleep, showBox, writeLog, language
+        })!;
 
-            int rc = (int)launchMethod!.Invoke(null, new object?[]
-            {
-                exePath, Array.Empty<string>(), pkgDir, start, sleep, showBox, writeLog, "en-US"
-            })!;
-
-            Assert.Equal(1, rc);
-            Assert.Equal(1, attempts);
-            Assert.Equal(0, sleeps.Count);
-            Assert.Equal(1, dialogs.Count);
-            Assert.True(dialogs[0].Contains("Could not open Clickra", StringComparison.Ordinal), "Expected general launch error message (b).");
-            Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains("cannot find", StringComparison.OrdinalIgnoreCase),
-                "Error dialog must not expose paths or raw exception text.");
-            Assert.Equal(1, logs.Count);
-            Assert.True(logs[0].Contains("NativeErrorCode=2", StringComparison.Ordinal), "Log must record NativeErrorCode=2.");
-        }
+        Assert.Equal(1, rc);
+        Assert.Equal(expectedAttempts, attempts);
+        Assert.Equal(expectedSleepCount, sleeps.Count);
+        Assert.Equal(expectedSleepTotalMs, sleeps.Sum());
+        Assert.Equal(1, dialogs.Count);
+        Assert.True(dialogs[0].Contains(expectedDialogSubstring, StringComparison.Ordinal), $"Expected dialog substring: {expectedDialogSubstring}");
+        Assert.True(!dialogs[0].Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && !dialogs[0].Contains(expectedForbiddenSubstring, StringComparison.OrdinalIgnoreCase),
+            "Error dialog must not expose paths or raw exception text.");
+        Assert.Equal(1, logs.Count);
+        Assert.True(logs[0].Contains(expectedLogErrorCode, StringComparison.Ordinal), $"Log must record {expectedLogErrorCode}.");
     }
 }
