@@ -43,18 +43,13 @@ public partial class ZoomPreviewOverlay : UserControl
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not ZoomPreviewViewModel { IsOpen: true } zoom) return;
-        switch (e.Key)
-        {
-            case Key.Left: zoom.Previous(); e.Handled = true; break;
-            case Key.Right: zoom.Next(); e.Handled = true; break;
-            case Key.Escape: zoom.Close(); e.Handled = true; break;
-            case Key.OemPlus or Key.Add when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                zoom.ZoomIn(); e.Handled = true; break;
-            case Key.OemMinus or Key.Subtract when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                zoom.ZoomOut(); e.Handled = true; break;
-            default:
-                break;
-        }
+        if (e.Key == Key.Left) zoom.Previous();
+        else if (e.Key == Key.Right) zoom.Next();
+        else if (e.Key == Key.Escape) zoom.Close();
+        else if (e.Key is Key.OemPlus or Key.Add && e.KeyModifiers.HasFlag(KeyModifiers.Control)) zoom.ZoomIn();
+        else if (e.Key is Key.OemMinus or Key.Subtract && e.KeyModifiers.HasFlag(KeyModifiers.Control)) zoom.ZoomOut();
+        else return;
+        e.Handled = true;
     }
 
     private void OnPreviewWheel(object? sender, PointerWheelEventArgs e)
