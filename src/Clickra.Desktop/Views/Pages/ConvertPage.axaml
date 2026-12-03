@@ -389,8 +389,15 @@
                                                     </StackPanel>
 
                                                     <!-- Right side: Queued / Waiting -->
-                                                    <TextBlock Grid.Column="1" Text="{Binding WaitStatusText}" Classes="secondary" FontSize="13"
-                                                               VerticalAlignment="Center" IsVisible="{Binding IsQueued}" />
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                                                IsVisible="{Binding IsQueued}">
+                                                        <TextBlock Text="{Binding WaitStatusText}" Classes="secondary" FontSize="13"
+                                                                   VerticalAlignment="Center" />
+                                                        <Button Classes="primary" Content="{l:T ui_queue_prioritize}" Command="{Binding Prioritize}"
+                                                                IsVisible="{Binding CanPrioritize}" MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
+                                                        <Button Classes="secondary" Content="{l:T ui_queue_remove}" Command="{Binding Remove}"
+                                                                IsVisible="{Binding CanRemove}" MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
 
                                                     <!-- Right side: NeedsAttention -->
                                                     <TextBlock Grid.Column="1" Text="{Binding NeedsAttentionText}" Foreground="{DynamicResource Clk.Warning}"

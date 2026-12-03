@@ -12,6 +12,8 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
     private readonly Action<ConversionJobItemViewModel> _onInspect;
     private readonly Action<ConversionJobItemViewModel> _onStop;
     private readonly Action<ConversionJobItemViewModel> _onOpenFolder;
+    private readonly Action<ConversionJobItemViewModel> _onPrioritize;
+    private readonly Action<ConversionJobItemViewModel> _onRemove;
 
     public ConversionJobItemViewModel(
         ConversionJobEntry entry,
@@ -23,7 +25,9 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
         string primaryDomainColor,
         Action<ConversionJobItemViewModel> onInspect,
         Action<ConversionJobItemViewModel> onStop,
-        Action<ConversionJobItemViewModel> onOpenFolder)
+        Action<ConversionJobItemViewModel> onOpenFolder,
+        Action<ConversionJobItemViewModel> onPrioritize,
+        Action<ConversionJobItemViewModel> onRemove)
     {
         Entry = entry;
         Session = session;
@@ -35,7 +39,11 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
         _onInspect = onInspect;
         _onStop = onStop;
         _onOpenFolder = onOpenFolder;
+        _onPrioritize = onPrioritize;
+        _onRemove = onRemove;
     }
+
+    public string? PreservedTaskId { get; set; }
 
     public ConversionJobEntry Entry { get; }
     public ConversionExecutionSession Session { get; }
@@ -74,6 +82,10 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
     public bool IsQueued =>
         Entry.State is ConversionJobState.Queued or ConversionJobState.PausedYielded ||
         IsWaitingCrossProcessEngine;
+
+    public bool CanPrioritize => Entry.State == ConversionJobState.Queued && !IsWaitingCrossProcessEngine;
+
+    public bool CanRemove => Entry.State == ConversionJobState.Queued && !IsWaitingCrossProcessEngine;
 
     public bool IsNeedsAttention => Entry.State == ConversionJobState.NeedsAttention;
 
@@ -131,10 +143,16 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
 
     public void OpenOutputFolder() => _onOpenFolder(this);
 
+    public void Prioritize() => _onPrioritize(this);
+
+    public void Remove() => _onRemove(this);
+
     public void Refresh()
     {
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(IsQueued));
+        OnPropertyChanged(nameof(CanPrioritize));
+        OnPropertyChanged(nameof(CanRemove));
         OnPropertyChanged(nameof(IsNeedsAttention));
         OnPropertyChanged(nameof(IsCompleted));
         OnPropertyChanged(nameof(ShowCompletedSuccessIcon));

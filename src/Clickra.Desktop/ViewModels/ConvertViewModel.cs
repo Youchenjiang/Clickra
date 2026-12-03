@@ -835,7 +835,9 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             domainColor,
             InspectQueueItem,
             StopQueueItem,
-            _ => OpenJobOutputDirectory(outputDir));
+            _ => OpenJobOutputDirectory(outputDir),
+            PrioritizeQueueItem,
+            RemoveQueueItem);
 
         session.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
         {
@@ -879,7 +881,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(q => q.Id == entry.Id);
             if (item is null) continue;
 
-            string? taskId = entry.Id == initialJobId ? initialTaskId : null;
+            string? taskId = entry.Id == initialJobId ? initialTaskId : item.PreservedTaskId;
             int resumeIndex = entry.Id == initialJobId ? initialResumeIndex : entry.NextFileIndex;
             Task runTask = RunJobAsync(item, taskId, resumeIndex);
             _runningJobTasks[entry.Id] = runTask;
@@ -913,7 +915,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
                     ResumeStartIndex: resumeStartIndex,
                     OutputOverride: item.Entry.Spec.OutputDirectory));
 
-            if (outcome == ConversionExecutionOutcome.Stopped)
+            if (outcome == ConversionExecutionOutcome.Parked)
+            {
+                item.PreservedTaskId = item.Session.TaskId ?? item.PreservedTaskId;
+                _queue.MarkYielded(item.Id, item.Session.ParkedAt);
+            }
+            else if (outcome == ConversionExecutionOutcome.Stopped)
             {
                 _queue.MarkStopped(item.Id);
             }
@@ -922,7 +929,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
                 _queue.MarkCompleted(item.Id, outcome == ConversionExecutionOutcome.Succeeded);
             }
 
-            if (_inspectedJobId == item.Id && State == ConvertWorkflowState.Executing)
+            if (_inspectedJobId == item.Id && State == ConvertWorkflowState.Executing && item.IsCompleted)
             {
                 State = ConvertWorkflowState.Completed;
             }
@@ -930,11 +937,35 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         finally
         {
             _runningJobTasks.Remove(item.Id);
-            item.Refresh();
+            foreach (ConversionJobItemViewModel q in QueueItems) q.Refresh();
             RefreshQueueUiState();
             RefreshRecentHistory();
             StartScheduledJobs();
         }
+    }
+
+    private void PrioritizeQueueItem(ConversionJobItemViewModel item)
+    {
+        if (!_queue.Prioritize(item.Id)) return;
+
+        foreach (ConversionJobItemViewModel running in QueueItems)
+        {
+            if (running.Entry.State == ConversionJobState.Running && running.Entry.PauseForYieldRequested)
+            {
+                running.Session.RequestPause();
+            }
+            running.Refresh();
+        }
+        RefreshQueueUiState();
+        StartScheduledJobs();
+    }
+
+    private void RemoveQueueItem(ConversionJobItemViewModel item)
+    {
+        if (!_queue.Remove(item.Id)) return;
+        QueueItems.Remove(item);
+        foreach (ConversionJobItemViewModel q in QueueItems) q.Refresh();
+        RefreshQueueUiState();
     }
 
     private void StopQueueItem(ConversionJobItemViewModel item)
