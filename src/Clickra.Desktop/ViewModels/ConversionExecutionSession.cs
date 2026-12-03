@@ -128,6 +128,8 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         }
     }
 
+    public int ParkedAt => _parkedAt;
+
     public void RequestPause()
     {
         if (!CanPause) return;
@@ -187,7 +189,7 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
 
         try
         {
-            IReadOnlyList<string> plannedOutputs = controller.Prepare(command, files, options, existingTaskId, resumeStartIndex).Outputs;
+            IReadOnlyList<string> plannedOutputs = controller.Prepare(command, files, options, existingTaskId, resumeStartIndex, runOptions?.OutputOverride).Outputs;
             Changed?.Invoke(this, EventArgs.Empty);
 
             var progress = new Progress<TaskProgressReport>(report =>
@@ -456,7 +458,8 @@ public sealed record ConversionRunOptions(
     Func<string, bool>? HadOpenPassword = null,
     Dictionary<string, string>? Renamed = null,
     string? ExistingTaskId = null,
-    int ResumeStartIndex = 0);
+    int ResumeStartIndex = 0,
+    string? OutputOverride = null);
 
 public enum ConversionExecutionOutcome
 {

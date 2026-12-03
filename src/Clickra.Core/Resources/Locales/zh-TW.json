@@ -906,6 +906,7 @@
   "ui_queue_header_queued_only": "{queued} 件排隊",
   "ui_queue_header_running_and_queued": "{running} 件同時處理，{queued} 件排隊",
   "ui_queue_header_running_only": "{running} 件",
+  "ui_queue_header_single_running_and_queued": "{running} 件處理中，{queued} 件排隊",
   "ui_queue_in_progress": "進行中",
   "ui_queue_needs_attention": "需要處理",
   "ui_queue_other_queued_only": "另有 {queued} 件排隊",

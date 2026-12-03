@@ -865,7 +865,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <Button Grid.Row="4" Classes="secondary" Name="CancelConversionButton" Content="{l:T ui_common_cancel}"
+                    <Button Grid.Row="4" Classes="secondary" Name="CancelConversionButton" Content="{l:T ui_common_stop}"
                             HorizontalAlignment="Right" Margin="0,12,0,0" MinHeight="38" Padding="24,0" />
                 </Grid>
 

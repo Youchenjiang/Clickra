@@ -31,7 +31,8 @@ public sealed record ConversionJobSpec(
     IReadOnlyList<string> Files,
     IReadOnlyDictionary<string, object> Options,
     IReadOnlyDictionary<string, string>? RenamedMap,
-    IReadOnlySet<ConversionToolKind> ToolKinds)
+    IReadOnlySet<ConversionToolKind> ToolKinds,
+    string? OutputDirectory = null)
 {
     public ConversionJobSpec(
         string command,
@@ -39,8 +40,9 @@ public sealed record ConversionJobSpec(
         IReadOnlyList<string> files,
         IReadOnlyDictionary<string, object> options,
         IReadOnlyDictionary<string, string>? renamedMap,
-        ConversionToolKind toolKind)
-        : this(command, displayTitle, files, options, renamedMap, new HashSet<ConversionToolKind> { toolKind })
+        ConversionToolKind toolKind,
+        string? outputDirectory = null)
+        : this(command, displayTitle, files, options, renamedMap, new HashSet<ConversionToolKind> { toolKind }, outputDirectory)
     {
     }
 }

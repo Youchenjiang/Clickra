@@ -19,6 +19,7 @@ static partial class TestSuite
         runner.Run("MainWindow queue: NeedsAttention (password) frees concurrent slot and engine quota", TestQueueNeedsAttentionFreesQuota);
         runner.Run("MainWindow queue: GetToolKindForCommand resolves by command, file extension, and LibreOffice preference", TestToolKindResolutionByCommandAndFile);
         runner.Run("MainWindow queue: mixed-tool job waits until all required tool quotas are free", TestQueueMixedToolSetRequiresAllQuotas);
+        runner.Run("MainWindow queue: queued job keeps snapshotted output directory after settings change", TestQueuedJobUsesSnapshottedOutputDirectory);
     }
 
     private static void GuardCompactDoesNotReferenceQueue()
@@ -66,7 +67,8 @@ static partial class TestSuite
             files,
             new Dictionary<string, object>(),
             null,
-            toolKind)!;
+            toolKind,
+            null)!;
     }
 
     private static string GetEntryState(object entry) =>
@@ -263,7 +265,8 @@ static partial class TestSuite
             new[] { "a.docx", "b.pptx" },
             new Dictionary<string, object>(),
             null,
-            mixedTools)!;
+            mixedTools,
+            null)!;
 
         object mixedJob = enqueue.Invoke(queue, new[] { mixedSpec })!;
         Assert.Equal("Queued", GetEntryState(mixedJob));
@@ -271,5 +274,58 @@ static partial class TestSuite
 
         queueType.GetMethod("MarkCompleted")!.Invoke(queue, new object[] { GetEntryId(ppt1), true });
         Assert.Equal("Running", GetEntryState(mixedJob));
+    }
+
+    private static void TestQueuedJobUsesSnapshottedOutputDirectory()
+    {
+        Assembly asm = LoadDesktopAssemblyForQueueTests();
+        Type specType = asm.GetType("Clickra.Desktop.ViewModels.ConversionJobSpec")!;
+        string root = Path.Combine(Path.GetTempPath(), "clickra_queue_snapshot_" + Guid.NewGuid().ToString("N"));
+        string dirA = Path.Combine(root, "outA");
+        string dirB = Path.Combine(root, "outB");
+        string inputPdf = Path.Combine(root, "sample.pdf");
+        Directory.CreateDirectory(dirA);
+        Directory.CreateDirectory(dirB);
+        File.WriteAllBytes(inputPdf, [0x25, 0x50, 0x44, 0x46]);
+
+        var previousPref = Clickra.Core.Modules.Sys.Settings.Application.SettingsController.OutputDirectory;
+        try
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.OutputDirectory =
+                new Clickra.Core.Modules.Sys.Settings.Application.OutputDirectoryPreference(
+                    Clickra.Core.Modules.Sys.Settings.Application.OutputDirectoryKind.Custom, dirA);
+
+            Type sessionType = asm.GetType("Clickra.Desktop.ViewModels.ConversionExecutionSession")!;
+            string snapshottedDir = (string)sessionType.GetMethod("ResolveOutputDirectory")!
+                .Invoke(null, new object?[] { "", false, inputPdf })!;
+
+            object spec = Activator.CreateInstance(
+                specType,
+                "compress-pdf",
+                "Snapshot Test",
+                new[] { inputPdf },
+                new Dictionary<string, object>(),
+                null,
+                Clickra.Shared.ConversionToolKind.PdfAndImage,
+                snapshottedDir)!;
+
+            // Change Settings after enqueueing
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.OutputDirectory =
+                new Clickra.Core.Modules.Sys.Settings.Application.OutputDirectoryPreference(
+                    Clickra.Core.Modules.Sys.Settings.Application.OutputDirectoryKind.Custom, dirB);
+
+            string? specOutputDir = (string?)specType.GetProperty("OutputDirectory")!.GetValue(spec);
+            var controller = new Clickra.Core.Presentation.Convert.ConversionExecutionController();
+            var plan = controller.Prepare("compress-pdf", new[] { inputPdf }, outputOverride: specOutputDir);
+
+            Assert.True(plan.Outputs.Count == 1, "Expected 1 planned output.");
+            string actualDir = Path.GetDirectoryName(plan.Outputs[0])!;
+            Assert.Equal(Path.GetFullPath(dirA), Path.GetFullPath(actualDir));
+        }
+        finally
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.OutputDirectory = previousPref;
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); } catch { }
+        }
     }
 }

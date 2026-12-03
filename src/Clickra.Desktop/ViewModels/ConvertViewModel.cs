@@ -217,7 +217,9 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             int running = _queue.RunningCount;
             int queued = _queue.QueuedCount;
-            if (running > 0 && queued > 0)
+            if (running == 1 && queued > 0)
+                return Strings.F("ui_queue_header_single_running_and_queued", ("running", running), ("queued", queued));
+            if (running > 1 && queued > 0)
                 return Strings.F("ui_queue_header_running_and_queued", ("running", running), ("queued", queued));
             if (running > 0)
                 return Strings.F("ui_queue_header_running_only", ("running", running));
@@ -818,7 +820,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             SettingsController.LibreOfficeRemovalPendingRestart,
             SettingsController.LibreOfficePath);
 
-        var spec = new ConversionJobSpec(command, header, files, options, renamed, toolKinds);
+        var spec = new ConversionJobSpec(command, header, files, options, renamed, toolKinds, outputDir);
         var session = new ConversionExecutionSession();
         ConversionJobEntry entry = _queue.Enqueue(spec);
         entry.NextFileIndex = resumeStartIndex;
@@ -908,7 +910,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
                         ? dict
                         : item.Entry.Spec.RenamedMap?.ToDictionary(k => k.Key, v => v.Value, StringComparer.OrdinalIgnoreCase),
                     ExistingTaskId: existingTaskId,
-                    ResumeStartIndex: resumeStartIndex));
+                    ResumeStartIndex: resumeStartIndex,
+                    OutputOverride: item.Entry.Spec.OutputDirectory));
 
             if (outcome == ConversionExecutionOutcome.Stopped)
             {
