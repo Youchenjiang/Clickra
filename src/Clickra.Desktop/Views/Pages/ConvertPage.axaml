@@ -334,7 +334,7 @@
                         <Border Grid.Row="0" Classes="card" Padding="20,14" IsVisible="{Binding HasQueueItems}">
                             <StackPanel Spacing="10">
                                 <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <TextBlock Text="{l:T ui_queue_in_progress}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding QueueSectionTitle}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding QueueHeaderSummary}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <ItemsControl ItemsSource="{Binding QueueItems}" Margin="-20,0,-20,-10">
@@ -397,6 +397,8 @@
                                                                 IsVisible="{Binding CanPrioritize}" MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
                                                         <Button Classes="secondary" Content="{l:T ui_queue_remove}" Command="{Binding Remove}"
                                                                 IsVisible="{Binding CanRemove}" MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
+                                                        <Button Classes="secondary" Content="{l:T ui_common_stop}" Command="{Binding Stop}"
+                                                                IsVisible="{Binding CanStopYielded}" MinHeight="30" Padding="12,0" VerticalAlignment="Center" />
                                                     </StackPanel>
 
                                                     <!-- Right side: NeedsAttention -->

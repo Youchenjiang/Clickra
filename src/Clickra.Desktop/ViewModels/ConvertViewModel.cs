@@ -209,12 +209,14 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public bool HasQueueItems => QueueItems.Count > 0;
     public bool HasActiveQueueJobs => _queue.Jobs.Any(j =>
         j.State is ConversionJobState.Running or ConversionJobState.Queued or ConversionJobState.PausedYielded or ConversionJobState.NeedsAttention);
-    public string DropZoneTitle => HasQueueItems ? Strings.T("ui_start_which_more_files") : Strings.T("ui_start_which_files");
+    public string DropZoneTitle => HasActiveQueueJobs ? Strings.T("ui_start_which_more_files") : Strings.T("ui_start_which_files");
+    public string QueueSectionTitle => HasActiveQueueJobs ? Strings.T("ui_queue_in_progress") : Strings.T("ui_queue_just_finished");
 
     public string QueueHeaderSummary
     {
         get
         {
+            if (!HasActiveQueueJobs) return "";
             int running = _queue.RunningCount;
             int queued = _queue.QueuedCount;
             if (running == 1 && queued > 0)
@@ -225,8 +227,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
                 return Strings.F("ui_queue_header_running_only", ("running", running));
             if (queued > 0)
                 return Strings.F("ui_queue_header_queued_only", ("queued", queued));
-            int total = QueueItems.Count;
-            return total > 0 ? Strings.F("ui_queue_header_running_only", ("running", total)) : "";
+            return "";
         }
     }
 
@@ -765,6 +766,15 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     private void ClearInputWorkspace()
     {
+        if (_inspectedJobId is { } id)
+        {
+            ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(j => j.Id == id);
+            if (item is not null && item.IsCompleted)
+            {
+                QueueItems.Remove(item);
+                _queue.RemoveCompleted(id);
+            }
+        }
         _workspace.ClearFiles();
         _protectionCts?.Cancel();
         _protection.Clear();
@@ -846,7 +856,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             SettingsController.LibreOfficeRemovalPendingRestart,
             SettingsController.LibreOfficePath);
 
-        var spec = new ConversionJobSpec(command, header, files, options, renamed, toolKinds, outputDir);
+        string filesSummary = files.Length == 1
+            ? Path.GetFileName(files[0])
+            : Strings.F("ui_queue_files_summary", ("name", Path.GetFileName(files[0])), ("count", files.Length));
+
+        var spec = new ConversionJobSpec(command, filesSummary, files, options, renamed, toolKinds, outputDir);
         var session = new ConversionExecutionSession();
         ConversionJobEntry entry = _queue.Enqueue(spec);
         entry.NextFileIndex = resumeStartIndex;
@@ -1014,6 +1028,17 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     private void StopQueueItem(ConversionJobItemViewModel item)
     {
+        if (item.Entry.State == ConversionJobState.PausedYielded)
+        {
+            string[] files = item.Entry.Spec.Files as string[] ?? item.Entry.Spec.Files.ToArray();
+            _queue.MarkStopped(item.Id);
+            item.Session.ApplyStoppedOutcome(files, item.Entry.NextFileIndex);
+            foreach (ConversionJobItemViewModel q in QueueItems) q.Refresh();
+            RefreshQueueUiState();
+            RefreshRecentHistory();
+            StartScheduledJobs();
+            return;
+        }
         item.Session.Stop();
     }
 
@@ -1031,6 +1056,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         OnPropertyChanged(nameof(HasActiveQueueJobs));
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(DropZoneTitle));
+        OnPropertyChanged(nameof(QueueSectionTitle));
         OnPropertyChanged(nameof(QueueHeaderSummary));
         OnPropertyChanged(nameof(HasOtherActiveJobs));
         OnPropertyChanged(nameof(OtherActiveJobsSummary));

@@ -87,6 +87,8 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
 
     public bool CanRemove => Entry.State == ConversionJobState.Queued && !IsWaitingCrossProcessEngine;
 
+    public bool CanStopYielded => Entry.State == ConversionJobState.PausedYielded;
+
     public bool IsNeedsAttention => Entry.State == ConversionJobState.NeedsAttention;
 
     public bool IsCompleted => Entry.State == ConversionJobState.Completed;
@@ -153,6 +155,7 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsQueued));
         OnPropertyChanged(nameof(CanPrioritize));
         OnPropertyChanged(nameof(CanRemove));
+        OnPropertyChanged(nameof(CanStopYielded));
         OnPropertyChanged(nameof(IsNeedsAttention));
         OnPropertyChanged(nameof(IsCompleted));
         OnPropertyChanged(nameof(ShowCompletedSuccessIcon));

@@ -196,7 +196,7 @@ public sealed class ConversionJobQueue
 
     public void MarkStopped(Guid jobId)
     {
-        var job = _jobs.FirstOrDefault(j => j.Id == jobId && j.State == ConversionJobState.Running);
+        var job = _jobs.FirstOrDefault(j => j.Id == jobId && j.State is ConversionJobState.Running or ConversionJobState.PausedYielded);
         if (job is null) return;
         FinishRunningJob(job, succeeded: false, stoppedByUser: true);
     }

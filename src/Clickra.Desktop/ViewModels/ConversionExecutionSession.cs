@@ -310,6 +310,14 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         return ConversionExecutionOutcome.Succeeded;
     }
 
+    public void ApplyStoppedOutcome(string[] files, int doneCount, int resumeStartIndex = 0)
+    {
+        IsRunning = false;
+        ResultItems.Clear();
+        ApplyStoppedResults(files, doneCount, resumeStartIndex);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     private void ApplyStoppedResults(string[] files, int doneCount, int resumeStartIndex)
     {
         int done = Math.Clamp(doneCount, 0, files.Length);
