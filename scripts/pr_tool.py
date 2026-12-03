@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 from gh_guard import resolve_thread
+from github_https import gh_https_fallback, is_gh_tls_error
 from process_guard import invoke
 from pr_audit import inventory, paged
 from sonar_audit import inventory as sonar_inventory
@@ -35,7 +36,10 @@ def safe_terminal(value):
 def command(argv):
     proc = invoke(argv)
     if proc.returncode:
-        raise RuntimeError(f"{' '.join(argv[:3])} failed ({proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
+        err = proc.stderr.strip() or proc.stdout.strip()
+        if is_gh_tls_error(argv, err):
+            return gh_https_fallback(argv)
+        raise RuntimeError(f"{' '.join(argv[:3])} failed ({proc.returncode}): {err}")
     return proc.stdout
 
 

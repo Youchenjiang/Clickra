@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import json
+from github_https import gh_https_fallback, is_gh_tls_error
 from process_guard import invoke
 
 # Exact read-only command verbs. Unknown options/subcommands fail closed.
@@ -37,7 +38,10 @@ def _github_command(argv):
         raise ValueError("review transport only supports GitHub GraphQL")
     result = invoke(argv)
     if result.returncode:
-        raise RuntimeError(f"GitHub GraphQL transport failed: {result.stderr.strip()}")
+        err = result.stderr.strip() or result.stdout.strip()
+        if is_gh_tls_error(argv, err):
+            return gh_https_fallback(argv)
+        raise RuntimeError(f"GitHub GraphQL transport failed: {err}")
     return result.stdout
 
 
