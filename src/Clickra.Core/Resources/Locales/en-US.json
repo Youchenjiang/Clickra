@@ -602,6 +602,7 @@
   "ui_close_dont_ask_again": "Don't ask again",
   "ui_close_still_processing_close_anyway": "Still processing. Close anyway?",
   "ui_close_stop_remaining": "Stop (skip the remaining {count})",
+  "ui_close_unfinished_jobs_count": "{count} jobs still unfinished",
   "ui_close_you_can_change_this_later": "You can change this later in Settings › Behavior",
   "ui_common_cancel": "Cancel",
   "ui_common_stop": "Stop",

@@ -249,6 +249,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     }
 
     public bool IsRunning => HasActiveQueueJobs;
+    public int ActiveJobCount => _queue.Jobs.Count(j =>
+        j.State is ConversionJobState.Running or ConversionJobState.Queued or ConversionJobState.PausedYielded or ConversionJobState.NeedsAttention);
     public string? TaskId => Execution.TaskId;
     public int FileIndex => Execution.FileIndex;
     public int FileCount => Execution.FileCount;
@@ -258,7 +260,25 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public void RequestPause() => Execution.RequestPause();
 
-    public void Stop() => CancelConversion();
+    public void Stop()
+    {
+        foreach (ConversionJobItemViewModel queued in QueueItems.Where(q => q.Entry.State is ConversionJobState.Queued or ConversionJobState.PausedYielded).ToList())
+        {
+            if (_queue.Remove(queued.Id))
+            {
+                QueueItems.Remove(queued);
+            }
+        }
+        foreach (ConversionJobItemViewModel running in QueueItems.Where(q => q.Entry.State == ConversionJobState.Running).ToList())
+        {
+            running.Session.Stop();
+        }
+        if (QueueItems.Count == 0)
+        {
+            CancelConversion();
+        }
+        RefreshQueueUiState();
+    }
 
     private const string PrintPdfCommand = "print-pdf";
 
@@ -297,7 +317,13 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     private void OnSessionChanged(object? sender, EventArgs e) => Changed?.Invoke(this, e);
 
-    private void OnSessionFinished(object? sender, EventArgs e) => Finished?.Invoke(this, e);
+    private void OnSessionFinished(object? sender, EventArgs e)
+    {
+        if (!HasActiveQueueJobs)
+        {
+            Finished?.Invoke(this, e);
+        }
+    }
 
     private void OnSessionPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -927,6 +953,10 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             else
             {
                 _queue.MarkCompleted(item.Id, outcome == ConversionExecutionOutcome.Succeeded);
+                if (outcome == ConversionExecutionOutcome.Succeeded)
+                {
+                    DispatcherTimer.RunOnce(() => DismissCompletedQueueItem(item.Id), TimeSpan.FromSeconds(10));
+                }
             }
 
             if (_inspectedJobId == item.Id && State == ConvertWorkflowState.Executing && item.IsCompleted)
@@ -941,7 +971,21 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             RefreshQueueUiState();
             RefreshRecentHistory();
             StartScheduledJobs();
+            if (!HasActiveQueueJobs)
+            {
+                Finished?.Invoke(this, EventArgs.Empty);
+            }
         }
+    }
+
+    private void DismissCompletedQueueItem(Guid jobId)
+    {
+        ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(j => j.Id == jobId);
+        if (item is null || !item.IsCompleted || !item.Entry.Succeeded || item.Entry.StoppedByUser) return;
+        QueueItems.Remove(item);
+        _queue.RemoveCompleted(jobId);
+        RefreshQueueUiState();
+        RefreshRecentHistory();
     }
 
     private void PrioritizeQueueItem(ConversionJobItemViewModel item)

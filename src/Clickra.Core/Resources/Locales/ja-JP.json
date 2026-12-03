@@ -602,6 +602,7 @@
   "ui_close_dont_ask_again": "次回から確認しない",
   "ui_close_still_processing_close_anyway": "処理中です。閉じますか？",
   "ui_close_stop_remaining": "停止（残りの {count} 件は処理しません）",
+  "ui_close_unfinished_jobs_count": "あと {count} 件の作業が完了していません",
   "ui_close_you_can_change_this_later": "あとで「設定 › 動作」で変更できます",
   "ui_common_cancel": "キャンセル",
   "ui_common_stop": "停止",

@@ -602,6 +602,7 @@
   "ui_close_dont_ask_again": "다시 묻지 않기",
   "ui_close_still_processing_close_anyway": "아직 처리 중입니다. 닫을까요?",
   "ui_close_stop_remaining": "중지(남은 {count}개는 처리하지 않음)",
+  "ui_close_unfinished_jobs_count": "{count}개의 작업이 아직 끝나지 않았습니다",
   "ui_close_you_can_change_this_later": "나중에 ‘설정 › 동작’에서 바꿀 수 있습니다",
   "ui_common_cancel": "취소",
   "ui_common_stop": "중지",

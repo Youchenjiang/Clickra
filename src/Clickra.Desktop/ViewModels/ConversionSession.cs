@@ -6,6 +6,7 @@ namespace Clickra.Desktop.ViewModels;
 public interface IConversionSession
 {
     bool IsRunning { get; }
+    int ActiveJobCount => IsRunning ? 1 : 0;
     /// <summary>History task id, known once Core has recorded the task.</summary>
     string? TaskId { get; }
     int FileIndex { get; }

@@ -52,7 +52,7 @@ public static class Dialogs
     /// Spec 4.5: closing the window while files are being processed. Two large choices; ✕ or Esc keeps the
     /// window open. 「下次不再詢問」 saves the choice to Settings › 行為.
     /// </summary>
-    public static Task<CloseChoice?> AskCloseAsync(Window owner, int remaining)
+    public static Task<CloseChoice?> AskCloseAsync(Window owner, int remaining, int unfinishedJobs = 0)
     {
         Window dialog = CreateWindow(owner, 420);
         var remember = new CheckBox { Content = Strings.T("ui_close_dont_ask_again"), FontSize = 13 };
@@ -65,13 +65,17 @@ public static class Dialogs
         background.Click += (_, _) => dialog.Close(new CloseChoice(CloseWhileRunning.Background, remember.IsChecked == true));
         stop.Click += (_, _) => dialog.Close(new CloseChoice(CloseWhileRunning.Stop, remember.IsChecked == true));
 
+        string title = unfinishedJobs > 0
+            ? Strings.F("ui_close_unfinished_jobs_count", ("count", unfinishedJobs))
+            : Strings.T("ui_close_still_processing_close_anyway");
+
         dialog.Content = new StackPanel
         {
             Margin = new Thickness(24, 20, 24, 20),
             Spacing = 10,
             Children =
             {
-                new TextBlock { Text = Strings.T("ui_close_still_processing_close_anyway"), FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) },
+                new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) },
                 background,
                 stop,
                 remember,

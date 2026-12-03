@@ -602,6 +602,7 @@
   "ui_close_dont_ask_again": "下次不再詢問",
   "ui_close_still_processing_close_anyway": "還在處理，要關閉嗎？",
   "ui_close_stop_remaining": "停止（剩下 {count} 個不處理）",
+  "ui_close_unfinished_jobs_count": "還有 {count} 件工作沒做完",
   "ui_close_you_can_change_this_later": "之後可以在「設定 › 行為」更改",
   "ui_common_cancel": "取消",
   "ui_common_stop": "停止",

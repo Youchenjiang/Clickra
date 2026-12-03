@@ -47,7 +47,7 @@ public sealed class RunningCloseHandler
         {
             _askingClose = true;
             CloseChoice? choice;
-            try { choice = await Dialogs.AskCloseAsync(_window, session.RemainingCount); }
+            try { choice = await Dialogs.AskCloseAsync(_window, session.RemainingCount, session.ActiveJobCount); }
             finally { _askingClose = false; }
             if (choice is null) return;
             if (choice.Remember)
