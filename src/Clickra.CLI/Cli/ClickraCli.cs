@@ -22,7 +22,6 @@ using Clickra.Core.Modules.Pdf.ToImage.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Presentation.Convert;
 using Clickra.Core.Processors;
-using Clickra.UI;
 
 namespace Clickra;
 
@@ -37,6 +36,7 @@ partial class ClickraCli
             string? OutputDirOverride,
             bool HasCliLevel,
             string CompressionLevel,
+            bool HasPagesOption,
             string PagesOption,
             string? PrinterOption = null,
             int CopiesOption = 1,
@@ -47,22 +47,13 @@ partial class ClickraCli
             string? OrientationOption = null);
 
         static void ShowWarning(string msg, string title) =>
-            NativeDialogs.Warning(IntPtr.Zero, title, msg, 1.0f, SettingsPresentationController.Shared.Language);
+            Console.WriteLine($"[Warning] {title}: {msg}");
 
-        private static void ShowProgressWindow(string command, List<string> files, string? outputDirOverride = null)
+        internal static void PrintSplitPdfUsage()
         {
-            if (OperatingSystem.IsWindows())
-            {
-                if (string.IsNullOrWhiteSpace(outputDirOverride))
-                    ProgressWindow.Show(command, files);
-                else
-                    ProgressWindow.Show(command, files, outputDirOverride);
-            }
-            else
-            {
-                Console.WriteLine("[Warning] GUI progress window is only supported on Windows. Running in headless mode.");
-                RunQuietUseCase(command, files, null, outputDirOverride);
-            }
+            Console.WriteLine("Usage: Clickra split-pdf --pages <range> [options] <file.pdf...>");
+            Console.WriteLine("  --pages <range> / -p <range>  Page range to extract (e.g. 1-3,5) [required]");
+            Console.WriteLine("  --out-dir <dir> / -o <dir>    Write output PDFs to directory");
         }
 
         /// <summary>CLI entry point: delegates the whole startup pipeline (console
@@ -172,14 +163,7 @@ partial class ClickraCli
             string[] allowed = ConvertCommandRegistry.GetAllowedExtensions(command);
             ValidateExtensions(files, command, quiet, allowed);
             RequireMinFiles(files, command, ConvertCommandRegistry.GetMinFiles(command), quiet);
-            if (quiet)
-            {
-                HandleMarkdownQuiet(command, files, outputDir, outputDirOverride);
-            }
-            else
-            {
-                ShowProgressWindow(command, files, outputDirOverride);
-            }
+            HandleMarkdownQuiet(command, files, outputDir, outputDirOverride);
             return true;
         }
 
@@ -201,18 +185,15 @@ partial class ClickraCli
             {
                 case "ppt2pdf":
                     ValidateExtensions(files, command, quiet, ".pptx", ".ppt");
-                    if (quiet) HandleOfficeToPdfQuiet(command, files);
-                    else ShowProgressWindow(command, files);
+                    HandleOfficeToPdfQuiet(command, files);
                     return true;
                 case "word2pdf":
                     ValidateExtensions(files, command, quiet, ".docx", ".doc");
-                    if (quiet) HandleOfficeToPdfQuiet(command, files);
-                    else ShowProgressWindow(command, files);
+                    HandleOfficeToPdfQuiet(command, files);
                     return true;
                 case "excel2pdf":
                     ValidateExtensions(files, command, quiet, ".xlsx", ".xls");
-                    if (quiet) HandleOfficeToPdfQuiet(command, files);
-                    else ShowProgressWindow(command, files);
+                    HandleOfficeToPdfQuiet(command, files);
                     return true;
                 default:
                     return false;
@@ -237,6 +218,13 @@ partial class ClickraCli
                     return DispatchPdfCase(command, files, options.Quiet, 1,
                         () => HandleCompressPdfQuiet(files, options.OutputDir, options.HasCliLevel, options.CompressionLevel));
                 case "split-pdf":
+                    if (!options.HasPagesOption)
+                    {
+                        Console.WriteLine("[Error] split-pdf requires --pages <range> (or -p <range>) in CLI mode.");
+                        PrintSplitPdfUsage();
+                        Environment.ExitCode = 1;
+                        return true;
+                    }
                     return DispatchPdfCase(command, files, options.Quiet, 1,
                         () => HandleSplitPdfQuiet(files, options.OutputDir, options.PagesOption));
                 case "translate-pdf":
@@ -256,14 +244,13 @@ partial class ClickraCli
             }
         }
 
-        /// <summary>Validates a PDF command's arguments, then runs the quiet handler or opens
-        /// the progress window; returns true (the command was consumed).</summary>
+        /// <summary>Validates a PDF command's arguments, then runs the quiet handler;
+        /// returns true (the command was consumed).</summary>
         private static bool DispatchPdfCase(string command, List<string> files, bool quiet, int minFiles, Action quietAction)
         {
             ValidateExtensions(files, command, quiet, ".pdf");
             RequireMinFiles(files, command, minFiles, quiet);
-            if (quiet) quietAction();
-            else ShowProgressWindow(command, files);
+            quietAction();
             return true;
         }
 
@@ -350,26 +337,22 @@ partial class ClickraCli
                 case "img2pdf":
                     ValidateExtensions(files, command, quiet, allowed);
                     RequireMinFiles(files, command, 1, quiet);
-                    if (quiet) HandleImg2PdfQuiet(files, outputDir);
-                    else ShowProgressWindow(command, files);
+                    HandleImg2PdfQuiet(files, outputDir);
                     return true;
                 case "img-merge":
                     ValidateExtensions(files, command, quiet, allowed);
                     RequireMinFiles(files, command, 2, quiet);
-                    if (quiet) HandleImgMergeQuiet(files, outputDir);
-                    else ShowProgressWindow(command, files);
+                    HandleImgMergeQuiet(files, outputDir);
                     return true;
                 case "img-stitch":
                     ValidateExtensions(files, command, quiet, allowed);
                     RequireMinFiles(files, command, 2, quiet);
-                    if (quiet) HandleImgStitchQuiet(files, outputDir);
-                    else ShowProgressWindow(command, files);
+                    HandleImgStitchQuiet(files, outputDir);
                     return true;
                 case "img-compress":
                     ValidateExtensions(files, command, quiet, allowed);
                     RequireMinFiles(files, command, ConvertCommandRegistry.GetMinFiles(command), quiet);
-                    if (quiet) HandleImgCompressQuiet(files, outputDirOverride ?? outputDir);
-                    else ShowProgressWindow(command, files, outputDirOverride);
+                    HandleImgCompressQuiet(files, outputDirOverride ?? outputDir);
                     return true;
                 case "img-to-png":
                 case "img-to-jpg":
@@ -389,14 +372,7 @@ partial class ClickraCli
             ValidateExtensions(files, command, quiet, allowed);
             RequireMinFiles(files, command, ConvertCommandRegistry.GetMinFiles(command), quiet);
 
-            if (quiet)
-            {
-                HandleImageFormatQuiet(command, files, outputDir);
-            }
-            else
-            {
-                ShowProgressWindow(command, files, outputDirOverride);
-            }
+            HandleImageFormatQuiet(command, files, outputDir);
 
             return true;
         }

@@ -10,7 +10,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Clickra.Core;
 using Clickra.Core.Processors;
-using Clickra.UI;
 
 namespace Clickra;
 
@@ -87,14 +86,8 @@ internal static partial class ClickraStartup
         if (TryDelegateToLauncher(args))
             return true;
 
-        if (OperatingSystem.IsWindows())
-        {
-            DashboardWindow.Show(targetFiles);
-        }
-        else
-        {
-            Console.WriteLine("[Warning] Dashboard GUI is only supported on Windows.");
-        }
+        Console.WriteLine("[Warning] No command specified. Specify a command to run in headless CLI mode.");
+        PrintUsage();
         return true;
     }
 
@@ -116,6 +109,7 @@ internal static partial class ClickraStartup
                 cliOpts.OutputDirOverride,
                 cliOpts.HasCliLevel,
                 cliOpts.CompressionLevel,
+                cliOpts.HasPagesOption,
                 cliOpts.PagesOption,
                 cliOpts.PrinterOption,
                 cliOpts.CopiesOption,
@@ -163,11 +157,6 @@ internal static partial class ClickraStartup
         Console.WriteLine(ex.StackTrace);
         // Headless callers must be able to distinguish a failed conversion from success.
         Environment.ExitCode = 1;
-        if (!quiet && Environment.UserInteractive && !Console.IsInputRedirected)
-        {
-            Console.WriteLine("Press any key to exit...");
-            Console.ReadKey();
-        }
     }
 
     internal sealed record RawCliOptions(
@@ -175,6 +164,7 @@ internal static partial class ClickraStartup
         string? OutputDirOverride,
         bool HasCliLevel,
         string CompressionLevel,
+        bool HasPagesOption,
         string PagesOption,
         string? PrinterOption,
         int CopiesOption,
@@ -188,29 +178,22 @@ internal static partial class ClickraStartup
     /// compression level, page range, printer, copies, duplex, and paper size) from the argument list.</summary>
     private static RawCliOptions ParseOptions(List<string> argList)
     {
-        bool quietByDefault = SettingsController.QuietMode || !OperatingSystem.IsWindows();
-        bool quiet = quietByDefault;
-        if (argList.Contains("--quiet")) { quiet = true; argList.Remove("--quiet"); }
-        if (argList.Contains("--no-ui")) { quiet = true; argList.Remove("--no-ui"); }
-        if (argList.Contains("--headless")) { quiet = true; argList.Remove("--headless"); }
+        bool quiet = true;
+        if (argList.Contains("--quiet")) { argList.Remove("--quiet"); }
+        if (argList.Contains("--no-ui")) { argList.Remove("--no-ui"); }
+        if (argList.Contains("--headless")) { argList.Remove("--headless"); }
         if (argList.Contains("--show-ui"))
         {
-            if (OperatingSystem.IsWindows())
-            {
-                quiet = false;
-            }
-            else
-            {
-                Console.WriteLine("[Warning] GUI progress window is only supported on Windows. Running in headless mode.");
-                quiet = true;
-            }
+            Console.WriteLine("[Warning] --show-ui is no longer supported; Clickra CLI runs in headless mode.");
             argList.Remove("--show-ui");
         }
 
         string? outputDirOverride = ClickraCli.ExtractOptionValue(argList, "--out-dir", "-o", "--out");
         bool hasCliLevel = argList.Contains("--level") || argList.Contains("--compression-level");
         string compressionLevel = ClickraCli.ExtractOptionValue(argList, "--level", "--compression-level") ?? "balanced";
-        string pagesOption = ClickraCli.ExtractOptionValue(argList, "--pages", "-p") ?? "all";
+        string? rawPagesOption = ClickraCli.ExtractOptionValue(argList, "--pages", "-p");
+        bool hasPagesOption = !string.IsNullOrWhiteSpace(rawPagesOption);
+        string pagesOption = rawPagesOption ?? "all";
         string? printerOption = ClickraCli.ExtractOptionValue(argList, "--printer", "-m");
         string? copiesStr = ClickraCli.ExtractOptionValue(argList, "--copies", "-c");
         int copiesOption = int.TryParse(copiesStr, out int cVal) ? Math.Max(1, cVal) : 1;
@@ -227,6 +210,7 @@ internal static partial class ClickraStartup
             outputDirOverride,
             hasCliLevel,
             compressionLevel,
+            hasPagesOption,
             pagesOption,
             printerOption,
             copiesOption,
@@ -242,7 +226,7 @@ internal static partial class ClickraStartup
     {
         Console.WriteLine("Usage: Clickra <command> [options] <file...>");
         Console.WriteLine("Options: --headless / --quiet / --no-ui  (Run in background without GUI)");
-        Console.WriteLine("         --show-ui          (Force show progress window)");
+        Console.WriteLine("         --show-ui          (Deprecated; CLI always runs in headless mode)");
         Console.WriteLine("         --info / --diagnostics (Print system environment and engine diagnostics)");
         Console.WriteLine("         --out-dir <dir> / -o <dir> / --out <dir>  (Write outputs to directory)");
         Console.WriteLine("         --level <small|balanced|high>  (PDF compression level)");
@@ -309,11 +293,6 @@ internal static partial class ClickraStartup
         {
             if (TryDelegateToLauncher(args))
                 return true;
-            if (OperatingSystem.IsWindows())
-            {
-                DashboardWindow.Show();
-                return true;
-            }
             PrintUsage();
             return true;
         }
@@ -340,23 +319,9 @@ internal static partial class ClickraStartup
             return false;
         }
 
-        string pdfPath = args.Length > 1 ? args[1] : "";
-        if (string.IsNullOrEmpty(pdfPath))
-        {
-            var found = Directory.GetFiles(Directory.GetCurrentDirectory(), "*.pdf");
-            if (found.Length > 0) pdfPath = found[0];
-        }
-        if (!string.IsNullOrEmpty(pdfPath))
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                ProgressWindow.Show("split-pdf", new List<string> { pdfPath });
-            }
-            else
-            {
-                Console.WriteLine("[Warning] Visual splitter GUI is only supported on Windows.");
-            }
-        }
+        Console.WriteLine("[Warning] Visual splitter GUI is not supported in headless CLI mode. Use split-pdf --pages <range> <file.pdf>.");
+        ClickraCli.PrintSplitPdfUsage();
+        Environment.ExitCode = 1;
         return true;
     }
 
