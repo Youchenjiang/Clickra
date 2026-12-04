@@ -25,6 +25,7 @@ Welcome to the technical design specifications and RFC directory. This folder co
 | **[v4_release_plan.md](v4_release_plan.md)** | `v4.0.0` release scope and schedule | Approved | Narrowed 4.0 scope (confirmed 2026-11-28): the remaining PRs in order, the desktop UI taking over right-click runs, removal of Fluent / classic dashboard / `Clickra.exe` from the package, the 50 MB MSIX download cap, one acceptance round, and what moves to 4.1. Supersedes the sequence table in the master plan. |
 | **[error_log_plan.md](error_log_plan.md)** | Error log (Core + Desktop) | Implemented | Daily log files under `logs/` with full exception detail and external tool exit codes, redaction of paths, passwords and API keys, background queued writes safe across processes, 14-day retention; "View log" and the problem report point to it. |
 | **[powerpoint_user_instance_plan.md](powerpoint_user_instance_plan.md)** | Office → PDF (`Clickra.Core`) | Implemented | Preserve existing user PowerPoint instances (no `DisplayAlerts` change, no `Quit`, temp-copy input for `OWNED:0`), open Excel read-only, and terminate only the Clickra-spawned Office PID on timeout. |
+| **[test_coverage_plan.md](test_coverage_plan.md)** | Test coverage (`Clickra.Core` + `Clickra.Desktop`) | In Progress | Baseline coverage measurement (`measure_coverage.ps1`), dedicated `Clickra.Desktop.Tests` with Avalonia headless, and phased batches to reach >=70% Desktop VM / >=82% Core line coverage. |
 
 ---
 
