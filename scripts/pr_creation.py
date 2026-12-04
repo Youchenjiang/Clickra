@@ -1,10 +1,12 @@
 """Explicitly authorized creation of one PR, with duplicate and state checks."""
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
 
+from github_https import create_pr_via_rest, gh_https_fallback, is_gh_tls_error
 from process_guard import executable, invoke
 from pr_preflight import valid_commit_subject, validate_pr_body
 from branch_policy import validate_branch_name
@@ -18,17 +20,30 @@ MILESTONE_EXEMPT_LABELS = {"release", "hotfix", "deps", "dependencies", "docs", 
 
 def _read(argv):
     result = invoke(argv)
+    if result.returncode and argv[:2] == ["git", "ls-remote"] and os.environ.get("GIT_SSL_CAINFO"):
+        retry = subprocess.run(
+            [executable("git"), "-c", "http.sslBackend=openssl", *argv[1:]],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30,
+        )
+        if retry.returncode == 0:
+            return retry.stdout.strip()
     if result.returncode:
+        err = (result.stderr or result.stdout or "").strip()
+        if is_gh_tls_error(argv, err):
+            return gh_https_fallback(argv).strip()
         raise RuntimeError(f"read-only command failed: {' '.join(argv[:3])}")
     return result.stdout.strip()
 
 
 def _fetch_github_entries(repo, kind):
+    argv = [executable("gh"), "api", f"repos/{repo}/{kind}?per_page=100",
+            "--paginate", "--slurp"]
     result = subprocess.run(
-        [executable("gh"), "api", f"repos/{repo}/{kind}?per_page=100",
-         "--paginate", "--slurp"],
+        argv,
         shell=False, check=False, capture_output=True, text=True, timeout=30)
     if result.returncode:
+        if is_gh_tls_error(argv, result.stderr or result.stdout):
+            return json.loads(gh_https_fallback(["gh", "api", f"repos/{repo}/{kind}?per_page=100"]))
         raise RuntimeError(f"cannot verify repository {kind}; no PR created")
     pages = json.loads(result.stdout)
     if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
@@ -202,4 +217,14 @@ def create(repo, branch, *, title, body_file, label, milestone=None, assignee=No
         result = runner(args, shell=False, check=False, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError("PR create outcome unknown; inspect PR list before any retry") from exc
+    if result.returncode and is_gh_tls_error(args, result.stderr or result.stdout):
+        milestone_num = None
+        if milestone:
+            milestones = _fetch_github_entries(repo, "milestones")
+            milestone_num = next((m.get("number") for m in milestones if m.get("title") == milestone), None)
+        created_url = create_pr_via_rest(
+            repo, title=title, body=data, head=branch, base="main",
+            label=label, milestone_number=milestone_num, assignee=assignee,
+        )
+        result = subprocess.CompletedProcess(args, 0, stdout=created_url + "\n", stderr="")
     return _handle_create_result(result, repo, head)

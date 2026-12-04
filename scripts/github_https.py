@@ -282,3 +282,39 @@ def gh_https_fallback(argv, opener=urlopen, token=None):
         return _run_failed_log_via_rest(repo, run_id, opener, tok)
 
     raise RuntimeError(f"gh TLS fallback does not support command: {' '.join(argv[:4])}")
+
+
+def create_pr_via_rest(repo, *, title, body, head, base="main", label=None,
+                       milestone_number=None, assignee=None, opener=urlopen, token=None):
+    """Create a GitHub PR via REST API when gh pr create hits proxy x509 errors."""
+    if not REPO_RE.fullmatch(repo):
+        raise ValueError(f"invalid repository: {repo}")
+    tok = token if token is not None else _github_token()
+    payload = {"title": title, "body": body, "head": head, "base": base}
+    created = json.loads(_request_text(
+        f"{API_BASE}/repos/{repo}/pulls",
+        method="POST",
+        payload=payload,
+        opener=opener,
+        token=tok,
+    ))
+    number = created.get("number")
+    html_url = created.get("html_url") or ""
+    if not number or not html_url:
+        raise RuntimeError("PR create via REST returned no PR number")
+    issue_patch = {}
+    if label:
+        issue_patch["labels"] = [label]
+    if milestone_number is not None:
+        issue_patch["milestone"] = milestone_number
+    if assignee:
+        issue_patch["assignees"] = [assignee]
+    if issue_patch:
+        _request_text(
+            f"{API_BASE}/repos/{repo}/issues/{number}",
+            method="PATCH",
+            payload=issue_patch,
+            opener=opener,
+            token=tok,
+        )
+    return html_url
