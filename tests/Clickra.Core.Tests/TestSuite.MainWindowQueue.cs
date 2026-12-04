@@ -49,7 +49,7 @@ static partial class TestSuite
 
         public object Enqueue(string cmd, string title, int fileCount, string toolKindName)
         {
-            object spec = CreateSpec(DesktopAssembly, SpecType, cmd, title, fileCount, toolKindName);
+            object spec = CreateSpec(SpecType, cmd, title, fileCount, toolKindName);
             return EnqueueSpec(spec);
         }
 
@@ -107,7 +107,7 @@ static partial class TestSuite
         return Assembly.LoadFrom(dll);
     }
 
-    private static object CreateSpec(Assembly _, Type specType, string cmd, string title, int fileCount, string toolKindName)
+    private static object CreateSpec(Type specType, string cmd, string title, int fileCount, string toolKindName)
     {
         Clickra.Shared.ConversionToolKind toolKind = Enum.Parse<Clickra.Shared.ConversionToolKind>(toolKindName);
         var files = new string[fileCount];
@@ -243,6 +243,9 @@ static partial class TestSuite
         harness.MarkNeedsAttention(ppt1);
         Assert.Equal("NeedsAttention", GetEntryState(ppt1));
         Assert.Equal(StateRunning, GetEntryState(ppt2));
+
+        harness.MarkCompleted(ppt1, true);
+        Assert.Equal("Completed", GetEntryState(ppt1));
     }
 
     private static void TestToolKindResolutionByCommandAndFile()
