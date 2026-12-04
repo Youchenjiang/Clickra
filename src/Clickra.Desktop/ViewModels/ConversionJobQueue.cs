@@ -115,7 +115,17 @@ public sealed class ConversionJobQueue
         int idx = _jobs.FindIndex(j => j.Id == jobId && j.State == ConversionJobState.Queued);
         if (idx < 0) return false;
         _jobs.RemoveAt(idx);
-        RefreshWaitReasons();
+        if (_pendingPreemptorId == jobId)
+        {
+            _pendingPreemptorId = null;
+        }
+        foreach (ConversionJobEntry victim in _jobs.Where(j => j.PreemptedByJobId == jobId))
+        {
+            victim.PauseForYieldRequested = false;
+            victim.PreemptedByJobId = null;
+            victim.PreemptedByTitle = null;
+        }
+        TrySchedule();
         return true;
     }
 
@@ -189,14 +199,14 @@ public sealed class ConversionJobQueue
 
     public void MarkCompleted(Guid jobId, bool succeeded)
     {
-        var job = _jobs.FirstOrDefault(j => j.Id == jobId && j.State == ConversionJobState.Running);
+        var job = _jobs.FirstOrDefault(j => j.Id == jobId && j.State is ConversionJobState.Running or ConversionJobState.NeedsAttention);
         if (job is null) return;
         FinishRunningJob(job, succeeded, stoppedByUser: false);
     }
 
     public void MarkStopped(Guid jobId)
     {
-        var job = _jobs.FirstOrDefault(j => j.Id == jobId && j.State is ConversionJobState.Running or ConversionJobState.PausedYielded);
+        var job = _jobs.FirstOrDefault(j => j.Id == jobId && j.State is ConversionJobState.Running or ConversionJobState.PausedYielded or ConversionJobState.NeedsAttention);
         if (job is null) return;
         FinishRunningJob(job, succeeded: false, stoppedByUser: true);
     }

@@ -42,6 +42,7 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
     }
 
     public string? PreservedTaskId { get; set; }
+    public IReadOnlySet<string> OpenPasswordFiles { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public ConversionJobEntry Entry { get; }
     public ConversionExecutionSession Session { get; }
@@ -55,8 +56,8 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
     public string Command => Entry.Spec.Command;
     public string FeatureName => Action.Name;
     public Avalonia.Media.IImage? FeatureIcon => FeatureIcons.Get(Command.Replace('_', '-'));
-    public string FeatureFill => "#2E" + Action.ColorHex.TrimStart('#');
-    public string FeatureStroke => "#BF" + Action.ColorHex.TrimStart('#');
+    public string FeatureFill => "#2E" + PrimaryDomainColor.TrimStart('#');
+    public string FeatureStroke => "#BF" + PrimaryDomainColor.TrimStart('#');
 
     public string FilesSummary
     {
