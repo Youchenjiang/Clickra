@@ -6,41 +6,39 @@ using Clickra.Shared;
 
 namespace Clickra.Desktop.ViewModels;
 
+public sealed record ConversionJobItemPresentation(
+    ActionItemViewModel Action,
+    IReadOnlyList<FileItemViewModel> FileSteps,
+    string FileSummaryHeader,
+    string FileSummarySubtext,
+    string PrimaryDomainColor);
+
+public sealed record ConversionJobItemCallbacks(
+    Action<ConversionJobItemViewModel> OnInspect,
+    Action<ConversionJobItemViewModel> OnStop,
+    Action<ConversionJobItemViewModel> OnOpenFolder,
+    Action<ConversionJobItemViewModel> OnPrioritize,
+    Action<ConversionJobItemViewModel> OnRemove);
+
 /// <summary>Row view model for a job shown in the home screen's "進行中" section.</summary>
 public sealed class ConversionJobItemViewModel : ViewModelBase
 {
-    private readonly Action<ConversionJobItemViewModel> _onInspect;
-    private readonly Action<ConversionJobItemViewModel> _onStop;
-    private readonly Action<ConversionJobItemViewModel> _onOpenFolder;
-    private readonly Action<ConversionJobItemViewModel> _onPrioritize;
-    private readonly Action<ConversionJobItemViewModel> _onRemove;
+    private readonly ConversionJobItemCallbacks _callbacks;
 
     public ConversionJobItemViewModel(
         ConversionJobEntry entry,
         ConversionExecutionSession session,
-        ActionItemViewModel action,
-        IReadOnlyList<FileItemViewModel> fileSteps,
-        string fileSummaryHeader,
-        string fileSummarySubtext,
-        string primaryDomainColor,
-        Action<ConversionJobItemViewModel> onInspect,
-        Action<ConversionJobItemViewModel> onStop,
-        Action<ConversionJobItemViewModel> onOpenFolder,
-        Action<ConversionJobItemViewModel> onPrioritize,
-        Action<ConversionJobItemViewModel> onRemove)
+        ConversionJobItemPresentation presentation,
+        ConversionJobItemCallbacks callbacks)
     {
         Entry = entry;
         Session = session;
-        Action = action;
-        FileSteps = fileSteps;
-        FileSummaryHeader = fileSummaryHeader;
-        FileSummarySubtext = fileSummarySubtext;
-        PrimaryDomainColor = primaryDomainColor;
-        _onInspect = onInspect;
-        _onStop = onStop;
-        _onOpenFolder = onOpenFolder;
-        _onPrioritize = onPrioritize;
-        _onRemove = onRemove;
+        Action = presentation.Action;
+        FileSteps = presentation.FileSteps;
+        FileSummaryHeader = presentation.FileSummaryHeader;
+        FileSummarySubtext = presentation.FileSummarySubtext;
+        PrimaryDomainColor = presentation.PrimaryDomainColor;
+        _callbacks = callbacks;
     }
 
     public string? PreservedTaskId { get; set; }
@@ -132,22 +130,25 @@ public sealed class ConversionJobItemViewModel : ViewModelBase
         }
     }
 
-    public string NeedsAttentionText => Strings.T("ui_queue_needs_attention");
+    public string NeedsAttentionText =>
+        Entry.State == ConversionJobState.NeedsAttention
+            ? Strings.T("ui_queue_needs_attention")
+            : "";
 
     public string CompletedText =>
         Entry.Succeeded
             ? Strings.Count("ui_result_done_count", Entry.Spec.Files.Count)
             : Session.ResultSummary;
 
-    public void Inspect() => _onInspect(this);
+    public void Inspect() => _callbacks.OnInspect(this);
 
-    public void Stop() => _onStop(this);
+    public void Stop() => _callbacks.OnStop(this);
 
-    public void OpenOutputFolder() => _onOpenFolder(this);
+    public void OpenOutputFolder() => _callbacks.OnOpenFolder(this);
 
-    public void Prioritize() => _onPrioritize(this);
+    public void Prioritize() => _callbacks.OnPrioritize(this);
 
-    public void Remove() => _onRemove(this);
+    public void Remove() => _callbacks.OnRemove(this);
 
     public void Refresh()
     {

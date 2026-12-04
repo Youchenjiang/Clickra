@@ -331,13 +331,13 @@ public sealed class ConversionJobQueue
     private (ConversionQueueWaitReason Reason, ConversionToolKind? WaitingEngine) GetCapacityWaitReason(
         IReadOnlySet<ConversionToolKind> toolKinds)
     {
-        foreach (ConversionToolKind tool in toolKinds)
+        ConversionToolKind? dedicatedBusy = toolKinds
+            .Where(tool => GetToolQuota(tool) < MaxConcurrentJobs && IsToolQuotaFull(tool))
+            .Cast<ConversionToolKind?>()
+            .FirstOrDefault();
+        if (dedicatedBusy is { } busyDedicated)
         {
-            if (GetToolQuota(tool) < MaxConcurrentJobs &&
-                _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool)) >= GetToolQuota(tool))
-            {
-                return (ConversionQueueWaitReason.EngineBusy, tool);
-            }
+            return (ConversionQueueWaitReason.EngineBusy, busyDedicated);
         }
 
         if (RunningCount >= MaxConcurrentJobs)
@@ -345,14 +345,15 @@ public sealed class ConversionJobQueue
             return (ConversionQueueWaitReason.ConcurrencyLimit, null);
         }
 
-        foreach (ConversionToolKind tool in toolKinds)
-        {
-            if (_jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool)) >= GetToolQuota(tool))
-            {
-                return (ConversionQueueWaitReason.EngineBusy, tool);
-            }
-        }
-
-        return (ConversionQueueWaitReason.ConcurrencyLimit, null);
+        ConversionToolKind? anyBusy = toolKinds
+            .Where(IsToolQuotaFull)
+            .Cast<ConversionToolKind?>()
+            .FirstOrDefault();
+        return anyBusy is { } busyEngine
+            ? (ConversionQueueWaitReason.EngineBusy, busyEngine)
+            : (ConversionQueueWaitReason.ConcurrencyLimit, null);
     }
+
+    private bool IsToolQuotaFull(ConversionToolKind tool) =>
+        _jobs.Count(j => j.State == ConversionJobState.Running && j.Spec.ToolKinds.Contains(tool)) >= GetToolQuota(tool);
 }

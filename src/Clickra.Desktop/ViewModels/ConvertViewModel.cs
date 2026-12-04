@@ -212,6 +212,9 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public string DropZoneTitle => HasActiveQueueJobs ? Strings.T("ui_start_which_more_files") : Strings.T("ui_start_which_files");
     public string QueueSectionTitle => HasActiveQueueJobs ? Strings.T("ui_queue_in_progress") : Strings.T("ui_queue_just_finished");
 
+    private const string QueueParamRunning = "running";
+    private const string QueueParamQueued = "queued";
+
     public string QueueHeaderSummary
     {
         get
@@ -220,13 +223,13 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             int running = _queue.RunningCount;
             int queued = _queue.QueuedCount;
             if (running == 1 && queued > 0)
-                return Strings.F("ui_queue_header_single_running_and_queued", ("running", running), ("queued", queued));
+                return Strings.F("ui_queue_header_single_running_and_queued", (QueueParamRunning, running), (QueueParamQueued, queued));
             if (running > 1 && queued > 0)
-                return Strings.F("ui_queue_header_running_and_queued", ("running", running), ("queued", queued));
+                return Strings.F("ui_queue_header_running_and_queued", (QueueParamRunning, running), (QueueParamQueued, queued));
             if (running > 0)
-                return Strings.F("ui_queue_header_running_only", ("running", running));
+                return Strings.F("ui_queue_header_running_only", (QueueParamRunning, running));
             if (queued > 0)
-                return Strings.F("ui_queue_header_queued_only", ("queued", queued));
+                return Strings.F("ui_queue_header_queued_only", (QueueParamQueued, queued));
             return "";
         }
     }
@@ -240,11 +243,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             int otherRunning = _queue.Jobs.Count(j => j.State == ConversionJobState.Running && j.Id != _inspectedJobId);
             int otherQueued = _queue.Jobs.Count(j => j.State is ConversionJobState.Queued or ConversionJobState.PausedYielded && j.Id != _inspectedJobId);
             if (otherRunning > 0 && otherQueued > 0)
-                return Strings.F("ui_queue_other_running_and_queued", ("running", otherRunning), ("queued", otherQueued));
+                return Strings.F("ui_queue_other_running_and_queued", (QueueParamRunning, otherRunning), (QueueParamQueued, otherQueued));
             if (otherRunning > 0)
-                return Strings.F("ui_queue_other_running_only", ("running", otherRunning));
+                return Strings.F("ui_queue_other_running_only", (QueueParamRunning, otherRunning));
             if (otherQueued > 0)
-                return Strings.F("ui_queue_other_queued_only", ("queued", otherQueued));
+                return Strings.F("ui_queue_other_queued_only", (QueueParamQueued, otherQueued));
             return "";
         }
     }
@@ -265,10 +268,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     {
         foreach (ConversionJobItemViewModel queued in QueueItems.Where(q => q.Entry.State is ConversionJobState.Queued or ConversionJobState.PausedYielded).ToList())
         {
-            if (_queue.Remove(queued.Id))
-            {
-                QueueItems.Remove(queued);
-            }
+            TryRemoveQueuedItem(queued);
         }
         foreach (ConversionJobItemViewModel running in QueueItems.Where(q => q.Entry.State == ConversionJobState.Running).ToList())
         {
@@ -279,6 +279,14 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             CancelConversion();
         }
         RefreshQueueUiState();
+    }
+
+    private void TryRemoveQueuedItem(ConversionJobItemViewModel queued)
+    {
+        if (_queue.Remove(queued.Id))
+        {
+            QueueItems.Remove(queued);
+        }
     }
 
     private const string PrintPdfCommand = "print-pdf";
@@ -868,26 +876,20 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         var jobItem = new ConversionJobItemViewModel(
             entry,
             session,
-            action,
-            fileSteps,
-            header,
-            subtext,
-            domainColor,
-            InspectQueueItem,
-            StopQueueItem,
-            _ => OpenJobOutputDirectory(outputDir),
-            PrioritizeQueueItem,
-            RemoveQueueItem);
+            new ConversionJobItemPresentation(action, fileSteps, header, subtext, domainColor),
+            new ConversionJobItemCallbacks(
+                InspectQueueItem,
+                StopQueueItem,
+                _ => OpenJobOutputDirectory(outputDir),
+                PrioritizeQueueItem,
+                RemoveQueueItem));
 
         session.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             jobItem.Refresh();
             RefreshQueueUiState();
         });
-        session.PropertyChanged += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            jobItem.Refresh();
-        });
+        session.PropertyChanged += (_, _) => Dispatcher.UIThread.Post(jobItem.Refresh);
 
         QueueItems.Add(jobItem);
 
@@ -1042,7 +1044,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         item.Session.Stop();
     }
 
-    private void OpenJobOutputDirectory(string dir)
+    private static void OpenJobOutputDirectory(string dir)
     {
         if (Directory.Exists(dir))
         {
