@@ -206,8 +206,22 @@ def main():
         print(f"GH GUARD DENIED: {error}", file=sys.stderr)
         return 2
     try:
-        return invoke(["gh", *options.gh_args], capture=False).returncode
-    except OSError as exc:
+        argv = ["gh", *options.gh_args]
+        proc = invoke(argv, capture=True)
+        if proc.returncode:
+            err = (proc.stderr or proc.stdout or "").strip()
+            if is_gh_tls_error(argv, err):
+                print(gh_https_fallback(argv))
+                return 0
+            if proc.stdout:
+                print(proc.stdout, end="")
+            if proc.stderr:
+                print(proc.stderr, end="", file=sys.stderr)
+            return proc.returncode
+        if proc.stdout:
+            print(proc.stdout, end="")
+        return 0
+    except (OSError, ValueError, RuntimeError) as exc:
         print(f"GH GUARD ERROR: {exc}", file=sys.stderr)
         return 2
 

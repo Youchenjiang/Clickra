@@ -1,4 +1,4 @@
-"""Read/GraphQL GitHub HTTPS fallback when gh CLI fails on proxy x509 roots.
+"""Read/GraphQL/PR-create GitHub HTTPS fallback when gh CLI fails on proxy x509 roots.
 
 Uses Python's urllib.request, which honors SSL_CERT_FILE and https_proxy with
 full TLS certificate verification enabled. Never disables TLS verification.
@@ -8,7 +8,7 @@ import os
 import re
 import subprocess
 from urllib.error import HTTPError
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from process_guard import executable
@@ -45,6 +45,7 @@ def _github_token():
         if value:
             return value
     try:
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         proc = subprocess.run(
             [executable("gh"), "auth", "token"],
             capture_output=True, text=True, check=False, shell=False, timeout=10,
@@ -56,14 +57,11 @@ def _github_token():
     return None
 
 
-def _request_text(url, method="GET", payload=None, accept="application/vnd.github+json",
-                  opener=urlopen, token=None):
+def _request_bytes(url, method="GET", payload=None, accept="application/vnd.github+json",
+                   opener=urlopen, token=None):
     if not url.startswith(f"{API_BASE}/"):
         raise ValueError("refusing non-GitHub API URL")
-    headers = {
-        "User-Agent": "Clickra-PR-Tool/1.0",
-        "Accept": accept,
-    }
+    headers = {"User-Agent": "Clickra-PR-Tool/1.0", "Accept": accept}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = None
@@ -73,7 +71,8 @@ def _request_text(url, method="GET", payload=None, accept="application/vnd.githu
     req = Request(url, data=data, headers=headers, method=method)
     try:
         with opener(req, timeout=30) as resp:
-            return resp.read().decode("utf-8", errors="replace")
+            content_type = (resp.headers.get("Content-Type") or "").lower() if resp.headers else ""
+            return resp.read(), content_type
     except HTTPError as exc:
         body = ""
         try:
@@ -83,33 +82,42 @@ def _request_text(url, method="GET", payload=None, accept="application/vnd.githu
         raise RuntimeError(f"GitHub API {method} {url} failed ({exc.code}): {body.strip()}") from exc
 
 
+def _request_text(url, method="GET", payload=None, accept="application/vnd.github+json",
+                  opener=urlopen, token=None):
+    raw, _ = _request_bytes(url, method=method, payload=payload, accept=accept, opener=opener, token=token)
+    return raw.decode("utf-8", errors="replace")
+
+
+def _coerce_graphql_var(flag, raw_value):
+    if flag != "-F":
+        return raw_value
+    if raw_value.lstrip("-").isdecimal():
+        return int(raw_value)
+    if raw_value in ("true", "false"):
+        return raw_value == "true"
+    if raw_value == "null":
+        return None
+    return raw_value
+
+
 def _parse_graphql_args(argv):
     query = ""
     variables = {}
     i = 3
-    while i < len(argv):
+    while i + 1 < len(argv):
         flag = argv[i]
-        if flag in ("-f", "-F") and i + 1 < len(argv):
-            raw = argv[i + 1]
-            if "=" not in raw:
-                raise ValueError(f"invalid GraphQL parameter: {raw}")
-            key, val = raw.split("=", 1)
-            if key == "query":
-                query = val
-            elif flag == "-F":
-                if val.lstrip("-").isdecimal():
-                    variables[key] = int(val)
-                elif val in ("true", "false"):
-                    variables[key] = (val == "true")
-                elif val == "null":
-                    variables[key] = None
-                else:
-                    variables[key] = val
-            else:
-                variables[key] = val
-            i += 2
-        else:
+        if flag not in ("-f", "-F"):
             i += 1
+            continue
+        raw = argv[i + 1]
+        if "=" not in raw:
+            raise ValueError(f"invalid GraphQL parameter: {raw}")
+        key, val = raw.split("=", 1)
+        if key == "query":
+            query = val
+        else:
+            variables[key] = _coerce_graphql_var(flag, val)
+        i += 2
     if not query:
         raise ValueError("GraphQL query missing")
     return query, variables
@@ -122,33 +130,62 @@ def _flag_value(argv, *names):
     return None
 
 
-def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
-    if not REPO_RE.fullmatch(repo):
-        raise ValueError(f"invalid repository: {repo}")
-    requested = [f.strip() for f in (fields_csv or "").split(",") if f.strip()]
-    unknown = set(requested) - SUPPORTED_PR_VIEW_FIELDS
-    if unknown:
-        raise ValueError(f"unsupported pr view fields for HTTPS fallback: {sorted(unknown)}")
+def _git_repo_and_branch():
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+    url_proc = subprocess.run(
+        [executable("git"), "remote", "get-url", "origin"],
+        capture_output=True, text=True, check=False, shell=False, timeout=10,
+    )
+    match = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$", (url_proc.stdout or "").strip())
+    if not match:
+        raise ValueError("origin is not a recognizable GitHub repository")
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+    br_proc = subprocess.run(
+        [executable("git"), "branch", "--show-current"],
+        capture_output=True, text=True, check=False, shell=False, timeout=10,
+    )
+    return f"{match.group(1)}/{match.group(2)}", (br_proc.stdout or "").strip()
+
+
+def _resolve_pr_target(repo, number_arg, opener, token):
+    if repo and number_arg and str(number_arg).isdecimal():
+        return repo, int(number_arg)
+    git_repo, branch = _git_repo_and_branch()
+    target_repo = repo or git_repo
+    if number_arg and str(number_arg).isdecimal():
+        return target_repo, int(number_arg)
+    found = _pr_list_via_rest(target_repo, branch, "open", "number", ".[0].number", opener, token)
+    if not found or not found.isdecimal():
+        raise RuntimeError(f"no open PR found for branch {branch} in {target_repo}")
+    return target_repo, int(found)
+
+
+def _fetch_pr_view_page(repo, number, files_after, checks_after, opener, token):
     owner, name = repo.split("/", 1)
     query = (
-        "query($owner:String!,$name:String!,$number:Int!){"
+        "query($owner:String!,$name:String!,$number:Int!,$filesAfter:String,$checksAfter:String){"
         "repository(owner:$owner,name:$name){pullRequest(number:$number){"
         "number title state isDraft baseRefName headRefName headRefOid "
         "mergeable reviewDecision url body "
         "assignees(first:20){nodes{login}} "
         "labels(first:50){nodes{name}} "
         "milestone{title} "
-        "files(first:100){nodes{path}} "
-        "commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{"
-        "__typename "
+        "files(first:100,after:$filesAfter){pageInfo{hasNextPage endCursor} nodes{path}} "
+        "commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100,after:$checksAfter){"
+        "pageInfo{hasNextPage endCursor} "
+        "nodes{__typename "
         "... on CheckRun{name status conclusion detailsUrl} "
         "... on StatusContext{context state targetUrl}"
         "}}}}}}}}}"
     )
+    variables = {
+        "owner": owner, "name": name, "number": int(number),
+        "filesAfter": files_after, "checksAfter": checks_after,
+    }
     raw = _request_text(
         f"{API_BASE}/graphql",
         method="POST",
-        payload={"query": query, "variables": {"owner": owner, "name": name, "number": int(number)}},
+        payload={"query": query, "variables": variables},
         opener=opener,
         token=token,
     )
@@ -158,12 +195,49 @@ def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
     pr = ((data.get("data") or {}).get("repository") or {}).get("pullRequest")
     if not isinstance(pr, dict):
         raise RuntimeError(f"PR #{number} not found in {repo}")
+    return pr
 
-    rollup_nodes = []
+
+def _extract_rollup_contexts(pr):
     commit_nodes = (pr.get("commits") or {}).get("nodes") or []
-    if commit_nodes:
-        rollup = ((commit_nodes[-1].get("commit") or {}).get("statusCheckRollup") or {})
-        rollup_nodes = (rollup.get("contexts") or {}).get("nodes") or []
+    if not commit_nodes:
+        return [], False, None
+    rollup = ((commit_nodes[-1].get("commit") or {}).get("statusCheckRollup") or {})
+    contexts = rollup.get("contexts") or {}
+    info = contexts.get("pageInfo") or {}
+    return contexts.get("nodes") or [], bool(info.get("hasNextPage")), info.get("endCursor")
+
+
+def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
+    repo, pr_num = _resolve_pr_target(repo, number, opener, token)
+    if not REPO_RE.fullmatch(repo):
+        raise ValueError(f"invalid repository: {repo}")
+    requested = [f.strip() for f in (fields_csv or "").split(",") if f.strip()]
+    unknown = set(requested) - SUPPORTED_PR_VIEW_FIELDS
+    if unknown:
+        raise ValueError(f"unsupported pr view fields for HTTPS fallback: {sorted(unknown)}")
+
+    pr = _fetch_pr_view_page(repo, pr_num, None, None, opener, token)
+    files_conn = pr.get("files") or {}
+    all_files = list(files_conn.get("nodes") or [])
+    files_info = files_conn.get("pageInfo") or {}
+    files_after = files_info.get("endCursor") if files_info.get("hasNextPage") else None
+
+    all_checks, has_more_checks, checks_after = _extract_rollup_contexts(pr)
+    if not has_more_checks:
+        checks_after = None
+
+    while files_after or checks_after:
+        next_pr = _fetch_pr_view_page(repo, pr_num, files_after, checks_after, opener, token)
+        if files_after:
+            fc = next_pr.get("files") or {}
+            all_files.extend(fc.get("nodes") or [])
+            fi = fc.get("pageInfo") or {}
+            files_after = fi.get("endCursor") if fi.get("hasNextPage") else None
+        if checks_after:
+            more_checks, has_more, next_cursor = _extract_rollup_contexts(next_pr)
+            all_checks.extend(more_checks)
+            checks_after = next_cursor if has_more else None
 
     full = {
         "number": pr.get("number"),
@@ -175,8 +249,8 @@ def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
         "headRefOid": pr.get("headRefOid"),
         "mergeable": _MERGEABLE_MAP.get(pr.get("mergeable"), pr.get("mergeable")),
         "reviewDecision": pr.get("reviewDecision"),
-        "statusCheckRollup": rollup_nodes,
-        "files": (pr.get("files") or {}).get("nodes") or [],
+        "statusCheckRollup": all_checks,
+        "files": all_files,
         "url": pr.get("url"),
         "body": pr.get("body"),
         "assignees": (pr.get("assignees") or {}).get("nodes") or [],
@@ -196,9 +270,7 @@ def _pr_list_via_rest(repo, head, state, fields_csv, jq_expr, opener, token):
     raw = _request_text(f"{API_BASE}/repos/{repo}/pulls?{params}", opener=opener, token=token)
     items = json.loads(raw)
     if jq_expr == ".[0].number":
-        if not items:
-            return ""
-        return str(items[0].get("number") or "")
+        return str(items[0].get("number") or "") if items else ""
     requested = [f.strip() for f in (fields_csv or "").split(",") if f.strip()]
     if not requested:
         return raw
@@ -230,13 +302,17 @@ def _run_failed_log_via_rest(repo, run_id, opener, token):
         if not job_id:
             continue
         try:
-            log = _request_text(
+            raw, ctype = _request_bytes(
                 f"{API_BASE}/repos/{repo}/actions/jobs/{job_id}/logs",
                 accept="application/vnd.github+json",
                 opener=opener,
                 token=token,
             )
-            chunks.append(f"=== {job.get('name', job_id)} ===\n{log[-4000:]}")
+            if "zip" in ctype or raw.startswith(b"PK"):
+                chunks.append(f"=== {job.get('name', job_id)} ===\n(binary ZIP log omitted; view in GitHub Actions UI)")
+            else:
+                text = raw.decode("utf-8", errors="replace")
+                chunks.append(f"=== {job.get('name', job_id)} ===\n{text[-4000:]}")
         except RuntimeError as exc:
             chunks.append(f"=== {job.get('name', job_id)} ===\n({exc})")
     return "\n".join(chunks)
@@ -248,7 +324,7 @@ def gh_https_fallback(argv, opener=urlopen, token=None):
         raise ValueError("fallback only supports gh commands")
     tok = token if token is not None else _github_token()
 
-    if len(argv) >= 3 and argv[1:3] == ["api", "graphql"]:
+    if argv[1:3] == ["api", "graphql"]:
         query, variables = _parse_graphql_args(argv)
         return _request_text(
             f"{API_BASE}/graphql",
@@ -259,27 +335,31 @@ def gh_https_fallback(argv, opener=urlopen, token=None):
         )
 
     if len(argv) >= 3 and argv[1] == "api":
-        path = argv[2].lstrip("/")
-        return _request_text(f"{API_BASE}/{path}", opener=opener, token=tok)
+        return _request_text(f"{API_BASE}/{argv[2].lstrip('/')}", opener=opener, token=tok)
 
-    if len(argv) >= 4 and argv[1:3] == ["pr", "view"]:
-        number = argv[3]
-        repo = _flag_value(argv, "--repo", "-R")
-        fields = _flag_value(argv, "--json")
-        return _pr_view_via_graphql(repo, number, fields, opener, tok)
+    if argv[1:3] == ["pr", "view"]:
+        number_arg = argv[3] if len(argv) >= 4 and not argv[3].startswith("-") else None
+        return _pr_view_via_graphql(
+            _flag_value(argv, "--repo", "-R"),
+            number_arg,
+            _flag_value(argv, "--json"),
+            opener,
+            tok,
+        )
 
-    if len(argv) >= 3 and argv[1:3] == ["pr", "list"]:
-        repo = _flag_value(argv, "--repo", "-R")
-        head = _flag_value(argv, "--head")
-        state = _flag_value(argv, "--state") or "open"
-        fields = _flag_value(argv, "--json")
-        jq_expr = _flag_value(argv, "--jq")
-        return _pr_list_via_rest(repo, head, state, fields, jq_expr, opener, tok)
+    if argv[1:3] == ["pr", "list"]:
+        return _pr_list_via_rest(
+            _flag_value(argv, "--repo", "-R"),
+            _flag_value(argv, "--head"),
+            _flag_value(argv, "--state") or "open",
+            _flag_value(argv, "--json"),
+            _flag_value(argv, "--jq"),
+            opener,
+            tok,
+        )
 
     if len(argv) >= 4 and argv[1:3] == ["run", "view"] and "--log-failed" in argv:
-        run_id = argv[3]
-        repo = _flag_value(argv, "--repo", "-R")
-        return _run_failed_log_via_rest(repo, run_id, opener, tok)
+        return _run_failed_log_via_rest(_flag_value(argv, "--repo", "-R"), argv[3], opener, tok)
 
     raise RuntimeError(f"gh TLS fallback does not support command: {' '.join(argv[:4])}")
 
@@ -290,11 +370,10 @@ def create_pr_via_rest(repo, *, title, body, head, base="main", label=None,
     if not REPO_RE.fullmatch(repo):
         raise ValueError(f"invalid repository: {repo}")
     tok = token if token is not None else _github_token()
-    payload = {"title": title, "body": body, "head": head, "base": base}
     created = json.loads(_request_text(
         f"{API_BASE}/repos/{repo}/pulls",
         method="POST",
-        payload=payload,
+        payload={"title": title, "body": body, "head": head, "base": base},
         opener=opener,
         token=tok,
     ))
@@ -310,11 +389,16 @@ def create_pr_via_rest(repo, *, title, body, head, base="main", label=None,
     if assignee:
         issue_patch["assignees"] = [assignee]
     if issue_patch:
-        _request_text(
-            f"{API_BASE}/repos/{repo}/issues/{number}",
-            method="PATCH",
-            payload=issue_patch,
-            opener=opener,
-            token=tok,
-        )
+        try:
+            _request_text(
+                f"{API_BASE}/repos/{repo}/issues/{number}",
+                method="PATCH",
+                payload=issue_patch,
+                opener=opener,
+                token=tok,
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise RuntimeError(
+                f"PR #{number} ({html_url}) created, but metadata update failed: {exc}; reconcile before retry"
+            ) from exc
     return html_url

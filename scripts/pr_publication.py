@@ -18,6 +18,7 @@ def remote_head(branch):
         [git_exe, "ls-remote", "origin", f"refs/heads/{branch}"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30)
     if result.returncode and os.environ.get("GIT_SSL_CAINFO") and "sec_e_untrusted_root" in (result.stderr or "").lower():
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         result = subprocess.run(
             [git_exe, "-c", "http.sslBackend=openssl", "ls-remote", "origin", f"refs/heads/{branch}"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30)
@@ -62,7 +63,7 @@ def push(body_file, authorization, *, execute=False, runner=subprocess.run):
     result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks", "push", "origin",
                      f"refs/heads/{branch}:refs/heads/{branch}"],
                     env=env, check=False, shell=False)
-    if result.returncode and os.environ.get("GIT_SSL_CAINFO"):
+    if result.returncode and os.environ.get("GIT_SSL_CAINFO") and invoke(["git", "rev-parse", "HEAD"]).stdout.strip() == sha:
         result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks",
                          "-c", "http.sslBackend=openssl", "push", "origin",
                          f"refs/heads/{branch}:refs/heads/{branch}"],

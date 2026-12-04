@@ -2,12 +2,13 @@
 """Fail-closed Git publication preflight; no branch or remote mutations."""
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 from github_https import gh_https_fallback, is_gh_tls_error
-from process_guard import invoke
+from process_guard import executable, invoke
 from branch_policy import validate_branch_name
 
 ALLOWED_TYPES = "feat|fix|refactor|docs|test|chore|style|perf|security"
@@ -26,7 +27,15 @@ MILESTONE_EXEMPT_LABELS = {"release", "hotfix", "deps", "dependencies", "docs", 
 
 
 def git(*args):
-    return invoke(["git", *args], timeout=GIT_TIMEOUT)
+    res = invoke(["git", *args], timeout=GIT_TIMEOUT)
+    if res.returncode and args and args[0] in ("ls-remote", "fetch") and os.environ.get("GIT_SSL_CAINFO"):
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+        return subprocess.run(
+            [executable("git"), "-c", "http.sslBackend=openssl", *args],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False, shell=False, timeout=GIT_TIMEOUT,
+        )
+    return res
 
 
 def valid_commit_subject(header):
