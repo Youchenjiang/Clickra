@@ -3,10 +3,12 @@
 Uses Python's urllib.request, which honors SSL_CERT_FILE and https_proxy with
 full TLS certificate verification enabled. Never disables TLS verification.
 """
+import io
 import json
 import os
 import re
 import subprocess
+import zipfile
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -14,6 +16,7 @@ from urllib.request import Request, urlopen
 from process_guard import executable
 
 API_BASE = "https://api.github.com"
+GITHUB_ACCEPT = "application/vnd.github+json"
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 TLS_MARKERS = (
     "x509: certificate signed by unknown authority",
@@ -57,7 +60,7 @@ def _github_token():
     return None
 
 
-def _request_bytes(url, method="GET", payload=None, accept="application/vnd.github+json",
+def _request_bytes(url, method="GET", payload=None, accept=GITHUB_ACCEPT,
                    opener=urlopen, token=None):
     if not url.startswith(f"{API_BASE}/"):
         raise ValueError("refusing non-GitHub API URL")
@@ -82,7 +85,7 @@ def _request_bytes(url, method="GET", payload=None, accept="application/vnd.gith
         raise RuntimeError(f"GitHub API {method} {url} failed ({exc.code}): {body.strip()}") from exc
 
 
-def _request_text(url, method="GET", payload=None, accept="application/vnd.github+json",
+def _request_text(url, method="GET", payload=None, accept=GITHUB_ACCEPT,
                   opener=urlopen, token=None):
     raw, _ = _request_bytes(url, method=method, payload=payload, accept=accept, opener=opener, token=token)
     return raw.decode("utf-8", errors="replace")
@@ -208,6 +211,33 @@ def _extract_rollup_contexts(pr):
     return contexts.get("nodes") or [], bool(info.get("hasNextPage")), info.get("endCursor")
 
 
+def _next_page_cursor(conn):
+    info = conn.get("pageInfo") or {}
+    return info.get("endCursor") if info.get("hasNextPage") else None
+
+
+def _collect_pr_view_pages(repo, pr_num, first_pr, opener, token):
+    files_conn = first_pr.get("files") or {}
+    all_files = list(files_conn.get("nodes") or [])
+    files_after = _next_page_cursor(files_conn)
+
+    all_checks, has_more_checks, checks_after = _extract_rollup_contexts(first_pr)
+    if not has_more_checks:
+        checks_after = None
+
+    while files_after or checks_after:
+        next_pr = _fetch_pr_view_page(repo, pr_num, files_after, checks_after, opener, token)
+        if files_after:
+            fc = next_pr.get("files") or {}
+            all_files.extend(fc.get("nodes") or [])
+            files_after = _next_page_cursor(fc)
+        if checks_after:
+            more_checks, has_more, next_cursor = _extract_rollup_contexts(next_pr)
+            all_checks.extend(more_checks)
+            checks_after = next_cursor if has_more else None
+    return all_files, all_checks
+
+
 def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
     repo, pr_num = _resolve_pr_target(repo, number, opener, token)
     if not REPO_RE.fullmatch(repo):
@@ -218,27 +248,7 @@ def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
         raise ValueError(f"unsupported pr view fields for HTTPS fallback: {sorted(unknown)}")
 
     pr = _fetch_pr_view_page(repo, pr_num, None, None, opener, token)
-    files_conn = pr.get("files") or {}
-    all_files = list(files_conn.get("nodes") or [])
-    files_info = files_conn.get("pageInfo") or {}
-    files_after = files_info.get("endCursor") if files_info.get("hasNextPage") else None
-
-    all_checks, has_more_checks, checks_after = _extract_rollup_contexts(pr)
-    if not has_more_checks:
-        checks_after = None
-
-    while files_after or checks_after:
-        next_pr = _fetch_pr_view_page(repo, pr_num, files_after, checks_after, opener, token)
-        if files_after:
-            fc = next_pr.get("files") or {}
-            all_files.extend(fc.get("nodes") or [])
-            fi = fc.get("pageInfo") or {}
-            files_after = fi.get("endCursor") if fi.get("hasNextPage") else None
-        if checks_after:
-            more_checks, has_more, next_cursor = _extract_rollup_contexts(next_pr)
-            all_checks.extend(more_checks)
-            checks_after = next_cursor if has_more else None
-
+    all_files, all_checks = _collect_pr_view_pages(repo, pr_num, pr, opener, token)
     full = {
         "number": pr.get("number"),
         "title": pr.get("title"),
@@ -286,6 +296,18 @@ def _pr_list_via_rest(repo, head, state, fields_csv, jq_expr, opener, token):
     return json.dumps(projected)
 
 
+def _decode_job_log(raw, ctype):
+    if "zip" in ctype or raw.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            parts = [
+                archive.read(name).decode("utf-8", errors="replace")
+                for name in archive.namelist()
+                if not name.endswith("/")
+            ]
+        return "\n".join(parts)
+    return raw.decode("utf-8", errors="replace")
+
+
 def _run_failed_log_via_rest(repo, run_id, opener, token):
     if not REPO_RE.fullmatch(repo) or not str(run_id).isdecimal():
         raise ValueError("invalid repository or run id")
@@ -304,18 +326,30 @@ def _run_failed_log_via_rest(repo, run_id, opener, token):
         try:
             raw, ctype = _request_bytes(
                 f"{API_BASE}/repos/{repo}/actions/jobs/{job_id}/logs",
-                accept="application/vnd.github+json",
+                accept=GITHUB_ACCEPT,
                 opener=opener,
                 token=token,
             )
-            if "zip" in ctype or raw.startswith(b"PK"):
-                chunks.append(f"=== {job.get('name', job_id)} ===\n(binary ZIP log omitted; view in GitHub Actions UI)")
-            else:
-                text = raw.decode("utf-8", errors="replace")
-                chunks.append(f"=== {job.get('name', job_id)} ===\n{text[-4000:]}")
-        except RuntimeError as exc:
+            text = _decode_job_log(raw, ctype)
+            chunks.append(f"=== {job.get('name', job_id)} ===\n{text[-4000:]}")
+        except (RuntimeError, zipfile.BadZipFile) as exc:
             chunks.append(f"=== {job.get('name', job_id)} ===\n({exc})")
     return "\n".join(chunks)
+
+
+def _dispatch_pr_command(argv, opener, tok):
+    if argv[1:3] == ["pr", "view"]:
+        number_arg = argv[3] if len(argv) >= 4 and not argv[3].startswith("-") else None
+        return _pr_view_via_graphql(
+            _flag_value(argv, "--repo", "-R"), number_arg, _flag_value(argv, "--json"), opener, tok,
+        )
+    if argv[1:3] == ["pr", "list"]:
+        return _pr_list_via_rest(
+            _flag_value(argv, "--repo", "-R"), _flag_value(argv, "--head"),
+            _flag_value(argv, "--state") or "open", _flag_value(argv, "--json"),
+            _flag_value(argv, "--jq"), opener, tok,
+        )
+    return None
 
 
 def gh_https_fallback(argv, opener=urlopen, token=None):
@@ -327,37 +361,14 @@ def gh_https_fallback(argv, opener=urlopen, token=None):
     if argv[1:3] == ["api", "graphql"]:
         query, variables = _parse_graphql_args(argv)
         return _request_text(
-            f"{API_BASE}/graphql",
-            method="POST",
-            payload={"query": query, "variables": variables},
-            opener=opener,
-            token=tok,
+            f"{API_BASE}/graphql", method="POST",
+            payload={"query": query, "variables": variables}, opener=opener, token=tok,
         )
-
     if len(argv) >= 3 and argv[1] == "api":
         return _request_text(f"{API_BASE}/{argv[2].lstrip('/')}", opener=opener, token=tok)
-
-    if argv[1:3] == ["pr", "view"]:
-        number_arg = argv[3] if len(argv) >= 4 and not argv[3].startswith("-") else None
-        return _pr_view_via_graphql(
-            _flag_value(argv, "--repo", "-R"),
-            number_arg,
-            _flag_value(argv, "--json"),
-            opener,
-            tok,
-        )
-
-    if argv[1:3] == ["pr", "list"]:
-        return _pr_list_via_rest(
-            _flag_value(argv, "--repo", "-R"),
-            _flag_value(argv, "--head"),
-            _flag_value(argv, "--state") or "open",
-            _flag_value(argv, "--json"),
-            _flag_value(argv, "--jq"),
-            opener,
-            tok,
-        )
-
+    pr_result = _dispatch_pr_command(argv, opener, tok)
+    if pr_result is not None:
+        return pr_result
     if len(argv) >= 4 and argv[1:3] == ["run", "view"] and "--log-failed" in argv:
         return _run_failed_log_via_rest(_flag_value(argv, "--repo", "-R"), argv[3], opener, tok)
 

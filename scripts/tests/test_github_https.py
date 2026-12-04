@@ -51,7 +51,7 @@ class GithubHttpsTests(unittest.TestCase):
         captured = {}
         query_str = "query($n:Int!){ok}"
 
-        def fake_opener(req, timeout=30):
+        def fake_opener(req, **_kwargs):
             captured["url"] = req.full_url
             captured["method"] = req.get_method()
             captured["auth"] = req.get_header("Authorization")
@@ -109,7 +109,7 @@ class GithubHttpsTests(unittest.TestCase):
         }
         seen_vars = {}
 
-        def fake_opener(req, timeout=30):
+        def fake_opener(req, **_kwargs):
             self.assertEqual("https://api.github.com/graphql", req.full_url)
             seen_vars.update(json.loads(req.data.decode("utf-8"))["variables"])
             return _FakeResponse(json.dumps(graphql_payload))
@@ -134,7 +134,7 @@ class GithubHttpsTests(unittest.TestCase):
         """PR view without explicit number resolves repo and open PR from git/REST."""
         calls = []
 
-        def fake_opener(req, timeout=30):
+        def fake_opener(req, **_kwargs):
             calls.append(req.full_url)
             if "/pulls?" in req.full_url:
                 return _FakeResponse('[{"number": 264}]')
@@ -163,7 +163,7 @@ class GithubHttpsTests(unittest.TestCase):
         """PR list and REST fallback hit exact expected URLs and query parameters."""
         urls = []
 
-        def fake_opener(req, timeout=30):
+        def fake_opener(req, **_kwargs):
             urls.append(req.full_url)
             if req.full_url == "https://api.github.com/repos/Youchenjiang/Clickra/pulls?state=open&head=Youchenjiang%3Adocs%2Fv4-decisions-sync":
                 return _FakeResponse('[{"number": 263}]')
@@ -188,7 +188,7 @@ class GithubHttpsTests(unittest.TestCase):
 
     def test_create_pr_via_rest_reports_partial_creation_on_patch_failure(self):
         """When POST succeeds and PATCH fails, error includes created PR number and URL."""
-        def fake_opener(req, timeout=30):
+        def fake_opener(req, **_kwargs):
             if req.get_method() == "POST":
                 return _FakeResponse('{"number": 264, "html_url": "https://github.com/Youchenjiang/Clickra/pull/264"}')
             raise RuntimeError("patch failed")

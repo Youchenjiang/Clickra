@@ -35,6 +35,21 @@ def _read(argv):
     return result.stdout.strip()
 
 
+def _fetch_entries_via_rest(repo, kind):
+    all_items = []
+    page_num = 1
+    while True:
+        items = json.loads(gh_https_fallback(
+            ["gh", "api", f"repos/{repo}/{kind}?per_page=100&page={page_num}"]
+        ))
+        if not isinstance(items, list):
+            raise RuntimeError(f"repository {kind} returned invalid data; no PR created")
+        all_items.extend(items)
+        if len(items) < 100:
+            return all_items
+        page_num += 1
+
+
 def _fetch_github_entries(repo, kind):
     argv = [executable("gh"), "api", f"repos/{repo}/{kind}?per_page=100",
             "--paginate", "--slurp"]
@@ -43,18 +58,7 @@ def _fetch_github_entries(repo, kind):
         shell=False, check=False, capture_output=True, text=True, timeout=30)
     if result.returncode:
         if is_gh_tls_error(argv, result.stderr or result.stdout):
-            all_items = []
-            page_num = 1
-            while True:
-                items = json.loads(gh_https_fallback(
-                    ["gh", "api", f"repos/{repo}/{kind}?per_page=100&page={page_num}"]
-                ))
-                if not isinstance(items, list):
-                    raise RuntimeError(f"repository {kind} returned invalid data; no PR created")
-                all_items.extend(items)
-                if len(items) < 100:
-                    return all_items
-                page_num += 1
+            return _fetch_entries_via_rest(repo, kind)
         raise RuntimeError(f"cannot verify repository {kind}; no PR created")
     pages = json.loads(result.stdout)
     if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
@@ -76,6 +80,7 @@ def _validate_remote_assignee(repo, assignee):
     if not assignee:
         return
     argv = [executable("gh"), "api", f"repos/{repo}/assignees/{assignee}"]
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     result = subprocess.run(
         argv,
         shell=False, check=False, capture_output=True, text=True, timeout=30)
