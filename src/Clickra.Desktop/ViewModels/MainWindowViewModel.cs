@@ -37,8 +37,9 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         Convert = new ConvertViewModel(sharedExecution);
         History.Session = Convert;
-        History.IsBusy = () => Convert.IsExecuting;
-        Settings.IsBusy = () => Convert.IsExecuting;
+        History.IsBusy = () => false;
+        Settings.IsBusy = () => Convert.HasActiveQueueJobs;
+        Convert.QueueChanged += (_, _) => Settings.NotifyBusyChanged();
         History.RerunRequested += (_, e) => Rerun(e);
         Convert.RerunRequested += (_, e) => Rerun(e);
         History.ResumeRequested += async (_, e) => await Convert.ResumeParkedAsync(e.Task);

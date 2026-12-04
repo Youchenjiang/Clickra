@@ -28,6 +28,27 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 ---
 
+## ✅ Before Writing a Spec
+
+Read these two documents first. A plan that contradicts them is stopped by the push checks, usually after the work is already done.
+
+- **[.agent/guidelines.md](../../.agent/guidelines.md)** §1: branch naming, commit format, PR rules.
+- **[docs/development/release/release_guideline.md](../development/release/release_guideline.md)** §1–§2: what each part of the version number means.
+
+The three rules that plans most often break:
+
+1. **A PR that changes `src/` or `packaging/` must bump the version in the same PR.** `main` always equals a released version, and merging publishes to the Store. There is no "merge now, release later" for code changes.
+2. **`chore/`, `docs/`, `test/`, `style/` branches cannot bump the version.** A branch that will bump must be `feat/`, `fix/` or `hotfix/`.
+3. **The bump type (Major / Minor / Patch) needs the user's explicit approval** each time.
+
+Consequences for how specs are written:
+
+- **Do not assign version numbers to planned work.** Plans list work in order only. The version is decided when the PR is opened, from what the PR actually changes.
+- Every spec's commit section ends with: *Version: decided before opening the PR per release_guideline §2, with the user's approval.*
+- When handing a spec to an implementing agent: have it check the spec's branch name, version and commit plan against the guidelines **before writing code**, and run `python scripts/pr_tool.py prepare` after the first commit instead of at the end.
+
+---
+
 ## 🏛️ Relationship with Architecture & Roadmap
 
 - **[docs/ROADMAP.md](../ROADMAP.md)**: Product-level milestone tracking and priority snapshots.

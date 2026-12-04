@@ -5,6 +5,16 @@ using System.Linq;
 
 namespace Clickra.Shared;
 
+/// <summary>Execution tool category used to enforce per-tool concurrency quotas.</summary>
+public enum ConversionToolKind
+{
+    PdfAndImage,
+    Word,
+    Excel,
+    PowerPoint,
+    LibreOffice,
+}
+
 /// <summary>Dependency-free conversion command metadata shared by Core and the NativeAOT shell.</summary>
 public static class ConvertCommandMetadata
 {
@@ -108,6 +118,59 @@ public static class ConvertCommandMetadata
 
     public static string GetFileTypeForCommand(string command) =>
         Commands.TryGetValue(command, out CommandDef? definition) ? definition.FileType : "";
+
+    /// <summary>
+    /// Resolves the execution tool category for a command and an optional file path or extension.
+    /// </summary>
+    public static ConversionToolKind GetToolKindForCommand(string command, string? filePathOrExtension = null)
+    {
+        if (!string.IsNullOrWhiteSpace(filePathOrExtension))
+        {
+            string trimmed = filePathOrExtension.Trim();
+            string ext = trimmed.StartsWith('.') ? trimmed : Path.GetExtension(trimmed);
+            if (!string.IsNullOrEmpty(ext) && TryGetToolKindForExtension(ext, out ConversionToolKind kind))
+            {
+                return kind;
+            }
+        }
+
+        return GetFileTypeForCommand(command) switch
+        {
+            "ppt" => ConversionToolKind.PowerPoint,
+            "word" => ConversionToolKind.Word,
+            "excel" => ConversionToolKind.Excel,
+            _ => ConversionToolKind.PdfAndImage,
+        };
+    }
+
+    private static bool TryGetToolKindForExtension(string ext, out ConversionToolKind kind)
+    {
+        if (PptExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.PowerPoint;
+            return true;
+        }
+        if (WordExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.Word;
+            return true;
+        }
+        if (ExcelExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.Excel;
+            return true;
+        }
+        if (PdfExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) ||
+            ImageCompressionExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) ||
+            MarkdownExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.PdfAndImage;
+            return true;
+        }
+
+        kind = default;
+        return false;
+    }
 
     public static string? GetDefaultCommandForFiles(IReadOnlyCollection<string> files)
     {

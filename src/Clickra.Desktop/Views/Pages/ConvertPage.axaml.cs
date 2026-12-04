@@ -97,6 +97,7 @@ public partial class ConvertPage : UserControl
             }
         };
         CancelConversionButton.Click += (_, _) => GetViewModel()?.CancelConversion();
+        BackToHomeFromExecutingButton.Click += (_, _) => GetViewModel()?.ReturnToHomeFromDetail();
         ProcessOtherFilesButton.Click += (_, _) => GetViewModel()?.ResetToStart();
         OpenOutputFolderButton.Click += (_, _) => GetViewModel()?.OpenOutputDirectory();
 
@@ -377,7 +378,7 @@ public partial class ConvertPage : UserControl
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-        if (GetViewModel() is not { IsExecuting: false } vm) return;
+        if (GetViewModel() is not { } vm) return;
         List<string> paths = e.DataTransfer.TryGetFiles()?.Select(f => f.Path.LocalPath).ToList() ?? [];
         if (paths.Count == 0) return;
         ShowDragOverlay(vm, paths);
@@ -451,7 +452,7 @@ public partial class ConvertPage : UserControl
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = GetViewModel() is { IsExecuting: false } ? DragDropEffects.Copy : DragDropEffects.None;
+        e.DragEffects = GetViewModel() is not null ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 

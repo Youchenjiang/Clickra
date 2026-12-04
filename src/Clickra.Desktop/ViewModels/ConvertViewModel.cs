@@ -181,26 +181,82 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private const string ImageFormatPrefix = "img-to-";
 
     private readonly ConvertWorkspaceController _workspace = new();
+    private readonly ConversionJobQueue _queue = new();
+    private readonly Dictionary<Guid, Task> _runningJobTasks = [];
     private ConvertWorkflowState _state = ConvertWorkflowState.DropZone;
     private ActionItemViewModel? _selectedAction;
+    private Guid? _inspectedJobId;
     private string _customOutputPath = "";
     private bool _isCustomOutput;
 
-    public ConversionExecutionSession Execution { get; }
+    private ConversionExecutionSession _execution = null!;
+    public ConversionExecutionSession Execution => _execution;
 
     public ObservableCollection<FileItemViewModel> SelectedFiles { get; } = [];
     public ObservableCollection<ActionItemViewModel> AvailableActions { get; } = [];
     public ObservableCollection<ExecutionResultItemViewModel> ResultItems => Execution.ResultItems;
     public ObservableCollection<HistoryRowViewModel> RecentItems { get; } = [];
+    public ObservableCollection<ConversionJobItemViewModel> QueueItems { get; } = [];
 
     /// <summary>Raised when a 最近處理 row is pressed.</summary>
     public event EventHandler<ShowTaskEventArgs>? ShowTaskRequested;
+    public event EventHandler? QueueChanged;
 
     // ----- the running conversion (IConversionSession) -----
     public event EventHandler? Changed;
     public event EventHandler? Finished;
 
-    public bool IsRunning => IsExecuting;
+    public bool HasQueueItems => QueueItems.Count > 0;
+    public bool HasActiveQueueJobs => _queue.Jobs.Any(j =>
+        j.State is ConversionJobState.Running or ConversionJobState.Queued or ConversionJobState.PausedYielded or ConversionJobState.NeedsAttention);
+    public string DropZoneTitle => HasActiveQueueJobs ? Strings.T("ui_start_which_more_files") : Strings.T("ui_start_which_files");
+    public string QueueSectionTitle => HasActiveQueueJobs ? Strings.T("ui_queue_in_progress") : Strings.T("ui_queue_just_finished");
+
+    private const string QueueParamRunning = "running";
+    private const string QueueParamQueued = "queued";
+
+    public string QueueHeaderSummary
+    {
+        get
+        {
+            if (!HasActiveQueueJobs) return "";
+            int running = _queue.RunningCount;
+            int queued = _queue.QueuedCount;
+            if (running == 1 && queued > 0)
+                return Strings.F("ui_queue_header_single_running_and_queued", (QueueParamRunning, running), (QueueParamQueued, queued));
+            if (running > 1 && queued > 0)
+                return Strings.F("ui_queue_header_running_and_queued", (QueueParamRunning, running), (QueueParamQueued, queued));
+            if (running > 0)
+                return Strings.F("ui_queue_header_running_only", (QueueParamRunning, running));
+            if (queued > 0)
+                return Strings.F("ui_queue_header_queued_only", (QueueParamQueued, queued));
+            return "";
+        }
+    }
+
+    public bool HasOtherActiveJobs => !string.IsNullOrEmpty(OtherActiveJobsSummary);
+
+    public string OtherActiveJobsSummary
+    {
+        get
+        {
+            int otherRunning = _queue.Jobs.Count(j => j.State == ConversionJobState.Running && j.Id != _inspectedJobId);
+            int otherQueued = _queue.Jobs.Count(j => j.State is ConversionJobState.Queued or ConversionJobState.PausedYielded && j.Id != _inspectedJobId);
+            if (otherRunning > 0 && otherQueued > 0)
+                return Strings.F("ui_queue_other_running_and_queued", (QueueParamRunning, otherRunning), (QueueParamQueued, otherQueued));
+            if (otherRunning > 0)
+                return Strings.F("ui_queue_other_running_only", (QueueParamRunning, otherRunning));
+            if (otherQueued > 0)
+                return Strings.F("ui_queue_other_queued_only", (QueueParamQueued, otherQueued));
+            return "";
+        }
+    }
+
+    public bool IsRunning => HasActiveQueueJobs || _execution.IsRunning;
+    public int ActiveJobCount =>
+        _queue.Jobs.Count(j =>
+            j.State is ConversionJobState.Running or ConversionJobState.Queued or ConversionJobState.PausedYielded or ConversionJobState.NeedsAttention) +
+        (_execution.IsRunning && QueueItems.All(q => q.Session != _execution) ? 1 : 0);
     public string? TaskId => Execution.TaskId;
     public int FileIndex => Execution.FileIndex;
     public int FileCount => Execution.FileCount;
@@ -210,28 +266,41 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public void RequestPause() => Execution.RequestPause();
 
-    public void Stop() => CancelConversion();
+    public void Stop()
+    {
+        foreach (ConversionJobItemViewModel queued in QueueItems.Where(q => q.Entry.State == ConversionJobState.Queued).ToList())
+        {
+            TryRemoveQueuedItem(queued);
+        }
+        foreach (ConversionJobItemViewModel paused in QueueItems.Where(q => q.Entry.State == ConversionJobState.PausedYielded).ToList())
+        {
+            StopQueueItem(paused);
+        }
+        foreach (ConversionJobItemViewModel active in QueueItems.Where(q => q.Entry.State is ConversionJobState.Running or ConversionJobState.NeedsAttention).ToList())
+        {
+            active.Session.Stop();
+        }
+        if (QueueItems.Count == 0)
+        {
+            CancelConversion();
+        }
+        RefreshQueueUiState();
+    }
+
+    private void TryRemoveQueuedItem(ConversionJobItemViewModel queued)
+    {
+        if (_queue.Remove(queued.Id))
+        {
+            QueueItems.Remove(queued);
+        }
+    }
 
     private const string PrintPdfCommand = "print-pdf";
 
     public ConvertViewModel(ConversionExecutionSession? sharedExecution = null)
     {
-        Execution = sharedExecution ?? new ConversionExecutionSession();
-        IsBusy = () => IsExecuting;
-        Execution.Changed += (_, e) => Changed?.Invoke(this, e);
-        Execution.Finished += (_, e) => Finished?.Invoke(this, e);
-        Execution.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent)
-                or nameof(ConversionExecutionSession.ProgressMessage)
-                or nameof(ConversionExecutionSession.ResultSummary)
-                or nameof(ConversionExecutionSession.ResultDetail)
-                or nameof(ConversionExecutionSession.HasResultDetail)
-                or nameof(ConversionExecutionSession.HasSkippedResults))
-            {
-                OnPropertyChanged(e.PropertyName);
-            }
-        };
+        IsBusy = () => false;
+        SetActiveSession(sharedExecution ?? new ConversionExecutionSession());
         Options.PropertyChanged += OnOptionsPropertyChanged;
         PrintPreview.PropertyChanged += OnPrintPreviewPropertyChanged;
         Split.Zoom.PropertyChanged += OnZoomPropertyChanged;
@@ -240,6 +309,66 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         Order.PropertyChanged += OnOrderPropertyChanged;
         Rename.PropertyChanged += OnRenamePropertyChanged;
         RefreshRecentHistory();
+    }
+
+    private void SetActiveSession(ConversionExecutionSession session)
+    {
+        if (ReferenceEquals(_execution, session)) return;
+
+        if (_execution is not null)
+        {
+            _execution.Changed -= OnSessionChanged;
+            _execution.Finished -= OnSessionFinished;
+            _execution.PropertyChanged -= OnSessionPropertyChanged;
+        }
+
+        _execution = session;
+        _execution.Changed += OnSessionChanged;
+        _execution.Finished += OnSessionFinished;
+        _execution.PropertyChanged += OnSessionPropertyChanged;
+
+        NotifyActiveSessionChanged();
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs e) => Changed?.Invoke(this, e);
+
+    private void OnSessionFinished(object? sender, EventArgs e)
+    {
+        if (!HasActiveQueueJobs)
+        {
+            Finished?.Invoke(this, e);
+        }
+    }
+
+    private void OnSessionPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent)
+            or nameof(ConversionExecutionSession.ProgressMessage)
+            or nameof(ConversionExecutionSession.ResultSummary)
+            or nameof(ConversionExecutionSession.ResultDetail)
+            or nameof(ConversionExecutionSession.HasResultDetail)
+            or nameof(ConversionExecutionSession.HasSkippedResults))
+        {
+            OnPropertyChanged(e.PropertyName);
+        }
+    }
+
+    private void NotifyActiveSessionChanged()
+    {
+        OnPropertyChanged(nameof(Execution));
+        OnPropertyChanged(nameof(ResultItems));
+        OnPropertyChanged(nameof(TaskId));
+        OnPropertyChanged(nameof(FileIndex));
+        OnPropertyChanged(nameof(FileCount));
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(RemainingCount));
+        OnPropertyChanged(nameof(CanPause));
+        OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(ProgressMessage));
+        OnPropertyChanged(nameof(ResultSummary));
+        OnPropertyChanged(nameof(ResultDetail));
+        OnPropertyChanged(nameof(HasResultDetail));
+        OnPropertyChanged(nameof(HasSkippedResults));
     }
 
     private void OnOptionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -412,7 +541,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         }
     }
 
-    public bool CanStart => !IsExecuting && SelectedAction is not null && _workspace.CanStart &&
+    public bool CanStart => SelectedAction is not null && _workspace.CanStart &&
                             (!IsRenameAction || Rename.CanRename) && (!IsOrderAction || Order.HasOutputName) && (!IsSplitAction || Split.IsReady) && Options.IsReady &&
                             (!IsPrintAction || PrintPreview.CanPrint);
 
@@ -573,6 +702,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         var validPaths = ExpandFolders(paths).ToList();
         if (validPaths.Count == 0) return;
 
+        if (State is ConvertWorkflowState.Executing or ConvertWorkflowState.Completed)
+        {
+            ClearInputWorkspace();
+        }
+
         _workspace.AddFiles(validPaths);
         SyncFilesFromWorkspace();
         UpdateAvailableActions();
@@ -644,17 +778,72 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         State = ConvertWorkflowState.ActionCatalog;
     }
 
-    public void ResetToStart()
+    private void ClearInputWorkspace()
     {
+        if (_inspectedJobId is { } id)
+        {
+            ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(j => j.Id == id);
+            if (item is not null && item.IsCompleted)
+            {
+                QueueItems.Remove(item);
+                _queue.RemoveCompleted(id);
+            }
+        }
         _workspace.ClearFiles();
         _protectionCts?.Cancel();
         _protection.Clear();
         SelectedFiles.Clear();
         AvailableActions.Clear();
-        Execution.Reset();
         SelectedAction = null;
+        _inspectedJobId = null;
+    }
+
+    public void ReturnToHomeFromDetail()
+    {
+        ClearInputWorkspace();
         State = ConvertWorkflowState.DropZone;
+        RefreshQueueUiState();
         RefreshRecentHistory();
+    }
+
+    public void ResetToStart()
+    {
+        if (_inspectedJobId is { } id)
+        {
+            ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(j => j.Id == id);
+            if (item is not null && item.IsCompleted)
+            {
+                QueueItems.Remove(item);
+                _queue.RemoveCompleted(id);
+            }
+        }
+        ClearInputWorkspace();
+        if (!HasActiveQueueJobs)
+        {
+            Execution.Reset();
+        }
+        State = ConvertWorkflowState.DropZone;
+        RefreshQueueUiState();
+        RefreshRecentHistory();
+    }
+
+    public void InspectQueueItem(ConversionJobItemViewModel item)
+    {
+        _inspectedJobId = item.Id;
+        _workspace.ReplaceFiles(item.Entry.Spec.Files);
+        SelectedFiles.Clear();
+        foreach (FileItemViewModel step in item.FileSteps)
+        {
+            SelectedFiles.Add(step);
+        }
+        SelectedAction = item.Action;
+        SetActiveSession(item.Session);
+        OnPropertyChanged(nameof(FileSummaryHeader));
+        OnPropertyChanged(nameof(FileSummarySubtext));
+        OnPropertyChanged(nameof(PrimaryDomain));
+        OnPropertyChanged(nameof(PrimaryDomainColor));
+        State = item.IsCompleted ? ConvertWorkflowState.Completed : ConvertWorkflowState.Executing;
+        RefreshQueueUiState();
     }
 
     /// <summary>
@@ -666,30 +855,243 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         if (SelectedAction is null || !CanStart) return;
 
         var files = (IsOrderAction ? Order.GetOrderedFiles() : SelectedFiles.Select(f => f.Path)).ToArray();
-        State = ConvertWorkflowState.Executing;
-        MarkFileSteps(files, resumeStartIndex);
-
         var (command, options, renamed) = ResolveExecutionParameters(SelectedAction.Command);
+        ActionItemViewModel action = SelectedAction;
+        var fileSteps = files.Select(f => new FileItemViewModel(f)).ToList();
+        string header = FileSummaryHeader;
+        string subtext = FileSummarySubtext;
+        string domainColor = PrimaryDomainColor;
+        string outputDir = ResolveOutputDirectory();
 
+        var toolKinds = Clickra.Core.Application.ConvertCommandRegistry.ResolveEffectiveToolKinds(
+            command,
+            files,
+            SettingsController.OfficeEngine.ToString(),
+            SettingsController.LibreOfficeRemovalPendingRestart,
+            SettingsController.LibreOfficePath);
+
+        string filesSummary = files.Length == 1
+            ? Path.GetFileName(files[0])
+            : Strings.F("ui_queue_files_summary", ("name", Path.GetFileName(files[0])), ("count", files.Length));
+
+        var spec = new ConversionJobSpec(command, filesSummary, files, options, renamed, toolKinds, outputDir);
+        var session = new ConversionExecutionSession();
+        ConversionJobEntry entry = _queue.Enqueue(spec);
+        entry.NextFileIndex = resumeStartIndex;
+
+        HashSet<string> openPasswordFiles = files
+            .Where(f => ProtectionOf(f) == PdfProtection.OpenPassword)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var jobItem = new ConversionJobItemViewModel(
+            entry,
+            session,
+            new ConversionJobItemPresentation(action, fileSteps, header, subtext, domainColor),
+            new ConversionJobItemCallbacks(
+                InspectQueueItem,
+                StopQueueItem,
+                _ => OpenJobOutputDirectory(outputDir),
+                PrioritizeQueueItem,
+                RemoveQueueItem))
+        {
+            PreservedTaskId = existingTaskId,
+            OpenPasswordFiles = openPasswordFiles,
+        };
+
+        session.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            jobItem.Refresh();
+            RefreshQueueUiState();
+        });
+        session.PropertyChanged += (_, _) => Dispatcher.UIThread.Post(jobItem.Refresh);
+
+        QueueItems.Add(jobItem);
+
+        int activeCount = _queue.Jobs.Count(j =>
+            j.State is ConversionJobState.Running or ConversionJobState.Queued or ConversionJobState.PausedYielded or ConversionJobState.NeedsAttention);
+
+        if (activeCount <= 1)
+        {
+            _inspectedJobId = entry.Id;
+            SelectedFiles.Clear();
+            foreach (FileItemViewModel step in fileSteps) SelectedFiles.Add(step);
+            SetActiveSession(session);
+            State = ConvertWorkflowState.Executing;
+            MarkFileSteps(fileSteps, files, resumeStartIndex);
+        }
+        else
+        {
+            ReturnToHomeFromDetail();
+        }
+
+        RefreshQueueUiState();
+        StartScheduledJobs(entry.Id, existingTaskId, resumeStartIndex);
+        await Task.CompletedTask;
+    }
+
+    private void StartScheduledJobs(Guid? initialJobId = null, string? initialTaskId = null, int initialResumeIndex = 0)
+    {
+        foreach (ConversionJobEntry entry in _queue.Jobs.Where(j => j.State == ConversionJobState.Running).ToList())
+        {
+            if (_runningJobTasks.ContainsKey(entry.Id)) continue;
+            ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(q => q.Id == entry.Id);
+            if (item is null) continue;
+
+            string? taskId = entry.Id == initialJobId ? initialTaskId : item.PreservedTaskId;
+            int resumeIndex = entry.Id == initialJobId ? initialResumeIndex : entry.NextFileIndex;
+            Task runTask = RunJobAsync(item, taskId, resumeIndex);
+            _runningJobTasks[entry.Id] = runTask;
+        }
+        RefreshQueueUiState();
+    }
+
+    private async Task RunJobAsync(ConversionJobItemViewModel item, string? existingTaskId, int resumeStartIndex)
+    {
+        string[] files = item.Entry.Spec.Files as string[] ?? item.Entry.Spec.Files.ToArray();
         try
         {
-            await Execution.RunAsync(
-                command,
+            MarkFileSteps(item.FileSteps, files, resumeStartIndex);
+            ConversionExecutionOutcome outcome = await item.Session.RunAsync(
+                item.Entry.Spec.Command,
                 files,
-                options,
-                PromptPasswordResultAsync,
+                item.Entry.Spec.Options,
+                (idx, file, isWrong, ct) => PromptJobPasswordResultAsync(item, idx, file, isWrong, ct),
                 new ConversionRunOptions(
-                    OnFileStarting: index => MarkFileSteps(files, index),
-                    HadOpenPassword: file => ProtectionOf(file) == PdfProtection.OpenPassword,
-                    Renamed: renamed,
+                    OnFileStarting: index =>
+                    {
+                        item.Entry.NextFileIndex = index;
+                        MarkFileSteps(item.FileSteps, files, index);
+                        item.Refresh();
+                    },
+                    HadOpenPassword: file => item.OpenPasswordFiles.Contains(file),
+                    Renamed: item.Entry.Spec.RenamedMap is Dictionary<string, string> dict
+                        ? dict
+                        : item.Entry.Spec.RenamedMap?.ToDictionary(k => k.Key, v => v.Value, StringComparer.OrdinalIgnoreCase),
                     ExistingTaskId: existingTaskId,
-                    ResumeStartIndex: resumeStartIndex));
-            State = ConvertWorkflowState.Completed;
+                    ResumeStartIndex: resumeStartIndex,
+                    OutputOverride: item.Entry.Spec.OutputDirectory));
+
+            if (outcome == ConversionExecutionOutcome.Parked)
+            {
+                item.PreservedTaskId = item.Session.TaskId ?? item.PreservedTaskId;
+                _queue.MarkYielded(item.Id, item.Session.ParkedAt);
+            }
+            else if (outcome == ConversionExecutionOutcome.Stopped)
+            {
+                _queue.MarkStopped(item.Id);
+            }
+            else
+            {
+                _queue.MarkCompleted(item.Id, outcome == ConversionExecutionOutcome.Succeeded);
+                if (outcome == ConversionExecutionOutcome.Succeeded)
+                {
+                    DispatcherTimer.RunOnce(() => DismissCompletedQueueItem(item.Id), TimeSpan.FromSeconds(10));
+                }
+            }
+
+            if (_inspectedJobId == item.Id && State == ConvertWorkflowState.Executing && item.IsCompleted)
+            {
+                State = ConvertWorkflowState.Completed;
+            }
         }
         finally
         {
+            _runningJobTasks.Remove(item.Id);
+            foreach (ConversionJobItemViewModel q in QueueItems) q.Refresh();
+            RefreshQueueUiState();
+            RefreshRecentHistory();
+            StartScheduledJobs();
+            if (!HasActiveQueueJobs)
+            {
+                Finished?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    private void DismissCompletedQueueItem(Guid jobId)
+    {
+        ConversionJobItemViewModel? item = QueueItems.FirstOrDefault(j => j.Id == jobId);
+        if (item is null || !item.IsCompleted || !item.Entry.Succeeded || item.Entry.StoppedByUser) return;
+        QueueItems.Remove(item);
+        _queue.RemoveCompleted(jobId);
+        RefreshQueueUiState();
+        RefreshRecentHistory();
+    }
+
+    private void PrioritizeQueueItem(ConversionJobItemViewModel item)
+    {
+        if (!_queue.Prioritize(item.Id)) return;
+
+        foreach (ConversionJobItemViewModel running in QueueItems)
+        {
+            if (running.Entry.State == ConversionJobState.Running && running.Entry.PauseForYieldRequested)
+            {
+                running.Session.RequestPause();
+            }
+            running.Refresh();
+        }
+        RefreshQueueUiState();
+        StartScheduledJobs();
+    }
+
+    private void RemoveQueueItem(ConversionJobItemViewModel item)
+    {
+        if (!_queue.Remove(item.Id)) return;
+        QueueItems.Remove(item);
+        if (!string.IsNullOrEmpty(item.PreservedTaskId))
+        {
+            try
+            {
+                new HistoryPresentationController().ReturnToParked(
+                    item.PreservedTaskId,
+                    Strings.T("ui_history_parked_cannot_run_here"),
+                    item.Entry.NextFileIndex);
+            }
+            catch
+            {
+                // Best-effort restore to parked history; do not block queue removal.
+            }
             RefreshRecentHistory();
         }
+        foreach (ConversionJobItemViewModel q in QueueItems) q.Refresh();
+        RefreshQueueUiState();
+    }
+
+    private void StopQueueItem(ConversionJobItemViewModel item)
+    {
+        if (item.Entry.State == ConversionJobState.PausedYielded)
+        {
+            string[] files = item.Entry.Spec.Files as string[] ?? item.Entry.Spec.Files.ToArray();
+            _queue.MarkStopped(item.Id);
+            item.Session.ApplyStoppedOutcome(files, item.Entry.NextFileIndex);
+            foreach (ConversionJobItemViewModel q in QueueItems) q.Refresh();
+            RefreshQueueUiState();
+            RefreshRecentHistory();
+            StartScheduledJobs();
+            return;
+        }
+        item.Session.Stop();
+    }
+
+    private static void OpenJobOutputDirectory(string dir)
+    {
+        if (Directory.Exists(dir))
+        {
+            OpenPath(dir);
+        }
+    }
+
+    private void RefreshQueueUiState()
+    {
+        OnPropertyChanged(nameof(HasQueueItems));
+        OnPropertyChanged(nameof(HasActiveQueueJobs));
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(DropZoneTitle));
+        OnPropertyChanged(nameof(QueueSectionTitle));
+        OnPropertyChanged(nameof(QueueHeaderSummary));
+        OnPropertyChanged(nameof(HasOtherActiveJobs));
+        OnPropertyChanged(nameof(OtherActiveJobsSummary));
+        QueueChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private (string command, Dictionary<string, object> options, Dictionary<string, string>? renamed)
@@ -714,20 +1116,41 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         return (Options.ResolveCommand(initialCommand), Options.Build(), null);
     }
 
-    internal async Task<PasswordPromptResult> PromptPasswordResultAsync(int index, string file, bool isWrong, CancellationToken ct)
+    internal Task<PasswordPromptResult> PromptPasswordResultAsync(int index, string file, bool isWrong, CancellationToken ct)
+        => PromptJobPasswordResultAsync(null, index, file, isWrong, ct);
+
+    private async Task<PasswordPromptResult> PromptJobPasswordResultAsync(
+        ConversionJobItemViewModel? jobItem,
+        int index,
+        string file,
+        bool isWrong,
+        CancellationToken ct)
     {
-        string unlock = SelectedAction is null
+        if (jobItem is not null)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _queue.MarkNeedsAttention(jobItem.Id);
+                jobItem.Refresh();
+                RefreshQueueUiState();
+                StartScheduledJobs();
+            });
+        }
+
+        IReadOnlyList<FileItemViewModel> steps = jobItem?.FileSteps ?? SelectedFiles;
+        ActionItemViewModel? action = jobItem?.Action ?? SelectedAction;
+        string unlock = action is null
             ? Strings.T("ui_password_unlock_and_continue")
-            : Strings.F("ui_password_unlock_and_action", ("action", SelectedAction.Name));
+            : Strings.F("ui_password_unlock_and_action", ("action", action.Name));
         using (ct.Register(() => Dispatcher.UIThread.Post(() =>
         {
-            foreach (FileItemViewModel f in SelectedFiles.Where(f => f.NeedsPassword)) f.CancelAll();
+            foreach (FileItemViewModel f in steps.Where(f => f.NeedsPassword)) f.CancelAll();
         })))
         {
             PasswordPromptResult promptResult = await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                FileItemViewModel? row = SelectedFiles.FirstOrDefault(f => string.Equals(f.Path, file, StringComparison.OrdinalIgnoreCase))
-                                         ?? (index >= 0 && index < SelectedFiles.Count ? SelectedFiles[index] : null);
+                FileItemViewModel? row = steps.FirstOrDefault(f => string.Equals(f.Path, file, StringComparison.OrdinalIgnoreCase))
+                                         ?? (index >= 0 && index < steps.Count ? steps[index] : null);
                 return row is null ? Task.FromResult(PasswordPromptResult.Skip) : row.AskPasswordAsync(isWrong, unlock);
             });
             return promptResult;
@@ -736,9 +1159,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     /// <summary>Shows each row's step by its place in the run (merge runs in the workspace order, 解密 skips files
     /// without protection), not by its place in the file list.</summary>
-    private void MarkFileSteps(IReadOnlyList<string> runFiles, int current)
+    private void MarkFileSteps(IReadOnlyList<string> runFiles, int current) =>
+        MarkFileSteps(SelectedFiles, runFiles, current);
+
+    private static void MarkFileSteps(IReadOnlyList<FileItemViewModel> steps, IReadOnlyList<string> runFiles, int current)
     {
-        foreach (FileItemViewModel row in SelectedFiles)
+        foreach (FileItemViewModel row in steps)
         {
             if (row.NeedsPassword) continue;
             int at = -1;
@@ -789,8 +1215,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public bool PrepareRerun(string command, IReadOnlyList<string> files)
     {
-        if (IsExecuting) return false;
-        ResetToStart();
+        ClearInputWorkspace();
         AddFiles(files);
         if (SelectedFiles.Count == 0) return false;
         ActionItemViewModel? action = FindAction(command);
@@ -813,14 +1238,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     /// <summary>▶ 繼續: runs a parked task again from the first file that was not done.</summary>
     public async Task ResumeParkedAsync(ParkedTaskResumePresentation task)
     {
-        if (IsExecuting)
-        {
-            // The task was claimed; return it to parked rather than losing it when another conversion runs.
-            try { new HistoryPresentationController().ReturnToParked(task.TaskId, Strings.T("ui_history_parked_busy_with_other_files_resume"), task.StartIndex); }
-            catch { /* best effort: the history page shows whatever storage holds */ }
-            return;
-        }
-        ResetToStart();
+        ClearInputWorkspace();
         _workspace.AddFiles(task.Files);
         SyncFilesFromWorkspace();
         UpdateAvailableActions();
@@ -829,7 +1247,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         if (action is null)
         {
             // The task is already out of 待繼續; put it back rather than lose it silently.
-            ResetToStart();
+            ReturnToHomeFromDetail();
             try { new HistoryPresentationController().ReturnToParked(task.TaskId, Strings.T("ui_history_parked_cannot_run_here"), task.StartIndex); }
             catch { /* best effort: the history page shows whatever storage holds */ }
             return;

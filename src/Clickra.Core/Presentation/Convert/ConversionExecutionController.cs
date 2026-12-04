@@ -80,13 +80,15 @@ public sealed class ConversionExecutionController
         IReadOnlyList<string> files,
         IReadOnlyDictionary<string, object>? options = null,
         string? existingTaskId = null,
-        int resumeStartIndex = 0)
+        int resumeStartIndex = 0,
+        string? outputOverride = null)
     {
         IConversionUseCase useCase = ConversionUseCases.GetRequired(command);
         ConversionPlan plan = ConversionExecutionService.Plan(
             command,
             files,
             options,
+            outputOverride: outputOverride,
             planOptions: new ExecutionPlanOptions(existingTaskId, ResumeStartIndex: resumeStartIndex));
 
         _plan = plan;

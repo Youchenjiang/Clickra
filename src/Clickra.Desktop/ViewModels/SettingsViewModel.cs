@@ -79,6 +79,12 @@ public sealed class SettingsViewModel : ViewModelBase
 
     public string RestartHint => Strings.T(CanRestartNow ? "ui_settings_language_restart_hint" : "ui_settings_language_restart_busy");
 
+    public void NotifyBusyChanged()
+    {
+        OnPropertyChanged(nameof(CanRestartNow));
+        OnPropertyChanged(nameof(RestartHint));
+    }
+
     /// <summary>Raised by 立即重新開啟; the window starts a new Clickra and closes this one.</summary>
     public event EventHandler? RestartRequested;
 

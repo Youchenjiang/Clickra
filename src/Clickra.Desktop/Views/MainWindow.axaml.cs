@@ -76,7 +76,7 @@ public partial class MainWindow : Window
 
     private void OnWindowDragEnter(object? sender, DragEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { Convert.IsExecuting: false } &&
+        if (DataContext is MainWindowViewModel &&
             e.DataTransfer.TryGetFiles()?.Any() == true)
         {
             e.DragEffects = DragDropEffects.Copy;
@@ -91,7 +91,7 @@ public partial class MainWindow : Window
 
     private void OnWindowDragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { Convert.IsExecuting: false } &&
+        if (DataContext is MainWindowViewModel &&
             e.DataTransfer.TryGetFiles()?.Any() == true)
         {
             e.DragEffects = DragDropEffects.Copy;
@@ -106,7 +106,7 @@ public partial class MainWindow : Window
 
     private void OnWindowDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { Convert.IsExecuting: false } vm) return;
+        if (DataContext is not MainWindowViewModel vm) return;
         List<string> paths = e.DataTransfer.TryGetFiles()?.Select(f => f.Path.LocalPath).ToList() ?? [];
         if (paths.Count == 0) return;
         e.Handled = true;
@@ -312,7 +312,7 @@ public partial class MainWindow : Window
     /// <summary>立即重新開啟 after a language change: start a fresh Clickra, then close this one.</summary>
     private void OnRestartRequested(object? sender, EventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm && vm.Convert.IsExecuting) return;
+        if (DataContext is MainWindowViewModel vm && vm.Convert.HasActiveQueueJobs) return;
         string? exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe)) return;
         try

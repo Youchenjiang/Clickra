@@ -37,6 +37,57 @@ public static class ConvertCommandRegistry
         public static bool RequiresOptionsBeforeContextMenu(string? command) =>
             ConvertCommandMetadata.RequiresOptionsBeforeContextMenu(command);
 
+        /// <summary>Base execution tool category for a command and optional file path or extension.</summary>
+        public static ConversionToolKind GetToolKindForCommand(string command, string? filePathOrExtension = null) =>
+            ConvertCommandMetadata.GetToolKindForCommand(command, filePathOrExtension);
+
+        /// <summary>
+        /// Resolves the set of execution tools required by a job's command and files, accounting for
+        /// OfficeEngineReadiness fallback to LibreOffice when Microsoft Office is unavailable.
+        /// </summary>
+        public static IReadOnlySet<ConversionToolKind> ResolveEffectiveToolKinds(
+            string command,
+            IReadOnlyList<string> files,
+            string officeEngine,
+            bool libreOfficeRemovalPending,
+            string libreOfficePath)
+        {
+            var tools = new HashSet<ConversionToolKind>();
+            if (files.Count == 0)
+            {
+                tools.Add(ResolveEffectiveToolKind(command, null, officeEngine, libreOfficeRemovalPending, libreOfficePath));
+                return tools;
+            }
+
+            foreach (string file in files)
+            {
+                tools.Add(ResolveEffectiveToolKind(command, file, officeEngine, libreOfficeRemovalPending, libreOfficePath));
+            }
+            return tools;
+        }
+
+        private static ConversionToolKind ResolveEffectiveToolKind(
+            string command,
+            string? filePathOrExtension,
+            string officeEngine,
+            bool libreOfficeRemovalPending,
+            string libreOfficePath)
+        {
+            ConversionToolKind baseTool = ConvertCommandMetadata.GetToolKindForCommand(command, filePathOrExtension);
+            if (baseTool is not (ConversionToolKind.Word or ConversionToolKind.Excel or ConversionToolKind.PowerPoint))
+                return baseTool;
+
+            string appType = baseTool.ToString();
+            bool msReady = Clickra.Core.Modules.Doc.Shared.Infrastructure.OfficeEngineDetector.IsMicrosoftOfficeReady(appType);
+            bool loReady = Clickra.Core.Modules.Doc.Shared.Infrastructure.OfficeEngineDetector.IsLibreOfficeReady(
+                libreOfficeRemovalPending, libreOfficePath);
+            string preferred = Clickra.Core.Modules.Doc.Shared.Infrastructure.OfficeEngineDetector.GetPreferredReadyEngine(
+                officeEngine, msReady, loReady);
+            return preferred.Equals(Clickra.Core.Storage.ClickraSettings.OfficeEngineLibreOffice, StringComparison.OrdinalIgnoreCase)
+                ? ConversionToolKind.LibreOffice
+                : baseTool;
+        }
+
         /// <summary>Splits a command line string into arguments, honoring double quotes.</summary>
         public static List<string> SplitCommandLine(string value)
         {

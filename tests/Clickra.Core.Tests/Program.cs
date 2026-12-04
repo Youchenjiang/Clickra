@@ -85,6 +85,7 @@ TestSuite.RegisterCliHeadlessTests(runner);
 TestSuite.RegisterUniversalPackageTests(runner);
 TestSuite.RegisterDesktopArchitectureTests(runner);
 TestSuite.RegisterDesktopContextMenuTests(runner);
+TestSuite.RegisterMainWindowQueueTests(runner);
 TestSuite.RegisterDesktopLocalizationTests(runner);
 TestSuite.RegisterCoreMessageLocalizationTests(runner);
 TestSuite.RegisterClickraLogTests(runner);
