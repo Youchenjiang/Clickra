@@ -1,6 +1,6 @@
 # 主視窗處理中還能再加工作（排隊、先做這個、同時處理）
 
-> 狀態：已實作（2026-12-03，`feat/main-window-queue`，畫面採 A 案）。4.1 第一項。
+> 狀態：已實作（2026-12-03，`feat/main-window-queue`，畫面採 A 案）。4.0 之後的第一項，以 4.0.1.0 發行。
 > 範圍：`Clickra.Desktop` 主視窗。右鍵精簡視窗不變（每件工作一個行程，本來就能同時進行）。
 > 相關：[v4_release_plan.md](v4_release_plan.md) 第 4 節第 1 項；`OfficeEngineLock`（PR #256）；[context_menu_desktop_plan.md](context_menu_desktop_plan.md)。
 > 設計圖：`tmp\queue\01_home_running.png`（首頁多一區「進行中」）、`tmp\queue\02_detail_back.png`（細節畫面）。
@@ -76,7 +76,7 @@
 
 ## 6. 提交
 
-分支：`feat/main-window-queue`（不改版本號，做完由使用者驗收後再決定發 4.1 的時間）。
+分支：`feat/main-window-queue`（原本寫「不改版本號，先合併」，抵觸「改程式碼的 PR 必須升版」的規則，2026-12-05 更正：升第三碼為 4.0.1.0，使用者已同意；合併即發行，所以等使用者試用過、且 4.0.0.0 的 Store 審核有結果後才合併）。
 
 1. `feat(shell)`：`ConversionJobQueue` 與單元測試（還不接畫面）。
 2. `refactor(shell)`：`ConvertViewModel` 改成每件工作一個 `ConversionExecutionSession`，行為不變（仍一次一件）。
@@ -90,6 +90,6 @@
 
 ## 7. 已定案決定（2026-12-03）
 
-- **同時處理上限 2 件**：4.1 不開放使用者在設定裡調整，先依實際回饋評估。
+- **同時處理上限 2 件**：這一版不開放使用者在設定裡調整，先依實際回饋評估。
 - **完成列停留**：單純成功的 10 秒後自動收進「最近處理」；有失敗檔案、需要密碼或「你已停止」的列不自動收，點擊看結果後回首頁才消失。
 - **細節畫面按鈕更正**：4.0.0.0 細節畫面右下按鈕誤為「取消」，已在本分支改回「停止」（`ui_common_stop`）。
