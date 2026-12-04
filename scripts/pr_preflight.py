@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from github_https import gh_https_fallback, is_gh_tls_error
 from process_guard import invoke
 from branch_policy import validate_branch_name
 
@@ -208,11 +209,24 @@ def _check_history(base, pushed_ref=None, pushed_oid=None):
     return errors
 
 
-def _github_metadata():
-    response = invoke(["gh", "pr", "view", "--json", "assignees,labels,milestone"])
+def _gh_stdout(argv, error_message):
+    response = invoke(argv)
     if response.returncode:
-        raise OSError("GitHub PR metadata cannot be verified")
-    result = json.loads(response.stdout)
+        err = response.stderr or response.stdout
+        if is_gh_tls_error(argv, err):
+            return gh_https_fallback(argv)
+        raise OSError(error_message)
+    return response.stdout
+
+
+def _github_metadata(repository=None, number=None):
+    argv = ["gh", "pr", "view"]
+    if number is not None:
+        argv.append(str(number))
+    if repository:
+        argv.extend(["--repo", repository])
+    argv.extend(["--json", "assignees,labels,milestone"])
+    result = json.loads(_gh_stdout(argv, "GitHub PR metadata cannot be verified"))
     if not isinstance(result, dict) or not isinstance(result.get("labels"), list):
         raise ValueError("GitHub returned invalid PR metadata")
     return result
@@ -233,18 +247,18 @@ def _publication_metadata():
     if not match:
         raise ValueError("unrecognized origin repository")
     repository = match.group(1).removesuffix(".git")
-    response = invoke(["gh", "pr", "list", "--repo", repository, "--state", "open",
-                       "--head", current, "--json", "number,state,headRefName,headRefOid"])
-    if response.returncode:
-        raise OSError("cannot verify existing GitHub PRs for this branch")
-    prs = json.loads(response.stdout)
+    prs = json.loads(_gh_stdout(
+        ["gh", "pr", "list", "--repo", repository, "--state", "open",
+         "--head", current, "--json", "number,state,headRefName,headRefOid"],
+        "cannot verify existing GitHub PRs for this branch",
+    ))
     if not isinstance(prs, list) or any(not isinstance(pr, dict) for pr in prs):
         raise ValueError("invalid GitHub PR lookup")
     if not prs:
         return None
     if len(prs) != 1 or prs[0].get("state") != "OPEN" or prs[0].get("headRefName") != current:
         raise ValueError("ambiguous, closed, or mismatched PR; publication refused")
-    return _github_metadata()
+    return _github_metadata(repository=repository, number=prs[0].get("number"))
 
 
 def _tag_is_released(tag_name):

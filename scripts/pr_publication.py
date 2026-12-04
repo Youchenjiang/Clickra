@@ -62,6 +62,11 @@ def push(body_file, authorization, *, execute=False, runner=subprocess.run):
     result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks", "push", "origin",
                      f"refs/heads/{branch}:refs/heads/{branch}"],
                     env=env, check=False, shell=False)
+    if result.returncode and os.environ.get("GIT_SSL_CAINFO"):
+        result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks",
+                         "-c", "http.sslBackend=openssl", "push", "origin",
+                         f"refs/heads/{branch}:refs/heads/{branch}"],
+                        env=env, check=False, shell=False)
     if result.returncode:
         raise RuntimeError(f"push failed ({result.returncode})")
     # A successful process is not proof that the remote now points at this commit.

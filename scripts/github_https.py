@@ -22,7 +22,7 @@ TLS_MARKERS = (
 SUPPORTED_PR_VIEW_FIELDS = {
     "number", "title", "state", "isDraft", "baseRefName", "headRefName",
     "headRefOid", "mergeable", "reviewDecision", "statusCheckRollup",
-    "files", "url", "body",
+    "files", "url", "body", "assignees", "labels", "milestone",
 }
 _MERGEABLE_MAP = {
     "MERGEABLE": "MERGEABLE",
@@ -135,6 +135,9 @@ def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
         "repository(owner:$owner,name:$name){pullRequest(number:$number){"
         "number title state isDraft baseRefName headRefName headRefOid "
         "mergeable reviewDecision url body "
+        "assignees(first:20){nodes{login}} "
+        "labels(first:50){nodes{name}} "
+        "milestone{title} "
         "files(first:100){nodes{path}} "
         "commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{"
         "__typename "
@@ -176,22 +179,39 @@ def _pr_view_via_graphql(repo, number, fields_csv, opener, token):
         "files": (pr.get("files") or {}).get("nodes") or [],
         "url": pr.get("url"),
         "body": pr.get("body"),
+        "assignees": (pr.get("assignees") or {}).get("nodes") or [],
+        "labels": (pr.get("labels") or {}).get("nodes") or [],
+        "milestone": pr.get("milestone"),
     }
     if not requested:
         return json.dumps(full)
     return json.dumps({k: full[k] for k in requested})
 
 
-def _pr_list_via_rest(repo, head, state, opener, token):
+def _pr_list_via_rest(repo, head, state, fields_csv, jq_expr, opener, token):
     if not REPO_RE.fullmatch(repo):
         raise ValueError(f"invalid repository: {repo}")
     owner = repo.split("/", 1)[0]
     params = urlencode({"state": state or "open", "head": f"{owner}:{head}"})
     raw = _request_text(f"{API_BASE}/repos/{repo}/pulls?{params}", opener=opener, token=token)
     items = json.loads(raw)
-    if not items:
-        return ""
-    return str(items[0].get("number") or "")
+    if jq_expr == ".[0].number":
+        if not items:
+            return ""
+        return str(items[0].get("number") or "")
+    requested = [f.strip() for f in (fields_csv or "").split(",") if f.strip()]
+    if not requested:
+        return raw
+    projected = []
+    for pr in items:
+        full = {
+            "number": pr.get("number"),
+            "state": (pr.get("state") or "").upper(),
+            "headRefName": (pr.get("head") or {}).get("ref"),
+            "headRefOid": (pr.get("head") or {}).get("sha"),
+        }
+        projected.append({k: full.get(k) for k in requested})
+    return json.dumps(projected)
 
 
 def _run_failed_log_via_rest(repo, run_id, opener, token):
@@ -252,7 +272,9 @@ def gh_https_fallback(argv, opener=urlopen, token=None):
         repo = _flag_value(argv, "--repo", "-R")
         head = _flag_value(argv, "--head")
         state = _flag_value(argv, "--state") or "open"
-        return _pr_list_via_rest(repo, head, state, opener, tok)
+        fields = _flag_value(argv, "--json")
+        jq_expr = _flag_value(argv, "--jq")
+        return _pr_list_via_rest(repo, head, state, fields, jq_expr, opener, tok)
 
     if len(argv) >= 4 and argv[1:3] == ["run", "view"] and "--log-failed" in argv:
         run_id = argv[3]
