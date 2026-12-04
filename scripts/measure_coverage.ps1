@@ -17,38 +17,50 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $resolvedOutput | Out-Null
-    $coberturaPath = Join-Path $resolvedOutput "coverage.cobertura.xml"
+    $coreCoberturaPath = Join-Path $resolvedOutput "core.cobertura.xml"
+    $desktopCoberturaPath = Join-Path $resolvedOutput "desktop.cobertura.xml"
     $htmlDir = Join-Path $resolvedOutput "html"
+    $mergedCoberturaPath = Join-Path $htmlDir "Cobertura.xml"
     $csvPath = Join-Path $resolvedOutput "coverage_by_file.csv"
     $mdPath = Join-Path $resolvedOutput "coverage_by_file.md"
 
     $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
     if (-not $NoBuild) {
-        Write-Host "[1/4] Building Clickra.Desktop and Clickra.Core.Tests ($Configuration)..."
+        Write-Host "[1/4] Building Clickra.Desktop, Clickra.Core.Tests, and Clickra.Desktop.Tests ($Configuration)..."
         & dotnet build "src/Clickra.Desktop/Clickra.Desktop.csproj" -c $Configuration
         if ($LASTEXITCODE -ne 0) { throw "Clickra.Desktop build failed (exit $LASTEXITCODE)." }
 
         & dotnet build "tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj" -c $Configuration
         if ($LASTEXITCODE -ne 0) { throw "Clickra.Core.Tests build failed (exit $LASTEXITCODE)." }
+
+        & dotnet build "tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj" -c $Configuration
+        if ($LASTEXITCODE -ne 0) { throw "Clickra.Desktop.Tests build failed (exit $LASTEXITCODE)." }
     }
 
-    Write-Host "[2/4] Collecting coverage via dotnet-coverage..."
+    Write-Host "[2/4] Collecting coverage via dotnet-coverage (Core.Tests + Desktop.Tests)..."
     $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = "1"
     $env:DOTNET_COVERAGE_NOLOGO = "1"
 
     $swCollect = [System.Diagnostics.Stopwatch]::StartNew()
     & dotnet tool run dotnet-coverage collect `
         -f cobertura `
-        -o $coberturaPath `
+        -o $coreCoberturaPath `
         -- dotnet run --no-build --project "tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj" -c $Configuration
-    $testExit = $LASTEXITCODE
-    $swCollect.Stop()
-    if ($testExit -ne 0) {
-        throw "Test run failed under dotnet-coverage (exit $testExit)."
+    if ($LASTEXITCODE -ne 0) {
+        throw "Clickra.Core.Tests failed under dotnet-coverage (exit $LASTEXITCODE)."
     }
 
-    Write-Host "[3/4] Generating HTML and summary reports via ReportGenerator..."
+    & dotnet tool run dotnet-coverage collect `
+        -f cobertura `
+        -o $desktopCoberturaPath `
+        -- dotnet run --no-build --project "tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj" -c $Configuration
+    if ($LASTEXITCODE -ne 0) {
+        throw "Clickra.Desktop.Tests failed under dotnet-coverage (exit $LASTEXITCODE)."
+    }
+    $swCollect.Stop()
+
+    Write-Host "[3/4] Generating HTML, Cobertura, and XML summary via ReportGenerator..."
     $assemblyFilters = "+Clickra.Core;+Clickra.Desktop"
     $fileFilters = @(
         "-**/obj/**",
@@ -63,9 +75,9 @@ try {
     ) -join ";"
 
     & dotnet tool run reportgenerator `
-        "-reports:$coberturaPath" `
+        "-reports:$coreCoberturaPath;$desktopCoberturaPath" `
         "-targetdir:$htmlDir" `
-        "-reporttypes:Html;XmlSummary" `
+        "-reporttypes:Html;XmlSummary;Cobertura" `
         "-assemblyfilters:$assemblyFilters" `
         "-filefilters:$fileFilters" `
         "-verbosity:Warning"
@@ -96,23 +108,18 @@ try {
         $asmBranchPct = if ($asmTotalBranches -gt 0) { [math]::Round(100.0 * $asmCoveredBranches / $asmTotalBranches, 2) } else { 0.0 }
 
         $assemblyRows += [pscustomobject]@{
-            Assembly        = $asm.name
-            CoveredLines    = $asmCoveredLines
-            CoverableLines  = $asmCoverableLines
-            UncoveredLines  = $asmUncoveredLines
-            LineCoveragePct = $asmLinePct
-            CoveredBranches = $asmCoveredBranches
-            TotalBranches   = $asmTotalBranches
+            Assembly          = $asm.name
+            CoveredLines      = $asmCoveredLines
+            CoverableLines    = $asmCoverableLines
+            UncoveredLines    = $asmUncoveredLines
+            LineCoveragePct   = $asmLinePct
+            CoveredBranches   = $asmCoveredBranches
+            TotalBranches     = $asmTotalBranches
             BranchCoveragePct = $asmBranchPct
-        }
-
-        foreach ($cls in $asm.Class) {
-            # Summary.xml aggregates per class; group by file path from Cobertura for exact per-file numbers.
         }
     }
 
-    # Parse Cobertura XML for exact per-file metrics (deduplicating partial/nested classes by line number).
-    [xml]$cob = Get-Content -Path $coberturaPath -Encoding UTF8
+    [xml]$cob = Get-Content -Path $mergedCoberturaPath -Encoding UTF8
     $fileStats = @{}
 
     foreach ($pkg in $cob.coverage.packages.package) {

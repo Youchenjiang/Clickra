@@ -63,7 +63,9 @@ if ($Clean) {
         "src/ClickraShell",
         "src/ClickraLauncher",
         "src/Clickra.Fluent",
-        "tests/Clickra.Core.Tests"
+        "src/Clickra.Desktop",
+        "tests/Clickra.Core.Tests",
+        "tests/Clickra.Desktop.Tests"
     )
 
     foreach ($p in $projectDirs) {
@@ -101,8 +103,10 @@ if ($Clean) {
 }
 
 # Construct the correct dotnet run invocation with warnings as errors enforced
-$projectFile = Join-Path $repoRoot "tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj"
-$runArgs = @("--project", $projectFile, "-c", $Configuration, "--property:TreatWarningsAsErrors=true")
+$testProjects = @(
+    "tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj",
+    "tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj"
+)
 
 $testArgs = @()
 if ($RequireFixtures) {
@@ -121,19 +125,23 @@ if ($RemainingArgs) {
     $testArgs += $RemainingArgs
 }
 
-if ($testArgs.Count -gt 0) {
-    $runArgs += "--"
-    $runArgs += $testArgs
+foreach ($relProj in $testProjects) {
+    $projectFile = Join-Path $repoRoot $relProj
+    $runArgs = @("--project", $projectFile, "-c", $Configuration, "--property:TreatWarningsAsErrors=true")
+    if ($testArgs.Count -gt 0) {
+        $runArgs += "--"
+        $runArgs += $testArgs
+    }
+
+    Write-Host "[Test] Running test suite: dotnet run $($runArgs -join ' ')" -ForegroundColor Cyan
+    & dotnet run @runArgs
+    $exitCode = $LASTEXITCODE
+
+    if ($exitCode -ne 0) {
+        Write-Host "[Test] Test suite failed ($relProj, exit code $exitCode)." -ForegroundColor Red
+        exit $exitCode
+    }
 }
 
-Write-Host "[Test] Running test suite: dotnet run $($runArgs -join ' ')" -ForegroundColor Cyan
-& dotnet run @runArgs
-$exitCode = $LASTEXITCODE
-
-if ($exitCode -ne 0) {
-    Write-Host "[Test] Test suite failed (exit code $exitCode)." -ForegroundColor Red
-} else {
-    Write-Host "[Test] Test suite passed." -ForegroundColor Green
-}
-
-exit $exitCode
+Write-Host "[Test] All test suites passed." -ForegroundColor Green
+exit 0
