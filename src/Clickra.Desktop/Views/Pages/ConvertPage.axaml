@@ -333,7 +333,7 @@
                         <!-- A0: 進行中 (queue items, main_window_queue_plan.md) -->
                         <Border Grid.Row="0" Classes="card" Padding="20,14" IsVisible="{Binding HasQueueItems}">
                             <StackPanel Spacing="10">
-                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="-4,0,-8,0">
                                     <TextBlock Text="{Binding QueueSectionTitle}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding QueueHeaderSummary}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
                                 </StackPanel>
@@ -424,9 +424,9 @@
                         <!-- A1 & A2: 最近處理 / First-time hint -->
                         <Panel Grid.Row="1">
                             <Grid IsVisible="{Binding HasRecentHistory}" RowDefinitions="Auto,*" VerticalAlignment="Top">
-                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,-6,0,6">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="-4,-6,-8,10">
                                     <TextBlock Grid.Column="0" Text="{l:T ui_recent_recent}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Classes="link" Name="ViewAllHistoryButton" Content="{l:T ui_recent_all_history}" FontSize="13" />
+                                    <Button Grid.Column="1" Classes="link" Name="ViewAllHistoryButton" Content="{l:T ui_recent_all_history}" FontSize="13" MinHeight="28" Padding="0" VerticalAlignment="Center" />
                                 </Grid>
                                 <ItemsControl Grid.Row="1" ItemsSource="{Binding RecentItems}" Margin="-20,0,-20,-14">
                                     <ItemsControl.ItemsPanel>
