@@ -13,9 +13,15 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 def remote_head(branch):
     if not BRANCH.fullmatch(branch) or ".." in branch or "//" in branch:
         raise ValueError("invalid remote branch")
+    git_exe = executable("git")
     result = subprocess.run(
-        [executable("git"), "ls-remote", "origin", f"refs/heads/{branch}"],
-        capture_output=True, text=True, check=False, shell=False, timeout=30)
+        [git_exe, "ls-remote", "origin", f"refs/heads/{branch}"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30)
+    if result.returncode and os.environ.get("GIT_SSL_CAINFO") and "sec_e_untrusted_root" in (result.stderr or "").lower():
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+        result = subprocess.run(
+            [git_exe, "-c", "http.sslBackend=openssl", "ls-remote", "origin", f"refs/heads/{branch}"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30)
     fields = result.stdout.split()
     if result.returncode or len(fields) != 2 or fields[1] != f"refs/heads/{branch}" or not SHA.fullmatch(fields[0]):
         raise RuntimeError("remote branch SHA cannot be verified")
@@ -57,6 +63,11 @@ def push(body_file, authorization, *, execute=False, runner=subprocess.run):
     result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks", "push", "origin",
                      f"refs/heads/{branch}:refs/heads/{branch}"],
                     env=env, check=False, shell=False)
+    if result.returncode and os.environ.get("GIT_SSL_CAINFO") and invoke(["git", "rev-parse", "HEAD"]).stdout.strip() == sha:
+        result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks",
+                         "-c", "http.sslBackend=openssl", "push", "origin",
+                         f"refs/heads/{branch}:refs/heads/{branch}"],
+                        env=env, check=False, shell=False)
     if result.returncode:
         raise RuntimeError(f"push failed ({result.returncode})")
     # A successful process is not proof that the remote now points at this commit.

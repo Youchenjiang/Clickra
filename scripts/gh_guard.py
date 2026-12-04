@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import json
+from github_https import gh_https_fallback, is_gh_tls_error
 from process_guard import invoke
 
 # Exact read-only command verbs. Unknown options/subcommands fail closed.
@@ -37,7 +38,10 @@ def _github_command(argv):
         raise ValueError("review transport only supports GitHub GraphQL")
     result = invoke(argv)
     if result.returncode:
-        raise RuntimeError(f"GitHub GraphQL transport failed: {result.stderr.strip()}")
+        err = result.stderr.strip() or result.stdout.strip()
+        if is_gh_tls_error(argv, err):
+            return gh_https_fallback(argv)
+        raise RuntimeError(f"GitHub GraphQL transport failed: {err}")
     return result.stdout
 
 
@@ -171,41 +175,62 @@ def validate_gh_args(args):
     return _validate_gh_tail(args[2:], SAFE_FLAGS[tuple(args[:2])])
 
 
-def main():
-    if len(sys.argv) > 1 and sys.argv[1] == "resolve-thread":
-        resolver = argparse.ArgumentParser(description="Resolve one authorized, verified PR review thread only")
-        resolver.add_argument("resolve-thread")
-        resolver.add_argument("--repo", required=True)
-        resolver.add_argument("--pr", required=True)
-        resolver.add_argument("--thread", required=True)
-        resolver.add_argument("--authorize")
-        resolver.add_argument("--repair-evidence", help="Independent verification reference for an outdated thread; does not grant permission")
-        resolver.add_argument("--execute", action="store_true", help="Perform authorized GitHub mutation; otherwise preview only")
-        args = resolver.parse_args()
-        try:
-            if args.execute and not args.authorize:
-                raise ValueError("--execute requires --authorize and explicit user consent")
-            result = resolve_thread(args.repo, args.pr, args.thread,
-                                    args.authorize if args.execute else f"{args.pr}:{args.thread}",
-                                    execute=_github_command,
-                                    dry_run=not args.execute, repair_evidence=args.repair_evidence)
-            print(f"Review thread {'resolved' if args.execute else 'eligible (preview only; not resolved)'}: {result['id']}")
-            return 0
-        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError, OSError, RuntimeError) as exc:
-            print(f"GH GUARD DENIED: {exc}", file=sys.stderr)
-            return 2
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("gh_args", nargs=argparse.REMAINDER)
-    options = parser.parse_args()
-    error = validate_gh_args(options.gh_args)
+def _run_cli_guard(gh_args):
+    error = validate_gh_args(gh_args)
     if error:
         print(f"GH GUARD DENIED: {error}", file=sys.stderr)
         return 2
     try:
-        return invoke(["gh", *options.gh_args], capture=False).returncode
-    except OSError as exc:
+        argv = ["gh", *gh_args]
+        proc = invoke(argv, capture=True)
+        if proc.returncode:
+            err = (proc.stderr or proc.stdout or "").strip()
+            if is_gh_tls_error(argv, err):
+                print(gh_https_fallback(argv))
+                return 0
+            if proc.stdout:
+                print(proc.stdout, end="")
+            if proc.stderr:
+                print(proc.stderr, end="", file=sys.stderr)
+            return proc.returncode
+        if proc.stdout:
+            print(proc.stdout, end="")
+        return 0
+    except (OSError, ValueError, RuntimeError) as exc:
         print(f"GH GUARD ERROR: {exc}", file=sys.stderr)
         return 2
+
+
+def _run_resolve_thread():
+    resolver = argparse.ArgumentParser(description="Resolve one authorized, verified PR review thread only")
+    resolver.add_argument("resolve-thread")
+    resolver.add_argument("--repo", required=True)
+    resolver.add_argument("--pr", required=True)
+    resolver.add_argument("--thread", required=True)
+    resolver.add_argument("--authorize")
+    resolver.add_argument("--repair-evidence", help="Independent verification reference for an outdated thread; does not grant permission")
+    resolver.add_argument("--execute", action="store_true", help="Perform authorized GitHub mutation; otherwise preview only")
+    args = resolver.parse_args()
+    try:
+        if args.execute and not args.authorize:
+            raise ValueError("--execute requires --authorize and explicit user consent")
+        result = resolve_thread(args.repo, args.pr, args.thread,
+                                args.authorize if args.execute else f"{args.pr}:{args.thread}",
+                                execute=_github_command,
+                                dry_run=not args.execute, repair_evidence=args.repair_evidence)
+        print(f"Review thread {'resolved' if args.execute else 'eligible (preview only; not resolved)'}: {result['id']}")
+        return 0
+    except (ValueError, KeyError, TypeError, subprocess.CalledProcessError, OSError, RuntimeError) as exc:
+        print(f"GH GUARD DENIED: {exc}", file=sys.stderr)
+        return 2
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "resolve-thread":
+        return _run_resolve_thread()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("gh_args", nargs=argparse.REMAINDER)
+    return _run_cli_guard(parser.parse_args().gh_args)
 
 
 if __name__ == "__main__":

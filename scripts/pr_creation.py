@@ -1,10 +1,12 @@
 """Explicitly authorized creation of one PR, with duplicate and state checks."""
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
 
+from github_https import create_pr_via_rest, gh_https_fallback, is_gh_tls_error
 from process_guard import executable, invoke
 from pr_preflight import valid_commit_subject, validate_pr_body
 from branch_policy import validate_branch_name
@@ -18,17 +20,45 @@ MILESTONE_EXEMPT_LABELS = {"release", "hotfix", "deps", "dependencies", "docs", 
 
 def _read(argv):
     result = invoke(argv)
+    if result.returncode and argv[:2] == ["git", "ls-remote"] and os.environ.get("GIT_SSL_CAINFO"):
+        retry = subprocess.run(
+            [executable("git"), "-c", "http.sslBackend=openssl", *argv[1:]],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30,
+        )
+        if retry.returncode == 0:
+            return retry.stdout.strip()
     if result.returncode:
+        err = (result.stderr or result.stdout or "").strip()
+        if is_gh_tls_error(argv, err):
+            return gh_https_fallback(argv).strip()
         raise RuntimeError(f"read-only command failed: {' '.join(argv[:3])}")
     return result.stdout.strip()
 
 
+def _fetch_entries_via_rest(repo, kind):
+    all_items = []
+    page_num = 1
+    while True:
+        items = json.loads(gh_https_fallback(
+            ["gh", "api", f"repos/{repo}/{kind}?per_page=100&page={page_num}"]
+        ))
+        if not isinstance(items, list):
+            raise RuntimeError(f"repository {kind} returned invalid data; no PR created")
+        all_items.extend(items)
+        if len(items) < 100:
+            return all_items
+        page_num += 1
+
+
 def _fetch_github_entries(repo, kind):
+    argv = [executable("gh"), "api", f"repos/{repo}/{kind}?per_page=100",
+            "--paginate", "--slurp"]
     result = subprocess.run(
-        [executable("gh"), "api", f"repos/{repo}/{kind}?per_page=100",
-         "--paginate", "--slurp"],
+        argv,
         shell=False, check=False, capture_output=True, text=True, timeout=30)
     if result.returncode:
+        if is_gh_tls_error(argv, result.stderr or result.stdout):
+            return _fetch_entries_via_rest(repo, kind)
         raise RuntimeError(f"cannot verify repository {kind}; no PR created")
     pages = json.loads(result.stdout)
     if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
@@ -49,10 +79,15 @@ def _validate_remote_entries(repo, label, milestone):
 def _validate_remote_assignee(repo, assignee):
     if not assignee:
         return
+    argv = [executable("gh"), "api", f"repos/{repo}/assignees/{assignee}"]
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     result = subprocess.run(
-        [executable("gh"), "api", f"repos/{repo}/assignees/{assignee}"],
+        argv,
         shell=False, check=False, capture_output=True, text=True, timeout=30)
     if result.returncode:
+        if is_gh_tls_error(argv, result.stderr or result.stdout):
+            gh_https_fallback(["gh", "api", f"repos/{repo}/assignees/{assignee}"])
+            return
         raise ValueError("GitHub assignee is not eligible")
 
 
@@ -156,15 +191,7 @@ def validate_creation_inputs(title, body_file, label, milestone, assignee):
 _requested_details = validate_creation_inputs
 
 
-def _handle_create_result(result, repo, head):
-    if result.returncode:
-        message = (result.stderr or "").lower()
-        if "milestone" in message:
-            raise RuntimeError("GitHub rejected PR milestone; inspect PR list before retry")
-        if "label" in message:
-            raise RuntimeError("GitHub rejected PR label; inspect PR list before retry")
-        raise RuntimeError("PR create failed or outcome unknown; inspect PR list before retry")
-    created_url = (result.stdout or "").strip()
+def _verify_created_url(created_url, repo, head):
     match = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/([1-9][0-9]*)", created_url)
     if not match:
         raise RuntimeError("PR create returned no trusted PR number; inspect remote list before retry")
@@ -173,6 +200,17 @@ def _handle_create_result(result, repo, head):
     if details.get("headRefOid") != head or details.get("baseRefName") != "main":
         raise RuntimeError("created PR state differs from authorized commit; stop for review")
     return {"created": details.get("url"), "head": head, "number": details.get("number")}
+
+
+def _handle_create_result(result, repo, head):
+    if result.returncode:
+        message = (result.stderr or "").lower()
+        if "milestone" in message:
+            raise RuntimeError("GitHub rejected PR milestone; inspect PR list before retry")
+        if "label" in message:
+            raise RuntimeError("GitHub rejected PR label; inspect PR list before retry")
+        raise RuntimeError("PR create failed or outcome unknown; inspect PR list before retry")
+    return _verify_created_url((result.stdout or "").strip(), repo, head)
 
 
 def create(repo, branch, *, title, body_file, label, milestone=None, assignee=None,
@@ -202,4 +240,14 @@ def create(repo, branch, *, title, body_file, label, milestone=None, assignee=No
         result = runner(args, shell=False, check=False, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError("PR create outcome unknown; inspect PR list before any retry") from exc
+    if result.returncode and is_gh_tls_error(args, result.stderr or result.stdout):
+        milestone_num = None
+        if milestone:
+            milestones = _fetch_github_entries(repo, "milestones")
+            milestone_num = next((m.get("number") for m in milestones if m.get("title") == milestone), None)
+        created_url = create_pr_via_rest(
+            repo, title=title, body=data, head=branch, base="main",
+            label=label, milestone_number=milestone_num, assignee=assignee,
+        )
+        return _verify_created_url(created_url, repo, head)
     return _handle_create_result(result, repo, head)
