@@ -16,6 +16,7 @@ static partial class TestSuite
     private const string ToolPdfAndImage = "PdfAndImage";
     private const string StateRunning = "Running";
     private const string StateQueued = "Queued";
+    private const string StateCompleted = "Completed";
 
     public static void RegisterMainWindowQueueTests(TestRunner runner)
     {
@@ -145,7 +146,7 @@ static partial class TestSuite
         Assert.Equal("ConcurrencyLimit", GetEntryWaitReason(j3));
 
         harness.MarkCompleted(j1, true);
-        Assert.Equal("Completed", GetEntryState(j1));
+        Assert.Equal(StateCompleted, GetEntryState(j1));
         Assert.Equal(StateRunning, GetEntryState(j3));
     }
 
@@ -212,7 +213,7 @@ static partial class TestSuite
         harness.Prioritize(j3);
         harness.MarkYielded(j2, 2);
 
-        Assert.Equal("Completed", GetEntryState(j2));
+        Assert.Equal(StateCompleted, GetEntryState(j2));
         Assert.Equal(StateRunning, GetEntryState(j3));
     }
 
@@ -228,7 +229,7 @@ static partial class TestSuite
         Assert.True(!harness.Remove(j1), "Removing running job must return false.");
 
         harness.MarkStopped(j1);
-        Assert.Equal("Completed", GetEntryState(j1));
+        Assert.Equal(StateCompleted, GetEntryState(j1));
         Assert.True((bool)j1.GetType().GetProperty("StoppedByUser")!.GetValue(j1)!, "StoppedByUser must be true.");
         Assert.Equal(StateRunning, GetEntryState(j4));
     }
@@ -245,7 +246,7 @@ static partial class TestSuite
         Assert.Equal(StateRunning, GetEntryState(ppt2));
 
         harness.MarkCompleted(ppt1, true);
-        Assert.Equal("Completed", GetEntryState(ppt1));
+        Assert.Equal(StateCompleted, GetEntryState(ppt1));
     }
 
     private static void TestToolKindResolutionByCommandAndFile()
