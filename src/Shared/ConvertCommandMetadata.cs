@@ -128,17 +128,9 @@ public static class ConvertCommandMetadata
         {
             string trimmed = filePathOrExtension.Trim();
             string ext = trimmed.StartsWith('.') ? trimmed : Path.GetExtension(trimmed);
-            if (!string.IsNullOrEmpty(ext))
+            if (!string.IsNullOrEmpty(ext) && TryGetToolKindForExtension(ext, out ConversionToolKind kind))
             {
-                if (PptExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) return ConversionToolKind.PowerPoint;
-                if (WordExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) return ConversionToolKind.Word;
-                if (ExcelExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) return ConversionToolKind.Excel;
-                if (PdfExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) ||
-                    ImageCompressionExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) ||
-                    MarkdownExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-                {
-                    return ConversionToolKind.PdfAndImage;
-                }
+                return kind;
             }
         }
 
@@ -149,6 +141,35 @@ public static class ConvertCommandMetadata
             "excel" => ConversionToolKind.Excel,
             _ => ConversionToolKind.PdfAndImage,
         };
+    }
+
+    private static bool TryGetToolKindForExtension(string ext, out ConversionToolKind kind)
+    {
+        if (PptExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.PowerPoint;
+            return true;
+        }
+        if (WordExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.Word;
+            return true;
+        }
+        if (ExcelExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.Excel;
+            return true;
+        }
+        if (PdfExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) ||
+            ImageCompressionExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) ||
+            MarkdownExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            kind = ConversionToolKind.PdfAndImage;
+            return true;
+        }
+
+        kind = default;
+        return false;
     }
 
     public static string? GetDefaultCommandForFiles(IReadOnlyCollection<string> files)
