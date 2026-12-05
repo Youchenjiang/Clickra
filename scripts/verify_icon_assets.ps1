@@ -227,43 +227,6 @@ foreach ($size in $capabilitySizes) {
     Assert-Png "assets/capability/clickra-icon-capability-$size.png" $size $size
 }
 
-function Assert-FluentIconLinking {
-    param([string]$Path)
-    [xml]$proj = Get-Content -LiteralPath $Path -Raw
-    $links = @{}
-    foreach ($item in $proj.SelectNodes("//*[local-name()='Content']")) {
-        $link = $item.GetAttribute('Link')
-        if (-not $link) {
-            $child = $item.SelectSingleNode("*[local-name()='Link']")
-            if ($null -ne $child) { $link = $child.InnerText }
-        }
-        if ($link) {
-            $links[$link.Trim()] = $item.GetAttribute('Include').Trim()
-        }
-    }
-    if ($links['Assets\AppIcon.png'] -ne '..\..\obj\icons\app.png') {
-        throw "Clickra.Fluent.csproj must link Assets\AppIcon.png to ..\..\obj\icons\app.png"
-    }
-    if ($links['Assets\AppIcon.ico'] -ne '..\..\obj\icons\app.ico') {
-        throw "Clickra.Fluent.csproj must link Assets\AppIcon.ico to ..\..\obj\icons\app.ico"
-    }
-}
-
-function Assert-CliMenuIconLinking {
-    param([string]$Path)
-    [xml]$proj = Get-Content -LiteralPath $Path -Raw
-    $hasLink = $false
-    foreach ($item in $proj.SelectNodes("//*[local-name()='Content']")) {
-        if ($item.GetAttribute('Include') -eq '..\..\obj\icons\menu-*.ico') {
-            $hasLink = $true
-            break
-        }
-    }
-    if (-not $hasLink) {
-        throw "Clickra.csproj must link ..\..\obj\icons\menu-*.ico to output directory"
-    }
-}
-
 Assert-Png "obj/icons/app.png" 256 256
 Assert-Png "packaging/msix/Assets/Square44x44Logo.png" 44 44
 Assert-Png "packaging/msix/Assets/Square150x150Logo.png" 150 150
@@ -288,12 +251,7 @@ Assert-SameFile "assets/primary/clickra-icon-primary-150.png" "packaging/msix/As
 Assert-SameFile "assets/capability/clickra-icon-capability-50.png" "packaging/msix/Assets/StoreLogo.png"
 Assert-WideLogoComposition "packaging/msix/Assets/Wide310x150Logo.png" "assets/primary/clickra-icon-primary-128.png"
 
-Assert-FluentIconLinking "src/Clickra.Fluent/Clickra.Fluent.csproj"
-Assert-CliMenuIconLinking "src/Clickra.CLI/Clickra.csproj"
-
-foreach ($manifest in @('packaging/msix/AppxManifest.xml', 'packaging/msix/AppxManifest.Fluent.xml')) {
-    Assert-ManifestIconWiring $manifest 'Assets\StoreLogo.png' 'Assets\Square44x44Logo.png' 'Assets\Square150x150Logo.png' 'Assets\Wide310x150Logo.png'
-}
+Assert-ManifestIconWiring 'packaging/msix/AppxManifest.xml' 'Assets\StoreLogo.png' 'Assets\Square44x44Logo.png' 'Assets\Square150x150Logo.png' 'Assets\Wide310x150Logo.png'
 Assert-SparseManifestIconWiring 'src/resources/AppxManifest.xml'
 Assert-BuildIconWiring 'scripts/build_common.ps1'
 

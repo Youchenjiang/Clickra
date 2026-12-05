@@ -126,8 +126,8 @@ dotnet build src/ClickraShell/ClickraShell.csproj -c Release -warnaserror
 echo "[pre-push] Building ClickraLauncher (warnaserror)..."
 dotnet build src/ClickraLauncher/ClickraLauncher.csproj -c Release -warnaserror
 
-echo "[pre-push] Building Clickra.Fluent (warnaserror)..."
-dotnet build src/Clickra.Fluent/Clickra.Fluent.csproj -c Release -warnaserror
+echo "[pre-push] Building Clickra.Desktop (warnaserror)..."
+dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -warnaserror
 
 echo "[pre-push] Verifying product icon assets..."
 if command -v pwsh >/dev/null 2>&1; then

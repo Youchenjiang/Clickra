@@ -71,12 +71,7 @@ try {
         "-**/obj/**",
         "-**/bin/**",
         "-**/*.g.cs",
-        "-**/*.Designer.cs",
-        "-**/src/Clickra.Fluent/**",
-        "-**/src/Clickra.CLI/Dashboard/**",
-        "-**/src/Clickra.CLI/Progress/**",
-        "-**/src/Clickra.CLI/UI/**",
-        "-**/src/Clickra.CLI/Native/**"
+        "-**/*.Designer.cs"
     ) -join ";"
 
     & dotnet tool run reportgenerator `
@@ -94,7 +89,7 @@ try {
     $summaryXmlPath = Join-Path $htmlDir "Summary.xml"
     [xml]$summaryXml = Get-Content -Path $summaryXmlPath -Encoding UTF8
 
-    $excludedPattern = '(^|[\\/])(obj|bin)[\\/]|(\.g\.cs|\.Designer\.cs)$|[\\/]src[\\/](Clickra\.Fluent|Clickra\.CLI[\\/](Dashboard|Progress|UI|Native))[\\/]'
+    $excludedPattern = '(^|[\\/])(obj|bin)[\\/]|(\.g\.cs|\.Designer\.cs)$'
     $targetAssemblies = @("Clickra.Core", "Clickra.Desktop")
 
     $assemblyRows = @()

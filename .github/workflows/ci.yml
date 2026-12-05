@@ -31,9 +31,6 @@ jobs:
           - name: Build Clickra.Core
             kind: build
             project: src/Clickra.Core/Clickra.Core.csproj
-          - name: Build Clickra.Fluent
-            kind: build
-            project: src/Clickra.Fluent/Clickra.Fluent.csproj
           - name: Build Clickra.Desktop
             kind: build
             project: src/Clickra.Desktop/Clickra.Desktop.csproj
@@ -70,7 +67,7 @@ jobs:
 
       - name: Build Windows-targeted desktop project
         if: matrix.kind == 'build-win'
-        run: dotnet build "${{ matrix.project }}" -c Release -r win-x64 -warnaserror
+        run: dotnet build "${{ matrix.project }}" -c Release -f net8.0-windows10.0.19041.0 -r win-x64 -warnaserror
 
       # NativeAOT publish resolves the MSVC toolchain through vswhere.exe;
       # the same helper that scripts/build_msix.ps1 uses keeps that on PATH so
@@ -179,7 +176,6 @@ jobs:
           # certificate subject must match the Identity Publisher in the manifest.
           $manifests = @(
             'packaging/msix/AppxManifest.xml',
-            'packaging/msix/AppxManifest.Fluent.xml',
             'src/resources/AppxManifest.xml',
             'src/resources/ClickraShell.dll.manifest',
             'src/resources/Clickra.exe.manifest'
