@@ -30,6 +30,7 @@ static partial class TestSuite
     private const string ArchitectureProcessorsDirectory = "Processors";
     private const string ArchitectureCliSourceFile = "ClickraCli.cs";
     private const string ArchitectureDesktopSessionFile = "ConversionExecutionSession.cs";
+    private const string ArchitectureViewModelsDirectory = "ViewModels";
     private const string GenericCatalogResolution = "ConversionUseCases.GetRequired(command)";
     private const string ArchitectureStorageDirectory = "Storage";
     private const string ArchitecturePresentationDirectory = "Presentation";
@@ -2004,7 +2005,7 @@ static partial class TestSuite
     {
         string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
         string desktopSession = File.ReadAllText(Path.Combine(
-            root, "src", ArchitectureBoundariesDesktopDir, "ViewModels", ArchitectureDesktopSessionFile));
+            root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile));
         Assert.True(desktopSession.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal),
             "Desktop ConversionExecutionSession must delegate Application orchestration to ConversionExecutionController.");
     }
@@ -2445,7 +2446,7 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string desktopSession = File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, "ViewModels", ArchitectureDesktopSessionFile));
+        string desktopSession = File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile));
         string cliBatchRename = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, "Cli", "ClickraStartup.BatchRename.cs"));
 
         string cliMethod = ExtractMethodBody(cliBatchRename, "void ExecuteCliPlan(");
@@ -2652,7 +2653,7 @@ static partial class TestSuite
             File.ReadAllText(Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitectureApplicationDirectory, ArchitectureConvertRegistryFile)),
             File.ReadAllText(Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs")),
             File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, "Cli", ArchitectureCliSourceFile)),
-            File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, "ViewModels", ArchitectureDesktopSessionFile)));
+            File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile)));
     }
 
     private static void AssertMarkdownWorkflowPreservesPresentationOptions(string command, string workflowName)
@@ -2661,7 +2662,7 @@ static partial class TestSuite
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
         string quiet = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, "Cli", ArchitectureCliSourceFile));
-        string desktopSession = File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, "ViewModels", ArchitectureDesktopSessionFile));
+        string desktopSession = File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile));
 
         Assert.True((quiet.Contains(GenericCatalogResolution, StringComparison.Ordinal)
                      || quiet.Contains($"ConversionUseCases.GetRequired({command})", StringComparison.Ordinal)

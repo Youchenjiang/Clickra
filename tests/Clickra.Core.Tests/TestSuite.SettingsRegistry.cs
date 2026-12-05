@@ -37,6 +37,8 @@ static partial class TestSuite
     private const string LanguageEnUs = "en-US";
     private const string LanguageJaJp = "ja-JP";
     private const string LanguageKoKr = "ko-KR";
+    private const string CliErrNoFilesFoundKey = "cli_err_no_files_found";
+    private const string SampleCompressCommand = "compress-pdf";
     private static readonly string[] SupportedLocalizationLanguages =
         { LanguageZhTw, LanguageZhCn, LanguageEnUs, LanguageJaJp, LanguageKoKr };
 
@@ -439,7 +441,7 @@ static partial class TestSuite
         {
             "cli_err_prefix",
             "cli_err_unknown_command",
-            "cli_err_no_files_found",
+            CliErrNoFilesFoundKey,
             "cli_err_invalid_format",
             "cli_err_invalid_format_title",
             "cli_err_min_files",
@@ -466,7 +468,7 @@ static partial class TestSuite
         Assert.Equal("[Error] ", enErr);
         Assert.Equal("[錯誤] ", twErr);
 
-        string enNoFiles = string.Format(Localization.T("cli_err_no_files_found", LanguageEnUs), "compress-pdf");
+        string enNoFiles = string.Format(Localization.T(CliErrNoFilesFoundKey, LanguageEnUs), SampleCompressCommand);
         Assert.True(enNoFiles.Contains("No convertible files found"),
             $"Expected English translation, got: {enNoFiles}");
     }
@@ -514,7 +516,7 @@ static partial class TestSuite
         {
             ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageEnUs);
             Assert.Equal("Success", Localization.T("status_success"));
-            Assert.True(Localization.T("cli_err_no_files_found", new object[] { "compress-pdf" }).Contains("compress-pdf", StringComparison.Ordinal),
+            Assert.True(Localization.T(CliErrNoFilesFoundKey, new object[] { SampleCompressCommand }).Contains(SampleCompressCommand, StringComparison.Ordinal),
                 "English formatted cli_err_no_files_found must include the command argument.");
 
             ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageJaJp);
@@ -522,7 +524,7 @@ static partial class TestSuite
 
             ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageZhTw);
             Assert.Equal("成功", Localization.T("status_success"));
-            Assert.True(Localization.T("cli_err_no_files_found", new object[] { "compress-pdf" }).Contains("compress-pdf", StringComparison.Ordinal),
+            Assert.True(Localization.T(CliErrNoFilesFoundKey, new object[] { SampleCompressCommand }).Contains(SampleCompressCommand, StringComparison.Ordinal),
                 "Traditional Chinese formatted cli_err_no_files_found must include the command argument.");
         }
         finally
