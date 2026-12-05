@@ -1,6 +1,6 @@
 # 刪除舊介面原始碼
 
-> 狀態：計畫（2026-12-05 起草）。4.0 之後待辦順序第 2 項（使用者 2026-12-05 排在主視窗排隊之後）。
+> 狀態：已實作（2026-12-05，Draft PR 待升版確認）。4.0 之後待辦順序第 2 項（使用者 2026-12-05 排在主視窗排隊之後）。
 > 範圍：`src/Clickra.Fluent` 整個專案、`src/Clickra.CLI` 裡的視窗程式碼、相關的建置腳本、CI、測試與文件。
 > 相關：[v4_release_plan.md](v4_release_plan.md)（4.0 起安裝檔已不含 `Clickra.exe` 與 Fluent）、[context_menu_desktop_plan.md](context_menu_desktop_plan.md)。
 > 寫本計畫前已對照 `.agent/guidelines.md` 與 `release_guideline.md`。
