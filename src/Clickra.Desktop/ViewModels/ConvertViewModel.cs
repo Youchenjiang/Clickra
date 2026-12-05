@@ -183,6 +183,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private readonly ConvertWorkspaceController _workspace = new();
     private readonly ConversionJobQueue _queue = new();
     private readonly Dictionary<Guid, Task> _runningJobTasks = [];
+    private readonly Action<TimeSpan, Action> _scheduleAutoDismiss;
     private ConvertWorkflowState _state = ConvertWorkflowState.DropZone;
     private ActionItemViewModel? _selectedAction;
     private Guid? _inspectedJobId;
@@ -297,8 +298,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     private const string PrintPdfCommand = "print-pdf";
 
-    public ConvertViewModel(ConversionExecutionSession? sharedExecution = null)
+    public ConvertViewModel(
+        ConversionExecutionSession? sharedExecution = null,
+        Action<TimeSpan, Action>? scheduleAutoDismiss = null)
     {
+        _scheduleAutoDismiss = scheduleAutoDismiss ?? ((delay, callback) => DispatcherTimer.RunOnce(callback, delay));
         IsBusy = () => false;
         SetActiveSession(sharedExecution ?? new ConversionExecutionSession());
         Options.PropertyChanged += OnOptionsPropertyChanged;
@@ -985,7 +989,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
                 _queue.MarkCompleted(item.Id, outcome == ConversionExecutionOutcome.Succeeded);
                 if (outcome == ConversionExecutionOutcome.Succeeded)
                 {
-                    DispatcherTimer.RunOnce(() => DismissCompletedQueueItem(item.Id), TimeSpan.FromSeconds(10));
+                    _scheduleAutoDismiss(TimeSpan.FromSeconds(10), () => DismissCompletedQueueItem(item.Id));
                 }
             }
 
