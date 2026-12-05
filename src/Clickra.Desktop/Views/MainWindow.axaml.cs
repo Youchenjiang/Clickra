@@ -53,10 +53,17 @@ public partial class MainWindow : Window
                 double fromX = ComputeSlideOffset(current, index);
                 current = index;
                 Motion.Enter(pages[index], fromX, 0);
-                if (index == 1 && DataContext is MainWindowViewModel vm)
+                if (DataContext is MainWindowViewModel vm)
                 {
-                    // Off the UI thread, applied after the slide-in, so the transition stays smooth.
-                    _ = vm.History.RefreshInBackground(Motion.Normal);
+                    if (index == 0)
+                    {
+                        vm.Convert.RefreshRecent();
+                    }
+                    else if (index == 1)
+                    {
+                        // Off the UI thread, applied after the slide-in, so the transition stays smooth.
+                        _ = vm.History.RefreshInBackground(Motion.Normal);
+                    }
                 }
             };
         }
