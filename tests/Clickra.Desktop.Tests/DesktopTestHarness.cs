@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -20,7 +21,7 @@ public enum TestCategory
     Guard
 }
 
-sealed class TestSkippedException(string message) : Exception(message);
+public sealed class TestSkippedException(string message) : Exception(message);
 
 static class Assert
 {
@@ -45,7 +46,7 @@ static class Assert
 static class HeadlessHost
 {
     private static int _initialized;
-    private static readonly object InitLock = new();
+    private static readonly Lock InitLock = new();
 
     public static void EnsureInitialized()
     {
@@ -76,30 +77,14 @@ static class HeadlessHost
     }
 }
 
-sealed class TestRunner
+sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All)
 {
-    private readonly bool _requireFixtures;
-    private readonly TestFilterMode _filterMode;
-    private readonly string _suiteTempRoot;
+    private readonly int[] _guardCounts = new int[3];
+    private readonly int[] _functionalCounts = new int[3];
 
-    public TestRunner(string suiteTempRoot, bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All)
-    {
-        _suiteTempRoot = suiteTempRoot;
-        _requireFixtures = requireFixtures;
-        _filterMode = filterMode;
-    }
-
-    public int Passed => GuardPassed + FunctionalPassed;
-    public int Failures => GuardFailures + FunctionalFailures;
-    public int Skipped => GuardSkipped + FunctionalSkipped;
-
-    public int GuardPassed { get; private set; }
-    public int GuardFailures { get; private set; }
-    public int GuardSkipped { get; private set; }
-
-    public int FunctionalPassed { get; private set; }
-    public int FunctionalFailures { get; private set; }
-    public int FunctionalSkipped { get; private set; }
+    public int Passed => _guardCounts[0] + _functionalCounts[0];
+    public int Failures => _guardCounts[1] + _functionalCounts[1];
+    public int Skipped => _guardCounts[2] + _functionalCounts[2];
 
     public void RunGuard(string name, Action test) => Run(name, test, TestCategory.Guard);
 
@@ -107,41 +92,45 @@ sealed class TestRunner
 
     public void Run(string name, Action test, TestCategory category)
     {
-        if (!ShouldRun(category))
+        bool skipByMode = (filterMode == TestFilterMode.GuardsOnly && category != TestCategory.Guard) ||
+                          (filterMode == TestFilterMode.FunctionalOnly && category != TestCategory.Functional);
+        if (skipByMode)
         {
             return;
         }
 
         string tag = category == TestCategory.Guard ? " [GUARD]" : "";
+        int[] bucket = category == TestCategory.Guard ? _guardCounts : _functionalCounts;
         var savedCulture = CultureInfo.CurrentCulture;
         var savedUiCulture = CultureInfo.CurrentUICulture;
 
         try
         {
+            ResetSuiteDataDirectory();
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
             test();
-            RecordPassed(category);
+            bucket[0]++;
             Console.WriteLine($"PASS{tag} {name}");
         }
         catch (TestSkippedException ex)
         {
-            if (_requireFixtures)
+            if (requireFixtures)
             {
-                RecordFailure(category);
+                bucket[1]++;
                 Console.WriteLine($"FAIL{tag} {name}");
             }
             else
             {
-                RecordSkipped(category);
+                bucket[2]++;
                 Console.WriteLine($"SKIP{tag} {name}");
             }
             Console.WriteLine(ex.Message);
         }
         catch (Exception ex)
         {
-            RecordFailure(category);
+            bucket[1]++;
             Console.WriteLine($"FAIL{tag} {name}");
             Console.WriteLine(ex.Message);
         }
@@ -149,43 +138,45 @@ sealed class TestRunner
         {
             CultureInfo.CurrentCulture = savedCulture;
             CultureInfo.CurrentUICulture = savedUiCulture;
+            ResetSuiteDataDirectory();
         }
     }
 
-    private bool ShouldRun(TestCategory category) =>
-        _filterMode switch
+    private void ResetSuiteDataDirectory()
+    {
+        if (!Directory.Exists(suiteTempRoot))
         {
-            TestFilterMode.GuardsOnly => category == TestCategory.Guard,
-            TestFilterMode.FunctionalOnly => category == TestCategory.Functional,
-            _ => true
-        };
+            return;
+        }
 
-    private void RecordPassed(TestCategory category)
-    {
-        if (category == TestCategory.Guard) GuardPassed++;
-        else FunctionalPassed++;
-    }
-
-    private void RecordFailure(TestCategory category)
-    {
-        if (category == TestCategory.Guard) GuardFailures++;
-        else FunctionalFailures++;
-    }
-
-    private void RecordSkipped(TestCategory category)
-    {
-        if (category == TestCategory.Guard) GuardSkipped++;
-        else FunctionalSkipped++;
+        foreach (string entry in Directory.EnumerateFileSystemEntries(suiteTempRoot))
+        {
+            try
+            {
+                if (Directory.Exists(entry))
+                {
+                    Directory.Delete(entry, recursive: true);
+                }
+                else
+                {
+                    File.Delete(entry);
+                }
+            }
+            catch
+            {
+                // Best-effort per-test data reset.
+            }
+        }
     }
 
     public void PrintSummary()
     {
         Console.WriteLine($"SUMMARY: {Passed} passed, {Failures} failed, {Skipped} skipped");
-        Console.WriteLine($"  Guards:     {GuardPassed} passed, {GuardFailures} failed, {GuardSkipped} skipped");
-        Console.WriteLine($"  Functional: {FunctionalPassed} passed, {FunctionalFailures} failed, {FunctionalSkipped} skipped");
+        Console.WriteLine($"  Guards:     {_guardCounts[0]} passed, {_guardCounts[1]} failed, {_guardCounts[2]} skipped");
+        Console.WriteLine($"  Functional: {_functionalCounts[0]} passed, {_functionalCounts[1]} failed, {_functionalCounts[2]} skipped");
         if (Failures > 0)
         {
-            Console.WriteLine($"FAILURES: {GuardFailures} guard failure(s), {FunctionalFailures} functional failure(s).");
+            Console.WriteLine($"FAILURES: {_guardCounts[1]} guard failure(s), {_functionalCounts[1]} functional failure(s).");
         }
     }
 }

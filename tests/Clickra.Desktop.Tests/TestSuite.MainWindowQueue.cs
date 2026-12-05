@@ -230,6 +230,7 @@ static partial class TestSuite
             SettingsController.OutputDirectory = new OutputDirectoryPreference(
                 OutputDirectoryKind.Custom, dirA);
 
+            var queue = new ConversionJobQueue();
             string snapshottedDir = ConversionExecutionSession.ResolveOutputDirectory("", false, inputPdf);
             var spec = new ConversionJobSpec(
                 CmdCompressPdf,
@@ -239,13 +240,14 @@ static partial class TestSuite
                 null,
                 ConversionToolKind.PdfAndImage,
                 snapshottedDir);
+            var entry = queue.Enqueue(spec);
 
             // Change Settings after enqueueing
             SettingsController.OutputDirectory = new OutputDirectoryPreference(
                 OutputDirectoryKind.Custom, dirB);
 
             var controller = new ConversionExecutionController();
-            var plan = controller.Prepare(CmdCompressPdf, [inputPdf], outputOverride: spec.OutputDirectory);
+            var plan = controller.Prepare(CmdCompressPdf, [inputPdf], outputOverride: entry.Spec.OutputDirectory);
 
             Assert.True(plan.Outputs.Count == 1, "Expected 1 planned output.");
             string actualDir = Path.GetDirectoryName(plan.Outputs[0])!;

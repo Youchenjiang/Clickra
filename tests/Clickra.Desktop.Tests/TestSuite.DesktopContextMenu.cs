@@ -41,8 +41,9 @@ static partial class TestSuite
         Assert.True(!vm.CanStartOptions, "CanStartOptions must be false when no rename rule changes names.");
 
         Assert.True(vm.Rename is not null, "Rename workspace must be initialized.");
-        vm.Rename!.UseAffix = true;
-        vm.Rename!.Prefix = "test_";
+        var rename = vm.Rename!;
+        rename.UseAffix = true;
+        rename.Prefix = "test_";
         Assert.True(vm.CanStartOptions, "CanStartOptions must become true when prefix changes names.");
 
         bool cancelled = false;
@@ -65,40 +66,45 @@ static partial class TestSuite
         Assert.True(mdVm.CanStartOptions, "Markdown CanStartOptions must be true by default.");
 
         string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
-        if (File.Exists(samplePdf))
+        if (!File.Exists(samplePdf))
         {
-            var splitVm = new CompactProgressViewModel("split-pdf", [samplePdf]);
-            splitVm.PrepareSplitOptions();
-            Assert.True(splitVm.IsSplitOptions, "IsSplitOptions must be true.");
-            AssertDimension(splitVm.ExpandedWidth, 680.0, "Split ExpandedWidth must be 680.");
-            AssertDimension(splitVm.ExpandedHeight, 480.0, "Split ExpandedHeight must be 480.");
-
-            Assert.True(splitVm.Split is not null, "Split workspace must be initialized.");
-            splitVm.Split!.Mode = 1;
-            Assert.True(splitVm.CanStartOptions, "Split CanStartOptions must be true in Mode 1.");
-
-            var pages = splitVm.Split.Pages;
-            if (pages.Count >= 2)
-            {
-                pages[0].OpenPreview();
-                Assert.True(splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be true after OpenPreview.");
-
-                var zoom = splitVm.ActiveZoomPreview!;
-                string title1 = zoom.Title;
-                zoom.Next();
-                string title2 = zoom.Title;
-                Assert.True(!string.Equals(title1, title2, StringComparison.Ordinal), "Zoom Next must advance page title.");
-
-                zoom.Close();
-                Assert.True(!splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be false after Close.");
-            }
-
-            var printVm = new CompactProgressViewModel("print-pdf", [samplePdf]);
-            printVm.PreparePrintOptions();
-            Assert.True(printVm.IsPrintOptions, "IsPrintOptions must be true.");
-            AssertDimension(printVm.ExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
-            AssertDimension(printVm.ExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
+            throw new TestSkippedException($"Acceptance fixture PDF not found: {samplePdf}");
         }
+
+        var splitVm = new CompactProgressViewModel("split-pdf", [samplePdf]);
+        splitVm.PrepareSplitOptions();
+        Assert.True(splitVm.IsSplitOptions, "IsSplitOptions must be true.");
+        AssertDimension(splitVm.ExpandedWidth, 680.0, "Split ExpandedWidth must be 680.");
+        AssertDimension(splitVm.ExpandedHeight, 480.0, "Split ExpandedHeight must be 480.");
+
+        Assert.True(splitVm.Split is not null, "Split workspace must be initialized.");
+        var split = splitVm.Split!;
+        split.Mode = 1;
+        Assert.True(splitVm.CanStartOptions, "Split CanStartOptions must be true in Mode 1.");
+
+        var pages = split.Pages;
+        if (pages.Count < 2)
+        {
+            throw new TestSkippedException($"Expected at least 2 pages in {samplePdf}, found {pages.Count}.");
+        }
+
+        pages[0].OpenPreview();
+        Assert.True(splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be true after OpenPreview.");
+
+        var zoom = splitVm.ActiveZoomPreview!;
+        string title1 = zoom.Title;
+        zoom.Next();
+        string title2 = zoom.Title;
+        Assert.True(!string.Equals(title1, title2, StringComparison.Ordinal), "Zoom Next must advance page title.");
+
+        zoom.Close();
+        Assert.True(!splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be false after Close.");
+
+        var printVm = new CompactProgressViewModel("print-pdf", [samplePdf]);
+        printVm.PreparePrintOptions();
+        Assert.True(printVm.IsPrintOptions, "IsPrintOptions must be true.");
+        AssertDimension(printVm.ExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
+        AssertDimension(printVm.ExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
     }
 
     private static void AssertDimension(double actual, double expected, string message) =>
