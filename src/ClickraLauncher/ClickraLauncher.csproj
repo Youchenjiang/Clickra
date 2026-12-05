@@ -11,7 +11,7 @@
     <OptimizationPreference>Size</OptimizationPreference>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <Authors>Youchen Jiang</Authors>
-    <Description>Clickra MSIX entry point — routes to Fluent (optional) or NativeAOT Dashboard</Description>
+    <Description>Clickra MSIX entry point — launches Clickra.Desktop</Description>
   </PropertyGroup>
 
 </Project>

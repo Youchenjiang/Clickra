@@ -19,7 +19,6 @@ internal static class Program
     private const uint AttachParentProcess = 0xFFFFFFFF;
     private const uint MbOk = 0x00000000;
     private const uint MbIconError = 0x00000010;
-    private const uint MbIconWarning = 0x00000030;
     private const uint MbIconInformation = 0x00000040;
 
     internal const string RoutedEnvironmentVariable = "CLICKRA_LAUNCHER_ROUTED";
@@ -30,12 +29,6 @@ internal static class Program
         {
             HandleVersion();
             return 0;
-        }
-
-        if (args.Length > 0 && IsDeployFlag(args[0]))
-        {
-            HandleUnsupportedDeploy();
-            return 1;
         }
 
         string? exeDir = AppContext.BaseDirectory;
@@ -209,12 +202,9 @@ internal static class Program
         string.Equals(arg, "--version", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(arg, "-v", StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsDeployFlag(string arg) =>
-        string.Equals(arg, "--deploy", StringComparison.OrdinalIgnoreCase);
-
     public static string? ResolveTargetExe(string? exeDir, string[] args)
     {
-        if (args.Length > 0 && (IsVersionFlag(args[0]) || IsDeployFlag(args[0])))
+        if (args.Length > 0 && IsVersionFlag(args[0]))
             return null;
 
         return FindExe(exeDir, DesktopExe);
@@ -227,17 +217,6 @@ internal static class Program
             return;
 
         ShowMessageBox(versionText, MbIconInformation);
-    }
-
-    private static void HandleUnsupportedDeploy()
-    {
-        const string message =
-            "Clickra --deploy is only supported in the standalone clickra-cli package, not the MSIX desktop launcher.";
-        WriteLog("WARN", "Launcher", message);
-        if (TryWriteToConsole(message))
-            return;
-
-        ShowMessageBox(message, MbIconWarning);
     }
 
     private static string ReadLauncherVersion()
