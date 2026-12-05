@@ -42,10 +42,10 @@ static partial class TestSuite
         string desktopPlatform = typeof(ConvertViewModel).Assembly
             .GetCustomAttribute<TargetPlatformAttribute>()?.PlatformName ?? "";
 
-        Assert.True(corePlatform.StartsWith("Windows", StringComparison.OrdinalIgnoreCase),
-            $"Clickra.Core must resolve to Windows target, got '{corePlatform}'.");
-        Assert.True(desktopPlatform.StartsWith("Windows", StringComparison.OrdinalIgnoreCase),
-            $"Clickra.Desktop must resolve to Windows target, got '{desktopPlatform}'.");
+        Assert.True(string.Equals(corePlatform, "Windows10.0.19041.0", StringComparison.OrdinalIgnoreCase),
+            $"Clickra.Core must resolve to Windows10.0.19041.0, got '{corePlatform}'.");
+        Assert.True(string.Equals(desktopPlatform, "Windows10.0.19041.0", StringComparison.OrdinalIgnoreCase),
+            $"Clickra.Desktop must resolve to Windows10.0.19041.0, got '{desktopPlatform}'.");
     }
 
     private static void TestSplitWorkspaceRendersRealPdfThumbnails()
@@ -107,7 +107,7 @@ static partial class TestSuite
                 Assert.Equal(2, pngs.Length);
                 foreach (string png in pngs)
                 {
-                    Assert.True(new FileInfo(png).Length > 0, $"Rendered PNG must be non-empty: {png}");
+                    AssertValidDecodedImage(png, SKEncodedImageFormat.Png);
                 }
             });
         }
@@ -171,10 +171,11 @@ static partial class TestSuite
 
                 await WaitUntilAsync(() => vm.State == ConvertWorkflowState.Completed && !vm.HasActiveQueueJobs, ct);
                 string[] jpgs = Directory.GetFiles(outDir, "*.jpg", SearchOption.AllDirectories);
-                Assert.True(jpgs.Length == 1 && new FileInfo(jpgs[0]).Length > 0,
-                    "WIC img-to-jpg must produce one non-empty JPEG output.");
+                Assert.Equal(1, jpgs.Length);
+                AssertValidDecodedImage(jpgs[0], SKEncodedImageFormat.Jpeg);
 
-                // Exercise img-to-heic WIC path: succeeds if HEIF/HEVC extension is installed, or fails cleanly without crashing.
+                // Exercise img-to-heic WIC path: succeeds with a non-empty .heic output if HEIF/HEVC extension is installed,
+                // or fails with the expected codec-missing message without crashing.
                 var heicVm = new ConvertViewModel();
                 heicVm.AddFiles([pngPath]);
                 SelectCommand(heicVm, "img-to-png");
@@ -182,8 +183,21 @@ static partial class TestSuite
                 await heicVm.StartConversionAsync();
 
                 await WaitUntilAsync(() => heicVm.State == ConvertWorkflowState.Completed && !heicVm.HasActiveQueueJobs, ct);
-                Assert.True(heicVm.Execution.ResultItems.Count == 1,
-                    "img-to-heic must record exactly one result item (success or clean codec error).");
+                Assert.Equal(1, heicVm.Execution.ResultItems.Count);
+                ExecutionResultItemViewModel heicResult = heicVm.Execution.ResultItems[0];
+                if (heicResult.Succeeded)
+                {
+                    string[] heics = Directory.GetFiles(outDir, "*.heic", SearchOption.AllDirectories);
+                    Assert.True(heics.Length == 1 && new FileInfo(heics[0]).Length > 0,
+                        "Succeeded img-to-heic must produce one non-empty HEIC output.");
+                }
+                else
+                {
+                    Assert.True(
+                        heicResult.DetailText.Contains("HEIF", StringComparison.OrdinalIgnoreCase) ||
+                        heicResult.DetailText.Contains("HEVC", StringComparison.OrdinalIgnoreCase),
+                        $"Unexpected img-to-heic failure detail: '{heicResult.DetailText}'.");
+                }
             });
         }
         finally
@@ -255,36 +269,19 @@ static partial class TestSuite
             SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
             RunOnUiThread(async ct =>
             {
-                var gates = new List<GatedFakeBackend>();
+                var gateRegistry = new GateRegistry();
                 var vm = new ConvertViewModel(
                     sharedExecution: null,
                     scheduleAutoDismiss: (_, _) => { },
-                    createExecutionBackend: () =>
-                    {
-                        var backend = new GatedFakeBackend();
-                        lock (gates) gates.Add(backend);
-                        return backend;
-                    });
+                    createExecutionBackend: gateRegistry.CreateBackend);
 
-                // Start Job 1 (2 files) and Job 2 (2 files) — both run concurrently (cap = 2)
-                vm.AddFiles([f1a, f1b]);
-                SelectCommand(vm, CompressPdfCommand);
-                await vm.StartConversionAsync();
-                vm.ResetToStart();
-
-                vm.AddFiles([f2a, f2b]);
-                SelectCommand(vm, CompressPdfCommand);
-                await vm.StartConversionAsync();
-                vm.ResetToStart();
-
-                // Queue Job 3 (1 file) — waits in queue
-                vm.AddFiles([f3a]);
-                SelectCommand(vm, CompressPdfCommand);
-                await vm.StartConversionAsync();
+                await EnqueueCompressJobAsync(vm, [f1a, f1b], resetHome: true);
+                await EnqueueCompressJobAsync(vm, [f2a, f2b], resetHome: true);
+                await EnqueueCompressJobAsync(vm, [f3a], resetHome: false);
 
                 await WaitUntilAsync(() =>
                     vm.QueueItems.Count == 3 &&
-                    gates.Count(g => g.IsWaitingAtGate) == 2 &&
+                    gateRegistry.WaitingCount() == 2 &&
                     vm.QueueItems[0].Session.CanPause &&
                     vm.QueueItems[1].Session.CanPause, ct);
 
@@ -295,51 +292,24 @@ static partial class TestSuite
                 Assert.True(row1.IsRunning && row2.IsRunning, "First two jobs must be running.");
                 Assert.True(row3.IsQueued && row3.CanPrioritize, "Third job must be queued and prioritizable.");
 
-                // Click "先做這個" on row3 while row1 & row2 are blocked on file 0
                 row3.Prioritize();
+                gateRegistry.ReleaseWaitingBackends();
 
-                // Release file 0 on the two running backends so whichever was asked to yield parks before file 1
-                foreach (GatedFakeBackend g in gates.Where(g => g.IsWaitingAtGate).ToList())
-                {
-                    g.ReleaseCurrentFile();
-                }
-
-                // row3 should now start running, while one of the earlier jobs yielded (Parked)
-                using (var yieldCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
-                {
-                    yieldCts.CancelAfter(TimeSpan.FromSeconds(5));
-                    try
-                    {
-                        await WaitUntilAsync(() => row3.IsRunning && vm.QueueItems.Any(r => r.Entry.State == ConversionJobState.PausedYielded), yieldCts.Token);
-                    }
-                    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-                    {
-                        string states = string.Join(", ", vm.QueueItems.Select(q => $"{q.Entry.State}(pausedReq={q.Entry.PauseForYieldRequested})"));
-                        throw new TimeoutException($"Timed out waiting for yield/prioritize. States=[{states}], gates={gates.Count}, waiting={gates.Count(g => g.IsWaitingAtGate)}");
-                    }
-                }
+                await WaitForYieldAndPrioritizeAsync(vm, row3, gateRegistry, ct);
                 Assert.True(row3.IsRunning, "Prioritized job 3 must start running after running job yields.");
 
-                // Release job 3 and remaining files until all 3 jobs complete
-                var drainDeadline = DateTime.UtcNow.AddSeconds(5);
-                while (vm.HasActiveQueueJobs)
-                {
-                    if (DateTime.UtcNow > drainDeadline)
-                    {
-                        string states = string.Join(", ", vm.QueueItems.Select(q => $"{q.Entry.State}(idx={q.Entry.NextFileIndex})"));
-                        throw new TimeoutException($"Timed out draining queue. States=[{states}], gates={gates.Count}, waiting={gates.Count(g => g.IsWaitingAtGate)}");
-                    }
-                    List<GatedFakeBackend> active;
-                    lock (gates) active = gates.Where(g => g.IsWaitingAtGate).ToList();
-                    foreach (GatedFakeBackend g in active)
-                    {
-                        g.ReleaseCurrentFile();
-                    }
-                    await Task.Delay(15, ct);
-                }
+                await DrainQueueAsync(vm, gateRegistry, ct);
 
                 Assert.True(row1.IsCompleted && row2.IsCompleted && row3.IsCompleted,
                     "All three jobs (including the yielded-and-resumed job) must complete.");
+
+                List<string> processed = gateRegistry.GetAllProcessedFiles();
+                string[] expectedFiles = [f1a, f1b, f2a, f2b, f3a];
+                Assert.Equal(expectedFiles.Length, processed.Count);
+                foreach (string expectedFile in expectedFiles)
+                {
+                    Assert.Equal(1, processed.Count(file => string.Equals(file, expectedFile, StringComparison.OrdinalIgnoreCase)));
+                }
             });
         }
         finally
@@ -347,6 +317,62 @@ static partial class TestSuite
             SettingsController.OutputDirectory = prevOut;
             TryDeleteDir(dir);
         }
+    }
+
+    private static async Task EnqueueCompressJobAsync(ConvertViewModel vm, string[] files, bool resetHome)
+    {
+        vm.AddFiles(files);
+        SelectCommand(vm, CompressPdfCommand);
+        await vm.StartConversionAsync();
+        if (resetHome) vm.ResetToStart();
+    }
+
+    private static async Task WaitForYieldAndPrioritizeAsync(
+        ConvertViewModel vm,
+        ConversionJobItemViewModel prioritizedRow,
+        GateRegistry gateRegistry,
+        CancellationToken ct)
+    {
+        using var yieldCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        yieldCts.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            await WaitUntilAsync(
+                () => prioritizedRow.IsRunning && vm.QueueItems.Any(row => row.Entry.State == ConversionJobState.PausedYielded),
+                yieldCts.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            string states = string.Join(", ", vm.QueueItems.Select(row => $"{row.Entry.State}(pausedReq={row.Entry.PauseForYieldRequested})"));
+            throw new TimeoutException(
+                $"Timed out waiting for yield/prioritize. States=[{states}], gates={gateRegistry.TotalCount()}, waiting={gateRegistry.WaitingCount()}");
+        }
+    }
+
+    private static async Task DrainQueueAsync(ConvertViewModel vm, GateRegistry gateRegistry, CancellationToken ct)
+    {
+        DateTime drainDeadline = DateTime.UtcNow.AddSeconds(5);
+        while (vm.HasActiveQueueJobs)
+        {
+            if (DateTime.UtcNow > drainDeadline)
+            {
+                string states = string.Join(", ", vm.QueueItems.Select(row => $"{row.Entry.State}(idx={row.Entry.NextFileIndex})"));
+                throw new TimeoutException(
+                    $"Timed out draining queue. States=[{states}], gates={gateRegistry.TotalCount()}, waiting={gateRegistry.WaitingCount()}");
+            }
+            gateRegistry.ReleaseWaitingBackends();
+            await Task.Delay(15, ct);
+        }
+    }
+
+    private static void AssertValidDecodedImage(string path, SKEncodedImageFormat expectedFormat)
+    {
+        Assert.True(new FileInfo(path).Length > 0, $"Rendered image must be non-empty: {path}");
+        using SKCodec? codec = SKCodec.Create(path);
+        Assert.True(codec is not null, $"Output must decode as a valid image: {path}");
+        Assert.Equal(expectedFormat, codec!.EncodedFormat);
+        Assert.True(codec.Info.Width > 0 && codec.Info.Height > 0,
+            $"Decoded image must have positive dimensions: {path}");
     }
 
     private static string CreateSamplePng(string path)
@@ -359,12 +385,52 @@ static partial class TestSuite
         return path;
     }
 
+    private sealed class GateRegistry
+    {
+        private readonly object _lock = new();
+        private readonly List<GatedFakeBackend> _backends = [];
+
+        public GatedFakeBackend CreateBackend()
+        {
+            var backend = new GatedFakeBackend();
+            lock (_lock) _backends.Add(backend);
+            return backend;
+        }
+
+        public int TotalCount()
+        {
+            lock (_lock) return _backends.Count;
+        }
+
+        public int WaitingCount()
+        {
+            lock (_lock) return _backends.Count(backend => backend.IsWaitingAtGate);
+        }
+
+        public void ReleaseWaitingBackends()
+        {
+            List<GatedFakeBackend> waiting;
+            lock (_lock) waiting = _backends.Where(backend => backend.IsWaitingAtGate).ToList();
+            foreach (GatedFakeBackend backend in waiting)
+            {
+                backend.ReleaseCurrentFile();
+            }
+        }
+
+        public List<string> GetAllProcessedFiles()
+        {
+            List<GatedFakeBackend> snapshot;
+            lock (_lock) snapshot = _backends.ToList();
+            return snapshot.SelectMany(backend => backend.GetProcessedFilesSnapshot()).ToList();
+        }
+    }
+
     private sealed class GatedFakeBackend : IConversionExecutionBackend
     {
-        private string _command = "";
         private string[] _files = [];
         private int _startIndex;
         private readonly object _gateLock = new();
+        private readonly List<string> _processedFiles = [];
         private TaskCompletionSource<bool>? _currentFileGate;
 
         public bool IsWaitingAtGate
@@ -378,6 +444,11 @@ static partial class TestSuite
             }
         }
 
+        public List<string> GetProcessedFilesSnapshot()
+        {
+            lock (_gateLock) return _processedFiles.ToList();
+        }
+
         public IReadOnlyList<string> Prepare(
             string command,
             string[] files,
@@ -386,10 +457,9 @@ static partial class TestSuite
             int resumeStartIndex,
             string? outputOverride)
         {
-            _command = command;
             _files = files;
             _startIndex = resumeStartIndex;
-            return files.Select(f => f + ".out").ToArray();
+            return files.Select(filePath => filePath + ".out").ToArray();
         }
 
         public async Task<ConversionExecutionPresentationResult> ExecutePreparedAsync(
@@ -402,10 +472,10 @@ static partial class TestSuite
 
             try
             {
-                for (int i = _startIndex; i < _files.Length; i++)
+                for (int fileIndex = _startIndex; fileIndex < _files.Length; fileIndex++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    callbacks.FileStarting?.Invoke(i);
+                    callbacks.FileStarting?.Invoke(fileIndex);
 
                     TaskCompletionSource<bool> tcs;
                     lock (_gateLock)
@@ -414,16 +484,20 @@ static partial class TestSuite
                         _currentFileGate = tcs;
                     }
 
-                    using var reg = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
-                    await tcs.Task.ConfigureAwait(false);
-                    progress.Report(new TaskProgressReport(i + 1, _files.Length, $"Done {i + 1}/{_files.Length}"));
+                    using (cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken)))
+                    {
+                        await tcs.Task.ConfigureAwait(false);
+                    }
+
+                    lock (_gateLock) _processedFiles.Add(_files[fileIndex]);
+                    progress.Report(new TaskProgressReport(fileIndex + 1, _files.Length, $"Done {fileIndex + 1}/{_files.Length}"));
                 }
 
                 return new ConversionExecutionPresentationResult(
                     ConversionExecutionPresentationStatus.Succeeded,
                     null,
                     taskId,
-                    _files.Select(f => f + ".out").ToArray());
+                    _files.Select(filePath => filePath + ".out").ToArray());
             }
             catch (ConversionParkedException ex)
             {
@@ -431,7 +505,7 @@ static partial class TestSuite
                     ConversionExecutionPresentationStatus.Parked,
                     ex.Message,
                     taskId,
-                    _files.Take(ex.NextFileIndex).Select(f => f + ".out").ToArray());
+                    _files.Take(ex.NextFileIndex).Select(filePath => filePath + ".out").ToArray());
             }
         }
 
