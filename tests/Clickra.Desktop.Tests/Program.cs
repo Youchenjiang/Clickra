@@ -37,6 +37,8 @@ TestSuite.RegisterDesktopContextMenuTests(runner);
 TestSuite.RegisterMainWindowQueueTests(runner);
 TestSuite.RegisterConvertFlowTests(runner);
 TestSuite.RegisterWindowsAndSeamTests(runner);
+TestSuite.RegisterBatch2OptionsAndWorkspacesTests(runner);
+TestSuite.RegisterCompactProgressTests(runner);
 
 runner.PrintSummary();
 
