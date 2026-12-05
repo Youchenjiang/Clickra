@@ -17,6 +17,8 @@ static partial class TestSuite
 {
     private const string CompressPdfCommand = "compress-pdf";
     private const string PdfSearchPattern = "*.pdf";
+    private const string SamplePdfName = "a.pdf";
+    private const string TestPassword = "secret";
 
     public static void RegisterConvertFlowTests(TestRunner runner)
     {
@@ -182,7 +184,7 @@ static partial class TestSuite
         string splitOut = Path.Combine(dir, "split_out");
         Directory.CreateDirectory(mergeOut);
         Directory.CreateDirectory(splitOut);
-        string p1 = CreateValidPdf(Path.Combine(dir, "a.pdf"), pages: 1);
+        string p1 = CreateValidPdf(Path.Combine(dir, SamplePdfName), pages: 1);
         string p2 = CreateValidPdf(Path.Combine(dir, "b.pdf"), pages: 2);
 
         var prevOut = SettingsController.OutputDirectory;
@@ -222,7 +224,7 @@ static partial class TestSuite
         string dir = Path.Combine(Path.GetTempPath(), "clickra_dt_home_" + Guid.NewGuid().ToString("N"));
         string outDir = Path.Combine(dir, "out");
         Directory.CreateDirectory(outDir);
-        string locked = CreateValidPdf(Path.Combine(dir, "one_locked.pdf"), pages: 1, userPassword: "secret");
+        string locked = CreateValidPdf(Path.Combine(dir, "one_locked.pdf"), pages: 1, userPassword: TestPassword);
         string p2 = CreateValidPdf(Path.Combine(dir, "two.pdf"), pages: 2);
 
         var prevOut = SettingsController.OutputDirectory;
@@ -302,8 +304,8 @@ static partial class TestSuite
         string dir = Path.Combine(Path.GetTempPath(), "clickra_dt_pwd_" + Guid.NewGuid().ToString("N"));
         string outDir = Path.Combine(dir, "out");
         Directory.CreateDirectory(outDir);
-        string locked1 = CreateValidPdf(Path.Combine(dir, "locked1.pdf"), pages: 1, userPassword: "secret");
-        string locked2 = CreateValidPdf(Path.Combine(dir, "locked2.pdf"), pages: 1, userPassword: "secret");
+        string locked1 = CreateValidPdf(Path.Combine(dir, "locked1.pdf"), pages: 1, userPassword: TestPassword);
+        string locked2 = CreateValidPdf(Path.Combine(dir, "locked2.pdf"), pages: 1, userPassword: TestPassword);
 
         var prevOut = SettingsController.OutputDirectory;
         try
@@ -339,7 +341,7 @@ static partial class TestSuite
 
                 await WaitUntilAsync(() => stepUnlock.NeedsPassword && stepUnlock.HasPasswordError, ct);
                 Assert.True(stepUnlock.HasPasswordError, "Wrong password must set HasPasswordError.");
-                stepUnlock.PasswordInput = "secret";
+                stepUnlock.PasswordInput = TestPassword;
                 stepUnlock.SubmitPassword();
 
                 await WaitUntilAsync(() => unlockVm.QueueItems[0].IsCompleted, ct);
@@ -367,7 +369,7 @@ static partial class TestSuite
     private static void TestJobItemPresentationAndActions()
     {
         var queue = new ConversionJobQueue();
-        var e1 = queue.Enqueue(new ConversionJobSpec(CompressPdfCommand, "a.pdf", ["a.pdf", "b.pdf"], new Dictionary<string, object>(), null, Clickra.Shared.ConversionToolKind.PdfAndImage, null));
+        var e1 = queue.Enqueue(new ConversionJobSpec(CompressPdfCommand, SamplePdfName, [SamplePdfName, "b.pdf"], new Dictionary<string, object>(), null, Clickra.Shared.ConversionToolKind.PdfAndImage, null));
         var e2 = queue.Enqueue(new ConversionJobSpec(CompressPdfCommand, "c.pdf", ["c.pdf"], new Dictionary<string, object>(), null, Clickra.Shared.ConversionToolKind.PdfAndImage, null));
         var e3 = queue.Enqueue(new ConversionJobSpec(CompressPdfCommand, "d.pdf", ["d.pdf"], new Dictionary<string, object>(), null, Clickra.Shared.ConversionToolKind.PdfAndImage, null));
 
@@ -401,7 +403,7 @@ static partial class TestSuite
         Assert.True(queuedItem.CanPrioritize, "Queued item must allow Prioritize.");
         Assert.True(queuedItem.CanRemove, "Queued item must allow Remove.");
         Assert.Equal(Strings.T("ui_queue_waiting_concurrency"), queuedItem.WaitStatusText);
-        Assert.Equal(Strings.F("ui_queue_files_summary", ("name", "a.pdf"), ("count", 2)), runningItem.FilesSummary);
+        Assert.Equal(Strings.F("ui_queue_files_summary", ("name", SamplePdfName), ("count", 2)), runningItem.FilesSummary);
         Assert.Equal(Strings.F("ui_queue_file_progress", ("current", 1), ("total", 2)), runningItem.ProgressText);
 
         runningItem.Inspect();
@@ -418,7 +420,7 @@ static partial class TestSuite
         string dir = Path.Combine(Path.GetTempPath(), "clickra_dt_stop_" + Guid.NewGuid().ToString("N"));
         string outDir = Path.Combine(dir, "out");
         Directory.CreateDirectory(outDir);
-        string p1 = CreateValidPdf(Path.Combine(dir, "s1.pdf"), pages: 1, userPassword: "secret");
+        string p1 = CreateValidPdf(Path.Combine(dir, "s1.pdf"), pages: 1, userPassword: TestPassword);
         string p2 = CreateValidPdf(Path.Combine(dir, "s2.pdf"), pages: 1);
 
         var prevOut = SettingsController.OutputDirectory;
