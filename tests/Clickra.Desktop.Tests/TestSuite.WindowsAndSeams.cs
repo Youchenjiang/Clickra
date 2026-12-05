@@ -387,7 +387,7 @@ static partial class TestSuite
 
     private sealed class GateRegistry
     {
-        private readonly object _lock = new();
+        private readonly Lock _lock = new();
         private readonly List<GatedFakeBackend> _backends = [];
 
         public GatedFakeBackend CreateBackend()
@@ -429,7 +429,7 @@ static partial class TestSuite
     {
         private string[] _files = [];
         private int _startIndex;
-        private readonly object _gateLock = new();
+        private readonly Lock _gateLock = new();
         private readonly List<string> _processedFiles = [];
         private TaskCompletionSource<bool>? _currentFileGate;
 
