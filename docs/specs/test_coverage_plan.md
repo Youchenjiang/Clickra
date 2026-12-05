@@ -56,7 +56,7 @@
 - **第 0 批的 `net8.0` 編法限制與後續**：
   - 由於 `Clickra.Desktop.csproj` 目前僅在 `-r win-*` 下切換至 `net8.0-windows10.0.19041.0`，`ProjectReference` 不會傳遞 `RuntimeIdentifier`，因此目前 `Clickra.Desktop.Tests` 參考到的 `Clickra.Desktop` 與 `Clickra.Core` 皆為 `net8.0` 編法，**Windows 專屬路徑（`Windows.Data.Pdf`、WIC）走不到**。
   - 需要這些路徑的測試先不硬寫，集中列在下方「**待 Windows 目標**」清單。
-  - `Clickra.Desktop.csproj` 改為 multi-targeting（`<TargetFrameworks>net8.0;net8.0-windows10.0.19041.0</TargetFrameworks>`）的改動併入 `refactor/remove-legacy-ui`；待該 PR 合併後，將 `Clickra.Desktop.Tests` 切回 Windows 目標、全部重跑，並補上清單裡的測試。
+  - `Clickra.Desktop.Tests` 本身已採用 `net10.0-windows10.0.19041.0`；`Clickra.Desktop.csproj` 改為 multi-targeting（`<TargetFrameworks>net8.0;net8.0-windows10.0.19041.0</TargetFrameworks>`）的改動併入 `refactor/remove-legacy-ui`；待該 PR 合併後，讓參考的 `Clickra.Desktop` 與 `Clickra.Core` 解析至 Windows 目標（`net8.0-windows10.0.19041.0`）、全部重跑，並補上清單裡的測試。
 
 **第 1 批：轉檔流程與排隊**（最優先，剛大改、出錯會丟使用者的工作）
 `ConvertViewModel`、`ConversionExecutionSession`、`ConversionJobItemViewModel`、`ConversionSession`。用小的真實 PDF 跑真的 Core 流程（不靠 Windows 引擎的動作：壓縮、合併、分割）。
