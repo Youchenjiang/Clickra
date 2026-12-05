@@ -91,11 +91,17 @@
 
 ### 待 Windows 目標（需 `net8.0-windows10.0.19041.0` 的測試項目）
 
-以下項目依賴 `Windows.Data.Pdf` 或 WIC，待 `Clickra.Desktop.csproj` 改為 multi-targeting 並於 `refactor/remove-legacy-ui` 合併後補測：
-- `SplitWorkspaceViewModel` / `PdfPageThumbnailRenderer`：PDF 頁面縮圖載入與尺寸。
-- `pdf2img` 透過 Desktop 流程執行（含 `ConvertViewModel` / `CompactProgressViewModel` 輸出 PNG/JPG/WEBP）。
-- `PrintPreviewViewModel`：實際 PDF 頁面影像渲染與縮圖顯示。
-- `img-to-heic` / WIC 相關圖片編解碼流程。
+以下項目依賴 `Windows.Data.Pdf` 或 WIC，於 `refactor/remove-legacy-ui`（multi-targeting）合併後在 `test/desktop-windows-target` 補測：
+- [x] `SplitWorkspaceViewModel` / `PdfPageThumbnailRenderer`：PDF 頁面縮圖載入與尺寸。
+- [x] `pdf2img` 透過 Desktop 流程執行（`ConvertViewModel` 輸出 PNG；`CompactProgressViewModel` 留待第 2 批）。
+- [x] `PrintPreviewViewModel`：實際 PDF 頁面影像渲染與縮圖顯示。
+- [x] `img-to-jpg` / `img-to-heic` WIC 圖片編解碼流程。
+- [x] `ConvertViewModel` 兩處接縫測試：10 秒完成橫幅自動收起（`scheduleAutoDismiss`）、Gated Backend 驗證「先做這個」讓出與接回（`IConversionExecutionBackend`）。
+
+**第 1 批 + Windows 目標後覆蓋率快照（2026-12-05，`test/desktop-windows-target`）：**
+- `Clickra.Core`：行覆蓋率 `77.43%`（21,224 / 27,409）、分支覆蓋率 `57.36%`（8,063 / 14,058）
+- `Clickra.Desktop`：行覆蓋率 `23.10%`（2,222 / 9,619）、分支覆蓋率 `23.83%`（1,042 / 4,373）
+- 關鍵檔案：`ConvertViewModel.cs` `57.55%`（分支 `33.77%`）、`ConversionExecutionSession.cs` `75.19%`（分支 `64.53%`）、`ConversionJobItemViewModel.cs` `73.00%`、`ConversionJobQueue.cs` `88.20%`、`SplitWorkspaceViewModel.cs` `66.19%`、`PrintPreviewViewModel.cs` `56.34%`、`CompactProgressViewModel.cs` `36.07%`（待第 2 批）。
 
 ## 4. 測試怎麼寫
 

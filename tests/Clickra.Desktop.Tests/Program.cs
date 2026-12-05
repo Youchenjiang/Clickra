@@ -27,13 +27,16 @@ HeadlessHost.EnsureInitialized();
 
 string coreTfm = typeof(ClickraLog).Assembly
     .GetCustomAttribute<TargetFrameworkAttribute>()?.FrameworkName ?? "Unknown";
-Console.WriteLine($"[Runtime] Clickra.Core TargetFramework: {coreTfm}");
+string corePlatform = typeof(ClickraLog).Assembly
+    .GetCustomAttribute<TargetPlatformAttribute>()?.PlatformName ?? "Neutral";
+Console.WriteLine($"[Runtime] Clickra.Core TargetFramework: {coreTfm} ({corePlatform})");
 
 var runner = new TestRunner(suiteTempRoot, requireFixtures, filterMode);
 
 TestSuite.RegisterDesktopContextMenuTests(runner);
 TestSuite.RegisterMainWindowQueueTests(runner);
 TestSuite.RegisterConvertFlowTests(runner);
+TestSuite.RegisterWindowsAndSeamTests(runner);
 
 runner.PrintSummary();
 
