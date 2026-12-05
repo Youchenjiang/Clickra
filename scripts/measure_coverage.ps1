@@ -17,12 +17,14 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $resolvedOutput | Out-Null
-    $coreCoberturaPath = Join-Path $resolvedOutput "core.cobertura.xml"
-    $desktopCoberturaPath = Join-Path $resolvedOutput "desktop.cobertura.xml"
-    $htmlDir = Join-Path $resolvedOutput "html"
+    $stagingDir = Join-Path ([System.IO.Path]::GetTempPath()) "clickra-cov-$([Guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Force -Path $stagingDir | Out-Null
+    $coreCoberturaPath = Join-Path $stagingDir "core.cobertura.xml"
+    $desktopCoberturaPath = Join-Path $stagingDir "desktop.cobertura.xml"
+    $htmlDir = Join-Path $stagingDir "html"
     $mergedCoberturaPath = Join-Path $htmlDir "Cobertura.xml"
-    $csvPath = Join-Path $resolvedOutput "coverage_by_file.csv"
-    $mdPath = Join-Path $resolvedOutput "coverage_by_file.md"
+    $csvPath = Join-Path $stagingDir "coverage_by_file.csv"
+    $mdPath = Join-Path $stagingDir "coverage_by_file.md"
 
     $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
@@ -148,6 +150,7 @@ try {
             }
             $entry = $fileStats[$key]
 
+            $classBranches = @{}
             foreach ($line in $cls.lines.line) {
                 if ($null -eq $line) { continue }
                 $ln = [int]$line.number
@@ -159,12 +162,22 @@ try {
                 if ($line.branch -eq "True" -and $line.'condition-coverage' -match '\((\d+)/(\d+)\)') {
                     $covB = [int]$Matches[1]
                     $totB = [int]$Matches[2]
-                    if (-not $entry.Branches.ContainsKey($ln)) {
-                        $entry.Branches[$ln] = @{ Covered = $covB; Total = $totB }
+                    if (-not $classBranches.ContainsKey($ln)) {
+                        $classBranches[$ln] = @{ Covered = $covB; Total = $totB }
                     } else {
-                        if ($covB -gt $entry.Branches[$ln].Covered) { $entry.Branches[$ln].Covered = $covB }
-                        if ($totB -gt $entry.Branches[$ln].Total) { $entry.Branches[$ln].Total = $totB }
+                        if ($covB -gt $classBranches[$ln].Covered) { $classBranches[$ln].Covered = $covB }
+                        if ($totB -gt $classBranches[$ln].Total) { $classBranches[$ln].Total = $totB }
                     }
+                }
+            }
+
+            foreach ($ln in $classBranches.Keys) {
+                $cb = $classBranches[$ln]
+                if (-not $entry.Branches.ContainsKey($ln)) {
+                    $entry.Branches[$ln] = @{ Covered = $cb.Covered; Total = $cb.Total }
+                } else {
+                    $entry.Branches[$ln].Covered += $cb.Covered
+                    $entry.Branches[$ln].Total += $cb.Total
                 }
             }
         }
@@ -223,14 +236,26 @@ try {
 
     $swTotal.Stop()
 
+    # Publish staging artifacts into the target output directory after generation completes.
+    $destHtmlDir = Join-Path $resolvedOutput "html"
+    if (Test-Path $destHtmlDir) { Remove-Item -Recurse -Force $destHtmlDir }
+    Copy-Item -Recurse -Force $htmlDir $destHtmlDir
+    Copy-Item -Force $coreCoberturaPath (Join-Path $resolvedOutput "core.cobertura.xml")
+    Copy-Item -Force $desktopCoberturaPath (Join-Path $resolvedOutput "desktop.cobertura.xml")
+    Copy-Item -Force $csvPath (Join-Path $resolvedOutput "coverage_by_file.csv")
+    Copy-Item -Force $mdPath (Join-Path $resolvedOutput "coverage_by_file.md")
+
     Write-Host ""
     Write-Host "=== Assembly Coverage Summary ==="
     $assemblyRows | Format-Table -AutoSize
     Write-Host ("Collection time: {0:N2}s | Total script time: {1:N2}s" -f $swCollect.Elapsed.TotalSeconds, $swTotal.Elapsed.TotalSeconds)
-    Write-Host "HTML report : $htmlDir\index.html"
-    Write-Host "CSV report  : $csvPath"
-    Write-Host "MD report   : $mdPath"
+    Write-Host "HTML report : $destHtmlDir\index.html"
+    Write-Host "CSV report  : $(Join-Path $resolvedOutput 'coverage_by_file.csv')"
+    Write-Host "MD report   : $(Join-Path $resolvedOutput 'coverage_by_file.md')"
 }
 finally {
+    if ($stagingDir -and (Test-Path $stagingDir)) {
+        Remove-Item -Recurse -Force $stagingDir -ErrorAction SilentlyContinue
+    }
     Pop-Location
 }
