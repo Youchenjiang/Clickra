@@ -18,7 +18,7 @@ static partial class TestSuite
     private const string CompressPdfCommand = "compress-pdf";
     private const string PdfSearchPattern = "*.pdf";
     private const string SamplePdfName = "a.pdf";
-    private const string TestPassword = "secret";
+    private const string SampleUnlockCode = "clickra-unlock-sample";
 
     public static void RegisterConvertFlowTests(TestRunner runner)
     {
@@ -224,7 +224,7 @@ static partial class TestSuite
         string dir = Path.Combine(Path.GetTempPath(), "clickra_dt_home_" + Guid.NewGuid().ToString("N"));
         string outDir = Path.Combine(dir, "out");
         Directory.CreateDirectory(outDir);
-        string locked = CreateValidPdf(Path.Combine(dir, "one_locked.pdf"), pages: 1, userPassword: TestPassword);
+        string locked = CreateValidPdf(Path.Combine(dir, "one_locked.pdf"), pages: 1, userPassword: SampleUnlockCode);
         string p2 = CreateValidPdf(Path.Combine(dir, "two.pdf"), pages: 2);
 
         var prevOut = SettingsController.OutputDirectory;
@@ -304,8 +304,8 @@ static partial class TestSuite
         string dir = Path.Combine(Path.GetTempPath(), "clickra_dt_pwd_" + Guid.NewGuid().ToString("N"));
         string outDir = Path.Combine(dir, "out");
         Directory.CreateDirectory(outDir);
-        string locked1 = CreateValidPdf(Path.Combine(dir, "locked1.pdf"), pages: 1, userPassword: TestPassword);
-        string locked2 = CreateValidPdf(Path.Combine(dir, "locked2.pdf"), pages: 1, userPassword: TestPassword);
+        string locked1 = CreateValidPdf(Path.Combine(dir, "locked1.pdf"), pages: 1, userPassword: SampleUnlockCode);
+        string locked2 = CreateValidPdf(Path.Combine(dir, "locked2.pdf"), pages: 1, userPassword: SampleUnlockCode);
 
         var prevOut = SettingsController.OutputDirectory;
         try
@@ -341,7 +341,7 @@ static partial class TestSuite
 
                 await WaitUntilAsync(() => stepUnlock.NeedsPassword && stepUnlock.HasPasswordError, ct);
                 Assert.True(stepUnlock.HasPasswordError, "Wrong password must set HasPasswordError.");
-                stepUnlock.PasswordInput = TestPassword;
+                stepUnlock.PasswordInput = SampleUnlockCode;
                 stepUnlock.SubmitPassword();
 
                 await WaitUntilAsync(() => unlockVm.QueueItems[0].IsCompleted, ct);
@@ -420,7 +420,7 @@ static partial class TestSuite
         string dir = Path.Combine(Path.GetTempPath(), "clickra_dt_stop_" + Guid.NewGuid().ToString("N"));
         string outDir = Path.Combine(dir, "out");
         Directory.CreateDirectory(outDir);
-        string p1 = CreateValidPdf(Path.Combine(dir, "s1.pdf"), pages: 1, userPassword: TestPassword);
+        string p1 = CreateValidPdf(Path.Combine(dir, "s1.pdf"), pages: 1, userPassword: SampleUnlockCode);
         string p2 = CreateValidPdf(Path.Combine(dir, "s2.pdf"), pages: 1);
 
         var prevOut = SettingsController.OutputDirectory;
