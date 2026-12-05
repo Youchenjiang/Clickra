@@ -2,7 +2,9 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
     [string]$OutputDir = "tmp/coverage",
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    [switch]$SkipHtml,
+    [string]$CoverageTool = "dotnet-coverage"
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,24 +47,25 @@ try {
     $env:DOTNET_COVERAGE_NOLOGO = "1"
 
     $swCollect = [System.Diagnostics.Stopwatch]::StartNew()
-    & dotnet tool run dotnet-coverage collect `
+    & dotnet tool run $CoverageTool collect `
         -f cobertura `
         -o $coreCoberturaPath `
         -- dotnet run --no-build --project "tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj" -c $Configuration
-    if ($LASTEXITCODE -ne 0) {
-        throw "Clickra.Core.Tests failed under dotnet-coverage (exit $LASTEXITCODE)."
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $coreCoberturaPath)) {
+        throw "Clickra.Core.Tests failed under $CoverageTool (exit $LASTEXITCODE)."
     }
 
-    & dotnet tool run dotnet-coverage collect `
+    & dotnet tool run $CoverageTool collect `
         -f cobertura `
         -o $desktopCoberturaPath `
         -- dotnet run --no-build --project "tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj" -c $Configuration
-    if ($LASTEXITCODE -ne 0) {
-        throw "Clickra.Desktop.Tests failed under dotnet-coverage (exit $LASTEXITCODE)."
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $desktopCoberturaPath)) {
+        throw "Clickra.Desktop.Tests failed under $CoverageTool (exit $LASTEXITCODE)."
     }
     $swCollect.Stop()
 
-    Write-Host "[3/4] Generating HTML, Cobertura, and XML summary via ReportGenerator..."
+    $reportTypes = if ($SkipHtml) { "XmlSummary;Cobertura" } else { "Html;XmlSummary;Cobertura" }
+    Write-Host "[3/4] Generating $reportTypes reports via ReportGenerator..."
     $assemblyFilters = "+Clickra.Core;+Clickra.Desktop"
     $fileFilters = @(
         "-**/obj/**",
@@ -79,7 +82,7 @@ try {
     & dotnet tool run reportgenerator `
         "-reports:$coreCoberturaPath;$desktopCoberturaPath" `
         "-targetdir:$htmlDir" `
-        "-reporttypes:Html;XmlSummary;Cobertura" `
+        "-reporttypes:$reportTypes" `
         "-assemblyfilters:$assemblyFilters" `
         "-filefilters:$fileFilters" `
         "-verbosity:Warning"
@@ -238,8 +241,11 @@ try {
 
     # Publish staging artifacts into the target output directory after generation completes.
     $destHtmlDir = Join-Path $resolvedOutput "html"
-    if (Test-Path $destHtmlDir) { Remove-Item -Recurse -Force $destHtmlDir }
-    Copy-Item -Recurse -Force $htmlDir $destHtmlDir
+    if (-not $SkipHtml) {
+        if (Test-Path $destHtmlDir) { Remove-Item -Recurse -Force $destHtmlDir }
+        Copy-Item -Recurse -Force $htmlDir $destHtmlDir
+    }
+    Copy-Item -Force $mergedCoberturaPath (Join-Path $resolvedOutput "Cobertura.xml")
     Copy-Item -Force $coreCoberturaPath (Join-Path $resolvedOutput "core.cobertura.xml")
     Copy-Item -Force $desktopCoberturaPath (Join-Path $resolvedOutput "desktop.cobertura.xml")
     Copy-Item -Force $csvPath (Join-Path $resolvedOutput "coverage_by_file.csv")
@@ -249,7 +255,10 @@ try {
     Write-Host "=== Assembly Coverage Summary ==="
     $assemblyRows | Format-Table -AutoSize
     Write-Host ("Collection time: {0:N2}s | Total script time: {1:N2}s" -f $swCollect.Elapsed.TotalSeconds, $swTotal.Elapsed.TotalSeconds)
-    Write-Host "HTML report : $destHtmlDir\index.html"
+    if (-not $SkipHtml) {
+        Write-Host "HTML report : $destHtmlDir\index.html"
+    }
+    Write-Host "Cobertura   : $(Join-Path $resolvedOutput 'Cobertura.xml')"
     Write-Host "CSV report  : $(Join-Path $resolvedOutput 'coverage_by_file.csv')"
     Write-Host "MD report   : $(Join-Path $resolvedOutput 'coverage_by_file.md')"
 }

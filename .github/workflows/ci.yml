@@ -206,8 +206,8 @@ jobs:
   deterministic-tests:
     name: Deterministic tests (no fixtures)
     runs-on: windows-latest
-    # Intentionally independent from build: this job checks out the same commit
-    # and dotnet run builds the self-hosted test runner before executing it.
+    # Intentionally independent from build: this job checks out the same commit,
+    # explicitly builds the self-hosted test runners, and runs them with --no-build under coverage.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -232,21 +232,22 @@ jobs:
       # fixture-dependent layout tests cannot run: the runner marks them SKIP
       # instead of FAIL, keeping this gate green for the deterministic suite
       # while still telling the truth about what actually executed.
-      - name: Run architecture and localization guards
-        run: dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release --property:TreatWarningsAsErrors=true -- --guards
-
-      - name: Run functional unit tests (fixture SKIP contract)
-        run: dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release --property:TreatWarningsAsErrors=true -- --functional
-
-      - name: Run Desktop tests
-        run: dotnet run --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release --property:TreatWarningsAsErrors=true
+      - name: Build test suites (warnings as errors)
+        shell: pwsh
+        run: |
+          dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Restore coverage tools
         run: dotnet tool restore
 
-      - name: Measure test coverage
+      - name: Run tests and measure coverage
         shell: pwsh
-        run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild
+        run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
