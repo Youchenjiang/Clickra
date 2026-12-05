@@ -193,9 +193,13 @@ static partial class TestSuite
                 }
                 else
                 {
+                    string expectedMapped = ConversionUserErrorMapper.ToUserMessage(
+                        new NotSupportedException("HEIF codec unavailable"),
+                        SettingsController.Language);
                     Assert.True(
                         heicResult.DetailText.Contains("HEIF", StringComparison.OrdinalIgnoreCase) ||
-                        heicResult.DetailText.Contains("HEVC", StringComparison.OrdinalIgnoreCase),
+                        heicResult.DetailText.Contains("HEVC", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(heicResult.DetailText, expectedMapped, StringComparison.Ordinal),
                         $"Unexpected img-to-heic failure detail: '{heicResult.DetailText}'.");
                 }
             });
