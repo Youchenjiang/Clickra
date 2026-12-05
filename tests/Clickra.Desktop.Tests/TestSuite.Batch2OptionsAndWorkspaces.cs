@@ -2,8 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Avalonia.Threading;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
+using Clickra.Core.Modules.File.BatchRename.Application;
+using Clickra.Core.Modules.File.BatchRename.Domain;
+using Clickra.Core.Modules.Img.Compression.Application;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
@@ -35,6 +39,7 @@ static partial class TestSuite
         string prevMdPaper = SettingsController.MarkdownPaper;
         string prevMdText = SettingsController.MarkdownTextSize;
         string prevMdCode = SettingsController.MarkdownCodeTheme;
+        string prevMdTplPath = SettingsController.MarkdownTemplatePath;
 
         try
         {
@@ -51,8 +56,10 @@ static partial class TestSuite
             options.ImageLevel = 0;
             options.ImageMaxDimIndex = 1;
             Dictionary<string, object> imgCompressBuilt = options.Build();
-            Assert.True(imgCompressBuilt.ContainsKey("level") && imgCompressBuilt.ContainsKey("quality") && imgCompressBuilt.ContainsKey("max_dimension"),
-                "img-compress must emit level, quality, and max_dimension.");
+            ImageCompressionLevel expectedImgLevel = ImageCompressionOptions.FromSliderLevel(0);
+            Assert.Equal(ImageCompressionOptions.ToOptionName(expectedImgLevel), imgCompressBuilt["level"]?.ToString());
+            Assert.Equal(ImageCompressionOptions.GetQuality(expectedImgLevel), Convert.ToInt32(imgCompressBuilt["quality"]));
+            Assert.Equal(ActionOptionsViewModel.MaxDimValues[1], Convert.ToInt32(imgCompressBuilt["max_dimension"]));
 
             // 3. pdf2img
             options.Reset(PdfToImageCommand);
@@ -90,9 +97,12 @@ static partial class TestSuite
             Assert.True(options.IsReady, "Provided decrypt password must unblock.");
             Assert.Equal("secret", options.Build()["password"]?.ToString());
 
-            // 6. img-to-* format card
+            // 6. img-to-* format card (both allowed and disallowed formats)
             options.Reset("img-to-png");
             options.SetAllowedImageFormats(cmd => cmd is "img-to-jpg" or "img-to-webp");
+            Assert.True(!options.ImageFormatAllowed[0] && options.ImageFormatAllowed[1] && options.ImageFormatAllowed[2] &&
+                        !options.ImageFormatAllowed[3] && !options.ImageFormatAllowed[4],
+                "Incompatible image formats (PNG, GIF, HEIC) must be marked disallowed while JPG and WebP remain allowed.");
             options.SetImageFormatFromCommand("img-to-webp");
             Assert.Equal("img-to-webp", options.ResolveCommand("img-to-png"));
 
@@ -103,11 +113,10 @@ static partial class TestSuite
             options.MarkdownTextSizeIndex = 2;
             options.MarkdownCodeIndex = 1;
             Dictionary<string, object> mdBuilt = options.Build();
-            Assert.True(mdBuilt.ContainsKey(MarkdownPdfOptions.ThemeKey) &&
-                        mdBuilt.ContainsKey(MarkdownPdfOptions.PaperKey) &&
-                        mdBuilt.ContainsKey(MarkdownPdfOptions.TextSizeKey) &&
-                        mdBuilt.ContainsKey(MarkdownPdfOptions.CodeThemeKey),
-                "md2pdf must emit theme, paper, text_size, and code_theme.");
+            Assert.Equal(MarkdownPdfOptions.ThemeMinimal, mdBuilt[MarkdownPdfOptions.ThemeKey]?.ToString());
+            Assert.Equal(MarkdownPdfOptions.PaperLetter, mdBuilt[MarkdownPdfOptions.PaperKey]?.ToString());
+            Assert.Equal(MarkdownPdfOptions.TextLarge, mdBuilt[MarkdownPdfOptions.TextSizeKey]?.ToString());
+            Assert.Equal(MarkdownPdfOptions.CodeLight, mdBuilt[MarkdownPdfOptions.CodeThemeKey]?.ToString());
             options.SaveDefault();
             Assert.True(options.ShowSavedNote || options.JustSavedDefault, "SaveDefault must mark default saved.");
         }
@@ -121,6 +130,7 @@ static partial class TestSuite
             SettingsController.MarkdownPaper = prevMdPaper;
             SettingsController.MarkdownTextSize = prevMdText;
             SettingsController.MarkdownCodeTheme = prevMdCode;
+            SettingsController.MarkdownTemplatePath = prevMdTplPath;
         }
     }
 
@@ -206,7 +216,10 @@ static partial class TestSuite
                 "Valid rename rules must produce changes with zero conflicts.");
             Assert.Equal(2, rename.ChangeCount);
             Dictionary<string, object> execOpts = rename.BuildExecutionOptions();
-            Assert.True(execOpts.Count > 0, "BuildExecutionOptions must emit rename options.");
+            var plan = (BatchRenamePlan)execOpts["plan"];
+            Assert.Equal(2, plan.ValidCount);
+            Assert.Equal("01_Doc_Alpha_v2_10.txt", plan.Items[0].NewName);
+            Assert.Equal("01_Doc_Beta_v2_11.txt", plan.Items[1].NewName);
 
             // Conflict scenario: mapping both files to identical name must block execution
             var conflict = new RenameWorkspaceViewModel();
@@ -235,41 +248,51 @@ static partial class TestSuite
             RunOnUiThread(async ct =>
             {
                 var split = new SplitWorkspaceViewModel();
-                split.SetFiles([pdfPath]);
-                await WaitUntilAsync(() => split.TotalPages == 3 && split.Pages.Count == 3, ct);
+                try
+                {
+                    split.SetFiles([pdfPath]);
+                    await WaitUntilAsync(() => split.TotalPages == 3 && split.Pages.Count == 3 && split.Pages.All(page => page.HasThumbnail), ct);
 
-                // Mode 0: Custom cuts
-                split.Mode = 0;
-                Assert.True(!split.IsReady && split.BlockingText.Length > 0, "Custom mode without cuts must block.");
-                split.Pages[0].ToggleCut();
-                Assert.True(split.IsReady && split.PartCount == 2, "Adding 1 cut on 3 pages must yield 2 parts.");
-                Dictionary<string, object> customOpts = split.BuildOptions();
-                Assert.True(customOpts[SplitPdfUseCase.PagesOptionKey]?.ToString()?.Length > 0,
-                    "Custom split BuildOptions must emit non-empty pages spec.");
+                    // Mode 0: Custom cuts
+                    split.Mode = 0;
+                    Assert.True(!split.IsReady && split.BlockingText.Length > 0, "Custom mode without cuts must block.");
+                    split.Pages[0].ToggleCut();
+                    Assert.True(split.IsReady && split.PartCount == 2, "Adding 1 cut on 3 pages must yield 2 parts.");
+                    Dictionary<string, object> customOpts = split.BuildOptions();
+                    Assert.Equal(
+                        PdfSplitSpecBuilder.BuildSegmentSpec(0, split.PagesPerPart, 3, [(1, 1), (2, 3)]),
+                        customOpts[SplitPdfUseCase.PagesOptionKey]?.ToString());
 
-                // Mode 2: Fixed pages per part
-                split.Mode = 2;
-                split.PagesPerPart = 2;
-                Assert.True(split.IsFixed && split.IsReady && split.PartCount == 2,
-                    "Fixed mode (2 pages/part on 3 pages) must yield 2 parts.");
-                Dictionary<string, object> fixedOpts = split.BuildOptions();
-                Assert.True(fixedOpts[SplitPdfUseCase.PagesOptionKey]?.ToString()?.Length > 0,
-                    "Fixed split BuildOptions must emit non-empty pages spec.");
+                    // Mode 2: Fixed pages per part
+                    split.Mode = 2;
+                    split.PagesPerPart = 2;
+                    Assert.True(split.IsFixed && split.IsReady && split.PartCount == 2,
+                        "Fixed mode (2 pages/part on 3 pages) must yield 2 parts.");
+                    Dictionary<string, object> fixedOpts = split.BuildOptions();
+                    Assert.Equal(
+                        PdfSplitSpecBuilder.BuildSegmentSpec(2, 2, 3, [(1, 2), (3, 3)]),
+                        fixedOpts[SplitPdfUseCase.PagesOptionKey]?.ToString());
 
-                // ZoomPreviewViewModel navigation and zoom controls
-                split.Pages[0].OpenPreview();
-                Assert.True(split.IsPreviewOpen, "OpenPreview must open ZoomPreviewViewModel.");
-                ZoomPreviewViewModel zoom = split.Zoom;
-                string title1 = zoom.Title;
-                split.ZoomInPreview();
-                split.ZoomOutPreview();
-                split.TogglePreviewFit();
-                zoom.Next();
-                Assert.True(!string.Equals(title1, zoom.Title, StringComparison.Ordinal), "Zoom Next must advance page.");
-                zoom.Previous();
-                Assert.Equal(title1, zoom.Title);
-                zoom.Close();
-                Assert.True(!split.IsPreviewOpen, "Zoom Close must close SplitWorkspaceViewModel preview.");
+                    // ZoomPreviewViewModel navigation and zoom controls
+                    split.Pages[0].OpenPreview();
+                    Assert.True(split.IsPreviewOpen, "OpenPreview must open ZoomPreviewViewModel.");
+                    ZoomPreviewViewModel zoom = split.Zoom;
+                    string title1 = zoom.Title;
+                    split.ZoomInPreview();
+                    split.ZoomOutPreview();
+                    split.TogglePreviewFit();
+                    zoom.Next();
+                    Assert.True(!string.Equals(title1, zoom.Title, StringComparison.Ordinal), "Zoom Next must advance page.");
+                    zoom.Previous();
+                    Assert.Equal(title1, zoom.Title);
+                    zoom.Close();
+                    Assert.True(!split.IsPreviewOpen, "Zoom Close must close SplitWorkspaceViewModel preview.");
+                }
+                finally
+                {
+                    split.DisposeThumbnails();
+                    Dispatcher.UIThread.RunJobs();
+                }
             });
         }
         finally
