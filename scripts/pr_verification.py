@@ -9,7 +9,7 @@ REQUIRED = {"PR and commit policy", "PR governance script tests", "DeepSource: P
             "DeepSource: C#", "DeepSource: Secrets", "SonarCloud", "SonarCloud Code Analysis",
             "Deterministic tests (no fixtures)", "Public PDF translation regression",
             "Store publishing unit tests",
-            "Build Clickra.Core", "Build Clickra.Fluent",
+            "Build Clickra.Core", "Build Clickra.Desktop",
             "Publish CLI (NativeAOT)", "Publish Shell Extension (NativeAOT)",
             "Publish ClickraLauncher (NativeAOT)"}
 

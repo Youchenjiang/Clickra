@@ -553,47 +553,6 @@ static partial class TestSuite
                     $"Letter paper must render as 612x792pt, got {width:0.##}x{height:0.##}.");
             }));
 
-        runner.Run("Markdown to PDF: interactive surfaces prompt before conversion", () =>
-        {
-            string root = FindRepoRoot() ?? throw new TestSkippedException(RepoRootNotFoundMessage);
-            string fluentMain = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "MainPage.xaml.cs"));
-            string fluentTask = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "TaskProgressPage.xaml.cs"));
-            string nativeDashboard = File.ReadAllText(Path.Combine(root, "src", MarkdownPdfCliDirectoryName, "Dashboard", "DashboardWindow.ConvertRegistry.cs"));
-            string nativeProgress = File.ReadAllText(Path.Combine(root, "src", MarkdownPdfCliDirectoryName, "Progress", "ProgressWindow.cs"));
-            string nativeOptions = File.ReadAllText(Path.Combine(root, "src", MarkdownPdfCliDirectoryName, "Progress", "ProgressWindow.MarkdownOptions.cs"));
-
-            Assert.True(fluentMain.Contains("PromptMarkdownPdfOptionsAsync", StringComparison.Ordinal),
-                "The Fluent conversion workspace must prompt for one-shot Markdown PDF options.");
-            Assert.True(fluentTask.Contains("PromptMarkdownPdfOptionsAsync", StringComparison.Ordinal),
-                "The Explorer/Fluent task window must prompt for one-shot Markdown PDF options.");
-            Assert.True(nativeDashboard.Contains("ProgressWindow.Show(", StringComparison.Ordinal)
-                        && nativeDashboard.Contains("markdownDecision:", StringComparison.Ordinal)
-                        && !nativeDashboard.Contains("MarkdownOptionsPrompt.Show", StringComparison.Ordinal),
-                "The NativeAOT dashboard must hand Markdown conversion and its start/cancel decision directly to the shared Clickra progress window.");
-            Assert.True(nativeProgress.Contains("_isPromptingMarkdownOptions", StringComparison.Ordinal)
-                        && nativeProgress.Contains("StartProcessingThread", StringComparison.Ordinal),
-                "Interactive NativeAOT progress launches must render Markdown choices in the existing Clickra conversion window before processing starts.");
-            string fluentDialogs = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "Controls", "FluentDialogs.cs"));
-            Assert.True(fluentDialogs.Contains("MarkdownTemplateSource.Load", StringComparison.Ordinal)
-                        && fluentDialogs.Contains(".docx", StringComparison.Ordinal)
-                        && !fluentDialogs.Contains("FileTypeFilter.Add(\".json\")", StringComparison.Ordinal),
-                "Fluent Markdown options must expose DOCX as the normal custom-template import path.");
-            Assert.True(fluentDialogs.Contains("md_options_layout_source", StringComparison.Ordinal)
-                        && fluentDialogs.Contains("selectedTemplatePath = layoutSource", StringComparison.Ordinal),
-                "Fluent Markdown PDF and Word options must expose templates only through an explicit mutually exclusive layout-source choice.");
-            Assert.True(nativeOptions.Contains("MarkdownTemplateSource.Load", StringComparison.Ordinal)
-                        && nativeOptions.Contains("*.docx", StringComparison.Ordinal)
-                        && !nativeOptions.Contains("*.json", StringComparison.Ordinal),
-                "NativeAOT Markdown options must expose DOCX rather than JSON to ordinary users.");
-            Assert.True(nativeOptions.Contains("md_options_layout_source", StringComparison.Ordinal)
-                        && nativeOptions.Contains("_markdownLayoutSourceIndex == 1 ? _markdownTemplatePath : null", StringComparison.Ordinal),
-                "NativeAOT Markdown PDF and Word options must make DOCX templates mutually exclusive with built-in styles.");
-            Assert.True(nativeOptions.Contains("PaintMarkdownOptions", StringComparison.Ordinal)
-                        && nativeOptions.Contains("ResizeWindowForMarkdownOptions", StringComparison.Ordinal)
-                        && !File.Exists(Path.Combine(root, "src", MarkdownPdfCliDirectoryName, "Progress", "MarkdownOptionsPrompt.cs")),
-                "NativeAOT Markdown options must reuse the custom-painted Clickra progress surface rather than a separate stock Win32 prompt.");
-        });
-
         runner.Run("Markdown to PDF: common Markdown structures render to a readable PDF", () =>
             RunWithTempDirectory(tempDir =>
             {

@@ -429,17 +429,11 @@ static partial class TestSuite
                 "Changing the currently resolved executable must invalidate management consent.");
         });
 
-        runner.Run("LibreOffice ownership guard protects both UIs while CLI exposes ownership state", () =>
+        runner.Run("LibreOffice ownership guard protects Core application and settings provenance keys", () =>
         {
             string? root = FindRepoRoot();
             if (root is null) throw new TestSkippedException("Could not locate the repository root from the test output directory.");
 
-            string fluent = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "MainPage.LibreOffice.cs"));
-            string dashboardDir = Path.Combine(root, "src", "Clickra.CLI", "Dashboard");
-            string cliEvents = string.Concat(
-                Directory.GetFiles(dashboardDir, "DashboardWindow.Events*.cs", SearchOption.TopDirectoryOnly)
-                    .Select(File.ReadAllText));
-            string cliPaint = File.ReadAllText(Path.Combine(dashboardDir, "DashboardWindow.Paint.Settings.cs"));
             string settings = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Storage", "ClickraSettings.cs"));
             string officeUseCaseBase = File.ReadAllText(Path.Combine(
                 root,
@@ -451,26 +445,6 @@ static partial class TestSuite
                 "Application",
                 "OfficeToPdfUseCaseBase.cs"));
 
-            foreach ((string name, string source) in new[] { ("Fluent", fluent), ("CLI", cliEvents) })
-            {
-                Assert.True(source.Contains("SettingsPresentationController.Shared.GetLibreOfficeState()", StringComparison.Ordinal),
-                    $"{name} must obtain LibreOffice ownership state from the shared Presentation settings owner.");
-                Assert.True(source.Contains("SettingsPresentationController.Shared.AdoptExistingLibreOffice()", StringComparison.Ordinal),
-                    $"{name} must delegate adoption to the shared Presentation settings owner.");
-                Assert.True(source.Contains("SettingsPresentationController.Shared.InstallRecommendedLibreOfficeAsync", StringComparison.Ordinal),
-                    $"{name} must delegate Clickra-managed installation orchestration to the shared Presentation settings owner.");
-                Assert.True(source.Contains("ManagementRecorded", StringComparison.Ordinal) &&
-                            source.Contains("setting_libreoffice_management_unverified", StringComparison.Ordinal),
-                    $"{name} must tell the user when install succeeds without verified Clickra management.");
-                Assert.True(source.Contains("SettingsPresentationController.Shared.UninstallManagedLibreOfficeAsync", StringComparison.Ordinal),
-                    $"{name} must delegate managed uninstall and ownership cleanup to the shared Presentation settings owner.");
-                Assert.False(source.Contains("SaveSetting(\"LibreOfficeInstalledByClickra\"", StringComparison.Ordinal),
-                    $"{name} must not write the provenance key directly.");
-            }
-
-            Assert.True(cliPaint.Contains("SettingsPresentationController.Shared.GetLibreOfficeState()", StringComparison.Ordinal) &&
-                        cliPaint.Contains("setting_libreoffice_external_hint", StringComparison.Ordinal),
-                "The CLI settings page must hide the uninstall button and explain why.");
             Assert.True(
                 officeUseCaseBase.Contains("OfficeEngineDetector.IsCommandReady(", StringComparison.Ordinal)
                 && officeUseCaseBase.Contains("OfficeConversionOptions.Read(plan.NormalizedOptions)", StringComparison.Ordinal),
@@ -482,14 +456,6 @@ static partial class TestSuite
                 "The managed MSI identity key must be registered in ClickraSettings.");
             Assert.True(settings.Contains("public const string LibreOfficeManagedSofficePath", StringComparison.Ordinal),
                 "The managed soffice path key must be registered in ClickraSettings.");
-
-            foreach (string key in new[] { "setting_libreoffice_external_note", "setting_libreoffice_external_hint" })
-            {
-                foreach (string lang in new[] { "zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR" })
-                {
-                    Assert.True(Localization.T(key, lang) != key, $"{key} must be translated in {lang}.");
-                }
-            }
         });
     }
 

@@ -42,6 +42,7 @@ jobs:
             output: launcher
           - name: Desktop
             project: src/Clickra.Desktop/Clickra.Desktop.csproj
+            tfm: net8.0-windows10.0.19041.0
             artifact: clickra-desktop
             output: desktop
 
@@ -60,7 +61,8 @@ jobs:
         run: |
           . ./scripts/build_common.ps1
           Add-VsInstallerToPath
-          dotnet publish "${{ matrix.project }}" -c Release -r win-x64 --self-contained true -o "publish/${{ matrix.output }}" -warnaserror
+          $tfmArgs = if ("${{ matrix.tfm }}" -ne "") { @("-f", "${{ matrix.tfm }}") } else { @() }
+          dotnet publish "${{ matrix.project }}" -c Release @tfmArgs -r win-x64 --self-contained true -o "publish/${{ matrix.output }}" -warnaserror
 
       - name: Package Windows CLI archive
         if: matrix.name == 'CLI'

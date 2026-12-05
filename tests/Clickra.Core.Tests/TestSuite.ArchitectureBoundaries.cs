@@ -16,7 +16,7 @@ static partial class TestSuite
     private const string RepositoryRootMissingMessage = "Could not locate the repository root.";
     private const string BatchRenameCommandIdentifier = "BatchRenameCommand";
     private const string ArchitectureCliProjectDirectory = "Clickra.CLI";
-    private const string ArchitectureDesktopProjectDirectory = "Clickra.Desktop";
+    private const string ArchitectureBoundariesDesktopDir = "Clickra.Desktop";
     private const string ArchitectureCoreProjectDirectory = "Clickra.Core";
     private const string ArchitectureApplicationDirectory = "Application";
     private const string ArchitectureProcessingDirectory = "Processing";
@@ -26,14 +26,11 @@ static partial class TestSuite
     private const string ArchitectureCompressionSubmodule = "Compression";
     private const string ArchitectureMergeSubmodule = "Merge";
     private const string ArchitectureModulesDirectory = "Modules";
-    private const string ArchitectureFluentProjectDirectory = "Clickra.Fluent";
-    private const string ArchitectureDashboardDirectory = "Dashboard";
     private const string ArchitectureLayoutDirectory = "Layout";
-    private const string ArchitectureProgressDirectory = "Progress";
     private const string ArchitectureProcessorsDirectory = "Processors";
-    private const string ArchitectureProgressProcessFile = "ProgressWindow.Process.cs";
-    private const string ArchitectureNativeExecutionAdapterFile = "NativeConversionExecutionAdapter.cs";
     private const string ArchitectureCliSourceFile = "ClickraCli.cs";
+    private const string ArchitectureDesktopSessionFile = "ConversionExecutionSession.cs";
+    private const string ArchitectureViewModelsDirectory = "ViewModels";
     private const string GenericCatalogResolution = "ConversionUseCases.GetRequired(command)";
     private const string ArchitectureStorageDirectory = "Storage";
     private const string ArchitecturePresentationDirectory = "Presentation";
@@ -67,11 +64,8 @@ static partial class TestSuite
     private sealed record MigrationSurfaceSources(
         string Registry,
         string PresentationExecution,
-        string Native,
-        string NativeAdapter,
         string Quiet,
-        string FluentMain,
-        string FluentTask);
+        string DesktopSession);
 
     private static readonly ArchitectureViolationRule[] ArchitectureViolationRules =
     {
@@ -91,6 +85,9 @@ static partial class TestSuite
 
     public static void RegisterArchitectureBoundaryTests(TestRunner runner)
     {
+        runner.RunGuard(
+            "Architecture boundaries: Clickra.CLI contains no legacy Win32 window classes",
+            TestCliContainsNoWindowClasses);
         runner.RunGuard(
             "Architecture boundaries: UI/application violations stay on a shrinking baseline",
             TestArchitectureViolationBaseline);
@@ -803,10 +800,6 @@ static partial class TestSuite
     {
         var scanDirs = new List<string>
         {
-            Path.Combine(root, "src", ArchitectureFluentProjectDirectory),
-            Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureDashboardDirectory),
-            Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory),
-            Path.Combine(root, "src", ArchitectureCliProjectDirectory, "UI", ArchitectureLayoutDirectory),
             Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitecturePresentationDirectory)
         };
 
@@ -1212,7 +1205,7 @@ static partial class TestSuite
         string[] surfaceRoots =
         {
             Path.Combine(root, "src", ArchitectureCliProjectDirectory),
-            Path.Combine(root, "src", ArchitectureFluentProjectDirectory)
+            Path.Combine(root, "src", ArchitectureBoundariesDesktopDir)
         };
         string[] sources = surfaceRoots
             .SelectMany(directory => Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
@@ -1251,8 +1244,38 @@ static partial class TestSuite
             ArchitectureViolationRules
                 .SelectMany(rule => rule.Baseline.Keys.Select(path => (rule.Name, Path: path)))
                 .All(entry => entry.Path.StartsWith("src/Clickra.CLI/", StringComparison.Ordinal)
-                              || entry.Path.StartsWith("src/Clickra.Fluent/", StringComparison.Ordinal)),
+                              || entry.Path.StartsWith("src/Clickra.Desktop/", StringComparison.Ordinal)),
             "The architecture baseline is only for UI/application surface debt, not a general exception list.");
+    }
+
+    private static void TestCliContainsNoWindowClasses()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+
+        string cliDir = Path.Combine(root, "src", ArchitectureCliProjectDirectory);
+        string[] forbiddenDirs = { "Dashboard", "Progress", "UI", "Native" };
+        foreach (string dir in forbiddenDirs)
+        {
+            Assert.False(Directory.Exists(Path.Combine(cliDir, dir)),
+                $"Legacy Win32 UI directory src/Clickra.CLI/{dir} must not exist.");
+        }
+
+        string csproj = File.ReadAllText(Path.Combine(cliDir, "Clickra.csproj"));
+        Assert.False(csproj.Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal),
+            "Clickra.CLI must be a console Exe, not WinExe.");
+
+        foreach (string file in Directory.EnumerateFiles(cliDir, "*.cs", SearchOption.AllDirectories)
+                     .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                                    && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)))
+        {
+            string source = File.ReadAllText(file);
+            foreach (string forbidden in new[] { "DashboardWindow", "ProgressWindow", "NativeDialogs", "SetProcessDpiAwarenessContext" })
+            {
+                Assert.False(source.Contains(forbidden, StringComparison.Ordinal),
+                    $"{NormalizeRepoPath(root, file)} must not reference legacy Win32 window symbol '{forbidden}'.");
+            }
+        }
     }
 
     private static void TestProcessorGlobalStateBaseline()
@@ -1525,7 +1548,6 @@ static partial class TestSuite
         foreach (string directory in new[]
                  {
                      Path.Combine(root, "src", ArchitectureCliProjectDirectory),
-                     Path.Combine(root, "src", ArchitectureFluentProjectDirectory),
                      Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitectureApplicationDirectory),
                      Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitectureModulesDirectory)
                  })
@@ -1545,7 +1567,7 @@ static partial class TestSuite
 
         Assert.True(
             violations.Count == 0,
-            "CLI, Fluent, and application workflows must use SettingsController for settings persistence; " +
+            "CLI and application workflows must use SettingsController for settings persistence; " +
             "the gateway itself may expose settings APIs only:" + Environment.NewLine +
             string.Join(Environment.NewLine, violations));
     }
@@ -1562,8 +1584,7 @@ static partial class TestSuite
     {
         foreach (string directory in new[]
                  {
-                     Path.Combine(root, "src", ArchitectureCliProjectDirectory),
-                     Path.Combine(root, "src", ArchitectureFluentProjectDirectory)
+                     Path.Combine(root, "src", ArchitectureCliProjectDirectory)
                  })
         {
             foreach (string file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
@@ -1612,7 +1633,7 @@ static partial class TestSuite
 
         Assert.True(
             violations.Count == 0,
-            "CLI and Fluent must consume typed Presentation settings backed by Application values instead of persisted keys/boolean encodings:" +
+            "CLI presentation must consume typed Presentation settings backed by Application values instead of persisted keys/boolean encodings:" +
             Environment.NewLine + string.Join(Environment.NewLine, violations));
     }
 
@@ -1652,7 +1673,6 @@ static partial class TestSuite
         foreach (string directory in new[]
                  {
                      Path.Combine(root, "src", ArchitectureCliProjectDirectory),
-                     Path.Combine(root, "src", ArchitectureFluentProjectDirectory),
                      Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitectureApplicationDirectory),
                      Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitectureModulesDirectory)
                  })
@@ -1676,7 +1696,7 @@ static partial class TestSuite
 
         Assert.True(
             violations.Count == 0,
-            "CLI, Fluent, and application workflows must use ParkedTaskController for parked-task actions; " +
+            "CLI and application workflows must use ParkedTaskController for parked-task actions; " +
             "the gateway itself may expose only parked-task action APIs:" + Environment.NewLine +
             string.Join(Environment.NewLine, violations));
     }
@@ -1697,8 +1717,7 @@ static partial class TestSuite
         var violations = new List<string>();
         foreach (string directory in new[]
                  {
-                     Path.Combine(root, "src", ArchitectureCliProjectDirectory),
-                     Path.Combine(root, "src", ArchitectureFluentProjectDirectory)
+                     Path.Combine(root, "src", ArchitectureCliProjectDirectory)
                  })
         {
             foreach (string file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
@@ -1713,7 +1732,7 @@ static partial class TestSuite
 
         Assert.True(
             violations.Count == 0,
-            "CLI and Fluent presentation must use narrow application owners instead of ClickraStorage calls, " +
+            "CLI presentation must use narrow application owners instead of ClickraStorage calls, " +
             "nested storage models, or global Storage imports:" +
             Environment.NewLine + string.Join(Environment.NewLine, violations));
     }
@@ -1729,7 +1748,7 @@ static partial class TestSuite
         var presentationDirectories = new List<string>
         {
             Path.Combine(root, "src", ArchitectureCliProjectDirectory),
-            Path.Combine(root, "src", ArchitectureFluentProjectDirectory),
+            Path.Combine(root, "src", ArchitectureBoundariesDesktopDir),
             Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitecturePresentationDirectory)
         };
 
@@ -1816,7 +1835,7 @@ static partial class TestSuite
                      (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConvertWorkspaceController.cs"), "Clickra.Core.Presentation.Convert"),
                      (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs"), "Clickra.Core.Presentation.Convert"),
                      (Path.Combine(ArchitecturePresentationDirectory, "Progress", "TaskProgressController.cs"), "Clickra.Core.Presentation.Progress"),
-                     (Path.Combine(ArchitecturePresentationDirectory, ArchitectureDashboardDirectory, "DashboardPresentationController.cs"), "Clickra.Core.Presentation.Dashboard")
+                     (Path.Combine(ArchitecturePresentationDirectory, "Dashboard", "DashboardPresentationController.cs"), "Clickra.Core.Presentation.Dashboard")
 
                  })
         {
@@ -1967,21 +1986,6 @@ static partial class TestSuite
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
         string core = Path.Combine(root, "src", ArchitectureCoreProjectDirectory);
-        var expectations = new[]
-        {
-            (Path.Combine(root, "src", ArchitectureCliProjectDirectory, "UI", ArchitectureLayoutDirectory, "DashboardLayout.cs"), "namespace Clickra.UI.Layout;"),
-            (Path.Combine(root, "src", ArchitectureCliProjectDirectory, "UI", ArchitectureLayoutDirectory, "HistoryLayout.cs"), "namespace Clickra.UI.Layout;"),
-            (Path.Combine(root, "src", ArchitectureCliProjectDirectory, "UI", ArchitectureLayoutDirectory, "VectorIcons.cs"), "namespace Clickra.UI.Layout;")
-        };
-
-        foreach ((string file, string namespaceDeclaration) in expectations)
-        {
-            Assert.True(File.Exists(file), $"Presentation owner is missing: {NormalizeRepoPath(root, file)}");
-            Assert.True(
-                File.ReadAllText(file).Contains(namespaceDeclaration, StringComparison.Ordinal),
-                $"{NormalizeRepoPath(root, file)} must declare {namespaceDeclaration}");
-        }
-
         Assert.False(
             File.Exists(Path.Combine(core, "FluentRuntimeHelper.cs")),
             "The zero-production-caller FluentRuntimeHelper must not return to domain/application Core.");
@@ -2000,67 +2004,10 @@ static partial class TestSuite
     private static void TestPrimaryRenderersDependOnPresentationOwners()
     {
         string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
-        var files = new List<string>();
-        files.AddRange(Directory.EnumerateFiles(
-            Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureDashboardDirectory),
-            "*.cs",
-            SearchOption.TopDirectoryOnly));
-
-        string fluent = Path.Combine(root, "src", ArchitectureFluentProjectDirectory);
-        files.AddRange(Directory.EnumerateFiles(fluent, "MainPage*.cs", SearchOption.TopDirectoryOnly));
-        files.Add(Path.Combine(fluent, "TaskProgressPage.xaml.cs"));
-        files.Add(Path.Combine(fluent, "DynamicSettingsController.cs"));
-        files.Add(Path.Combine(fluent, "OfficeEnginePreflight.cs"));
-
-        var prohibited = new (string Name, Regex Pattern)[]
-        {
-            ("raw settings application access", new(@"\bSettingsController\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("raw parked-task application access", new(@"\bParkedTaskController\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("raw history application access", new(@"\bHistoryController\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("raw storage-path application access", new(@"\bStoragePathController\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("use-case catalog orchestration", new(@"\bConversionUseCases\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("application request construction", new(@"\bnew\s+ConversionRequest\s*\(", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("command registry policy", new(@"\bConvertCommandRegistry\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("Office detector policy", new(@"\bOfficeEngineDetector\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("LibreOffice infrastructure", new(@"\bLibreOffice(?:EngineInstaller|Helper)\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout)),
-            ("raw storage", new(@"\bClickraStorage\s*\.", RegexOptions.Compiled, ArchitectureRegexTimeout))
-        };
-
-        var violations = new List<string>();
-        foreach (string file in files.Where(File.Exists))
-        {
-            string source = File.ReadAllText(file);
-            foreach ((string name, Regex pattern) in prohibited)
-            {
-                if (pattern.IsMatch(source))
-                    violations.Add($"{NormalizeRepoPath(root, file)}: {name}");
-            }
-        }
-
-        string nativeDashboard = string.Join(Environment.NewLine,
-            Directory.EnumerateFiles(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureDashboardDirectory), "*.cs")
-                .Select(File.ReadAllText));
-        string nativeProgress = string.Join(Environment.NewLine,
-            Directory.EnumerateFiles(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory), "ProgressWindow*.cs")
-                .Select(File.ReadAllText));
-        string fluentPrimary = string.Join(Environment.NewLine, files.Where(path => path.Contains(ArchitectureFluentProjectDirectory, StringComparison.OrdinalIgnoreCase)).Select(File.ReadAllText));
-
-        foreach (string owner in new[] { "ConvertWorkspaceController", "HistoryPresentationController", "SettingsPresentationController", "DashboardPresentationController" })
-        {
-            if (!nativeDashboard.Contains(owner, StringComparison.Ordinal)) violations.Add($"Native dashboard missing Presentation owner {owner}");
-            if (!fluentPrimary.Contains(owner, StringComparison.Ordinal)) violations.Add($"Fluent primary renderer missing Presentation owner {owner}");
-        }
-        if (!nativeProgress.Contains("TaskProgressController", StringComparison.Ordinal))
-            violations.Add("Native ProgressWindow must derive semantic state from TaskProgressController");
-        if (!fluentPrimary.Contains("TaskProgressController", StringComparison.Ordinal))
-            violations.Add("Fluent TaskProgressPage must derive semantic state from TaskProgressController");
-        if (!fluentPrimary.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal))
-            violations.Add("Fluent conversion execution must delegate Application orchestration to ConversionExecutionController");
-
-        Assert.True(
-            violations.Count == 0,
-            "Primary Native/Fluent renderers must render shared Presentation owners rather than own Application/technical policy:" +
-            Environment.NewLine + string.Join(Environment.NewLine, violations));
+        string desktopSession = File.ReadAllText(Path.Combine(
+            root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile));
+        Assert.True(desktopSession.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal),
+            "Desktop ConversionExecutionSession must delegate Application orchestration to ConversionExecutionController.");
     }
 
     private static void TestPresentationDependsInwardThroughApplication()
@@ -2499,43 +2446,36 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string nativeAdapter = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory, ArchitectureNativeExecutionAdapterFile));
+        string desktopSession = File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile));
         string cliBatchRename = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, "Cli", "ClickraStartup.BatchRename.cs"));
 
-        string nativeMethod = ExtractMethodBody(nativeAdapter, "void RunBatchRename(");
         string cliMethod = ExtractMethodBody(cliBatchRename, "void ExecuteCliPlan(");
 
-        AssertBatchRenameExecutionRouted(nativeMethod, cliMethod);
+        AssertBatchRenameExecutionRouted(desktopSession, cliMethod);
 
         // Negative verification: demonstrate that direct executor/use-case calls or missing service calls are rejected
         Assert.Throws<InvalidOperationException>(() =>
-            AssertBatchRenameExecutionRouted("void RunBatchRename() { /* missing service call */ }", cliMethod));
+            AssertBatchRenameExecutionRouted(desktopSession, "void ExecuteCliPlan() { /* missing service call */ }"));
         Assert.Throws<InvalidOperationException>(() =>
-            AssertBatchRenameExecutionRouted("void RunBatchRename() { BatchRenameExecutor.ExecuteAsync(); ConversionExecutionService.Execute(); }", cliMethod));
+            AssertBatchRenameExecutionRouted(desktopSession, "void ExecuteCliPlan() { BatchRenameExecutor.ExecuteAsync(); ConversionExecutionService.Execute(); }"));
         Assert.Throws<InvalidOperationException>(() =>
-            AssertBatchRenameExecutionRouted("void RunBatchRename() { BatchRenameUseCase.ExecuteAsync(); ConversionExecutionService.Execute(); }", cliMethod));
-        Assert.Throws<InvalidOperationException>(() =>
-            AssertBatchRenameExecutionRouted(nativeMethod, "void ExecuteCliPlan() { /* missing service call */ }"));
-        Assert.Throws<InvalidOperationException>(() =>
-            AssertBatchRenameExecutionRouted(nativeMethod, "void ExecuteCliPlan() { BatchRenameExecutor.ExecuteAsync(); ConversionExecutionService.Execute(); }"));
-        Assert.Throws<InvalidOperationException>(() =>
-            AssertBatchRenameExecutionRouted(nativeMethod, "void ExecuteCliPlan() { BatchRenameUseCase.ExecuteAsync(); ConversionExecutionService.Execute(); }"));
+            AssertBatchRenameExecutionRouted(desktopSession, "void ExecuteCliPlan() { BatchRenameUseCase.ExecuteAsync(); ConversionExecutionService.Execute(); }"));
     }
 
-    private static void AssertBatchRenameExecutionRouted(string nativeMethod, string cliMethod)
+    private static void AssertBatchRenameExecutionRouted(string desktopSession, string cliMethod)
     {
-        Assert.False(nativeMethod.Contains("BatchRenameUseCase.ExecuteAsync", StringComparison.Ordinal),
-            "Native presentation must not execute BatchRenameUseCase.ExecuteAsync directly; it must delegate to ConversionExecutionService.");
+        Assert.False(desktopSession.Contains("BatchRenameUseCase.ExecuteAsync", StringComparison.Ordinal),
+            "Desktop presentation must not execute BatchRenameUseCase.ExecuteAsync directly; it must delegate to ConversionExecutionController.");
         Assert.False(cliMethod.Contains("BatchRenameUseCase.ExecuteAsync", StringComparison.Ordinal),
             "CLI batch-rename execution must route through ConversionExecutionService.");
 
-        Assert.False(nativeMethod.Contains("BatchRenameExecutor.ExecuteAsync", StringComparison.Ordinal),
-            "Native presentation must not invoke BatchRenameExecutor.ExecuteAsync directly.");
+        Assert.False(desktopSession.Contains("BatchRenameExecutor.ExecuteAsync", StringComparison.Ordinal),
+            "Desktop presentation must not invoke BatchRenameExecutor.ExecuteAsync directly.");
         Assert.False(cliMethod.Contains("BatchRenameExecutor.ExecuteAsync", StringComparison.Ordinal),
             "CLI presentation must not invoke BatchRenameExecutor.ExecuteAsync directly.");
 
-        Assert.True(nativeMethod.Contains("ConversionExecutionService.Execute(", StringComparison.Ordinal),
-            "Native RunBatchRename method body must execute via ConversionExecutionService.Execute.");
+        Assert.True(desktopSession.Contains("ConversionExecutionController", StringComparison.Ordinal),
+            "Desktop ConversionExecutionSession must execute via ConversionExecutionController.");
         Assert.True(cliMethod.Contains("ConversionExecutionService.Execute(", StringComparison.Ordinal),
             "CLI ExecuteCliPlan method body must execute via ConversionExecutionService.Execute.");
     }
@@ -2569,27 +2509,21 @@ static partial class TestSuite
 
         Assert.False(sources.Registry.Contains(legacyOutputSuffix, StringComparison.Ordinal),
             $"Legacy ConvertCommandRegistry must not retain {workflowName} output-path policy after application migration.");
-        Assert.False((sources.Native + sources.NativeAdapter).Contains(processorCall, StringComparison.Ordinal),
-            $"Native presentation must not execute the {workflowName} processor directly.");
+        Assert.False(sources.DesktopSession.Contains(processorCall, StringComparison.Ordinal),
+            $"Desktop presentation must not execute the {workflowName} processor directly.");
         Assert.False(sources.Quiet.Contains(processorCall, StringComparison.Ordinal),
             $"Headless CLI must not execute the {workflowName} processor directly.");
         string? specificCatalogResolution = useCaseTypeName is null
             ? null
             : $"ConversionUseCases.GetRequired({useCaseTypeName}.CommandName)";
-        bool nativeCatalogResolution =
-            sources.NativeAdapter.Contains(GenericCatalogResolution, StringComparison.Ordinal)
-            || (specificCatalogResolution is not null
-                && sources.NativeAdapter.Contains(specificCatalogResolution, StringComparison.Ordinal));
         bool quietCatalogResolution =
             sources.Quiet.Contains(GenericCatalogResolution, StringComparison.Ordinal)
             || (specificCatalogResolution is not null
                 && sources.Quiet.Contains(specificCatalogResolution, StringComparison.Ordinal));
         Assert.True(sources.PresentationExecution.Contains(GenericCatalogResolution, StringComparison.Ordinal)
-                    && sources.FluentMain.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal)
-                    && sources.FluentTask.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal)
-                    && nativeCatalogResolution
+                    && sources.DesktopSession.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal)
                     && quietCatalogResolution,
-            $"Fluent surfaces must delegate {workflowName} to the shared Presentation execution owner, which resolves the Application use-case catalog; Native/headless adapters may resolve the catalog directly.");
+            $"Desktop surfaces must delegate {workflowName} to the shared Presentation execution owner, which resolves the Application use-case catalog; headless CLI may resolve the catalog directly.");
     }
 
     private static void TestImg2PdfWorkflowHasSingleExecutionOwner()
@@ -2697,17 +2631,14 @@ static partial class TestSuite
 
         Assert.False(sources.Registry.Contains("EstimateOutputs(", StringComparison.Ordinal),
             "Legacy ConvertCommandRegistry must not retain output planning after application migration.");
-        Assert.False((sources.Native + sources.NativeAdapter).Contains(processorCall, StringComparison.Ordinal),
-            $"Native presentation must not execute {workflowName} directly.");
+        Assert.False(sources.DesktopSession.Contains(processorCall, StringComparison.Ordinal),
+            $"Desktop presentation must not execute {workflowName} directly.");
         Assert.False(sources.Quiet.Contains(processorCall, StringComparison.Ordinal),
             $"Headless CLI must not execute {workflowName} directly.");
 
         string specificCatalogResolution = $"ConversionUseCases.GetRequired({useCaseTypeName}.CommandName)";
         Assert.True(sources.PresentationExecution.Contains(GenericCatalogResolution, StringComparison.Ordinal)
-                    && sources.FluentMain.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal)
-                    && sources.FluentTask.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal)
-                    && (sources.NativeAdapter.Contains(GenericCatalogResolution, StringComparison.Ordinal)
-                        || sources.NativeAdapter.Contains(specificCatalogResolution, StringComparison.Ordinal))
+                    && sources.DesktopSession.Contains(ArchitectureConversionExecutionName, StringComparison.Ordinal)
                     && (sources.Quiet.Contains(GenericCatalogResolution, StringComparison.Ordinal)
                         || sources.Quiet.Contains(specificCatalogResolution, StringComparison.Ordinal)),
             $"All product surfaces must resolve {workflowName} through the application use-case catalog.");
@@ -2721,11 +2652,8 @@ static partial class TestSuite
         return new MigrationSurfaceSources(
             File.ReadAllText(Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitectureApplicationDirectory, ArchitectureConvertRegistryFile)),
             File.ReadAllText(Path.Combine(root, "src", ArchitectureCoreProjectDirectory, ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs")),
-            File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory, ArchitectureProgressProcessFile)),
-            File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory, ArchitectureNativeExecutionAdapterFile)),
             File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, "Cli", ArchitectureCliSourceFile)),
-            File.ReadAllText(Path.Combine(root, "src", ArchitectureFluentProjectDirectory, "MainPage.xaml.cs")),
-            File.ReadAllText(Path.Combine(root, "src", ArchitectureFluentProjectDirectory, "TaskProgressPage.xaml.cs")));
+            File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile)));
     }
 
     private static void AssertMarkdownWorkflowPreservesPresentationOptions(string command, string workflowName)
@@ -2733,28 +2661,18 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
 
-        string native = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory, ArchitectureProgressProcessFile));
-        string nativeAdapter = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, ArchitectureProgressDirectory, ArchitectureNativeExecutionAdapterFile));
         string quiet = File.ReadAllText(Path.Combine(root, "src", ArchitectureCliProjectDirectory, "Cli", ArchitectureCliSourceFile));
-        string fluentMain = File.ReadAllText(Path.Combine(root, "src", ArchitectureFluentProjectDirectory, "MainPage.xaml.cs"));
-        string fluentTask = File.ReadAllText(Path.Combine(root, "src", ArchitectureFluentProjectDirectory, "TaskProgressPage.xaml.cs"));
+        string desktopSession = File.ReadAllText(Path.Combine(root, "src", ArchitectureBoundariesDesktopDir, ArchitectureViewModelsDirectory, ArchitectureDesktopSessionFile));
 
-        Assert.True(native.Contains("new NativeConversionExecutionAdapter(", StringComparison.Ordinal)
-                    && nativeAdapter.Contains("CommandOptions: _commandOptions", StringComparison.Ordinal)
-                    && nativeAdapter.Contains("new TaskIdExecutionObserver(_taskStarted, _recordTaskIndex)", StringComparison.Ordinal)
-                    && nativeAdapter.Contains("ResumeStartIndex = _startIndex", StringComparison.Ordinal),
-            $"Native {workflowName} must route its option snapshot and resume checkpoint through the application owner.");
         Assert.True((quiet.Contains(GenericCatalogResolution, StringComparison.Ordinal)
                      || quiet.Contains($"ConversionUseCases.GetRequired({command})", StringComparison.Ordinal)
                      || quiet.Contains($"ConversionUseCases.GetRequired({(command == MarkdownToPdfUseCase.CommandName ? nameof(MarkdownToPdfUseCase) : nameof(MarkdownToWordUseCase))}.CommandName)", StringComparison.Ordinal))
                     && quiet.Contains("MarkdownPdfOptions.Create()", StringComparison.Ordinal)
                     && quiet.Contains("TrackTaskLifecycle: false", StringComparison.Ordinal),
             $"Headless {workflowName} must use default Markdown options without task lifecycle ownership.");
-        Assert.True(fluentMain.Contains("execution.Prepare(command, files, commandOptions)", StringComparison.Ordinal)
-                    && fluentTask.Contains("ConversionExecutionPlanPresentation executionPlan = _execution.Prepare(", StringComparison.Ordinal)
-                    && fluentTask.Contains("commandOptions,", StringComparison.Ordinal)
-                    && fluentTask.Contains("existingTaskId,", StringComparison.Ordinal),
-            $"Both Fluent {workflowName} paths must forward the already-prompted Markdown option snapshot into the shared Presentation execution planner.");
+        Assert.True(desktopSession.Contains("Prepare(", StringComparison.Ordinal)
+                    && desktopSession.Contains("ExecutePreparedAsync(", StringComparison.Ordinal),
+            $"Desktop {workflowName} must forward its option snapshot through ConversionExecutionController.");
     }
 
     private sealed class StubConversionUseCase(string command) : IConversionUseCase
@@ -3043,7 +2961,7 @@ static partial class TestSuite
         var targetDirs = new[]
         {
             Path.Combine(root, "src", ArchitectureCoreProjectDirectory),
-            Path.Combine(root, "src", ArchitectureDesktopProjectDirectory)
+            Path.Combine(root, "src", ArchitectureBoundariesDesktopDir)
         };
 
         var violations = new List<string>();

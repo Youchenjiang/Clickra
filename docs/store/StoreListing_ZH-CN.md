@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.0.1.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.0.2.0。
 
 ---
 
@@ -15,8 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 主窗口处理中现在可以继续添加新任务：无需等待当前任务完成，最多可同时处理 2 个任务，其余自动排队，也可以点击“先做这个”让排队中的任务优先处理。
-- 修复：主窗口处理界面的按钮文字已更正为“停止”。
+- 修复从其他标签页切换回“转换”页面时，“最近处理”列表未自动刷新的问题。
+- 清理已停用的旧版界面代码，不影响 Store 桌面版功能。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

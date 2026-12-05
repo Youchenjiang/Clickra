@@ -71,7 +71,7 @@ $newProps = $content -replace '<Version>.*</Version>', "<Version>$newVersion</Ve
 Write-TextPreservingBom -Path "$root/$propsPath" -Text $newProps
 
 # Update all AppxManifest.xml files (Identity Version attribute)
-$manifestPaths = @("packaging/msix/AppxManifest.xml", "packaging/msix/AppxManifest.Fluent.xml", "src/resources/AppxManifest.xml")
+$manifestPaths = @("packaging/msix/AppxManifest.xml", "src/resources/AppxManifest.xml")
 foreach ($mPath in $manifestPaths) {
     if (Test-Path $mPath) {
         $manifest = [System.IO.File]::ReadAllText("$root/$mPath", [System.Text.Encoding]::UTF8)

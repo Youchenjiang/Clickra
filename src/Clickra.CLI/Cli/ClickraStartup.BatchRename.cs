@@ -43,14 +43,12 @@ internal static partial class ClickraStartup
 
         var parsed = ParseBatchRenameCli(argList);
 
-        if (parsed.ForceGui || (!parsed.Quiet && !parsed.HasRuleFlags))
+        if (!parsed.HasRuleFlags)
         {
-            if (OperatingSystem.IsWindows())
-            {
-                Clickra.UI.ProgressWindow.Show(BatchRenameUseCase.CommandName, parsed.Files);
-                return true;
-            }
-            Console.WriteLine("[Warning] GUI progress window is only supported on Windows. Running in headless mode.");
+            Console.WriteLine("[Error] Missing batch-rename rule options.");
+            PrintBatchRenameUsage();
+            Environment.ExitCode = 1;
+            return true;
         }
 
         if (parsed.Files.Count == 0)

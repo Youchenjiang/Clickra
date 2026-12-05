@@ -95,8 +95,6 @@ function Clear-BuildArtifacts {
     param([string]$Root, [switch]$TolerateLocks)
     Remove-ForceDir "$Root/packaging/msix/Layout" -TolerateLocks:$TolerateLocks
     Remove-ForceDir "$Root/publish" -TolerateLocks:$TolerateLocks
-    Remove-ForceDir "$Root/src/Clickra.Fluent/bin/Release" -TolerateLocks:$TolerateLocks
-    Remove-ForceDir "$Root/src/Clickra.Fluent/obj/Release" -TolerateLocks:$TolerateLocks
     New-Item -ItemType Directory -Path "$Root/packaging/msix/Layout" -Force | Out-Null
 }
 

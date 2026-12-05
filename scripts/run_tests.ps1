@@ -62,7 +62,6 @@ if ($Clean) {
         "src/Clickra.CLI",
         "src/ClickraShell",
         "src/ClickraLauncher",
-        "src/Clickra.Fluent",
         "src/Clickra.Desktop",
         "tests/Clickra.Core.Tests",
         "tests/Clickra.Desktop.Tests"
@@ -77,7 +76,6 @@ if ($Clean) {
 
     # 2. Obsolete platform outputs and orphan directories
     $obsoleteDirs = @(
-        "src/Clickra.Fluent/bin/x64",
         "tmp/Diag"
     )
     foreach ($o in $obsoleteDirs) {

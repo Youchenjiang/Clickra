@@ -2,9 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <!-- Windows publishes (-r win-*) compile Core's Windows paths in: the built-in PDF engine and WIC. -->
-    <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win'))">net8.0-windows10.0.19041.0</TargetFramework>
+    <!-- Multi-target net8.0 (headless tests & cross-platform builds) and Windows 10 SDK (NativeAOT MSIX). -->
+    <TargetFrameworks>net8.0;net8.0-windows10.0.19041.0</TargetFrameworks>
     <RollForward>LatestMajor</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

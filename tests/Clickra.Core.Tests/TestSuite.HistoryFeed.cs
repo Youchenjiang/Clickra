@@ -26,8 +26,6 @@ static partial class TestSuite
     private const string FeedOutDir = @"C:\feed\out";
     private const string FeedDoneInput = FeedInDir + @"\done.pdf";
     private const string FeedCanceledInput = FeedInDir + @"\cancel.pdf";
-    private const string CliDashboardSurface = "CLI dashboard";
-    private const string FluentHistorySurface = "Fluent History page";
 
     public static void RegisterHistoryFeedTests(TestRunner runner)
     {
@@ -219,34 +217,23 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException("Could not locate the repository root from the test output directory.");
 
-        // 兩個呈現層都透過同一個 Presentation owner 讀取清單。
-        foreach ((string surface, string path) in new[]
+        // 任何表面都不得自行列舉那三份清單：HistoryFeed 是唯一來源。
+        foreach (string file in SourceFilesUnder(Path.Combine(root, "src", "Clickra.CLI"))
+                     .Concat(new[]
+                     {
+                         Path.Combine(root, "src", "Clickra.Desktop", "ViewModels", "HistoryViewModel.cs"),
+                         Path.Combine(root, "src", "Clickra.Desktop", "Views", "Pages", "HistoryPage.axaml.cs")
+                     }.Where(File.Exists)))
         {
-            (CliDashboardSurface, Path.Combine(root, "src", "Clickra.CLI", "Dashboard", "DashboardWindow.Lifecycle.cs")),
-            (FluentHistorySurface, Path.Combine(root, "src", "Clickra.Fluent", "MainPage.History.cs"))
-        })
-        {
-            string source = File.ReadAllText(path);
-            Assert.True(source.Contains("_historyPresentation", StringComparison.Ordinal),
-                $"{surface} must read history through the shared Presentation owner instead of querying storage itself.");
-        }
-
-        // 而且都不得自行列舉那三份清單：兩邊各查一次儲存，就有兩個時間點、兩種過濾、兩種順序，
-        // 同一個任務在兩個介面可以是不同答案。
-        foreach (string project in new[] { "Clickra.CLI", "Clickra.Fluent" })
-        {
-            foreach (string file in SourceFilesUnder(Path.Combine(root, "src", project)))
+            string source = File.ReadAllText(file);
+            foreach (string call in new[] { "ClickraStorage.GetHistory(", "GetParkedTasks()", "GetActiveTasks()" })
             {
-                string source = File.ReadAllText(file);
-                foreach (string call in new[] { "ClickraStorage.GetHistory(", "GetParkedTasks()", "GetActiveTasks()" })
-                {
-                    Assert.False(source.Contains(call, StringComparison.Ordinal),
-                        $"{Path.GetFileName(file)} enumerates the task/history lists itself; HistoryFeed is the one source for both UIs.");
-                }
+                Assert.False(source.Contains(call, StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)} enumerates the task/history lists itself; HistoryFeed is the one source.");
             }
         }
 
-        // 清單本身住在 Core，兩個介面才可能共用；放進任一個介面就不可能被另一個使用。
+        // 清單本身住在 Core，讓桌面介面統一讀取。
         string feed = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Modules", "Sys", "HistoryTasks", "Presentation", "HistoryFeed.cs"));
         foreach (string member in new[] { "HistoryItemKind.Active", "HistoryItemKind.Parked", "HistoryItemKind.Completed" })
         {
@@ -260,53 +247,15 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException("Could not locate the repository root from the test output directory.");
 
-        string cli = File.ReadAllText(Path.Combine(root, "src", "Clickra.CLI", "Dashboard", "DashboardWindow.Paint.History.cs"));
-        string fluent = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "MainPage.History.cs"));
         string model = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Modules", "Sys", "HistoryTasks", "Presentation", "HistoryFeed.cs"));
 
-        // 每一列的事實都取自項目，而不是當場重算。
-        foreach ((string surface, string source) in new[] { (CliDashboardSurface, cli), (FluentHistorySurface, fluent) })
-        {
-            foreach (string fact in new[] { "item.StatusKey", "item.FileCountText" })
-            {
-                Assert.True(source.Contains(fact, StringComparison.Ordinal),
-                    $"{surface} must render {fact} from the shared item.");
-            }
-        }
-        foreach ((string fact, string source, string surface) in new[]
-        {
-            ("item.CommandLabelKey", cli, CliDashboardSurface),
-            ("item.CommandLabelKey", fluent, FluentHistorySurface),
-            ("item.Subtitle", cli, CliDashboardSurface),
-            ("item.Subtitle", fluent, FluentHistorySurface),
-        })
-        {
-            Assert.True(source.Contains(fact, StringComparison.Ordinal),
-                $"{surface} must render {fact}; the other interface renders the same fact from the same list.");
-        }
-
-        // 結果用字（成功／失敗／已取消）與檔案描述都不得在介面裡再寫一份。這正是過去兩頁
-        // 對同一件任務說出不同字的原因（一邊「錯誤」、一邊「失敗」；一邊不認得取消旗標）。
-        foreach ((string surface, string source) in new[] { (CliDashboardSurface, cli), (FluentHistorySurface, fluent) })
-        {
-            foreach (string worded in new[]
-            {
-                "\"status_success\"", "\"status_failed\"", "\"status_canceled\"",
-                "\"label_files\"", "\"task_file_index\"", "\"fluent_task_file_index\""
-            })
-            {
-                Assert.False(source.Contains(worded, StringComparison.Ordinal),
-                    $"{surface} words {worded} itself; the shared item owns it.");
-            }
-        }
-
-        // 模型是那句話的出處，而且不得再長出 Fluent 專屬前綴 —— 同一句話由兩個介面共用。
+        // 模型是那句話的出處，而且不得再長出 Fluent 專屬前綴。
         foreach (string key in new[] { "status_success", "status_failed", "status_canceled", "label_files", "task_file_index" })
         {
             Assert.True(model.Contains(key, StringComparison.Ordinal), $"HistoryFeed must be the place that decides {key}.");
         }
         Assert.False(model.Contains("fluent_", StringComparison.Ordinal),
-            "The feed is shared by both interfaces, so its keys must not carry a Fluent-only prefix.");
+            "The feed must not carry a Fluent-only prefix.");
     }
 
     private static int IndexOf(HistoryFeed feed, HistoryItemKind kind, string entryKey)

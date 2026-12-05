@@ -28,12 +28,8 @@ static partial class TestSuite
         Assert.True(File.Exists(projPath), "Clickra.Desktop.csproj must exist.");
 
         string projText = File.ReadAllText(projPath);
-        Assert.True(projText.Contains("<TargetFramework>net8.0</TargetFramework>", StringComparison.Ordinal),
-            "Clickra.Desktop must target universal net8.0.");
-        int baseTfmIndex = projText.IndexOf("<TargetFramework>net8.0</TargetFramework>", StringComparison.Ordinal);
-        int winTfmIndex = projText.IndexOf("<TargetFramework Condition=\"$(RuntimeIdentifier.StartsWith('win'))\">net8.0-windows10.0.19041.0</TargetFramework>", StringComparison.Ordinal);
-        Assert.True(baseTfmIndex >= 0 && winTfmIndex > baseTfmIndex,
-            "Clickra.Desktop must declare the Windows TargetFramework override after the universal net8.0 target so MSBuild evaluates it correctly.");
+        Assert.True(projText.Contains("<TargetFrameworks>net8.0;net8.0-windows10.0.19041.0</TargetFrameworks>", StringComparison.Ordinal),
+            "Clickra.Desktop must multi-target net8.0 and net8.0-windows10.0.19041.0.");
         Assert.True(projText.Contains("<PublishAot>true</PublishAot>", StringComparison.Ordinal),
             "Clickra.Desktop must enable PublishAot for NativeAOT compilation.");
         Assert.True(projText.Contains("<PackageReference Include=\"Avalonia\" Version=\"12.", StringComparison.Ordinal),
@@ -99,9 +95,8 @@ static partial class TestSuite
                      launcherSource.Contains("Clickra.exe", StringComparison.Ordinal),
             "ClickraLauncher must not reference Fluent or Clickra.exe after Desktop became the default UI.");
         Assert.True(launcherSource.Contains("psi.ArgumentList.Add", StringComparison.Ordinal) &&
-                    launcherSource.Contains("IsVersionFlag", StringComparison.Ordinal) &&
-                    launcherSource.Contains("IsDeployFlag", StringComparison.Ordinal),
-            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe and handle --version / --deploy itself.");
+                    launcherSource.Contains("IsVersionFlag", StringComparison.Ordinal),
+            "ClickraLauncher must forward action arguments to Clickra.Desktop.exe and handle --version itself.");
         Assert.True(launcherSource.Contains("MessageBoxW", StringComparison.Ordinal) &&
                     launcherSource.Contains("WriteLog", StringComparison.Ordinal),
             "ClickraLauncher must show a system error dialog and write to ClickraLog if Clickra.Desktop.exe cannot be started.");

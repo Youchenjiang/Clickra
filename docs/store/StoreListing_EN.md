@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.0.1.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.0.2.0.
 
 ---
 
@@ -15,8 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- You can now add more files and start new jobs while Clickra is still working in the main window (up to 2 jobs run at the same time, others wait in line, and you can click "Do this first" to move a queued job to the front).
-- Fixed the button label on the processing screen to say "Stop" instead of "Cancel".
+- Recent history on the Convert page now refreshes automatically when switching back from other tabs.
+- Internal cleanup removing retired legacy UI code with no change to Store desktop functionality.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

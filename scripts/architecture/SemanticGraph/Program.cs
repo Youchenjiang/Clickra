@@ -37,7 +37,7 @@ internal static class Program
         {
             Path.Combine(src, "Clickra.Core", "Clickra.Core.csproj"),
             Path.Combine(src, "Clickra.CLI", "Clickra.csproj"),
-            Path.Combine(src, "Clickra.Fluent", "Clickra.Fluent.csproj"),
+            Path.Combine(src, "Clickra.Desktop", "Clickra.Desktop.csproj"),
             Path.Combine(src, "ClickraShell", "ClickraShell.csproj"),
             Path.Combine(src, "ClickraLauncher", "ClickraLauncher.csproj")
         };

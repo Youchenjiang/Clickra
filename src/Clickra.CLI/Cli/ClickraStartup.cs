@@ -10,20 +10,17 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Clickra.Core;
 using Clickra.Core.Processors;
-using Clickra.UI;
 
 namespace Clickra;
 
-/// <summary>Owns the process startup pipeline: console attachment, font and DPI
-/// initialization, dashboard launch, CLI argument parsing and dispatch.</summary>
+/// <summary>Owns the process startup pipeline: console attachment, font
+/// initialization, CLI argument parsing and dispatch.</summary>
 internal static partial class ClickraStartup
 {
-    private const string CommandSummary = "Commands: ppt2pdf, word2pdf, excel2pdf, md2pdf, md2word, merge-pdf, compress-pdf, translate-pdf, decrypt-pdf, split-pdf, print-pdf, pdf2img, img2pdf, img-merge, img-stitch, img-to-png, img-to-jpg, img-to-webp, img-to-gif, img-to-heic, batch-rename, --deploy";
-    [DllImport("user32.dll")]
-    static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    private const string CommandSummary = "Commands: ppt2pdf, word2pdf, excel2pdf, md2pdf, md2word, merge-pdf, compress-pdf, translate-pdf, decrypt-pdf, split-pdf, print-pdf, pdf2img, img2pdf, img-merge, img-stitch, img-to-png, img-to-jpg, img-to-webp, img-to-gif, img-to-heic, batch-rename";
 
     /// <summary>Runs the CLI pipeline, delegating command execution to
-    /// <see cref="ClickraCli"/> and launching the dashboard when no command is given.</summary>
+    /// <see cref="ClickraCli"/>.</summary>
     public static void Run(string[] args)
     {
         ClickraLog.Source = "cli";
@@ -43,7 +40,7 @@ internal static partial class ClickraStartup
     {
         ClickraCli.AttachParentConsoleForCli(args);
         InitializeProcessEnvironment();
-        if (HandleVersionOrDeploy(args)) return;
+        if (HandleMetaCommand(args)) return;
 
         var argList = args.ToList();
         var cliOpts = ParseOptions(argList);
@@ -87,14 +84,8 @@ internal static partial class ClickraStartup
         if (TryDelegateToLauncher(args))
             return true;
 
-        if (OperatingSystem.IsWindows())
-        {
-            DashboardWindow.Show(targetFiles);
-        }
-        else
-        {
-            Console.WriteLine("[Warning] Dashboard GUI is only supported on Windows.");
-        }
+        Console.WriteLine("[Warning] No command specified. Specify a command to run in headless CLI mode.");
+        PrintUsage();
         return true;
     }
 
@@ -116,6 +107,7 @@ internal static partial class ClickraStartup
                 cliOpts.OutputDirOverride,
                 cliOpts.HasCliLevel,
                 cliOpts.CompressionLevel,
+                cliOpts.HasPagesOption,
                 cliOpts.PagesOption,
                 cliOpts.PrinterOption,
                 cliOpts.CopiesOption,
@@ -132,18 +124,12 @@ internal static partial class ClickraStartup
         }
     }
 
-    /// <summary>Configures the PDF font resolver and process DPI awareness; both steps
-    /// are best-effort so a failure must never abort the process (PdfSharp falls back
-    /// to its default resolver and Windows keeps the system DPI behavior).</summary>
+    /// <summary>Configures the PDF font resolver; best-effort so a failure must
+    /// never abort the process (PdfSharp falls back to its default resolver).</summary>
     private static void InitializeProcessEnvironment()
     {
         try { PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver(); }
         catch (Exception ex) { ClickraLog.Warn("Startup", "Font resolver init failed", ex); }
-        if (OperatingSystem.IsWindows())
-        {
-            try { SetProcessDpiAwarenessContext((IntPtr)(-4)); }
-            catch (Exception ex) { ClickraLog.Warn("Startup", "DPI awareness init failed", ex); }
-        }
     }
 
     /// <summary>Reports a dispatch failure: records it in the history when running
@@ -163,11 +149,6 @@ internal static partial class ClickraStartup
         Console.WriteLine(ex.StackTrace);
         // Headless callers must be able to distinguish a failed conversion from success.
         Environment.ExitCode = 1;
-        if (!quiet && Environment.UserInteractive && !Console.IsInputRedirected)
-        {
-            Console.WriteLine("Press any key to exit...");
-            Console.ReadKey();
-        }
     }
 
     internal sealed record RawCliOptions(
@@ -175,6 +156,7 @@ internal static partial class ClickraStartup
         string? OutputDirOverride,
         bool HasCliLevel,
         string CompressionLevel,
+        bool HasPagesOption,
         string PagesOption,
         string? PrinterOption,
         int CopiesOption,
@@ -188,29 +170,22 @@ internal static partial class ClickraStartup
     /// compression level, page range, printer, copies, duplex, and paper size) from the argument list.</summary>
     private static RawCliOptions ParseOptions(List<string> argList)
     {
-        bool quietByDefault = SettingsController.QuietMode || !OperatingSystem.IsWindows();
-        bool quiet = quietByDefault;
-        if (argList.Contains("--quiet")) { quiet = true; argList.Remove("--quiet"); }
-        if (argList.Contains("--no-ui")) { quiet = true; argList.Remove("--no-ui"); }
-        if (argList.Contains("--headless")) { quiet = true; argList.Remove("--headless"); }
+        bool quiet = true;
+        if (argList.Contains("--quiet")) { argList.Remove("--quiet"); }
+        if (argList.Contains("--no-ui")) { argList.Remove("--no-ui"); }
+        if (argList.Contains("--headless")) { argList.Remove("--headless"); }
         if (argList.Contains("--show-ui"))
         {
-            if (OperatingSystem.IsWindows())
-            {
-                quiet = false;
-            }
-            else
-            {
-                Console.WriteLine("[Warning] GUI progress window is only supported on Windows. Running in headless mode.");
-                quiet = true;
-            }
+            Console.WriteLine("[Warning] --show-ui is no longer supported; Clickra CLI runs in headless mode.");
             argList.Remove("--show-ui");
         }
 
         string? outputDirOverride = ClickraCli.ExtractOptionValue(argList, "--out-dir", "-o", "--out");
         bool hasCliLevel = argList.Contains("--level") || argList.Contains("--compression-level");
         string compressionLevel = ClickraCli.ExtractOptionValue(argList, "--level", "--compression-level") ?? "balanced";
-        string pagesOption = ClickraCli.ExtractOptionValue(argList, "--pages", "-p") ?? "all";
+        string? rawPagesOption = ClickraCli.ExtractOptionValue(argList, "--pages", "-p");
+        bool hasPagesOption = !string.IsNullOrWhiteSpace(rawPagesOption);
+        string pagesOption = rawPagesOption ?? "all";
         string? printerOption = ClickraCli.ExtractOptionValue(argList, "--printer", "-m");
         string? copiesStr = ClickraCli.ExtractOptionValue(argList, "--copies", "-c");
         int copiesOption = int.TryParse(copiesStr, out int cVal) ? Math.Max(1, cVal) : 1;
@@ -227,6 +202,7 @@ internal static partial class ClickraStartup
             outputDirOverride,
             hasCliLevel,
             compressionLevel,
+            hasPagesOption,
             pagesOption,
             printerOption,
             copiesOption,
@@ -242,7 +218,7 @@ internal static partial class ClickraStartup
     {
         Console.WriteLine("Usage: Clickra <command> [options] <file...>");
         Console.WriteLine("Options: --headless / --quiet / --no-ui  (Run in background without GUI)");
-        Console.WriteLine("         --show-ui          (Force show progress window)");
+        Console.WriteLine("         --show-ui          (Deprecated; CLI always runs in headless mode)");
         Console.WriteLine("         --info / --diagnostics (Print system environment and engine diagnostics)");
         Console.WriteLine("         --out-dir <dir> / -o <dir> / --out <dir>  (Write outputs to directory)");
         Console.WriteLine("         --level <small|balanced|high>  (PDF compression level)");
@@ -255,24 +231,17 @@ internal static partial class ClickraStartup
         Console.WriteLine("         --darken           (Darken text and enhance contrast for print)");
         Console.WriteLine("         batch-rename       (Batch rename files with numbering, regex, case conversion)");
         Console.WriteLine(CommandSummary);
-        Console.WriteLine("Deployment: Clickra --deploy <target_dir>");
     }
 
-    /// <summary>Handles the version, visual-splitter and --deploy pseudo-commands;
+    /// <summary>Handles the version and visual-splitter pseudo-commands;
     /// returns true when one of them consumed the invocation.</summary>
-    private static bool HandleVersionOrDeploy(string[] args)
+    private static bool HandleMetaCommand(string[] args)
     {
         if (TryHandleBatchRenameArgs(args)) return true;
         if (TryHandleHelpArgs(args)) return true;
         if (TryHandleDiagnosticsArgs(args)) return true;
-        if (TryHandleVersionOrDashboard(args)) return true;
+        if (TryHandleVersionOrNoArgs(args)) return true;
         if (TryHandleVisualSplitterArgs(args)) return true;
-
-        if (args.Length >= 2 && args[0].Equals("--deploy", StringComparison.OrdinalIgnoreCase))
-        {
-            ClickraCli.DeployAssets(args[1]);
-            return true;
-        }
 
         return false;
     }
@@ -303,17 +272,12 @@ internal static partial class ClickraStartup
         return false;
     }
 
-    private static bool TryHandleVersionOrDashboard(string[] args)
+    private static bool TryHandleVersionOrNoArgs(string[] args)
     {
         if (args.Length == 0)
         {
             if (TryDelegateToLauncher(args))
                 return true;
-            if (OperatingSystem.IsWindows())
-            {
-                DashboardWindow.Show();
-                return true;
-            }
             PrintUsage();
             return true;
         }
@@ -340,23 +304,9 @@ internal static partial class ClickraStartup
             return false;
         }
 
-        string pdfPath = args.Length > 1 ? args[1] : "";
-        if (string.IsNullOrEmpty(pdfPath))
-        {
-            var found = Directory.GetFiles(Directory.GetCurrentDirectory(), "*.pdf");
-            if (found.Length > 0) pdfPath = found[0];
-        }
-        if (!string.IsNullOrEmpty(pdfPath))
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                ProgressWindow.Show("split-pdf", new List<string> { pdfPath });
-            }
-            else
-            {
-                Console.WriteLine("[Warning] Visual splitter GUI is only supported on Windows.");
-            }
-        }
+        Console.WriteLine("[Warning] Visual splitter GUI is not supported in headless CLI mode. Use split-pdf --pages <range> <file.pdf>.");
+        ClickraCli.PrintSplitPdfUsage();
+        Environment.ExitCode = 1;
         return true;
     }
 
@@ -382,7 +332,6 @@ internal static partial class ClickraStartup
         Console.WriteLine();
         Console.WriteLine("Capabilities:");
         Console.WriteLine("  - Headless CLI: Available");
-        Console.WriteLine($"  - Native Win32 UI: {(OperatingSystem.IsWindows() ? "Available" : "Not Available")}");
         Console.WriteLine($"  - Console Interactive: {(!Console.IsOutputRedirected ? "Yes" : "No (Redirected)")}");
     }
 

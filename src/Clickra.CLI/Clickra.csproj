@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType Condition="'$(PackAsTool)' == 'true'">Exe</OutputType>
-    <OutputType Condition="'$(PackAsTool)' != 'true'">WinExe</OutputType>
+    <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <!-- Windows publishes (-r win-*) compile Core's Windows paths in: the built-in PDF engine and WIC. -->
     <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win'))">net8.0-windows10.0.19041.0</TargetFramework>
@@ -49,20 +48,5 @@
   <ItemGroup>
     <ProjectReference Include="..\Clickra.Core\Clickra.Core.csproj" />
   </ItemGroup>
-
-  <Target Name="IncludeGeneratedIcons" BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems" DependsOnTargets="EnsureClickraIcons" Condition="$([MSBuild]::IsOSPlatform('windows'))">
-    <ItemGroup>
-      <Content Include="..\..\obj\icons\menu-*.ico">
-        <Link>%(Filename)%(Extension)</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        <Visible>false</Visible>
-      </Content>
-      <Content Include="..\..\obj\icons\app.ico">
-        <Link>app.ico</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        <Visible>false</Visible>
-      </Content>
-    </ItemGroup>
-  </Target>
 
 </Project>

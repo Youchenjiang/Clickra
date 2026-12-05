@@ -95,7 +95,6 @@ static partial class TestSuite
         runner.RunGuard("Localization guard: every declared key has a consumer (shrinking orphan baseline)", TestEveryDeclaredKeyHasConsumer);
         runner.RunGuard("Localization guard: orphan baseline monotonically shrinking invariants and helpers", TestOrphanBaselineMonotonicInvariants);
         runner.RunGuard("Localization guard: every localization lookup names a declared key", TestEveryLookupNamesDeclaredKey);
-        runner.RunGuard("Localization guard: the CLI progress tip is glyph-free and fits one tip line", TestProgressTipFitsOneLine);
     }
 
     private static void TestEveryDeclaredKeyHasConsumer()
@@ -188,7 +187,7 @@ static partial class TestSuite
             .Where(f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
             .Select(f => StripComments(File.ReadAllText(f))));
 
-        foreach (string accessor in new[] { "L", "Loc", "GetText", "T" })
+        foreach (string accessor in new[] { "Loc", "T" })
         {
             Assert.True(Regex.IsMatch(sourceText, $@"static string {accessor}\(string", RegexOptions.None, LocalizationRegexTimeout),
                 $"The '{accessor}' localization accessor must still be defined in src/.");
@@ -214,35 +213,6 @@ static partial class TestSuite
             string.Join(Environment.NewLine, violations));
     }
 
-    private static void TestProgressTipFitsOneLine()
-    {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("Could not locate the repository root from the test output directory.");
-        string paintCode = File.ReadAllText(Path.Combine(root, "src", "Clickra.CLI", "Progress", "ProgressWindow.Paint.cs"));
-        Assert.True(paintCode.Contains("Loc(\"progress_tray_hint\")", StringComparison.Ordinal),
-            "The in-progress state must render progress_tray_hint, otherwise the sentence is unreachable copy.");
-
-        foreach (string lang in Localization.SupportedLanguages)
-        {
-            string tip = Localization.T("progress_tray_hint", lang);
-
-            Assert.False(string.IsNullOrWhiteSpace(tip),
-                $"progress_tray_hint must have a translation for '{lang}'.");
-            Assert.False(string.Equals(tip, "progress_tray_hint", StringComparison.Ordinal),
-                $"progress_tray_hint has no dictionary entry for '{lang}'.");
-
-            int glyphIndex = tip.IndexOfAny(UiGlyphsInCopy);
-            string glyph = glyphIndex >= 0 ? $"'{tip[glyphIndex]}'" : "(none)";
-            Assert.True(glyphIndex < 0,
-                $"progress_tray_hint for '{lang}' embeds the UI glyph {glyph} ('{tip}'). Name the action, " +
-                "not the button, so the sentence stays true for whichever control draws it.");
-
-            int units = tip.Sum(c => IsFullWidth(c) ? 2 : 1);
-            Assert.True(units <= ProgressTipLineHalfWidthUnits,
-                $"progress_tray_hint for '{lang}' needs {units} halfwidth units but the CLI tip line " +
-                $"fits {ProgressTipLineHalfWidthUnits} ('{tip}').");
-        }
-    }
     /// <summary>Every .cs, .xaml and .axaml file under the given directory, excluding build output.</summary>
     private static IEnumerable<string> EnumerateSources(string sourceDir)
     {

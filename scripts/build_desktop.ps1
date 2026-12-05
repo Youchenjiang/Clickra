@@ -14,7 +14,7 @@ Get-Process -Name "Clickra.Desktop" -ErrorAction SilentlyContinue | Stop-Process
 $projectPath = Join-Path $repoRoot "src/Clickra.Desktop/Clickra.Desktop.csproj"
 $outputDir = Join-Path $repoRoot "publish/desktop"
 
-dotnet publish "$projectPath" -c Release -r win-x64 --self-contained true -o "$outputDir" -warnaserror
+dotnet publish "$projectPath" -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contained true -o "$outputDir" -warnaserror
 if ($LASTEXITCODE -ne 0) {
     throw "Clickra.Desktop NativeAOT publish failed with exit code $LASTEXITCODE."
 }

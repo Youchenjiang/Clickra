@@ -289,7 +289,6 @@ def _check_manifest_versions(repo_root, version):
     errors = []
     manifest_paths = (
         repo_root / "packaging" / "msix" / "AppxManifest.xml",
-        repo_root / "packaging" / "msix" / "AppxManifest.Fluent.xml",
         repo_root / "src" / "resources" / "AppxManifest.xml",
     )
     for mpath in manifest_paths:

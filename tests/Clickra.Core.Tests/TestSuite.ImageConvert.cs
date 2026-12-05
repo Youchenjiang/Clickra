@@ -596,14 +596,9 @@ static partial class TestSuite
 
             string cli = File.ReadAllText(Path.Combine(root, "src", CliProjectDir, "Cli", "ClickraCli.cs"));
             string startup = File.ReadAllText(Path.Combine(root, "src", CliProjectDir, "Cli", "ClickraStartup.cs"));
-            string dashboard = File.ReadAllText(Path.Combine(root, "src", CliProjectDir, "Dashboard", "DashboardWindow.ConvertRegistry.cs"));
             string presentation = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Presentation", "Convert", "ConvertWorkspaceController.cs"));
-            string progress = File.ReadAllText(Path.Combine(root, "src", CliProjectDir, "Progress", "ProgressWindow.Process.cs"));
-            string adapter = File.ReadAllText(Path.Combine(root, "src", CliProjectDir, "Progress", "NativeConversionExecutionAdapter.cs"));
-            string fluentXaml = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "MainPage.xaml"));
-            string fluentCode = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "MainPage.xaml.cs"));
 
-            foreach (var (command, buttonName, labelKey) in new[]
+            foreach (var (command, _, _) in new[]
             {
                 (CmdImgToPng, "BtnImgToPng", "cmd_img_to_png"),
                 (CmdImgToJpg, "BtnImgToJpg", "cmd_img_to_jpg"),
@@ -612,22 +607,11 @@ static partial class TestSuite
                 (CmdImgToHeic, "BtnImgToHeic", "cmd_img_to_heic")
             })
             {
-                Assert.True(cli.Contains($"case \"{command}\"", StringComparison.Ordinal), $"Legacy CLI must dispatch {command}.");
+                Assert.True(cli.Contains($"case \"{command}\"", StringComparison.Ordinal), $"CLI must dispatch {command}.");
                 Assert.True(startup.Contains(command, StringComparison.Ordinal), $"CLI help/version must list {command}.");
                 Assert.True(presentation.Contains($"new(\"{command}\"", StringComparison.Ordinal), $"Shared presentation catalog must expose {command}.");
-                Assert.True(dashboard.Contains("ConvertWorkspaceController.CommandCatalog", StringComparison.Ordinal),
-                    "Native dashboard must render the shared presentation catalog instead of owning a second command list.");
-                Assert.True(progress.Contains("new NativeConversionExecutionAdapter(", StringComparison.Ordinal)
-                            && adapter.Contains("useCase is ImageFormatConvertUseCase", StringComparison.Ordinal)
-                            && adapter.Contains("RunSimple(", StringComparison.Ordinal),
-                    $"Native progress routing must execute {command} through the application use-case catalog.");
-                Assert.False(progress.Contains($"case \"{command}\"", StringComparison.Ordinal)
-                             || adapter.Contains($"case \"{command}\"", StringComparison.Ordinal),
-                    $"Native progress routing must not keep a second dispatch branch for {command}.");
                 Assert.True(cli.Contains("HandleImageFormatQuiet(command, files, outputDir)", StringComparison.Ordinal),
                     $"Quiet CLI must execute {command} through the application use-case catalog.");
-                Assert.True(fluentXaml.Contains($"x:Name=\"{buttonName}\"", StringComparison.Ordinal) && fluentXaml.Contains($"Tag=\"{command}\"", StringComparison.Ordinal), $"Fluent XAML must expose {command}.");
-                Assert.True(fluentCode.Contains(buttonName, StringComparison.Ordinal) && fluentCode.Contains(labelKey, StringComparison.Ordinal), $"Fluent code-behind must hook and localize {command}.");
             }
         });
     }
