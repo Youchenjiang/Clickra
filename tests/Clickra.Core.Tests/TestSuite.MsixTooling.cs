@@ -81,7 +81,6 @@ static partial class TestSuite
             string[] manifestRelativePaths =
             [
                 Path.Combine(PackagingDirName, "msix", AppxManifestFileName),
-                Path.Combine(PackagingDirName, "msix", "AppxManifest.Fluent.xml"),
                 Path.Combine("src", "resources", AppxManifestFileName),
             ];
 

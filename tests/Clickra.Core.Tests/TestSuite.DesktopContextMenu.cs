@@ -250,10 +250,6 @@ static partial class TestSuite
             string? resolvedVersion = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "--version" } });
             Assert.True(resolvedVersion is null,
                 "CLI-only flags like --version must be handled by the launcher instead of launching Clickra.Desktop.exe.");
-
-            string? resolvedDeploy = (string?)resolveMethod.Invoke(null, new object?[] { dirWithDesktop, new[] { "--deploy", "out" } });
-            Assert.True(resolvedDeploy is null,
-                "--deploy must be handled by the launcher instead of launching Clickra.Desktop.exe.");
         }
         finally
         {

@@ -79,19 +79,8 @@ static partial class TestSuite
 
         runner.Run("Image compression: application planning maps every saved quality level", TestImageCompressionSavedOptionMapping);
 
-        runner.Run("Image compression: UI and call sites share unified label keys from core", () =>
+        runner.Run("Image compression: Core options expose unified label keys", () =>
         {
-            string? root = FindRepoRoot();
-            if (root is null) throw new TestSkippedException("Could not locate repository root.");
-
-            string fluent = File.ReadAllText(Path.Combine(root, "src", "Clickra.Fluent", "MainPage.xaml.cs"));
-
-            // Fluent UI must ask the shared Presentation settings owner instead of owning label policy.
-            Assert.True(fluent.Contains("SettingsPresentationController.Shared.GetPdfCompressionSliderLabelKey", StringComparison.Ordinal),
-                "Fluent UI must delegate PDF compression label keys to the shared Presentation settings owner.");
-            Assert.False(fluent.Contains("switch\n        {\n            \"small\"", StringComparison.Ordinal),
-                "Fluent UI must not hardcode private switch on compression level names.");
-
             // Verify that both PDF and Image options share the same label key naming convention
             Assert.Equal("setting_pdf_compress_level_small", ImageCompressionOptions.GetLabelKey(ImageCompressionLevel.Small));
             Assert.Equal("setting_pdf_compress_level_std", ImageCompressionOptions.GetLabelKey(ImageCompressionLevel.Standard));
@@ -244,17 +233,6 @@ static partial class TestSuite
 
         runner.Run("Image compression: newer concurrent request wins output promotion", () =>
             RunWithTempDirectory(TestImageCompressionConcurrentPromotion));
-
-        runner.Run("Image compression: Native failure handling does not re-enter legacy planning", () =>
-        {
-            string? root = FindRepoRoot();
-            if (root is null) throw new TestSkippedException("Could not locate repository root.");
-            string progress = File.ReadAllText(Path.Combine(root, "src", "Clickra.CLI", "Progress", "ProgressWindow.Process.cs"));
-            string adapter = File.ReadAllText(Path.Combine(root, "src", "Clickra.CLI", "Progress", "NativeConversionExecutionAdapter.cs"));
-            Assert.False((progress + adapter).Contains("GetOutputPathForError", StringComparison.Ordinal)
-                         || (progress + adapter).Contains("ConvertCommandRegistry.EstimateOutputs", StringComparison.Ordinal),
-                "Native failure handling must not re-enter retired legacy output planning after every product command has an application owner.");
-        });
     }
 
     private static void TestImageCompressionSavedOptionMapping()

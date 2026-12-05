@@ -198,7 +198,7 @@ static partial class TestSuite
         runner.RunGuard("Shell menu: commands reconcile with ConvertCommandRegistry metadata", TestShellCommandRegistryCoverage);
         runner.RunGuard("Store listing: docs/store/StoreListing_*.md covers all supported languages with complete fields", TestStoreListingCoverage);
         runner.RunGuard("Color governance: every command tag color strictly adheres to input source file policy", TestCommandTagColorsFollowSourceFileGovernance);
-        runner.RunGuard("Convert execution: every ConvertCommandMetadata command is covered in NativeConversionExecutionAdapter and ConversionUseCases", TestConvertCommandExecutionCoverage);
+        runner.RunGuard("Convert execution: every ConvertCommandMetadata command is covered in ConversionUseCases", TestConvertCommandExecutionCoverage);
     }
 
     private static void TestShellResourceCoverage()
@@ -306,8 +306,6 @@ static partial class TestSuite
         string coreRegistrySource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Application", "ConvertCommandRegistry.cs"));
         string presentationSource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Presentation", "Convert", "ConvertWorkspaceController.cs"));
         string cliSource = File.ReadAllText(Path.Combine(root, "src", UiCoverageCliProjectDirectory, "Cli", "ClickraCli.cs"));
-        string dashboardRegistrySource = File.ReadAllText(Path.Combine(
-            root, "src", UiCoverageCliProjectDirectory, "Dashboard", "DashboardWindow.ConvertRegistry.cs"));
 
         Assert.True(subArgs.Length > 0, "Shell menu must declare at least one command.");
         Assert.True(menuKeys.Length == subArgs.Length,
@@ -350,16 +348,8 @@ static partial class TestSuite
             "ConvertCommandRegistry must delegate validation metadata to the shared source used by the shell.");
         Assert.True(cliSource.Contains("string[] allowed = ConvertCommandRegistry.GetAllowedExtensions(command);", StringComparison.Ordinal),
             "CLI image dispatch must derive accepted extensions from ConvertCommandRegistry instead of a private list.");
-        Assert.True(dashboardRegistrySource.Contains("ConvertWorkspaceController.CommandCatalog", StringComparison.Ordinal)
-                    && dashboardRegistrySource.Contains("ConvertWorkspaceController.GetAllowedExtensions(Command)", StringComparison.Ordinal)
-                    && presentationSource.Contains("ConvertCommandRegistry.GetMinFiles(command)", StringComparison.Ordinal),
-            "NativeAOT dashboard must render the shared Presentation catalog while validation stays in the Presentation workspace backed by Application metadata.");
-        Assert.False(Regex.IsMatch(
-                         dashboardRegistrySource,
-                         @"\b(?:Extensions|MinFiles)\s*=(?!>)",
-                         RegexOptions.None,
-                         UiResourceRegexTimeout),
-            "NativeAOT dashboard command definitions must not keep duplicate validation metadata.");
+        Assert.True(presentationSource.Contains("ConvertCommandRegistry.GetMinFiles(command)", StringComparison.Ordinal),
+            "Presentation workspace validation must stay backed by Application metadata.");
 
         for (int i = 0; i < subArgs.Length; i++)
         {
@@ -456,39 +446,15 @@ static partial class TestSuite
 
     private static void TestCommandTagColorsFollowSourceFileGovernance()
     {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
-
-        string dashboardRegistrySource = File.ReadAllText(Path.Combine(
-            root, "src", UiCoverageCliProjectDirectory, "Dashboard", "DashboardWindow.ConvertRegistry.cs"));
-
-        Assert.True(dashboardRegistrySource.Contains("ConvertCommandMetadata.GetFileTypeForCommand(command)", StringComparison.Ordinal),
-            "DashboardWindow.ConvertRegistry must strictly derive command tag colors from ConvertCommandMetadata.GetFileTypeForCommand.");
-
-        // Clickra Color System: 100% Source File-Driven Policy
-        // All 21 commands must strictly map to their input source domain:
-        // - word -> Word Blue (#0078D4) -> RGB(0, 120, 212)
-        // - excel -> Excel Green (#107C41) -> RGB(16, 124, 65)
-        // - ppt -> PPT Bright Orange (#D83B01) -> RGB(216, 59, 1)
-        // - markdown -> Markdown Purple (#6048A4) -> RGB(96, 72, 164)
-        // - image -> Photo Teal (#00828C) -> RGB(0, 130, 140)
-        // - pdf -> PDF Slate Blue-Grey (#475569) -> RGB(71, 85, 105)
-        var expectedFileTypes = new Dictionary<string, string>(StringComparer.Ordinal)
+        var expectedFileTypes = new HashSet<string>(StringComparer.Ordinal)
         {
-            [TypeWord] = "0, 120, 212",
-            [TypeExcel] = "16, 124, 65",
-            [TypePpt] = "216, 59, 1",
-            [TypeMarkdown] = "96, 72, 164",
-            [TypeImage] = "0, 130, 140",
-            [TypePdf] = "71, 85, 105"
+            TypeWord,
+            TypeExcel,
+            TypePpt,
+            TypeMarkdown,
+            TypeImage,
+            TypePdf
         };
-
-        foreach (var (fileType, rgb) in expectedFileTypes)
-        {
-            string pattern = $@"""{fileType}""\s*=>\s*Color\.FromArgb\({rgb}\)";
-            Assert.True(Regex.IsMatch(dashboardRegistrySource, pattern, RegexOptions.None, UiResourceRegexTimeout),
-                $"DashboardWindow.ConvertRegistry must map '{fileType}' to Color.FromArgb({rgb}).");
-        }
 
         string[] allCommands = GovernedSourceFileTypes
             .SelectMany(ConvertCommandMetadata.GetCommandsForType)
@@ -500,28 +466,13 @@ static partial class TestSuite
         foreach (string command in allCommands)
         {
             string fileType = ConvertCommandMetadata.GetFileTypeForCommand(command);
-            Assert.True(expectedFileTypes.ContainsKey(fileType),
+            Assert.True(expectedFileTypes.Contains(fileType),
                 $"Command '{command}' maps to '{fileType}', which is not a governed source file type.");
         }
-
-        // Verify that DashboardWindow.ConvertRegistry does NOT declare ad-hoc command-level overrides
-        Assert.False(Regex.IsMatch(
-                         dashboardRegistrySource,
-                         @"""(?:merge-pdf|split-pdf|compress-pdf|print-pdf|translate-pdf|decrypt-pdf|img-stitch|img-merge|img-compress)""\s*=>",
-                         RegexOptions.None,
-                         UiResourceRegexTimeout),
-            "Command tag colors must NEVER define ad-hoc command branches; all commands must strictly follow source file governance.");
     }
 
     private static void TestConvertCommandExecutionCoverage()
     {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
-
-        string adapterPath = Path.Combine(root, "src", UiCoverageCliProjectDirectory, "Progress", "NativeConversionExecutionAdapter.cs");
-        Assert.True(File.Exists(adapterPath), "NativeConversionExecutionAdapter.cs must exist.");
-        string adapterSource = File.ReadAllText(adapterPath);
-
         string[] allCommands = GovernedSourceFileTypes
             .SelectMany(ConvertCommandMetadata.GetCommandsForType)
             .Distinct(StringComparer.Ordinal)
@@ -530,40 +481,13 @@ static partial class TestSuite
 
         Assert.Equal(21, allCommands.Length);
 
-        // 1. Every single registered command MUST exist in ConversionUseCases
+        // Every single registered command MUST exist in ConversionUseCases
         foreach (string command in allCommands)
         {
             Assert.True(ConversionUseCases.TryGet(command, out IConversionUseCase? useCase) && useCase is not null,
                 $"Command '{command}' from ConvertCommandMetadata must be registered in ConversionUseCases.");
             Assert.True(ConversionUseCases.Commands.Contains(command),
                 $"ConversionUseCases.Commands must advertise command '{command}'.");
-        }
-
-        // 2. NativeConversionExecutionAdapter must guarantee coverage for all commands
-        // through polymorphic capability routing, SingleOutputConversionUseCaseBase,
-        // and ConversionUseCases fallback.
-        Assert.True(adapterSource.Contains("ConversionUseCases.TryGet(command, out", StringComparison.Ordinal),
-            "NativeConversionExecutionAdapter.TryRun must include a ConversionUseCases fallback to prevent unhandled command drops.");
-
-        Assert.True(adapterSource.Contains("SingleOutputConversionUseCaseBase", StringComparison.Ordinal),
-            "NativeConversionExecutionAdapter must handle SingleOutputConversionUseCaseBase polymorphically.");
-
-        // 3. Specialized commands that require dedicated UI/interaction flows must have capability-driven dispatch
-        var requiredCapabilities = new[]
-        {
-            ConversionCapability.Password,
-            ConversionCapability.SplitPages,
-            ConversionCapability.Compression,
-            ConversionCapability.PrintOptions,
-            ConversionCapability.BatchRename,
-            ConversionCapability.Translation,
-            ConversionCapability.ImageToPdf
-        };
-
-        foreach (ConversionCapability capability in requiredCapabilities)
-        {
-            Assert.True(adapterSource.Contains($"ConversionCapability.{capability}", StringComparison.Ordinal),
-                $"NativeConversionExecutionAdapter must explicitly route capability '{capability}'.");
         }
     }
 }

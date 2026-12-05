@@ -267,7 +267,6 @@ static partial class TestSuite
 
         cleanedFiles += DeleteMatchingFiles(root, "clickra-split-fail-*.pdf");
         cleanedFiles += DeleteMatchingFiles(root, "*_renderdbg.log");
-        cleanedDirs += TryDeleteDirectory(Path.Combine(root, "src", "Clickra.Fluent", "bin", "x64")) ? 1 : 0;
         cleanedDirs += TryDeleteDirectory(Path.Combine(root, "tmp", "Diag")) ? 1 : 0;
 
         return (cleanedDirs, cleanedFiles);

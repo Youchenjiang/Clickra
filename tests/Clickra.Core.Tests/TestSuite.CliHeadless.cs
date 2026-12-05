@@ -19,8 +19,6 @@ static partial class TestSuite
 
             Assert.True(cliStartupCode.Contains("--headless", StringComparison.Ordinal),
                 "ClickraStartup must recognize the --headless command-line flag.");
-            Assert.True(cliStartupCode.Contains("SettingsController.QuietMode || !OperatingSystem.IsWindows()", StringComparison.Ordinal),
-                "ClickraStartup must default to headless quiet execution on non-Windows platforms.");
             Assert.True(cliStartupCode.Contains("--info", StringComparison.Ordinal) &&
                         cliStartupCode.Contains("--diagnostics", StringComparison.Ordinal),
                 "ClickraStartup must support --info and --diagnostics flags.");
@@ -30,10 +28,10 @@ static partial class TestSuite
             string cliMainPath = Path.Combine(root, "src", CliProjectDirectory, "Cli", "ClickraCli.cs");
             string cliMainCode = File.ReadAllText(cliMainPath);
 
-            Assert.True(cliMainCode.Contains("ShowProgressWindow(", StringComparison.Ordinal),
-                "ClickraCli must route GUI progress window invocations through ShowProgressWindow.");
-            Assert.True(cliMainCode.Contains("OperatingSystem.IsWindows()", StringComparison.Ordinal),
-                "ClickraCli must guard GUI progress window execution with OperatingSystem.IsWindows().");
+            Assert.False(cliMainCode.Contains("ShowProgressWindow(", StringComparison.Ordinal) ||
+                         cliMainCode.Contains("DashboardWindow", StringComparison.Ordinal) ||
+                         cliMainCode.Contains("ProgressWindow", StringComparison.Ordinal),
+                "Clickra.CLI must run headlessly without legacy Win32 window classes.");
 
             string cliArgsPath = Path.Combine(root, "src", CliProjectDirectory, "Cli", "ClickraCli.Arguments.cs");
             string cliArgsCode = File.ReadAllText(cliArgsPath);

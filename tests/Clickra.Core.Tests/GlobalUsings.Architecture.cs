@@ -41,7 +41,6 @@ global using Clickra.Core.Modules.Pdf.Translation.Application;
 global using Clickra.Core.Modules.Pdf.Translation.Processing;
 global using Clickra.Core.Presentation;
 global using Clickra.Core.Modules.Pdf.Translation.Pipeline;
-global using Clickra.UI.Layout;
 global using Clickra.Core.Modules.Sys.HistoryTasks.Presentation;
 global using Clickra.Core.Modules.Sys.Settings.Presentation;
 global using Clickra.Core.Modules.Pdf.Translation.Model;

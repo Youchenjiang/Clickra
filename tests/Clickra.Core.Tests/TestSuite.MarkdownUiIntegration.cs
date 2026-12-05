@@ -10,11 +10,7 @@ static partial class TestSuite
 {
     public static void RegisterMarkdownUiIntegrationTests(TestRunner runner)
     {
-        runner.RunGuard("Markdown NativeAOT prompt: start, cancel, close and resume preserve one decision", TestMarkdownNativePromptLifecycle);
-        runner.RunGuard("Markdown templates: both UIs revalidate imports at confirmation and isolate layout source", TestMarkdownTemplateSelectionContracts);
-        runner.RunGuard("Dashboard file import: picker and drag-drop share registry routing", TestDashboardFileImportRouting);
-        runner.RunGuard("Dashboard sticky footer: viewport hit precedes scrolled content and swallows inactive hits", TestMarkdownStickyFooterHitOrder);
-        runner.RunGuard("Fluent Markdown dialog: both entry points await a cancellable options dialog", TestMarkdownFluentDialogContract);
+        runner.Run("Convert registry: default command routing resolves file types without guessing mixed batches", TestDefaultCommandRouting);
         runner.RunGuard("Shell Markdown commands: menu keys, arguments, and icons remain aligned", TestMarkdownShellMenuContract);
     }
 
@@ -35,57 +31,8 @@ static partial class TestSuite
         }
     }
 
-    private static void TestMarkdownNativePromptLifecycle()
+    private static void TestDefaultCommandRouting()
     {
-        string window = MarkdownSource("src/Clickra.CLI/Progress/ProgressWindow.cs");
-        string options = MarkdownSource("src/Clickra.CLI/Progress/ProgressWindow.MarkdownOptions.cs");
-        string controls = MarkdownSource("src/Clickra.CLI/Progress/ProgressWindow.Controls.cs");
-        RequireInOrder(window, "_isPromptingMarkdownOptions = existingTaskId is null", "&& _commandOptions is null", "ConversionCapability.MarkdownOptions");
-        RequireInOrder(window, "if (!_isPromptingMarkdownOptions)", "StartProcessingThread(_hwnd)");
-        RequireInOrder(window, "private void StartProcessingThread", "if (_processingStarted) return;", "_processingStarted = true;", "bgThread.Start()");
-        RequireInOrder(window, "private void ResolveMarkdownDecision", "if (_markdownDecisionResolved) return;", "_markdownDecisionResolved = true;", "_markdownDecision?.Invoke(startConversion)");
-        RequireInOrder(options, "private void StartMarkdownConversion", "ResolveMarkdownDecision(true);", "_isPromptingMarkdownOptions = false;", "StartProcessingThread(hwnd)");
-        RequireInOrder(options, "MarkdownOptionsLayout.CancelRect", "ResolveMarkdownDecision(false);", "DestroyWindow(hwnd)");
-        RequireInOrder(controls, "private IntPtr HandleClose", "if (_isPromptingMarkdownOptions)", "ResolveMarkdownDecision(false);", "DestroyWindow(hwnd)", "return IntPtr.Zero;");
-        RequireInOrder(controls, "private IntPtr HandleLButtonDown", "if (_isPromptingMarkdownOptions && HandleMarkdownOptionsClick", "if (_isPromptingVisualSplitter", "HandleProgressClick");
-    }
-
-    private static void TestMarkdownTemplateSelectionContracts()
-    {
-        string options = MarkdownSource("src/Clickra.CLI/Progress/ProgressWindow.MarkdownOptions.cs");
-        string fluent = MarkdownSource("src/Clickra.Fluent/Controls/FluentDialogs.cs");
-        RequireInOrder(options, "if (_markdownLayoutSourceIndex == 1 && string.IsNullOrWhiteSpace(_markdownTemplatePath))", "md_options_template_required", "return true;");
-        RequireInOrder(options, "if (_markdownLayoutSourceIndex == 1)", "MarkdownTemplateSource.Load(_markdownTemplatePath!)", "_markdownTemplatePath = null;", "md_options_template_invalid", "return true;");
-        Assert.True(options.Contains("StartMarkdownConversion(hwnd, _markdownLayoutSourceIndex == 1 ? _markdownTemplatePath : null)", StringComparison.Ordinal),
-            "Choosing a built-in style must not forward a stale template path.");
-        RequireInOrder(fluent, "layoutSource.SelectionChanged", "stylePanel.Visibility = useTemplate ? Visibility.Collapsed : Visibility.Visible;", "templatePanel.Visibility = useTemplate ? Visibility.Visible : Visibility.Collapsed;");
-        RequireInOrder(fluent, "dialog.PrimaryButtonClick", "if (layoutSource?.SelectedIndex != 1) return;", "if (templatePath is null)", "args.Cancel = true;", "MarkdownTemplateSource.Load(templatePath)", "catch", "args.Cancel = true;");
-        Assert.True(fluent.Contains("string? selectedTemplatePath = layoutSource?.SelectedIndex == 1 ? templatePath : null;", StringComparison.Ordinal),
-            "Built-in layout must ignore a previously selected DOCX template.");
-    }
-
-    private static void TestDashboardFileImportRouting()
-    {
-        string convert = MarkdownSource("src/Clickra.CLI/Dashboard/DashboardWindow.Convert.cs");
-        string clicks = MarkdownSource("src/Clickra.CLI/Dashboard/DashboardWindow.Events.Click.cs");
-        string fluent = MarkdownSource("src/Clickra.Fluent/MainPage.xaml.cs");
-        string workspace = MarkdownSource("src/Clickra.Core/Presentation/Convert/ConvertWorkspaceController.cs");
-
-        Assert.True(clicks.Contains("OpenFiles(hwnd, GetSupportedFilesFilter(), title)", StringComparison.Ordinal)
-                    && clicks.Contains("ImportFiles(chosen);", StringComparison.Ordinal),
-            "The dashboard picker must use the shared supported-file filter and import routing.");
-        Assert.False(clicks.Contains("const string allFilter", StringComparison.Ordinal),
-            "The dashboard picker must not keep a second hardcoded extension list.");
-        Assert.True(convert.Contains("HandleDroppedFiles(List<string> files) => ImportFiles(files);", StringComparison.Ordinal),
-            "Drag/drop must use the same file-import routing as the picker.");
-        Assert.True(convert.Contains("ConvertWorkspaceController.AllSupportedExtensions", StringComparison.Ordinal)
-                    && convert.Contains("Distinct(StringComparer.OrdinalIgnoreCase)", StringComparison.Ordinal),
-            "The supported-file picker filter must derive from the shared presentation workspace.");
-        Assert.True(convert.Contains("_convertWorkspace.ReplaceFiles(files)", StringComparison.Ordinal)
-                    && fluent.Contains("_convertWorkspace.AddFiles", StringComparison.Ordinal)
-                    && workspace.Contains("ConvertCommandRegistry.GetDefaultCommandForFiles(_selectedFiles)", StringComparison.Ordinal),
-            "NativeAOT and Fluent file imports must delegate selection/default routing to the same presentation controller.");
-
         Assert.Equal("compress-pdf", ConvertCommandRegistry.GetDefaultCommandForFiles(new[] { "a.pdf" }) ?? "");
         Assert.Equal("merge-pdf", ConvertCommandRegistry.GetDefaultCommandForFiles(new[] { "a.pdf", "b.pdf" }) ?? "");
         Assert.Equal("md2pdf", ConvertCommandRegistry.GetDefaultCommandForFiles(new[] { "notes.md" }) ?? "");
@@ -93,30 +40,6 @@ static partial class TestSuite
         Assert.Equal("img-merge", ConvertCommandRegistry.GetDefaultCommandForFiles(new[] { "a.png", "b.webp" }) ?? "");
         Assert.True(ConvertCommandRegistry.GetDefaultCommandForFiles(new[] { "a.pdf", "b.png" }) is null,
             "Mixed file types must not guess a default command.");
-    }
-
-    private static void TestMarkdownStickyFooterHitOrder()
-    {
-        string clicks = MarkdownSource("src/Clickra.CLI/Dashboard/DashboardWindow.Events.Click.cs");
-        string hit = MarkdownSource("src/Clickra.CLI/Dashboard/DashboardWindow.HitTesting.cs");
-        string hover = MarkdownSource("src/Clickra.CLI/Dashboard/DashboardWindow.Events.cs");
-        RequireInOrder(clicks, "if (HandleScrollbarClick(hwnd, mouseX, mouseY)) return;", "IsInsideConvertStickyFooter(mouseX, mouseY, logW, logH, contentX)", "HitTestConvertStickyAction(mouseX, mouseY, logW, logH, contentX)", "if (fixedElement == 19)", "HandleConvertClick(hwnd, fixedElement);", "return;", "int adjMouseX =", "HitTest(hwnd, adjMouseX, adjMouseY)");
-        RequireInOrder(hover, "IsInsideConvertStickyFooter(mouseX, mouseY, logW, logH, contentX)", "HitTestConvertStickyAction(mouseX, mouseY, logW, logH, contentX)", "HitTest(hwnd, adjMouseX, adjMouseY)");
-        Assert.True(hit.Contains("DashboardLayout.ConvertStickyFooterRect", StringComparison.Ordinal)
-                    && hit.Contains("DashboardLayout.ConvertStickyStartButtonRect", StringComparison.Ordinal),
-            "Fixed footer and fixed start button must use their shared geometry.");
-    }
-
-    private static void TestMarkdownFluentDialogContract()
-    {
-        string main = MarkdownSource("src/Clickra.Fluent/MainPage.xaml.cs");
-        string task = MarkdownSource("src/Clickra.Fluent/TaskProgressPage.xaml.cs");
-        string fluent = MarkdownSource("src/Clickra.Fluent/Controls/FluentDialogs.cs");
-        Assert.True(main.Contains("PromptMarkdownPdfOptionsAsync", StringComparison.Ordinal)
-                    && task.Contains("PromptMarkdownPdfOptionsAsync", StringComparison.Ordinal),
-            "Both Fluent conversion entry points must prompt for Markdown settings.");
-        RequireInOrder(fluent, "dialog.PrimaryButtonClick", "trackDialog?.Invoke(dialog);", "if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;", "MarkdownPdfOptions.Create(theme, paperValue, textValue, codeValue, selectedTemplatePath)");
-        RequireInOrder(fluent, "templateBrowse.Click +=", "FileTypeFilter.Add(\".docx\")", "PickSingleFileAsync()", "if (file is null) return;", "MarkdownTemplateSource.Load(file.Path)");
     }
 
     private static void TestMarkdownShellMenuContract()

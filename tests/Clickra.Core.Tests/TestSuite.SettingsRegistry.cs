@@ -32,15 +32,11 @@ static partial class TestSuite
     private const string RetiredPdfJpegQuality = "PdfCompressJpegQuality";
     private const string RetiredPdfDpi = "PdfCompressDpi";
     private const string SettingsRegistryCoreProjectDirectory = "Clickra.Core";
-    private const string SettingsRegistryFluentProjectDirectory = "Clickra.Fluent";
     private const string LanguageZhTw = "zh-TW";
     private const string LanguageZhCn = "zh-CN";
     private const string LanguageEnUs = "en-US";
     private const string LanguageJaJp = "ja-JP";
     private const string LanguageKoKr = "ko-KR";
-    private const string ProgressSubCompleted = "progress_sub_completed";
-    private const string SamplePdfFileName = "doc.pdf";
-    private const string SamplePdfStage = "page 2/10";
     private static readonly string[] SupportedLocalizationLanguages =
         { LanguageZhTw, LanguageZhCn, LanguageEnUs, LanguageJaJp, LanguageKoKr };
 
@@ -51,19 +47,13 @@ static partial class TestSuite
         runner.RunGuard("Settings registry: readers must not invent keys or defaults", TestSettingReadersUseRegistry);
         runner.RunGuard("Settings registry: numeric accessors take their fallback from the registry", TestNumericAccessorsUseRegistry);
         runner.Run("Settings registry: numeric ranges are declared, valid, and clamp correctly", TestNumericRangesAreDeclaredAndClampCorrectly);
-        runner.RunGuard("Settings registry: UI controls derive bounds and guards from centralized ranges", TestNumericUiControlsDeriveBounds);
         runner.RunGuard("Settings registry: retired keys stay outside the active registry", TestRetiredKeysStayDisjoint);
         runner.Run("Settings storage: retired keys are purged and rewritten on load", TestRetiredSettingsPurgedOnLoad);
         runner.Run("Settings storage: real-time file watcher and cache synchronization", TestSettingsFileWatcherAndCacheSynchronization);
-        runner.Run("Settings storage: UI components hook SettingsReloaded for real-time sync", TestSettingsReloadedUiHooks);
         runner.RunGuard("Settings descriptors: every registered setting is valid and mapped in SettingPageRegistry", TestSettingDescriptorsAreValid);
-        runner.Run("Settings descriptors: UI components hook descriptor registry for automatic control generation", TestDescriptorUiHooks);
         runner.RunGuard("Settings registry: CLI localization keys coverage across all 5 languages", TestCliLocalizationKeysCoverage);
         runner.RunGuard("Settings registry: Diagnostics email localization coverage across all 5 languages", TestDiagnosticsEmailLocalizationCoverage);
-        runner.RunGuard("Settings registry: Tray, visual splitter, and progress window localization coverage across all 5 languages", TestTraySplitterLocalizationCoverage);
         runner.Run("Settings registry: Localization.T default language and formatting overloads", TestLocalizationDefaultLanguageAndFormatting);
-        runner.Run("Settings registry: surface-specific copy stays distinct from shared keys", TestFluentSpecificCopyPreserved);
-        runner.RunGuard("Localization guard: no hardcoded CJK text in Clickra.Fluent, Dashboard paint files, and the Win32 progress window", TestNoHardcodedChineseUiStrings);
         runner.RunGuard("Settings registry: Translation diagnostics lists gaps grouped by language when translations are missing", TestTranslationDiagnosticsGapReport);
         runner.RunGuard("Settings registry: All registered keys must have complete translations across all 5 languages", TestLocalizationDictionaryParity);
         runner.RunGuard("Test runner: every compiled test suite is invoked by Program.cs", TestEveryCompiledSuiteIsInvoked);
@@ -246,42 +236,6 @@ static partial class TestSuite
             ClickraSettings.ClampNumericSetting(ClickraSettings.ImageCompressMaxDimension, existingLargeDimension));
     }
 
-    private static void TestNumericUiControlsDeriveBounds()
-    {
-        string root = FindRepoRoot() ?? throw new TestSkippedException(RepoRootNotFoundMessage);
-        string fluentCode = File.ReadAllText(Path.Combine(root, "src", SettingsRegistryFluentProjectDirectory, "MainPage.xaml.cs"));
-        string fluentXaml = File.ReadAllText(Path.Combine(root, "src", SettingsRegistryFluentProjectDirectory, "MainPage.xaml"));
-        string cliPaint = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory, "DashboardWindow.Paint.Settings.cs"));
-        string cliDynamicPaint = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory, "DashboardWindow.Paint.Settings.Dynamic.cs"));
-        string cliEvents = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory, "DashboardWindow.Events.cs"));
-        string cliClick = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory, "DashboardWindow.Events.Settings.cs"));
-
-        Assert.True(fluentCode.Contains("CompressionSlider.Minimum = SettingsPresentationController.Shared.MinPdfCompressionLevel", StringComparison.Ordinal),
-            "Fluent must derive CompressionSlider.Minimum from the shared Presentation settings owner.");
-        Assert.True(fluentCode.Contains("CompressionSlider.Maximum = SettingsPresentationController.Shared.MaxPdfCompressionLevel", StringComparison.Ordinal),
-            "Fluent must derive CompressionSlider.Maximum from the shared Presentation settings owner.");
-
-        Assert.True(fluentXaml.Contains("x:Name=\"CompressionSlider\"", StringComparison.Ordinal) &&
-                    !fluentXaml.Contains("x:Name=\"CompressionSlider\" Minimum=", StringComparison.Ordinal) &&
-                    !fluentXaml.Contains("x:Name=\"CompressionSlider\" Maximum=", StringComparison.Ordinal),
-            "Fluent XAML must not duplicate CompressionSlider bounds; LoadSettings owns the centralized range.");
-
-        Assert.True(cliDynamicPaint.Contains("descriptor.GetEffectiveNumericRange()", StringComparison.Ordinal),
-            "CLI descriptor controls must derive numeric bounds from SettingDescriptor.");
-        Assert.True(cliPaint.Contains("GetRequiredNumericRange(pdfLevelDescriptor)", StringComparison.Ordinal) &&
-                    cliDynamicPaint.Contains("descriptor.SliderLabels", StringComparison.Ordinal),
-            "CLI PDF compression painting must derive bounds and labels from its registered descriptor and shared slider renderer.");
-        Assert.True(cliEvents.Contains("GetRequiredNumericRange(descriptor)", StringComparison.Ordinal) &&
-                    cliEvents.Contains("int span = range.Max - range.Min", StringComparison.Ordinal),
-            "CLI slider drag event must derive its span and clamping from the descriptor range.");
-        Assert.True(cliClick.Contains("GetRequiredNumericRange(levelDescriptor)", StringComparison.Ordinal) &&
-                    cliClick.Contains("int span = range.Max - range.Min", StringComparison.Ordinal),
-            "CLI slider click handler must derive its span and clamping from the descriptor range.");
-        Assert.True(cliClick.Contains("GetRequiredNumericRange(descriptor)", StringComparison.Ordinal) &&
-                    cliClick.Contains("SettingsPresentationController.Shared.WriteInt(descriptor, clamped)", StringComparison.Ordinal),
-            "CLI ApplyPdfCompressLevel must clamp through the registered descriptor and persist through the shared Presentation settings owner.");
-    }
-
     private static void TestRetiredKeysStayDisjoint()
     {
         Assert.True(ClickraSettings.RetiredKeys.Count > 0, "Retired keys list must not be empty.");
@@ -428,33 +382,6 @@ static partial class TestSuite
         }
     }
 
-    private static void TestSettingsReloadedUiHooks()
-    {
-        string root = FindRepoRoot() ?? throw new TestSkippedException(RepoRootNotFoundMessage);
-        string fluentCode = File.ReadAllText(Path.Combine(root, "src", SettingsRegistryFluentProjectDirectory, "MainPage.xaml.cs"));
-        string cliLifecycle = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory, "DashboardWindow.Lifecycle.cs"));
-        string cliEvents = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory, "DashboardWindow.Events.cs"));
-
-        Assert.True(fluentCode.Contains("SettingsPresentationController.Shared.Reloaded +=", StringComparison.Ordinal),
-            "Fluent UI must subscribe through the shared Presentation settings owner.");
-        Assert.True(fluentCode.Contains("SettingsPresentationController.Shared.Reloaded -=", StringComparison.Ordinal),
-            "Fluent UI must unsubscribe from the shared Presentation settings owner when unloaded.");
-        Assert.True(fluentCode.Contains("_settingsReloadHooked", StringComparison.Ordinal),
-            "Fluent UI must guard reload subscription lifecycle against duplicate hooks.");
-        Assert.True(fluentCode.Contains("SyncSettingsToUi()", StringComparison.Ordinal),
-            "Fluent UI must invoke SyncSettingsToUi() to synchronize controls without saving back.");
-        Assert.True(fluentCode.Contains("SyncSettingsToUi(refreshDynamicLanguageContent: true)", StringComparison.Ordinal) &&
-                    fluentCode.Contains("RefreshFiles();", StringComparison.Ordinal) &&
-                    fluentCode.Contains("RefreshHistory();", StringComparison.Ordinal),
-            "Fluent external language reloads must refresh dynamic localized file and history content.");
-        Assert.True(cliLifecycle.Contains("SettingsPresentationController.Shared.Reloaded +=", StringComparison.Ordinal),
-            "CLI Dashboard must subscribe through the shared Presentation settings owner.");
-        Assert.True(cliLifecycle.Contains("SettingsPresentationController.Shared.Reloaded -=", StringComparison.Ordinal),
-            "CLI Dashboard must unsubscribe from the shared Presentation settings owner on window close.");
-        Assert.True(cliEvents.Contains("SettingsPresentationController.Shared.EnsureFresh()", StringComparison.Ordinal),
-            "CLI Dashboard timer tick must refresh settings through the Presentation owner on each refresh.");
-    }
-
     private static void TestSettingDescriptorsAreValid()
     {
         var descriptors = SettingPageRegistry.AllDescriptors;
@@ -504,39 +431,6 @@ static partial class TestSuite
                 }
             }
         }
-    }
-
-    private static void TestDescriptorUiHooks()
-    {
-        string root = FindRepoRoot() ?? throw new TestSkippedException(RepoRootNotFoundMessage);
-        string fluentCode = File.ReadAllText(Path.Combine(root, "src", SettingsRegistryFluentProjectDirectory, "MainPage.xaml.cs"));
-        string fluentDynamicSettings = File.ReadAllText(Path.Combine(root, "src", SettingsRegistryFluentProjectDirectory, "DynamicSettingsController.cs"));
-        string dashboardDir = Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory);
-        string cliPaint = string.Concat(
-            Directory.GetFiles(dashboardDir, "DashboardWindow.Paint.Settings*.cs", SearchOption.TopDirectoryOnly)
-                .Select(File.ReadAllText));
-        string cliClick = File.ReadAllText(Path.Combine(dashboardDir, "DashboardWindow.Events.Settings.cs"));
-
-        Assert.True(fluentDynamicSettings.Contains("SettingsPresentationController.Shared.DynamicDescriptors", StringComparison.Ordinal),
-            "Fluent dynamic settings must iterate the shared Presentation descriptor catalog for automatic control generation.");
-        Assert.True(fluentCode.Contains("_dynamicSettings.Build();", StringComparison.Ordinal)
-                    && fluentCode.Contains("_dynamicSettings.Sync();", StringComparison.Ordinal)
-                    && fluentCode.Contains("_dynamicSettings.ApplyLanguage();", StringComparison.Ordinal),
-            "MainPage must delegate dynamic settings creation, synchronization, and localization to the controller.");
-        Assert.True(fluentDynamicSettings.Contains("SettingsPresentationController.Shared.Write", StringComparison.Ordinal)
-                    && fluentDynamicSettings.Contains("SettingsPresentationController.Shared.Read", StringComparison.Ordinal),
-            "The Fluent dynamic settings controller must synchronize descriptors through the shared Presentation settings owner.");
-        Assert.True(cliPaint.Contains("SettingsPresentationController.Shared.Descriptors", StringComparison.Ordinal),
-            "CLI Dashboard must iterate the shared Presentation descriptor catalog to paint dynamic settings controls.");
-        Assert.True(cliPaint.Contains("DrawDynamicSettingDescriptor", StringComparison.Ordinal),
-            "CLI Dashboard must include DrawDynamicSettingDescriptor to paint controls derived from descriptors.");
-        Assert.True(cliClick.Contains("HandleDynamicSettingClick", StringComparison.Ordinal),
-            "CLI Dashboard must handle clicks on dynamic settings controls via HandleDynamicSettingClick.");
-        Assert.True(cliClick.Contains("Math.Clamp((long)current + delta", StringComparison.Ordinal),
-            "CLI dynamic number controls must widen arithmetic before clamping to avoid integer overflow.");
-        Assert.True(fluentCode.Contains("() => ApplySettingsResponsiveLayout(ActualWidth < 1000)", StringComparison.Ordinal)
-                    && fluentDynamicSettings.Contains("_applyResponsiveLayout();", StringComparison.Ordinal),
-            "Fluent dynamic settings must request the MainPage responsive layout after inserting cards.");
     }
 
     private static void TestCliLocalizationKeysCoverage()
@@ -613,135 +507,28 @@ static partial class TestSuite
         Assert.True(jaBody.Contains("Clickra バージョン: 1.2.0"), "Expected Japanese version label.");
     }
 
-    private static void TestTraySplitterLocalizationCoverage()
-    {
-        string[] keys =
-        {
-            "tray_background_running",
-            "tray_restore_all",
-            "pdf_split_btn_add",
-            "pdf_split_btn_delete",
-            "pdf_split_btn_clear",
-            "pdf_split_btn_split_at",
-            "pdf_split_mode_fixed_n",
-            "pdf_split_segment_header",
-            "pdf_split_segment_item",
-            "pdf_split_page_preview_format",
-            "pdf_split_badge_format",
-            "pdf_split_pages_n",
-            "progress_sub_failed",
-            ProgressSubCompleted,
-            "progress_sub_visual_splitter",
-            "progress_sub_running",
-            "progress_header_failed",
-            "progress_header_success",
-            "progress_auto_close_hint",
-            "progress_tip_processing",
-            "cli_progress_preparing",
-            "cli_progress_no_files",
-            "cli_progress_all_done",
-            "cli_progress_pages_input_canceled",
-            "cli_progress_compressing_pdf",
-            "cli_progress_compressing_pdf_stage",
-            "cli_progress_compressing_pdf_done",
-            "cli_progress_converting_image",
-            "cli_progress_converting_image_saving",
-            "cli_progress_translating_pdf",
-            "cli_progress_translating_pdf_stage",
-            "cli_progress_translating_pdf_saving",
-            "cli_progress_splitting_pdf",
-            "cli_progress_splitting_pdf_stage",
-            "cli_progress_splitting_pdf_done",
-            "cli_progress_decrypting_pdf",
-            "cli_progress_decrypting_pdf_stage",
-            "cli_progress_decrypting_pdf_saving",
-            "cli_progress_toast_title",
-            "cli_progress_toast_body",
-            "cli_tray_converting",
-            "cli_tray_restore",
-            "cli_tray_cancel",
-            "cli_err_no_input",
-            "cli_err_no_input_title"
-        };
-
-        AssertLocalizationKeysCoverage(keys);
-
-        var placeholderKeys = new (string Key, object[] Args)[]
-        {
-            ("cli_progress_compressing_pdf", new object[] { SamplePdfFileName, 1, 3 }),
-            ("cli_progress_compressing_pdf_stage", new object[] { SamplePdfStage, 1, 3 }),
-            ("cli_progress_converting_image", new object[] { "photo.png", 1, 3 }),
-            ("cli_progress_translating_pdf", new object[] { SamplePdfFileName, 1, 3 }),
-            ("cli_progress_translating_pdf_stage", new object[] { SamplePdfStage, 1, 3 }),
-            ("cli_progress_splitting_pdf", new object[] { SamplePdfFileName, 1, 3 }),
-            ("cli_progress_splitting_pdf_stage", new object[] { SamplePdfStage, 1, 3 }),
-            ("cli_progress_decrypting_pdf", new object[] { SamplePdfFileName, 1, 3 }),
-            ("cli_progress_decrypting_pdf_stage", new object[] { SamplePdfStage, 1, 3 }),
-            ("cli_progress_toast_body", new object[] { "Compress PDF", 3 }),
-            ("cli_tray_converting", new object[] { 42 })
-        };
-
-        foreach (string lang in SupportedLocalizationLanguages)
-        {
-            foreach (var (key, args) in placeholderKeys)
-            {
-                string rendered = string.Format(CultureInfo.InvariantCulture, Localization.T(key, lang), args);
-                Assert.False(Regex.IsMatch(rendered, @"\{\d+\}", RegexOptions.None, SettingsRegexTimeout),
-                    $"Key '{key}' for '{lang}' left an unformatted placeholder: {rendered}");
-                foreach (object arg in args)
-                {
-                    string text = Convert.ToString(arg, CultureInfo.InvariantCulture) ?? "";
-                    Assert.True(rendered.Contains(text, StringComparison.Ordinal),
-                        $"Key '{key}' for '{lang}' dropped the argument '{text}': {rendered}");
-                }
-            }
-        }
-    }
-
     private static void TestLocalizationDefaultLanguageAndFormatting()
     {
         string origLang = ClickraStorage.GetSetting(ClickraSettings.Language);
         try
         {
             ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageEnUs);
-            Assert.Equal("Overview", Localization.T("fluent_nav_overview"));
-            Assert.Equal("Operation completed", Localization.T(ProgressSubCompleted));
+            Assert.Equal("Success", Localization.T("status_success"));
+            Assert.True(Localization.T("cli_err_no_files_found", new object[] { "compress-pdf" }).Contains("compress-pdf", StringComparison.Ordinal),
+                "English formatted cli_err_no_files_found must include the command argument.");
 
             ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageJaJp);
-            Assert.Equal("概要", Localization.T("fluent_nav_overview"));
-            Assert.Equal("処理完了", Localization.T(ProgressSubCompleted));
+            Assert.Equal("成功", Localization.T("status_success"));
 
             ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageZhTw);
-            Assert.Equal("總覽", Localization.T("fluent_nav_overview"));
-            Assert.Equal("作業完成", Localization.T(ProgressSubCompleted));
-
-            ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageEnUs);
-            Assert.Equal("[PDF] doc.pdf (5 pages)", Localization.T("pdf_split_badge_format", SamplePdfFileName, 5));
-
-            ClickraStorage.SaveSetting(ClickraSettings.Language, LanguageZhTw);
-            Assert.Equal("[PDF] doc.pdf (5 頁)", Localization.T("pdf_split_badge_format", SamplePdfFileName, 5));
+            Assert.Equal("成功", Localization.T("status_success"));
+            Assert.True(Localization.T("cli_err_no_files_found", new object[] { "compress-pdf" }).Contains("compress-pdf", StringComparison.Ordinal),
+                "Traditional Chinese formatted cli_err_no_files_found must include the command argument.");
         }
         finally
         {
             ClickraStorage.SaveSetting(ClickraSettings.Language, origLang);
         }
-    }
-
-    private static void TestFluentSpecificCopyPreserved()
-    {
-        Assert.Equal("OK", Localization.T("fluent_ok", LanguageJaJp));
-        Assert.Equal("元と同じ", Localization.T("fluent_output_source", LanguageJaJp));
-        Assert.Equal("원본과 같음", Localization.T("fluent_output_source", LanguageKoKr));
-        Assert.Equal("사용자 지정...", Localization.T("fluent_custom", LanguageKoKr));
-        Assert.Equal("Input Paths", Localization.T("history_detail_inputs", LanguageEnUs));
-        Assert.Equal("Output Path", Localization.T("history_detail_outputs", LanguageEnUs));
-        Assert.Equal("错误信息", Localization.T("history_detail_error", LanguageZhCn));
-        Assert.Equal("Error Message", Localization.T("history_detail_error", LanguageEnUs));
-
-        Assert.False(Localization.T("fluent_ok", LanguageJaJp) == Localization.T("dialog_ok", LanguageJaJp),
-            "Fluent OK copy intentionally differs from the shared dialog label in Japanese.");
-        Assert.False(Localization.T("fluent_output_source", LanguageJaJp) == Localization.T("setting_output_same_as_source", LanguageJaJp),
-            "Fluent output-source copy intentionally differs from the shared settings label in Japanese.");
     }
 
     private static void TestTranslationDiagnosticsGapReport()
@@ -807,111 +594,6 @@ static partial class TestSuite
             Assert.True(Directory.Exists(activeDataDir), "Active test data directory must not be removed.");
         }
     }
-
-    private static void TestNoHardcodedChineseUiStrings()
-    {
-        string root = FindRepoRoot() ?? throw new TestSkippedException(
-            RepoRootNotFoundMessage);
-        var filesToScan = new List<string>();
-
-        string dashboardDir = Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory);
-        if (Directory.Exists(dashboardDir))
-        {
-            filesToScan.AddRange(Directory.GetFiles(dashboardDir, "DashboardWindow.Paint*.cs"));
-        }
-
-        string fluentDir = Path.Combine(root, "src", SettingsRegistryFluentProjectDirectory);
-        if (Directory.Exists(fluentDir))
-        {
-            filesToScan.AddRange(Directory.EnumerateFiles(fluentDir, "*.*", SearchOption.AllDirectories)
-                .Where(IsLocalizationGuardTarget));
-        }
-
-        string progressDir = Path.Combine(root, "src", CliProjectDirectory, "Progress");
-        if (Directory.Exists(progressDir))
-        {
-            filesToScan.AddRange(Directory.GetFiles(progressDir, "*.cs"));
-        }
-
-        string[] expectedProgressFiles =
-        {
-            "ProgressWindow.cs",
-            "ProgressWindow.Controls.cs",
-            "ProgressWindow.Paint.cs",
-            "ProgressWindow.PasswordInput.cs",
-            "ProgressWindow.Process.cs",
-            "NativeConversionExecutionAdapter.cs",
-            "ProgressWindow.Tray.cs",
-            "ProgressWindow.VisualSplitter.cs"
-        };
-        foreach (string name in expectedProgressFiles)
-        {
-            string expected = Path.Combine(progressDir, name);
-            Assert.True(filesToScan.Contains(expected),
-                $"Progress window file '{name}' must be covered by the localization guard.");
-        }
-
-        Assert.True(filesToScan.Count > 0, "Expected to find target UI files for localization guard scanning.");
-
-        List<string> violations = filesToScan
-            .SelectMany(file => FindHardcodedChineseViolations(root, file))
-            .ToList();
-        Assert.True(violations.Count == 0,
-            $"Found {violations.Count} hardcoded CJK text(s) in UI/Paint files:\n" + string.Join("\n", violations));
-    }
-    private static bool IsLocalizationGuardTarget(string path)
-    {
-        bool supportedExtension = path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ||
-                                  path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
-        bool generatedPath = path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||
-                             path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
-        return supportedExtension && !generatedPath;
-    }
-
-    private static IEnumerable<string> FindHardcodedChineseViolations(string root, string file)
-    {
-        string ext = Path.GetExtension(file).ToLowerInvariant();
-        string raw = File.ReadAllText(file);
-        raw = ext == ".cs"
-            ? Regex.Replace(raw, @"/\*.*?\*/", match => PreserveLineBreaks(match.Value), RegexOptions.Singleline, SettingsRegexTimeout)
-            : Regex.Replace(raw, @"<!--.*?-->", match => PreserveLineBreaks(match.Value), RegexOptions.Singleline, SettingsRegexTimeout);
-
-        string[] lines = raw.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        for (int index = 0; index < lines.Length; index++)
-        {
-            string line = ext == ".cs" ? StripSingleLineComment(lines[index]) : lines[index];
-            string candidate = DrawnGlyphLiteralPattern.Replace(line, "\"\"");
-            candidate = XamlEndonymPattern.Replace(candidate, string.Empty);
-            if (!HardcodedCjkTextPattern.IsMatch(candidate))
-            {
-                continue;
-            }
-
-            yield return $"{Path.GetRelativePath(root, file)}:{index + 1}: {line.Trim()}";
-        }
-    }
-
-    private static string PreserveLineBreaks(string value) =>
-        new('\n', value.Count(character => character == '\n'));
-
-    private static string StripSingleLineComment(string line)
-    {
-        string trimmed = line.Trim();
-        if (trimmed.StartsWith("//", StringComparison.Ordinal))
-        {
-            return string.Empty;
-        }
-
-        int commentIndex = line.IndexOf("//", StringComparison.Ordinal);
-        return commentIndex >= 0 ? line[..commentIndex] : line;
-    }
-
-    private static bool IsAllowedLanguageAutonym(string line) =>
-        line.Contains("zh-TW", StringComparison.OrdinalIgnoreCase) ||
-        line.Contains(LanguageZhCn, StringComparison.OrdinalIgnoreCase) ||
-        line.Contains(LanguageJaJp, StringComparison.OrdinalIgnoreCase) ||
-        line.Contains("ja)", StringComparison.OrdinalIgnoreCase) ||
-        line.Contains(LanguageKoKr, StringComparison.OrdinalIgnoreCase);
 
     private static void AssertLocalizationKeysCoverage(string[] keys)
     {

@@ -57,14 +57,8 @@ static partial class TestSuite
             TestCancellingParkedTaskRecordsCanceledLine);
         runner.Run("Task queue: parked tasks never expire while completed tasks are pruned after TTL",
             TestParkedTasksNeverExpireWhileCompletedArePruned);
-        runner.Run("Fluent History page exposes resume and cancel for parked conversions",
-            TestFluentParkedTaskEntryPoint);
-        runner.Run("CLI Dashboard History shows every parked task",
-            TestCliDashboardParkedTaskVisibility);
         runner.Run("Task queue: resume claim validates status, files, index, and single ownership",
             TestClaimParkedTaskForResume);
-        runner.Run("CLI Dashboard History page exposes resume and cancel for parked conversions",
-            TestCliDashboardParkedTaskResumeAndCancelEntryPoint);
         runner.Run("Conversion lifecycle preserves an explicit start time",
             TestConversionLifecyclePreservesExplicitStartTime);
         runner.Run("Conversion lifecycle records dispatch failure to history and cleans up task tracking",
@@ -89,7 +83,7 @@ static partial class TestSuite
             TestConversionTaskCleanupDelegatesToCustomRepository);
         runner.Run("Conversion lifecycle rolls back created task when in-progress transition fails",
             TestConversionLifecycleRollsBackTaskWhenInProgressFails);
-        runner.RunGuard("Conversion lifecycle: Native and Fluent runners share task tracking",
+        runner.RunGuard("Conversion lifecycle: shared Core task tracking",
             TestConversionLifecycleIsShared);
     }
 
@@ -399,58 +393,19 @@ static partial class TestSuite
         string? root = FindRepoRoot();
         if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
 
-        string native = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, "Progress", "ProgressWindow.Process.cs"));
-        string nativeAdapter = File.ReadAllText(Path.Combine(root, "src", CliProjectDirectory, "Progress", "NativeConversionExecutionAdapter.cs"));
-        string fluentMain = File.ReadAllText(Path.Combine(root, "src", FluentProjectDirectory, FluentMainPageFile));
-        string fluentTask = File.ReadAllText(Path.Combine(root, "src", FluentProjectDirectory, "TaskProgressPage.xaml.cs"));
         string lifecycle = File.ReadAllText(Path.Combine(root, "src", CoreProjectDirectory, ApplicationDirectory, "ConversionTaskLifecycle.cs"));
         string perFileUseCaseBase = File.ReadAllText(Path.Combine(root, "src", CoreProjectDirectory, ApplicationDirectory, "PerFileConversionUseCaseBase.cs"));
         string markdownUseCaseBase = File.ReadAllText(Path.Combine(root, "src", CoreProjectDirectory, "Modules", "Doc", "Shared", "Application", "MarkdownConversionUseCaseBase.cs"));
-
-        foreach ((string name, string source) in new[] { ("ProgressWindow", native), ("FluentMain", fluentMain), ("FluentTask", fluentTask) })
-        {
-            Assert.False(source.Contains("ClickraStorage.StartTask(", StringComparison.Ordinal),
-                $"{name} must not create task records outside the shared conversion lifecycle.");
-            Assert.False(source.Contains("ClickraStorage.CompleteTask(", StringComparison.Ordinal),
-                $"{name} must not complete task records outside the shared conversion lifecycle.");
-        }
 
         Assert.True(lifecycle.Contains("ClickraStorage.StartTask(", StringComparison.Ordinal)
                     && lifecycle.Contains("ClickraStorage.CompleteTask(", StringComparison.Ordinal)
                     && lifecycle.Contains("ClickraStorage.ParkTask(", StringComparison.Ordinal),
             "ConversionTaskLifecycle must own the shared task state transitions.");
 
-        Assert.False(native.Contains("ConvertCommandRegistry.EstimateOutputs(cmd, currentFiles, _outputDirOverride)", StringComparison.Ordinal),
-            "Native product commands must not fall back to legacy registry output planning after catalog migration.");
-        Assert.False(native.Contains("private static string GetOutputPath(", StringComparison.Ordinal),
-            "Native conversion history must not keep a second command-to-output policy.");
-
-        Assert.False(native.Contains("RunSharedCommand(", StringComparison.Ordinal)
-                     || native.Contains("ConvertCommandRunner.Run(", StringComparison.Ordinal),
-            "Native product commands must not retain the legacy generic runner fallback.");
-        Assert.False(native.Contains("ConversionUseCases.", StringComparison.Ordinal)
-                     || native.Contains(".ExecuteAsync(", StringComparison.Ordinal),
-            "ProgressWindow must delegate application-use-case routing and execution to NativeConversionExecutionAdapter.");
-        Assert.True(native.Contains("new NativeConversionExecutionAdapter(", StringComparison.Ordinal)
-                    && nativeAdapter.Contains("ConversionUseCases.GetRequired", StringComparison.Ordinal)
-                    && (nativeAdapter.Contains("ExecuteAsync(", StringComparison.Ordinal) || nativeAdapter.Contains("ConversionExecutionService.Execute(", StringComparison.Ordinal)),
-            "NativeConversionExecutionAdapter must own the application-use-case routing moved out of ProgressWindow.");
-        Assert.False(fluentMain.Contains("ConvertCommandRunner", StringComparison.Ordinal)
-                     || fluentTask.Contains("ConvertCommandRunner", StringComparison.Ordinal)
-                     || fluentMain.Contains("ConvertCommandRegistry.EstimateOutputs", StringComparison.Ordinal)
-                     || fluentTask.Contains("ConvertCommandRegistry.EstimateOutputs", StringComparison.Ordinal),
-            "Fluent product commands must not retain legacy runner or output-planning fallbacks.");
-        Assert.True(native.Contains("new NativeConversionExecutionAdapter(", StringComparison.Ordinal)
-                    && nativeAdapter.Contains("new TaskIdExecutionObserver(_taskStarted, _recordTaskIndex)", StringComparison.Ordinal)
-                    && perFileUseCaseBase.Contains("observer?.OnFileStarting(i)", StringComparison.Ordinal)
+        Assert.True(perFileUseCaseBase.Contains("observer?.OnFileStarting(i)", StringComparison.Ordinal)
                     && markdownUseCaseBase.Contains(": PerFileConversionUseCaseBase", StringComparison.Ordinal)
                     && markdownUseCaseBase.Contains("plan.ResumeStartIndex;", StringComparison.Ordinal),
-            "Migrated per-file dispatch must preserve the Native resume checkpoint before processing each file.");
-        foreach (string sharedCommand in new[] { "ppt2pdf", "word2pdf", "excel2pdf", "md2pdf", "md2word", CmdMergePdf, "img-merge", "img-stitch", "img-compress", "img-to-png" })
-        {
-            Assert.False(native.Contains($"case \"{sharedCommand}\":", StringComparison.Ordinal),
-                $"{sharedCommand} must not keep a second Native dispatch branch.");
-        }
+            "Migrated per-file dispatch must preserve the resume checkpoint before processing each file.");
     }
 
     private static void TestCancellingParkedTaskRecordsCanceledLine()
@@ -481,51 +436,6 @@ static partial class TestSuite
             Assert.True(ClickraStorage.GetHistory(100).Count == after.Count, "Cancelling a removed task must not write another history line.");
         }
         finally { ClickraStorage.DeleteTask(a); }
-    }
-
-    /// <summary>The park toast promises the History page can resume or cancel a parked conversion;
-    /// this guards the entry point so the promise cannot silently become a dead end again.</summary>
-    private static void TestFluentParkedTaskEntryPoint()
-    {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
-
-        string code = string.Concat(
-            File.ReadAllText(Path.Combine(root, "src", FluentProjectDirectory, FluentMainPageFile)),
-            File.ReadAllText(Path.Combine(root, "src", FluentProjectDirectory, FluentHistoryPageFile)));
-        string xaml = File.ReadAllText(Path.Combine(root, "src", FluentProjectDirectory, "MainPage.xaml"));
-
-        Assert.True(xaml.Contains("ParkedTasksSection", StringComparison.Ordinal), "The History page must render a parked-conversions section.");
-        Assert.True(code.Contains("HistoryPresentationController", StringComparison.Ordinal)
-                    && code.Contains("_historyPresentation.ParkedItems", StringComparison.Ordinal),
-            "The History page must list parked conversions through the shared Presentation owner.");
-        Assert.False(code.Contains("ClickraStorage.GetParkedTasks", StringComparison.Ordinal),
-            "The History page must not enumerate parked conversions itself; HistoryFeed is the one source for both UIs.");
-        Assert.True(code.Contains("_historyPresentation.CancelParked", StringComparison.Ordinal),
-            "The History page must offer cancel through the shared Presentation history owner.");
-        Assert.True(code.Contains("OpenTaskProgressWindow($\"resume {", StringComparison.Ordinal), "Resume must go through the shared resume entry point.");
-        string feed = File.ReadAllText(Path.Combine(root, "src", CoreProjectDirectory, "Modules", "Sys", "HistoryTasks", "Presentation", "HistoryFeed.cs"));
-        Assert.True(feed.Contains("HistoryQueryController.IsUserCanceledReason", StringComparison.Ordinal),
-            "Cancelled rows must be recognised through the Application history-query boundary, including the CLI's legacy marker.");
-        Assert.True(feed.Contains("status_canceled", StringComparison.Ordinal),
-            "A cancelled row must resolve to the shared canceled status that both interfaces render.");
-
-        // TaskProgressPage.TryParseResume only accepts a task whose status is still Parked, so the
-        // UI has to open the resume window before anything flips the status; otherwise the entry
-        // point silently does nothing. Guard the method body rather than the whole file.
-        int resumeStart = code.IndexOf("private void ResumeParkedTask", StringComparison.Ordinal);
-        Assert.True(resumeStart >= 0, "ResumeParkedTask must exist on the History page.");
-        int resumeEnd = code.IndexOf("private ", resumeStart + 1, StringComparison.Ordinal);
-        string resumeBody = resumeEnd > resumeStart ? code[resumeStart..resumeEnd] : code[resumeStart..];
-        Assert.True(resumeBody.Contains("OpenTaskProgressWindow", StringComparison.Ordinal), "Resume must open the shared task window.");
-        Assert.False(resumeBody.Contains("SetTaskInProgress", StringComparison.Ordinal),
-            "Resume must not mark the task InProgress first; TaskProgressPage only accepts a Parked task.");
-        foreach (string key in new[] { "task_parked_title", "task_parked_desc", "task_parked_cancel_confirm", "fluent_task_resume" })
-        {
-            Assert.True(code.Contains(key, StringComparison.Ordinal), $"{key} must be rendered by the parked-conversion UI.");
-        }
-        Assert.True(code.Contains("L(item.StatusKey)", StringComparison.Ordinal),
-            "Row status wording must come from the shared item (status_canceled included), so both interfaces use one key.");
     }
 
     private static void TestParkedTasksNeverExpireWhileCompletedArePruned()
@@ -566,60 +476,6 @@ static partial class TestSuite
         {
             ClickraStorage.DeleteTask(parkedId);
             ClickraStorage.DeleteTask(completedId);
-        }
-    }
-
-    private static void TestCliDashboardParkedTaskVisibility()
-    {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
-
-        string dir = Path.Combine(root, "src", CliProjectDirectory, DashboardDirectory);
-        string paint = File.ReadAllText(Path.Combine(dir, DashboardHistoryPaintFile));
-        string lifecycle = File.ReadAllText(Path.Combine(dir, "DashboardWindow.Lifecycle.cs"));
-
-        Assert.True(lifecycle.Contains("_historyPresentation.Refresh(", StringComparison.Ordinal),
-            "The dashboard must refresh parked conversions through the shared Presentation history owner.");
-        Assert.False(lifecycle.Contains("ClickraStorage.GetParkedTasks()", StringComparison.Ordinal),
-            "The dashboard must not enumerate parked conversions itself; HistoryFeed is the one source for both UIs.");
-        Assert.True(paint.Contains("ParkedItems", StringComparison.Ordinal),
-            "The parked block must render ParkedItems.");
-        Assert.True(paint.Contains("task_parked_title", StringComparison.Ordinal),
-            "The parked block needs its localized heading.");
-        void AssertPaintContains(string token, string failure) =>
-            Assert.True(paint.Contains(token, StringComparison.Ordinal), failure);
-
-        AssertPaintContains("task_parked_desc",
-            "The parked block must show its description.");
-        AssertPaintContains("item.Subtitle",
-            "The parked row must render the shared subtitle instead of composing the file index itself.");
-        Assert.False(paint.Contains("task_file_index", StringComparison.Ordinal),
-            "The dashboard must not word the file index itself; HistoryItem owns that phrase.");
-        Assert.True(paint.Contains("DrawParkedQueue(g,", StringComparison.Ordinal),
-            "The History page must call the parked block.");
-
-        string layout = File.ReadAllText(Path.Combine(dir, "DashboardWindow.cs"));
-        Assert.True(layout.Contains("HistoryLayout.Build(", StringComparison.Ordinal),
-            "The History column must be built through the shared Core layout.");
-        Assert.True(layout.Contains("_historyPresentation.Feed.ParkedCount", StringComparison.Ordinal),
-            "The parked rows must be counted into the column so the list below cannot overlap them.");
-        Assert.True(layout.Contains("HistoryLayout.ContentHeight(", StringComparison.Ordinal),
-            "The scroll height must come from the same shared History column.");
-
-        foreach (string file in new[] { DashboardHistoryPaintFile, "DashboardWindow.HitTesting.cs", DashboardEventsHistoryFile, "DashboardWindow.Events.cs" })
-        {
-            string source = File.ReadAllText(Path.Combine(dir, file));
-            Assert.True(source.Contains("HistoryBlock", StringComparison.Ordinal),
-                $"{file} must take history row positions from the shared column.");
-        }
-
-        foreach (string file in new[] { DashboardHistoryPaintFile, "DashboardWindow.HitTesting.cs", DashboardEventsHistoryFile, "DashboardWindow.Events.cs", "DashboardWindow.cs" })
-        {
-            string source = File.ReadAllText(Path.Combine(dir, file));
-            Assert.False(source.Contains("GetHistoryListStartY", StringComparison.Ordinal),
-                $"{file} still computes the history start separately.");
-            Assert.False(source.Contains("GetActiveHistoryCount", StringComparison.Ordinal),
-                $"{file} still computes the history start separately.");
         }
     }
 
