@@ -29,18 +29,30 @@ public static class Program
 
         Directory.CreateDirectory(outputDir);
 
-        var swTotal = Stopwatch.StartNew();
-        int generatedCount = ProcessFeatureIcons(featuresDir, outputDir, force)
-                           + ProcessPrimaryAssets(primaryDir, outputDir, force);
+        using var mutex = new System.Threading.Mutex(false, @"Local\ClickraIconGenMutex_v1");
+        bool acquired = false;
+        try
+        {
+            try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(60)); }
+            catch (AbandonedMutexException) { acquired = true; }
 
-        swTotal.Stop();
-        if (generatedCount > 0)
-        {
-            Console.WriteLine($"[IconGen] Generated {generatedCount} icon assets in {swTotal.ElapsedMilliseconds} ms -> {outputDir}");
+            var swTotal = Stopwatch.StartNew();
+            int generatedCount = ProcessFeatureIcons(featuresDir, outputDir, force)
+                               + ProcessPrimaryAssets(primaryDir, outputDir, force);
+
+            swTotal.Stop();
+            if (generatedCount > 0)
+            {
+                Console.WriteLine($"[IconGen] Generated {generatedCount} icon assets in {swTotal.ElapsedMilliseconds} ms -> {outputDir}");
+            }
+            else
+            {
+                Console.WriteLine($"[IconGen] All icon assets are up to date ({swTotal.ElapsedMilliseconds} ms).");
+            }
         }
-        else
+        finally
         {
-            Console.WriteLine($"[IconGen] All icon assets are up to date ({swTotal.ElapsedMilliseconds} ms).");
+            if (acquired) mutex.ReleaseMutex();
         }
 
         return 0;
