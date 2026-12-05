@@ -206,8 +206,8 @@ jobs:
   deterministic-tests:
     name: Deterministic tests (no fixtures)
     runs-on: windows-latest
-    # Intentionally independent from build: this job checks out the same commit
-    # and dotnet run builds the self-hosted test runner before executing it.
+    # Intentionally independent from build: this job checks out the same commit,
+    # explicitly builds the self-hosted test runners, and runs them with --no-build under coverage.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -233,10 +233,14 @@ jobs:
       # instead of FAIL, keeping this gate green for the deterministic suite
       # while still telling the truth about what actually executed.
       - name: Build test suites (warnings as errors)
+        shell: pwsh
         run: |
           dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Restore coverage tools
         run: dotnet tool restore

@@ -241,8 +241,8 @@ try {
 
     # Publish staging artifacts into the target output directory after generation completes.
     $destHtmlDir = Join-Path $resolvedOutput "html"
-    if (Test-Path $destHtmlDir) { Remove-Item -Recurse -Force $destHtmlDir }
     if (-not $SkipHtml) {
+        if (Test-Path $destHtmlDir) { Remove-Item -Recurse -Force $destHtmlDir }
         Copy-Item -Recurse -Force $htmlDir $destHtmlDir
     }
     Copy-Item -Force $mergedCoberturaPath (Join-Path $resolvedOutput "Cobertura.xml")
