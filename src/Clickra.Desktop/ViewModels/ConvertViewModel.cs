@@ -184,6 +184,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private readonly ConversionJobQueue _queue = new();
     private readonly Dictionary<Guid, Task> _runningJobTasks = [];
     private readonly Action<TimeSpan, Action> _scheduleAutoDismiss;
+    private readonly Func<IConversionExecutionBackend>? _createExecutionBackend;
     private ConvertWorkflowState _state = ConvertWorkflowState.DropZone;
     private ActionItemViewModel? _selectedAction;
     private Guid? _inspectedJobId;
@@ -300,11 +301,13 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public ConvertViewModel(
         ConversionExecutionSession? sharedExecution = null,
-        Action<TimeSpan, Action>? scheduleAutoDismiss = null)
+        Action<TimeSpan, Action>? scheduleAutoDismiss = null,
+        Func<IConversionExecutionBackend>? createExecutionBackend = null)
     {
         _scheduleAutoDismiss = scheduleAutoDismiss ?? ((delay, callback) => DispatcherTimer.RunOnce(callback, delay));
+        _createExecutionBackend = createExecutionBackend;
         IsBusy = () => false;
-        SetActiveSession(sharedExecution ?? new ConversionExecutionSession());
+        SetActiveSession(sharedExecution ?? new ConversionExecutionSession(_createExecutionBackend));
         Options.PropertyChanged += OnOptionsPropertyChanged;
         PrintPreview.PropertyChanged += OnPrintPreviewPropertyChanged;
         Split.Zoom.PropertyChanged += OnZoomPropertyChanged;
@@ -879,7 +882,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             : Strings.F("ui_queue_files_summary", ("name", Path.GetFileName(files[0])), ("count", files.Length));
 
         var spec = new ConversionJobSpec(command, filesSummary, files, options, renamed, toolKinds, outputDir);
-        var session = new ConversionExecutionSession();
+        var session = new ConversionExecutionSession(_createExecutionBackend);
         ConversionJobEntry entry = _queue.Enqueue(spec);
         entry.NextFileIndex = resumeStartIndex;
 

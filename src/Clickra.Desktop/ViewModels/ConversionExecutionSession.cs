@@ -14,11 +14,52 @@ using Clickra.Desktop.L10n;
 namespace Clickra.Desktop.ViewModels;
 
 /// <summary>
+/// Abstraction over <see cref="ConversionExecutionController"/> so tests can inject a controlled
+/// or gated executor without changing production behavior.
+/// </summary>
+public interface IConversionExecutionBackend
+{
+    IReadOnlyList<string> Prepare(
+        string command,
+        string[] files,
+        IReadOnlyDictionary<string, object>? options,
+        string? existingTaskId,
+        int resumeStartIndex,
+        string? outputOverride);
+
+    Task<ConversionExecutionPresentationResult> ExecutePreparedAsync(
+        ConversionExecutionCallbacks callbacks,
+        IProgress<TaskProgressReport> progress,
+        CancellationToken cancellationToken);
+}
+
+internal sealed class DefaultConversionExecutionBackend : IConversionExecutionBackend
+{
+    private readonly ConversionExecutionController _controller = new();
+
+    public IReadOnlyList<string> Prepare(
+        string command,
+        string[] files,
+        IReadOnlyDictionary<string, object>? options,
+        string? existingTaskId,
+        int resumeStartIndex,
+        string? outputOverride) =>
+        _controller.Prepare(command, files, options, existingTaskId, resumeStartIndex, outputOverride).Outputs;
+
+    public Task<ConversionExecutionPresentationResult> ExecutePreparedAsync(
+        ConversionExecutionCallbacks callbacks,
+        IProgress<TaskProgressReport> progress,
+        CancellationToken cancellationToken) =>
+        _controller.ExecutePreparedAsync(callbacks, progress, cancellationToken);
+}
+
+/// <summary>
 /// Shared execution, progress, and result-summary state used by both the main window
 /// (<see cref="ConvertViewModel"/>) and the context-menu compact window (<see cref="CompactProgressViewModel"/>).
 /// </summary>
 public sealed class ConversionExecutionSession : ViewModelBase, IConversionSession
 {
+    private readonly Func<IConversionExecutionBackend> _createBackend;
     private CancellationTokenSource? _cts;
     private bool _isRunning;
     private string? _taskId;
@@ -34,6 +75,11 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
     private string _resultSummary = "";
     private string _resultDetail = "";
     private bool _hasSkippedResults;
+
+    public ConversionExecutionSession(Func<IConversionExecutionBackend>? createBackend = null)
+    {
+        _createBackend = createBackend ?? (() => new DefaultConversionExecutionBackend());
+    }
 
     public ObservableCollection<ExecutionResultItemViewModel> ResultItems { get; } = [];
 
@@ -185,11 +231,11 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         HasSkippedResults = false;
 
         _cts = new CancellationTokenSource();
-        var controller = new ConversionExecutionController();
+        IConversionExecutionBackend backend = _createBackend();
 
         try
         {
-            IReadOnlyList<string> plannedOutputs = controller.Prepare(command, files, options, existingTaskId, resumeStartIndex, runOptions?.OutputOverride).Outputs;
+            IReadOnlyList<string> plannedOutputs = backend.Prepare(command, files, options, existingTaskId, resumeStartIndex, runOptions?.OutputOverride);
             Changed?.Invoke(this, EventArgs.Empty);
 
             var progress = new Progress<TaskProgressReport>(report =>
@@ -235,7 +281,7 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
                 });
 
             ConversionExecutionPresentationResult result = await Task.Run(
-                () => controller.ExecutePreparedAsync(callbacks, progress, _cts.Token),
+                () => backend.ExecutePreparedAsync(callbacks, progress, _cts.Token),
                 _cts.Token);
 
             return ApplyResult(result, files, plannedOutputs, renamed, resumeStartIndex, hadOpenPassword);
