@@ -359,14 +359,14 @@ partial class ClickraCli
                 case "img-to-webp":
                 case "img-to-gif":
                 case "img-to-heic":
-                    return DispatchImageFormatCommand(command, files, quiet, outputDir, outputDirOverride);
+                    return DispatchImageFormatCommand(command, files, quiet, outputDir);
                 default:
                     return false;
             }
         }
 
         /// <summary>Validates and dispatches one of the img-to-* format conversion commands.</summary>
-        private static bool DispatchImageFormatCommand(string command, List<string> files, bool quiet, string outputDir, string? outputDirOverride)
+        private static bool DispatchImageFormatCommand(string command, List<string> files, bool quiet, string outputDir)
         {
             string[] allowed = ConvertCommandRegistry.GetAllowedExtensions(command);
             ValidateExtensions(files, command, quiet, allowed);
