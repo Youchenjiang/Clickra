@@ -33,6 +33,7 @@ var runner = new TestRunner(suiteTempRoot, requireFixtures, filterMode);
 
 TestSuite.RegisterDesktopContextMenuTests(runner);
 TestSuite.RegisterMainWindowQueueTests(runner);
+TestSuite.RegisterConvertFlowTests(runner);
 
 runner.PrintSummary();
 
