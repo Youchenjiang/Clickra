@@ -25,8 +25,6 @@ static partial class TestSuite
         runner.Run("Context-menu mode: quiet mode executes without Avalonia windows and skips passwords", TestQuietModeNoWindowsAndPasswordSkip);
         runner.Run("Context-menu mode: password skip summary formatting uses agreed localization keys", TestPasswordSkipSummaryFormatting);
         runner.Run("Context-menu mode: compact window stagger calculation offsets by 28 px and clamps", TestCompactWindowStaggerCalculation);
-        runner.Run("Context-menu mode: compact options state and batch-rename 720x520 lifecycle", TestCompactOptionsStateAndBatchRename);
-        runner.Run("Context-menu mode: compact options state for Markdown 680x500 and Split 680x480", TestCompactOptionsMarkdownAndSplit);
         runner.Run("Context-menu mode: ClickraLauncher routes to Clickra.Desktop.exe when present and falls back to Clickra.exe when absent", TestLauncherContextMenuFallback);
         runner.Run("Context-menu mode: ClickraLauncher retries transient Win32 access errors and shows localized error dialogs", TestLauncherRetryAndLocalizedErrorDialogs);
     }
@@ -83,6 +81,27 @@ static partial class TestSuite
                     $"{Path.GetFileName(file)} must not reference {symbol} so context-menu mode stays isolated from MainWindow.");
             }
         }
+
+        string vmSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "CompactProgressViewModel.cs"));
+        string winCsSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"));
+        string appSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "App.axaml.cs"));
+        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml"));
+
+        Assert.True(vmSource.Contains("CompactWindowState.Options", StringComparison.Ordinal) &&
+                    vmSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
+            "CompactProgressViewModel must support Options state and PrepareBatchRenameOptions.");
+        Assert.True(winCsSource.Contains("PositionCenteredOnCursorScreen()", StringComparison.Ordinal) &&
+                    winCsSource.Contains("Width = 440;", StringComparison.Ordinal) &&
+                    winCsSource.Contains("Height = 200;", StringComparison.Ordinal),
+            "CompactProgressWindow must center Options on the cursor screen and shrink in-place to 440x200 on confirm.");
+        Assert.True(appSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
+            "App.axaml.cs must route batch-rename context menu launches to CompactProgressWindow Options.");
+        Assert.True(convertSource.Contains("<rows:RenameOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:MarkdownOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:SplitOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:PrintOptionsView", StringComparison.Ordinal) &&
+                    convertSource.Contains("<rows:ZoomPreviewOverlay", StringComparison.Ordinal),
+            "ConvertPage must share RenameOptionsView, MarkdownOptionsView, SplitOptionsView, PrintOptionsView, and ZoomPreviewOverlay.");
     }
 
     private static void TestStartupArgumentsAndWindowRouting()
@@ -156,134 +175,6 @@ static partial class TestSuite
         Assert.True(winSource.Contains("_activeCountAtLaunch % 5", StringComparison.Ordinal) &&
                     winSource.Contains("Math.Clamp(", StringComparison.Ordinal),
             "CompactProgressWindow must wrap stagger offset and clamp within the screen working area.");
-    }
-
-    private static void TestCompactOptionsStateAndBatchRename()
-    {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
-
-        string vmSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewModelsDir, "CompactProgressViewModel.cs"));
-        string winCsSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"));
-        string appSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "App.axaml.cs"));
-        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml"));
-
-        Assert.True(vmSource.Contains("CompactWindowState.Options", StringComparison.Ordinal) &&
-                    vmSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
-            "CompactProgressViewModel must support Options state and PrepareBatchRenameOptions.");
-        Assert.True(winCsSource.Contains("PositionCenteredOnCursorScreen()", StringComparison.Ordinal) &&
-                    winCsSource.Contains("Width = 440;", StringComparison.Ordinal) &&
-                    winCsSource.Contains("Height = 200;", StringComparison.Ordinal),
-            "CompactProgressWindow must center Options on the cursor screen and shrink in-place to 440x200 on confirm.");
-        Assert.True(appSource.Contains("PrepareBatchRenameOptions()", StringComparison.Ordinal),
-            "App.axaml.cs must route batch-rename context menu launches to CompactProgressWindow Options.");
-        Assert.True(convertSource.Contains("<rows:RenameOptionsView", StringComparison.Ordinal),
-            "ConvertPage must share RenameOptionsView instead of duplicating batch-rename XAML.");
-
-        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", DesktopNet8Tfm, DesktopDllFile);
-        if (!File.Exists(desktopDll))
-        {
-            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", DesktopNet8Tfm, DesktopDllFile);
-        }
-        if (File.Exists(desktopDll))
-        {
-            var asm = System.Reflection.Assembly.LoadFrom(desktopDll);
-            var vmType = asm.GetType("Clickra.Desktop.ViewModels.CompactProgressViewModel")!;
-            object vm = Activator.CreateInstance(vmType, "batch-rename", new[] { Path.Combine(root, "README.md") })!;
-            vmType.GetMethod("PrepareBatchRenameOptions")!.Invoke(vm, null);
-
-            Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "IsOptions must be true after PrepareBatchRenameOptions.");
-            Assert.True((bool)vmType.GetProperty("IsRenameOptions")!.GetValue(vm)!, "IsRenameOptions must be true.");
-            AssertDimension(vmType, vm, PropExpandedWidth, 720.0, "ExpandedWidth must be 720.");
-            AssertDimension(vmType, vm, PropExpandedHeight, 520.0, "ExpandedHeight must be 520.");
-            Assert.True(!(bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(vm)!, "CanStartOptions must be false when no rename rule changes names.");
-
-            object renameVm = vmType.GetProperty("Rename")!.GetValue(vm)!;
-            var renameType = renameVm.GetType();
-            renameType.GetProperty("UseAffix")!.SetValue(renameVm, true);
-            renameType.GetProperty("Prefix")!.SetValue(renameVm, "test_");
-            Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(vm)!, "CanStartOptions must become true when prefix changes names.");
-
-            bool cancelled = false;
-            var cancelEvent = vmType.GetEvent("OptionsCancelled")!;
-            EventHandler handler = (_, _) => cancelled = true;
-            cancelEvent.AddEventHandler(vm, handler);
-            vmType.GetMethod("CancelOptions")!.Invoke(vm, null);
-            Assert.True(cancelled, "CancelOptions must raise OptionsCancelled.");
-            Assert.True((bool)vmType.GetProperty("IsOptions")!.GetValue(vm)!, "CancelOptions must not transition into Processing.");
-        }
-    }
-
-    private static void TestCompactOptionsMarkdownAndSplit()
-    {
-        string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
-
-        string convertSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopPagesDir, "ConvertPage.axaml"));
-        Assert.True(convertSource.Contains("<rows:MarkdownOptionsView", StringComparison.Ordinal) &&
-                    convertSource.Contains("<rows:SplitOptionsView", StringComparison.Ordinal) &&
-                    convertSource.Contains("<rows:PrintOptionsView", StringComparison.Ordinal) &&
-                    convertSource.Contains("<rows:ZoomPreviewOverlay", StringComparison.Ordinal),
-            "ConvertPage must share MarkdownOptionsView, SplitOptionsView, PrintOptionsView, and ZoomPreviewOverlay.");
-
-        string desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Release", DesktopNet8Tfm, DesktopDllFile);
-        if (!File.Exists(desktopDll))
-            desktopDll = Path.Combine(root, "src", DesktopDirName, "bin", "Debug", DesktopNet8Tfm, DesktopDllFile);
-        if (File.Exists(desktopDll))
-        {
-            var asm = System.Reflection.Assembly.LoadFrom(desktopDll);
-            var vmType = asm.GetType("Clickra.Desktop.ViewModels.CompactProgressViewModel")!;
-
-            object mdVm = Activator.CreateInstance(vmType, "md2pdf", new[] { Path.Combine(root, "README.md") })!;
-            vmType.GetMethod("PrepareMarkdownOptions")!.Invoke(mdVm, null);
-            Assert.True((bool)vmType.GetProperty("IsMarkdownOptions")!.GetValue(mdVm)!, "IsMarkdownOptions must be true.");
-            AssertDimension(vmType, mdVm, PropExpandedWidth, 720.0, "Markdown ExpandedWidth must be 720.");
-            AssertDimension(vmType, mdVm, PropExpandedHeight, 500.0, "Markdown ExpandedHeight must be 500.");
-            Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(mdVm)!, "Markdown CanStartOptions must be true by default.");
-
-            string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
-            if (File.Exists(samplePdf))
-            {
-                object splitVm = Activator.CreateInstance(vmType, "split-pdf", new[] { samplePdf })!;
-                vmType.GetMethod("PrepareSplitOptions")!.Invoke(splitVm, null);
-                Assert.True((bool)vmType.GetProperty("IsSplitOptions")!.GetValue(splitVm)!, "IsSplitOptions must be true.");
-                AssertDimension(vmType, splitVm, PropExpandedWidth, 680.0, "Split ExpandedWidth must be 680.");
-                AssertDimension(vmType, splitVm, PropExpandedHeight, 480.0, "Split ExpandedHeight must be 480.");
-
-                object splitWs = vmType.GetProperty("Split")!.GetValue(splitVm)!;
-                splitWs.GetType().GetProperty("Mode")!.SetValue(splitWs, 1);
-                Assert.True((bool)vmType.GetProperty(PropCanStartOptions)!.GetValue(splitVm)!, "Split CanStartOptions must be true in Mode 1.");
-
-                var pages = (System.Collections.IList)splitWs.GetType().GetProperty(DesktopPagesDir)!.GetValue(splitWs)!;
-                if (pages.Count >= 2)
-                {
-                    object page1 = pages[0]!;
-                    page1.GetType().GetMethod("OpenPreview")!.Invoke(page1, null);
-                    Assert.True((bool)vmType.GetProperty("IsSplitZoomOpen")!.GetValue(splitVm)!, "IsSplitZoomOpen must be true after OpenPreview.");
-
-                    object zoom = vmType.GetProperty("ActiveZoomPreview")!.GetValue(splitVm)!;
-                    string title1 = (string)zoom.GetType().GetProperty("Title")!.GetValue(zoom)!;
-                    zoom.GetType().GetMethod("Next")!.Invoke(zoom, null);
-                    string title2 = (string)zoom.GetType().GetProperty("Title")!.GetValue(zoom)!;
-                    Assert.True(!string.Equals(title1, title2, StringComparison.Ordinal), "Zoom Next must advance page title.");
-
-                    zoom.GetType().GetMethod("Close")!.Invoke(zoom, null);
-                    Assert.True(!(bool)vmType.GetProperty("IsSplitZoomOpen")!.GetValue(splitVm)!, "IsSplitZoomOpen must be false after Close.");
-                }
-
-                object printVm = Activator.CreateInstance(vmType, "print-pdf", new[] { samplePdf })!;
-                vmType.GetMethod("PreparePrintOptions")!.Invoke(printVm, null);
-                Assert.True((bool)vmType.GetProperty("IsPrintOptions")!.GetValue(printVm)!, "IsPrintOptions must be true.");
-                AssertDimension(vmType, printVm, PropExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
-                AssertDimension(vmType, printVm, PropExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
-            }
-        }
-    }
-
-    private static void AssertDimension(Type vmType, object vm, string propertyName, double expected, string message)
-    {
-        double actual = (double)vmType.GetProperty(propertyName)!.GetValue(vm)!;
-        Assert.True(Math.Abs(actual - expected) < 0.001, message);
     }
 
     private static Type CompileLauncherProgramType()

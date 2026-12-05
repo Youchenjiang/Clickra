@@ -19,6 +19,7 @@ from process_guard import executable  # noqa: E402
 
 ALLOWED_ROOT_DIRS = {
     ".agent",
+    ".config",
     ".github",
     "assets",
     "docs",

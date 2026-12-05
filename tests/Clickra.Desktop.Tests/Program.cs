@@ -1,0 +1,51 @@
+using System.Reflection;
+using System.Runtime.Versioning;
+using Clickra.Core.Diagnostics;
+using Clickra.Desktop.Tests;
+
+string suiteTempRoot = Path.Combine(Path.GetTempPath(), $"clickra-desktop-tests-{Guid.NewGuid():N}");
+Directory.CreateDirectory(suiteTempRoot);
+Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", suiteTempRoot);
+
+bool requireFixtures = args.Contains("--require-fixtures", StringComparer.Ordinal);
+bool guardsOnly = args.Contains("--guards", StringComparer.OrdinalIgnoreCase) ||
+                  args.Contains("--guards-only", StringComparer.OrdinalIgnoreCase);
+bool functionalOnly = args.Contains("--functional", StringComparer.OrdinalIgnoreCase) ||
+                      args.Contains("--functional-only", StringComparer.OrdinalIgnoreCase);
+
+if (guardsOnly && functionalOnly)
+{
+    await Console.Error.WriteLineAsync("Error: Cannot specify both --guards and --functional flags simultaneously.");
+    return 2;
+}
+
+var filterMode = TestFilterMode.All;
+if (guardsOnly) filterMode = TestFilterMode.GuardsOnly;
+else if (functionalOnly) filterMode = TestFilterMode.FunctionalOnly;
+
+HeadlessHost.EnsureInitialized();
+
+string coreTfm = typeof(ClickraLog).Assembly
+    .GetCustomAttribute<TargetFrameworkAttribute>()?.FrameworkName ?? "Unknown";
+Console.WriteLine($"[Runtime] Clickra.Core TargetFramework: {coreTfm}");
+
+var runner = new TestRunner(suiteTempRoot, requireFixtures, filterMode);
+
+TestSuite.RegisterDesktopContextMenuTests(runner);
+TestSuite.RegisterMainWindowQueueTests(runner);
+
+runner.PrintSummary();
+
+try
+{
+    if (Directory.Exists(suiteTempRoot))
+    {
+        Directory.Delete(suiteTempRoot, recursive: true);
+    }
+}
+catch
+{
+    // Best-effort cleanup of the isolated data dir.
+}
+
+return runner.Failures == 0 ? 0 : 1;
