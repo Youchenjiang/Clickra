@@ -71,8 +71,8 @@ dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchen
 ### 獨立 CLI 原生執行檔（NativeAOT）
 [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 提供適用於 Linux（`clickra-cli-linux-x64.tar.gz`）、macOS（`clickra-cli-osx-arm64.tar.gz`）與 Windows（`clickra-cli-win-x64.zip`，純主控台版本）的獨立執行檔壓縮包。
 
-### Release MSIX 套件（GitHub Releases）
-每個標記版本於 [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 亦附帶已對帳的 `Clickra-store.msix` 與版本日誌；一般使用者仍建議透過上方 Microsoft Store 安裝以取得自動更新。
+### Release MSIX 封存套件（GitHub Releases）
+每個標記版本於 [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 會附帶 `Clickra-store.msix`（與 Microsoft Store 上架版本相同的套件，供查核與封存使用）及版本日誌。一般使用者請從上方的 Microsoft Store 安裝，勿從 GitHub Releases 下載側載。
 
 正式簽章規範與維護者控管請參閱 [Code signing policy](docs/development/release/code_signing_policy.md)。
 

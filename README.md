@@ -71,8 +71,8 @@ Run `clickra --help` or `clickra --info` to get started.
 ### Standalone CLI Binaries (NativeAOT)
 Self-contained console-only executable archives for Linux (`clickra-cli-linux-x64.tar.gz`), macOS (`clickra-cli-osx-arm64.tar.gz`), and Windows (`clickra-cli-win-x64.zip`) are available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases).
 
-### Release MSIX Package (GitHub Releases)
-Each tagged release on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) also attaches the reconciled `Clickra-store.msix` package alongside release notes. End users are still recommended to install from Microsoft Store for automatic updates.
+### Release MSIX Archive (GitHub Releases)
+Each tagged release on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) attaches `Clickra-store.msix` (a copy of the same package published to Microsoft Store, provided for verification and archival) alongside release notes. End users should install directly from Microsoft Store above rather than sideloading from GitHub Releases.
 
 Clickra's signing policy and maintainer controls are documented in the [Code signing policy](docs/development/release/code_signing_policy.md).
 
