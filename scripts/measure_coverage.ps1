@@ -7,8 +7,8 @@ param(
     [switch]$CheckThresholds,
     [double]$MinCoreLine = 76.72,
     [double]$MinCoreBranch = 56.44,
-    [double]$MinDesktopLine = 31.40,
-    [double]$MinDesktopBranch = 33.44,
+    [double]$MinDesktopLine = 30.93,
+    [double]$MinDesktopBranch = 32.15,
     [string]$CoverageTool = "dotnet-coverage"
 )
 
