@@ -2,7 +2,7 @@
 
 | 欄位 | 內容 |
 | :--- | :--- |
-| **文件狀態** | 計畫 (Planned)，排在 `feat/avalonia-views` 合併之後 |
+| **文件狀態** | 計畫中 |
 | **影響範圍** | `Clickra.Core`（3.x 與 4.0 共用）：`Modules/Doc/Shared/Infrastructure` |
 | **起草日期** | 2026-11-15 |
 | **相關文件** | [libreoffice_engine_plan.md](libreoffice_engine_plan.md)（沒有 Microsoft Office 時的備援引擎） |

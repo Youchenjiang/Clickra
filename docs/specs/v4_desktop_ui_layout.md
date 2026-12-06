@@ -2,7 +2,7 @@
 
 | 欄位 | 內容 |
 | :--- | :--- |
-| **文件狀態** | 草案 (Draft)，待使用者確認 |
+| **文件狀態** | 現行規範（4.0 桌面端版面決策紀錄） |
 | **目標版本** | `v4.0.0`（`src/Clickra.Desktop`，Avalonia 11） |
 | **起草日期** | 2026 年 11 月 |
 | **上層文件** | [v4_cross_platform_unification.md](v4_cross_platform_unification.md) |

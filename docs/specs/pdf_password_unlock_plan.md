@@ -2,7 +2,7 @@
 
 | 欄位 | 內容 |
 | :--- | :--- |
-| **文件狀態** | 實作中 (In progress)，分支 `feat/pdf-password-unlock`（2026-11-26 開始） |
+| **文件狀態** | 已實作（v3.22.9.0，2026-11-26） |
 | **影響範圍** | `Clickra.Core`（3.x 與 4.0 共用）：`Application`（逐檔處理、密碼互動、結果）、`Modules/Pdf`（壓縮、合併、翻譯、列印、解密）；`Presentation/Convert`；4.0 桌面端、3.x Fluent、CLI 的密碼介面 |
 | **起草日期** | 2026-11-16，2026-11-19 依實測補齊 |
 | **相關文件** | [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.1「能當場補救的問題不算失敗」「『解密』依檔案本身顯示」、4.9 解密卡片 |

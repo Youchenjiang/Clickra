@@ -1,5 +1,7 @@
 # PDF 壓縮技術深度評估與未來優化規劃 (PDF Compression Technical Review & Future Roadmap)
 
+> 狀態：計畫中（[F2-9] 分階段）
+
 本文件針對 Clickra 現有的 **Native PDFsharp + GDI+** 壓縮實作進行技術剖析，並對比 **PDF 規格書 (PDF Reference)** 及業界一流工具（如 `pdfsizeopt`、`qpdf`、`Ghostscript`）的設計，提出 Clickra 在 PDF 壓縮領域的後續深度優化方向。
 
 ---

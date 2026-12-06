@@ -1,5 +1,6 @@
 # Clickra 跨平台新世代（Cross-Platform Era）完整工程計畫書
 
+> **文件狀態**：已完成（4.0.0.0，2026-12-02）
 > **目標版本演進**：`v3.19.0` (Core 解耦) $\to$ `v3.20.0` (跨平台 Universal CLI) $\to$ `v4.0.0` (Avalonia 跨平台桌面介面)  
 > **發行架構**：.NET 8+ / NativeAOT 零依賴單檔發布（Windows x64 / Linux x64 & ARM64 / macOS x64 & Apple Silicon）  
 > **發布日期**：2026 年 11 月
