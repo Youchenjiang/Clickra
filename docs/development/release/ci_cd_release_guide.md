@@ -11,26 +11,20 @@ The current release workflow builds one Store shipping artifact:
 
 | Artifact | Contents | Release target |
 |---|---|---|
-| `Clickra.msix` | NativeAOT `ClickraLauncher.exe`, `Clickra.exe`, `ClickraShell.dll`, resources, and package assets | Microsoft Store |
+| `Clickra.msix` | NativeAOT `ClickraLauncher.exe`, `Clickra.Desktop.exe`, `ClickraShell.dll`, CLI, resources, and package assets | Microsoft Store |
 
-`scripts/build_msix.ps1` publishes the CLI, Shell, and Launcher as NativeAOT binaries and
+`scripts/build_msix.ps1` publishes the Desktop UI, CLI, Shell, and Launcher as NativeAOT binaries and
 assembles them with `packaging/msix/AppxManifest.xml`. The tag workflow uploads this
-Store-identity MSIX as an internal workflow artifact for the independent `store-publish` job;
-it is not attached to GitHub Release.
+Store-identity MSIX as an internal workflow artifact for the independent `store-publish` job, and
+`.github/workflows/store-release-enrichment.yml` later reconciles the published package onto the
+GitHub Release as `Clickra-store.msix`.
 
 GitHub direct-download packaging support remains available through the provider-neutral
 `scripts/build_github_msix.ps1` and `scripts/verify_msix_signature.ps1` helpers, but direct
-MSIX publication is disabled until the selected production signing path is integrated and
-validated. The current tag-triggered GitHub Release therefore contains release notes only.
+unsigned/self-signed MSIX publication is disabled until a production signing path is integrated.
 
-The current workflow does **not** publish `Clickra.Fluent.exe`, a portable ZIP, or a Fluent
-optional package.
-
-`packaging/msix/AppxManifest.Fluent.xml` describes the proposed Fluent optional-package
-shape, but that package is not built or uploaded by the current `release.yml` pipeline.
-The optional-package migration remains governed by
-`docs/development/archive/store_optional_fluent_plan.md` and must not be described as an active
-Store release path until its gates are explicitly cleared.
+The historical dual-track optional-package proposal has been retired and archived in
+`docs/development/archive/store_optional_fluent_plan.md`.
 
 ## 2. Trigger behavior
 
@@ -100,6 +94,6 @@ enumerated, so N-1/N-2 backfill is not considered reliable.
   `.github/workflows/store-release-enrichment.yml`, `scripts/build_msix.ps1`,
   `scripts/check_store_release_published.py`, `scripts/enrich_store_release.py`.
 - **Version format and synchronized version surfaces**: `release_guideline.md`.
-- **Optional Fluent package proposal/gates**: `docs/development/archive/store_optional_fluent_plan.md`.
+- **Archived optional-package proposal**: `docs/development/archive/store_optional_fluent_plan.md`.
 - **Historical release observations** are evidence only; they do not replace a fresh check of
   the current GitHub workflow, remote repository, or Partner Center state.
