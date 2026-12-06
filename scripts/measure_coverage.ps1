@@ -4,6 +4,11 @@ param(
     [string]$OutputDir = "tmp/coverage",
     [switch]$NoBuild,
     [switch]$SkipHtml,
+    [switch]$CheckThresholds,
+    [double]$MinCoreLine = 77.73,
+    [double]$MinCoreBranch = 57.84,
+    [double]$MinDesktopLine = 31.40,
+    [double]$MinDesktopBranch = 33.44,
     [string]$CoverageTool = "dotnet-coverage"
 )
 
@@ -256,6 +261,32 @@ try {
     Write-Host "Cobertura   : $(Join-Path $resolvedOutput 'Cobertura.xml')"
     Write-Host "CSV report  : $(Join-Path $resolvedOutput 'coverage_by_file.csv')"
     Write-Host "MD report   : $(Join-Path $resolvedOutput 'coverage_by_file.md')"
+
+    if ($CheckThresholds) {
+        $thresholds = @{
+            "Clickra.Core"    = @{ Line = $MinCoreLine; Branch = $MinCoreBranch }
+            "Clickra.Desktop" = @{ Line = $MinDesktopLine; Branch = $MinDesktopBranch }
+        }
+        $failures = New-Object System.Collections.Generic.List[string]
+        foreach ($asmName in $thresholds.Keys) {
+            $row = $assemblyRows | Where-Object { $_.Assembly -eq $asmName } | Select-Object -First 1
+            if ($null -eq $row) {
+                $failures.Add("$asmName missing from coverage summary.")
+                continue
+            }
+            $req = $thresholds[$asmName]
+            if ($row.LineCoveragePct -lt $req.Line) {
+                $failures.Add("$asmName line coverage $($row.LineCoveragePct)% is below threshold $($req.Line)%.")
+            }
+            if ($row.BranchCoveragePct -lt $req.Branch) {
+                $failures.Add("$asmName branch coverage $($row.BranchCoveragePct)% is below threshold $($req.Branch)%.")
+            }
+        }
+        if ($failures.Count -gt 0) {
+            throw ("Coverage gate failed:`n - " + ($failures -join "`n - "))
+        }
+        Write-Host ("Coverage gate passed (Core >= {0}%/{1}%, Desktop >= {2}%/{3}%)." -f $MinCoreLine, $MinCoreBranch, $MinDesktopLine, $MinDesktopBranch)
+    }
 }
 finally {
     if ($stagingDir -and (Test-Path $stagingDir)) {

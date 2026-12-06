@@ -243,7 +243,7 @@ jobs:
 
       - name: Run tests and measure coverage
         shell: pwsh
-        run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml
+        run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
