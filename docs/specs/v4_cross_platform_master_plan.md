@@ -163,7 +163,7 @@ flowchart LR
 
 > **目標**：引進 Avalonia UI 11+，將 Fluent Dashboard、Settings、History 與進度視窗轉為跨平台 XAML 實現，以 NativeAOT 發布 Windows/Mac/Linux 桌面套件。
 > **PR 結構**：精簡收斂為 **2 個聚焦 PR**（不設置獨立且違規的 release 分支，版本升級與文件同步依規範在功能 PR 內以原子提交完成）。
-> **介面版面**：所有畫面依 [v4_desktop_ui_layout.md](../v4_desktop_ui_layout.md)（含第 10 節決策紀錄）實作；本節與該規格衝突時以該規格為準。
+> **介面版面**：所有畫面依 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md)（含第 10 節決策紀錄）實作；本節與該規格衝突時以該規格為準。
 
 #### 分支 6：`feat/avalonia-shell` (14 字元) —— **[進行中 🚀]**
 * **脈絡與目的**：建立 `src/Clickra.Desktop` 專案結構並實作 Avalonia 11 Fluent 現代主視窗、頂部三分頁導航、深淺色主題（預設淺色）與 NativeAOT 獨立打包支援。**本 PR 只做介面外框，不串接 Core 的轉檔、歷史與設定功能**（分頁文字讀取 Core 語系檔除外）。
