@@ -7,7 +7,7 @@
 - **Windows 10 檔案資源管理員會直接忽略 `desktop4` / `desktop5` 標籤**。
 
 ### 1.2 相容解決方案 (`packaging/msix/AppxManifest.xml`)
-Manifest 中已配置雙軌選單宣告：
+Manifest 中已同時配置 Win11 與 Win10 選單宣告：
 1. **Win11 Modern 選單**：保留 `desktop4:FileExplorerContextMenus`。
 2. **Win10 20H2+ / Win11 傳統選單**：`desktop9:FileExplorerClassicContextMenuHandler` 包含 `*`、`Directory` 與 `Directory\Background`。
 （注意：不宣告 `uap:FileTypeAssociation`，避免搶占 Office/PDF/圖片之系統預設開啟程式；右鍵選單由上述 COM 擴展完整覆蓋）。
@@ -28,13 +28,10 @@ Do **not** hard-code a package-family `LocalCache` path or assume that MSIX exec
 specific redirection layout; package identity/path details are not a stable substitute for
 `ClickraStorage.GetDataDir()`.
 
-### 2.2 Fluent folder-opening behavior
+### 2.2 Desktop folder-opening behavior
 
-`MainPage.OpenDataDirAsync` currently probes `ApplicationData.Current.LocalFolder` when running
-with package identity and falls back to `ClickraStorage.GetDataDir()`. That helper is UI behavior,
-not the canonical persistence contract. Changes to folder-opening UX must verify that the selected
-file corresponds to the same data used by `ClickraStorage` instead of inventing a second storage
-location.
+Opening the data folder or `history.log` from `Clickra.Desktop` resolves the target path from
+`ClickraStorage` rather than inventing a second storage location.
 
 When opening the data folder through `explorer.exe`, pass a real filesystem path and use `/select`
 only after the target file/path has been resolved. The goal is to highlight the actual Clickra

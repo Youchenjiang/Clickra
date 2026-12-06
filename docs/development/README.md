@@ -13,6 +13,7 @@ These are the primary entry points for contributors and maintainers working on f
 | [Local Build Notes](local_build_notes.md) | Setting up Windows SDK, NativeAOT compiler, local self-signed certificates, and running tests. |
 | [Module Conventions](module_conventions.md) | Capability-first architecture rules under `src/Clickra.Core/Modules/` and layer boundaries. |
 | [New Command Checklist](new_command_checklist.md) | 7-stage end-to-end checklist for wiring a new conversion command from Core to Shell. |
+| [Testing Status](testing_status.md) | Current test coverage metrics, CI coverage gates, and remaining test gaps. |
 | [Troubleshooting Guide](troubleshooting_guide.md) | Diagnosing common build errors, runtime crashes, and historical issue resolutions. |
 
 ---
@@ -65,3 +66,5 @@ Archived technical design plans, deprecated dual-track configurations, and histo
 - [Store Optional Fluent Plan](archive/store_optional_fluent_plan.md)
 - [Fluent Direct Distribution Plan](archive/fluent_direct_distribution_plan.md)
 - [Dual-Track MSIX Guide](archive/dual_track_guide.md)
+- [Architecture Evaluation Report (2026-10-12)](archive/evaluation_report_20261012.md)
+- [Certification Fix v3.0.4](archive/certification-fix-v3.0.4.md)
