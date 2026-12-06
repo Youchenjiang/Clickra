@@ -56,6 +56,7 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
   2. **後綴單詞數限制**：後綴以連字號 `-` 分隔，**嚴格限制為 2 至 3 個英文單詞**（例如 `feat/batch-export`、`refactor/usecase-options`、`fix/startup-crash`）。
   3. **後綴字元長度限制**：後綴長度（不含前綴與斜線）**嚴禁超過 25 個字元**。
   4. **嚴禁內容**：嚴禁包含版本號（如 `v1.0.0`）、嚴禁包含 PR 序號或過渡標記（如 `-pr1`、`post-nine`、`phase-1`）、嚴禁使用模糊空泛詞（`cleanup`、`updates`、`misc`）、嚴禁複合多主題串接、嚴禁在後綴重複前綴。
+  5. **禁止把分支當成單一 Commit 拆細（No Over-Splitting）**：同一目標且同性質的多批工作（例如同一份測試計畫下的各批測試、同一功能的連續子步驟）必須留在**同一個分支**、以多個 atomic commits 區分，嚴禁每小批就另開新分支或 PR；只有在語意類型或影響層面確實不同時（例如 `test/...` 與 `chore/...`）才另開分支。
 - **Guarded GitHub inspection and publication**: Use `python scripts/pr_tool.py` as the default agent entry point. `prepare` runs lightweight policy preflight, `push` previews by default and performs one branch push only after fresh, explicit user approval plus exact `--authorize`, `create` separately previews/authorizes creation of exactly one PR, and `verify` checks remote HEAD, required CI, review threads and SonarQube issues together. `diagnose` retrieves failure details. The lower-level `gh_guard.py` remains the read-only guard. Comment operations are prohibited; dedicated thread resolution requires a verified fix and exact per-thread authorization. Do not invoke `ready` before an approved push: the versioned pre-push hook executes the full build/NativeAOT once. Direct `gh` or custom GraphQL are exceptional diagnostics only when the high-level interface is insufficient, not the ordinary workflow. Neither authorization flags nor these cooperative wrappers establish credential isolation or prove user consent.
 - **PR publication gate**：不得從 stale historical/stacked base 直接 push/open PR。若本輪工作有 active rollout/publication plan，其 canonical PR gate 是唯一流程權威，本文件不複製另一套步驟；至少必須在公開 PR 前 fresh fetch `origin/main`、依該 gate 只重建本 PR 自己的 scope/range、完成 required validation，並在 push/open PR 前再次確認 remote main 沒有前進。若 main 已前進，先重新 rebuild/revalidate，不得先開 PR 再補 base。
 - **Public PR 禁止隨意改寫 history**：branch 一旦已 push 並建立 public PR，後續預設只能用 normal fast-forward push 加新的 atomic follow-up commits。不得只為了整理 commit history、壓縮 commits、移除已公開但無害的中間過程、讓 PR 看起來更乾淨，或避免一顆 revert/fixup commit，就 force-push 改寫已公開 history。
@@ -74,25 +75,24 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 
 ## 2. 代碼穩定性
 - **增量修改 (Incremental Only)**：優先保留原始代碼結構。若要「重構」，必須先在對話中向使用者說明重構理由與覆蓋範圍。
-- **語系優先 (Localization)**：選單標題、描述等字串嚴禁硬編碼 (Hardcode) 於 C# 中。必須統一修改 `packaging/msix/Strings/` 下的 `.resw` 檔案。
+- **語系優先 (Localization)**：介面與處理器訊息嚴禁硬編碼 (Hardcode) 於 C# 或 AXAML 中。所有介面與核心文案須遵循 [ui_writing_guide.md](../docs/specs/ui_writing_guide.md) 並維護於五語系資源檔（`src/Clickra.Core/Resources/Locales/*.json` 與 `Clickra.Desktop` 在地化資源）。
 - **動態路徑**：在 Shell Extension 中存取外部資源（如圖標、執行檔）時，必須使用 `ShellUtils` 獲取執行期路徑，嚴禁假設檔案位於 `%LocalAppData%`。
-- **本地驗證**：修改 CLI 邏輯後，必須手動執行 `./Clickra.exe [command]` 並檢查輸出檔案。修改封裝邏輯後，須執行 `scripts/build_msix.ps1` 檢查 `Layout` 結構。
+- **本地驗證**：修改 CLI 或核心邏輯後，須執行 `dotnet run --project src/Clickra.CLI -- [command]`、`tests/Clickra.Core.Tests` 與 `tests/Clickra.Desktop.Tests` 檢查輸出與測試；修改封裝邏輯後，須執行 `scripts/build_msix.ps1` 與 `scripts/reinstall_msix.ps1 -Launch` 驗證安裝套件。
 - **品質問題立即記錄**：發現品質/效能問題（靜態分析如圈複雜度、誤報、指標異常）但本次不改程式碼時，必須立即記錄到 `docs/ROADMAP.md` 的技術債清單並隨當次改動一起提交。條目須載明受影響檔案/方法、目前複雜度或發現細節、日期與延後原因，讓下次開分支可直接接手；工具誤報（如對 `volatile` 或執行期變動欄位建議 `readonly`）如實標記，不得為遷就工具而改寫可用程式碼。
 
 ## 3. 命名規範
 - **方法命名**：遵循 verb-noun 模式，如 `GetLogicalWidth`、`ProcessFile`、`ValidateExtensions`。
 - **屬性命名**：使用 PascalCase，如 `_dpiScale`、`_activeTab`。
-- **常數命名**：Win32 常數統一放在 `Native/Win32.cs`，使用 PascalCase，如 `IDC_HAND`、`WS_CLIPCHILDREN`。
-- **色彩常數**：統一放在 `UIHelper.cs`，使用語意化命名，如 `BgCard`、`BorderDefault`、`TextPrimary`。
-- **檔案命名**：Partial class 使用 `ClassName.Part.cs` 格式，如 `DashboardWindow.Paint.cs`。
+- **常數命名**：Win32 P/Invoke 與常數保持在所屬基礎設施或 Shell 類別內（以 PascalCase 命名，如 `SemFailCriticalErrors`）。
+- **色彩常數**：依賴來源檔案類型治理（見第 4 節）與桌面端主題樣式資源（`src/Clickra.Desktop/Styles/`），不另設寫死色彩常數檔。
+- **檔案命名**：Partial class 使用 `ClassName.Part.cs` 格式，如 `TestSuite.ConvertFlow.cs`。
 - **避免單字元變數**：在長方法中使用描述性名稱，如 `inputLabelW` 而非 `w1`。
 
 ## 4. 架構規則
-- **架構權威**：current component / packaging / execution-path architecture 只以 `docs/architecture/spec/clickra_architecture.md`（或 `docs/architecture/`）與實際 project/workflow/manifest 為準；不要從本文件維護第二份「三層架構」摘要。`Clickra.Core` 持有共享轉換/儲存契約，CLI、Fluent、Launcher、Shell 的邊界依 architecture document。
+- **架構權威**：current component / packaging / execution-path architecture 只以 `docs/architecture/spec/clickra_architecture.md`（或 `docs/architecture/`）與實際 project/workflow/manifest 為準；不要從本文件維護第二份「三層架構」摘要。`Clickra.Core` 持有共享轉換/儲存契約，`Clickra.Desktop`、`Clickra.CLI`、`ClickraLauncher`、`ClickraShell` 的邊界依 architecture document。
 - **Partial Class 拆分**：大檔案按功能拆分，每個 partial class 檔案職責單一。
 - **Processor 繼承**：單一檔案處理繼承 `SingleFileProcessorBase`，多檔案處理繼承 `MultiFileProcessorBase`。
-- **UI 工具方法**：共用的 UI 繪圖方法統一放在 `UIHelper.cs`。
-- **Win32 互動**：所有 P/Invoke 聲明統一放在 `Native/Win32.cs`。
+- **視覺與色彩治理（Visual & Color Governance）**：Clickra 的命令色彩配置 100% 源自輸入來源檔案類型（`ConvertCommandMetadata.GetFileTypeForCommand`），不得依輸出類型或任意樣式覆寫：Word `#0078D4`、Excel `#107C41`、PowerPoint `#D83B01`、Markdown `#6048A4`、Image `#00828C`、PDF `#475569`。架構守衛 `TestCommandTagColorsFollowSourceFileGovernance` 會在 CI 強制檢查。
 
 ## 5. 溝通協議
 - **禁止自主 Push**：除非使用者明確下達 `/auto_commit` 或 `git push` 指令，否則禁止推送。
