@@ -89,10 +89,15 @@
 - `Clickra.Desktop`：行覆蓋率 `32.39%`（3,116 / 9,619）、分支覆蓋率 `34.46%`（1,507 / 4,373）
 - 關鍵檔案：`MainWindowViewModel.cs` `80.95%`、`OrderWorkspaceViewModel.cs` `90.59%`、`PrintPreviewViewModel.cs` `78.07%`、`HistoryViewModel.cs` `60.77%`、`HistoryRowViewModel.cs` `56.58%`、`SettingsViewModel.cs` `56.42%`、`HistoryRowHost.cs` `11.54%`、`ConvertActionCatalog.cs` `100.00%`。
 
-**第 4 批：Core 的缺口**
-- 先分類 0% 的檔案：`PdfAnnotationPatternBuilder`、`PdfFontStripper`、`PdfVectorMarkerRenderer`、`PdfAnnotationSpatialMatcher`、`PdfAnnotationTextMatcher`、`LegacyActiveRecordStore`、`TaskProgressController`。**沒有人呼叫的列出來回報**（刪除要改 `src/`，另案處理），有人呼叫的補測試。
-- `BatchRenameUseCase`（10%）、`ConversionExecutionController`（22%）、`SettingsPresentationController`（21%）、`PdfPageThumbnailRenderer`（14%）、`PdfTranslatedPdfRebuilder`（7%）。
-- 外部工具（`PowerShellHelper`、`LibreOfficeHelper`、`LibreOfficeEngineInstaller`、`PdfPrintProcessor`）：不真的執行，測「組出來的指令」「輸出的解析」「錯誤分類」「逾時只結束自己啟動的行程」。
+**第 4 批：Core 的缺口**（已完成於 `test/core-coverage-gaps`）
+- [x] **0% 檔案呼叫盤點**：
+  - **無人呼叫（待另開 `refactor/` 移除）**：`TaskProgressController.cs`（77 行）、`ConversionTaskProgressController.cs`（16 行，舊視窗進度遺留）。
+  - **有人呼叫**：`PdfAnnotationPatternBuilder`、`PdfAnnotationTextMatcher`、`PdfAnnotationSpatialMatcher`、`PdfFontStripper`、`PdfVectorMarkerRenderer`（由 `PdfTranslatedPdfRebuilder` / `PdfTranslatedParagraphRenderer` 呼叫，僅 `--no-fixtures` 未跑到學術 PDF 重建）；`LegacyActiveRecordStore`（由 `ClickraStorage.LegacyActiveRecord` 呼叫）。
+- [x] **補測項目**：`PdfAnnotationPatternBuilder`（0%→65.34%）、`PdfAnnotationTextMatcher`、`BatchRenameUseCase`（10.74%→40.50%）、`SettingsPresentationController`（21.43%→55.19%）、`PdfPageThumbnailRenderer`（21.50%→24.30%）、`PdfPrintProcessor` 頁面尺寸／方向讀取、`PowerShellHelper` / `LibreOfficeHelper` / `LibreOfficeEngineInstaller` 無外部行程純邏輯與 SHA256 驗證（`ConversionExecutionController` 已於第 1～3 批達 86.25%）。
+
+**第 4 批後覆蓋率快照（2026-12-06，`test/core-coverage-gaps`）：**
+- `Clickra.Core`：行覆蓋率 `78.45%`（21,502 / 27,409）、分支覆蓋率 `58.28%`（8,193 / 14,058）
+- `Clickra.Desktop`：行覆蓋率 `32.38%`（3,115 / 9,619）、分支覆蓋率 `34.44%`（1,506 / 4,373）
 
 **第 5 批：門檻與畫面檢查**
 - CI 設門檻：兩個專案的行與分支覆蓋率不得低於當時數字減 1 個百分點；之後每次提高都同步調高。
