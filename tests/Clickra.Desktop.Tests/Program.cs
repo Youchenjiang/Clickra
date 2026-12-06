@@ -39,6 +39,9 @@ TestSuite.RegisterConvertFlowTests(runner);
 TestSuite.RegisterWindowsAndSeamTests(runner);
 TestSuite.RegisterBatch2OptionsAndWorkspacesTests(runner);
 TestSuite.RegisterCompactProgressTests(runner);
+TestSuite.RegisterBatch3HistoryTests(runner);
+TestSuite.RegisterBatch3SettingsAndMainWindowTests(runner);
+TestSuite.RegisterBatch3OrderAndPrintPreviewTests(runner);
 
 runner.PrintSummary();
 
