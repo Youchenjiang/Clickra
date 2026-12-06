@@ -77,7 +77,8 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 - **增量修改 (Incremental Only)**：優先保留原始代碼結構。若要「重構」，必須先在對話中向使用者說明重構理由與覆蓋範圍。
 - **語系優先 (Localization)**：介面與處理器訊息嚴禁硬編碼 (Hardcode) 於 C# 或 AXAML 中。所有介面與核心文案須遵循 [ui_writing_guide.md](../docs/specs/ui_writing_guide.md) 並維護於五語系資源檔（`src/Clickra.Core/Resources/Locales/*.json` 與 `Clickra.Desktop` 在地化資源）。
 - **動態路徑**：在 Shell Extension 中存取外部資源（如圖標、執行檔）時，必須使用 `ShellUtils` 獲取執行期路徑，嚴禁假設檔案位於 `%LocalAppData%`。
-- **本地驗證**：修改 CLI 或核心邏輯後，須執行 `dotnet run --project src/Clickra.CLI -- [command]`、`tests/Clickra.Core.Tests` 與 `tests/Clickra.Desktop.Tests` 檢查輸出與測試；修改封裝邏輯後，須執行 `scripts/build_msix.ps1` 與 `scripts/reinstall_msix.ps1 -Launch` 驗證安裝套件。
+- **本地驗證**：修改 CLI 或核心邏輯後，須執行 `dotnet run --project src/Clickra.CLI -- [command]`、`tests/Clickra.Core.Tests` 與 `tests/Clickra.Desktop.Tests` 檢查輸出與測試；修改封裝邏輯後，須執行 `scripts/build_msix.ps1` 與 `scripts/reinstall_msix.ps1 -Launch` 驗證安裝套件。CI 會強制執行覆蓋率門檻（`scripts/measure_coverage.ps1 -CheckThresholds`）。
+- **測試現況同步**：新增功能、修復 bug 或調整 CI 覆蓋率門檻時，必須同步更新 [docs/development/testing_status.md](../docs/development/testing_status.md)。
 - **品質問題立即記錄**：發現品質/效能問題（靜態分析如圈複雜度、誤報、指標異常）但本次不改程式碼時，必須立即記錄到 `docs/ROADMAP.md` 的技術債清單並隨當次改動一起提交。條目須載明受影響檔案/方法、目前複雜度或發現細節、日期與延後原因，讓下次開分支可直接接手；工具誤報（如對 `volatile` 或執行期變動欄位建議 `readonly`）如實標記，不得為遷就工具而改寫可用程式碼。
 
 ## 3. 命名規範
