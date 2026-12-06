@@ -21,7 +21,7 @@
 
 | 順序 | 分支 | 內容 | 合併到 `main` 後 Store 使用者的變化 |
 | :--- | :--- | :--- | :--- |
-| A | `feat/context-menu-desktop` | 新介面接手右鍵執行（[context_menu_desktop_plan.md](context_menu_desktop_plan.md)）。啟動器必須保留「找不到 `Clickra.Desktop.exe` 就走 `Clickra.exe`」並有測試 | 沒有（新介面還沒打包） |
+| A | `feat/context-menu-desktop` | 新介面接手右鍵執行（[context_menu_desktop_plan.md](../context_menu_desktop_plan.md)）。啟動器必須保留「找不到 `Clickra.Desktop.exe` 就走 `Clickra.exe`」並有測試 | 沒有（新介面還沒打包） |
 | **B = 4.0.0.0** | `feat/package-desktop` | 套件加入 `Clickra.Desktop.exe` 與原生 DLL；套件**不再包含** `Clickra.exe` 與 Fluent 選用套件（只改打包腳本與 `release.yml`，不刪原始碼）；啟動器一律開新介面；`build_store.ps1` 超過 50 MB 就失敗；版號 4.0.0.0、CHANGELOG、商店說明與截圖 | 主畫面與右鍵執行一次換成新介面 |
 | C | `refactor/remove-legacy-ui` | 4.0 上線後：從原始碼刪除 `Clickra.Fluent`、`Clickra.CLI/Dashboard`、`Clickra.CLI/Progress` 與只屬於它們的語系鍵、設定鍵、測試、CI 步驟（總計畫清單 8 的五道檢查） | 沒有（純整理） |
 
@@ -56,8 +56,8 @@
 
 原排程中不在清單、但排在 4.0 前的兩項：
 
-- **Office 改走 COM**（[office_com_direct_plan.md](office_com_direct_plan.md)）：防毒軟體攔 PowerShell 是現有問題，3.x 一樣有，和新介面無關。**4.0.1 第一個做**。
-- **功能圖示辨識度**（[feature_icon_recognition_plan.md](feature_icon_recognition_plan.md)）：**移到 4.1**。
+- **Office 改走 COM**（[office_com_direct_plan.md](../office_com_direct_plan.md)）：防毒軟體攔 PowerShell 是現有問題，3.x 一樣有，和新介面無關。**4.0.1 第一個做**。
+- **功能圖示辨識度**（[feature_icon_recognition_plan.md](../feature_icon_recognition_plan.md)）：**移到 4.1**。
 
 本週新發現的三件：
 
@@ -65,7 +65,7 @@
 | :--- | :--- | :--- |
 | 「查看日誌」打開空資料夾、「再轉一次」按鈕重複 | **必做**（小） | 按了沒用的按鈕會讓人以為壞了 |
 | PowerPoint、LibreOffice 同時轉檔互相關掉 | **必做**（小） | 現有 bug：兩批右鍵 PPT 同時轉，一批會失敗 |
-| 錯誤日誌（[error_log_plan.md](error_log_plan.md)） | **必做** | 4.0 切換預設介面後一定會有回報，沒有日誌就查不出原因 |
+| 錯誤日誌（[error_log_plan.md](../error_log_plan.md)） | **必做** | 4.0 切換預設介面後一定會有回報，沒有日誌就查不出原因 |
 | 主視窗處理中不能開始另一件（排隊、插隊、依引擎同時跑） | **移到 4.1，排第一** | 3.x 的 Fluent 主視窗也一次只做一件，4.0 沒有退步；畫面設計還沒定，硬塞進 4.0 會再拖兩週。4.0 先確認處理中畫面不會「沒有回應」 |
 
 ## 3. 4.0 只剩這幾個 PR
@@ -74,8 +74,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 1 ✓ | `fix/desktop-view-log-and-rerun`（PR #255，11-28 合併） | 「查看日誌」選取 `history.log`；結果頁只留一個「再轉一次」；補壓縮、翻譯、列印的解鎖測試 | 3.22.10 | 11-29 |
 | 2 ✓ | `fix/office-engine-lock`（PR #256，11-28 合併） | PowerPoint 與 LibreOffice 各一個跨行程的具名 mutex，每個檔案轉之前取得、轉完釋放；等待時進度寫「等 PowerPoint 空出來…」；Word、Excel 不鎖（各自開新行程） | 3.22.11 | 11-30 |
-| 3 | `feat/error-log` | 依 [error_log_plan.md](error_log_plan.md)；「查看日誌」改指向 `logs` | 3.23 | 12-03 |
-| 3b | `fix/powerpoint-user-instance` | 轉檔時不關、不改使用者開著的 PowerPoint；逾時只結束 Clickra 啟動的 Office 行程；逾時留下看不到的簡報時寫一筆日誌（[powerpoint_user_instance_plan.md](powerpoint_user_instance_plan.md)）。排在錯誤日誌之後（使用者 2026-11-28 決定） | 3.23.x | 12-04 |
+| 3 | `feat/error-log` | 依 [error_log_plan.md](../error_log_plan.md)；「查看日誌」改指向 `logs` | 3.23 | 12-03 |
+| 3b | `fix/powerpoint-user-instance` | 轉檔時不關、不改使用者開著的 PowerPoint；逾時只結束 Clickra 啟動的 Office 行程；逾時留下看不到的簡報時寫一筆日誌（[powerpoint_user_instance_plan.md](../powerpoint_user_instance_plan.md)）。排在錯誤日誌之後（使用者 2026-11-28 決定） | 3.23.x | 12-04 |
 | 4 | `feat/context-menu-desktop` | 新介面接手右鍵執行：每個右鍵工作一個行程與精簡視窗、安靜模式（第 3.2 節） | 3.24 | 12-09 |
 | 5 | `release/desktop-default` | 啟動器與右鍵選單一律走新介面；`release.yml`、`build_store.ps1` 把 `Clickra.Desktop` 打包進 MSIX；README、ROADMAP、規格狀態 | 3.25 | 12-12 |
 | 6 | `refactor/remove-legacy-ui` | 移除 `src/Clickra.Fluent` 與選用套件、`Clickra.CLI/Dashboard`、`Clickra.CLI/Progress`，MSIX 不再包含 `Clickra.exe`；只屬於它們的語系鍵（約 334 個）、設定鍵、測試、封裝與 CI 步驟一併移除（依總計畫清單 8 的五道檢查）；CHANGELOG 公告 | 3.26 | 12-15 |
@@ -108,7 +108,7 @@
 
 ### 3.2 新介面接手右鍵執行
 
-細部見 [context_menu_desktop_plan.md](context_menu_desktop_plan.md)。重點：
+細部見 [context_menu_desktop_plan.md](../context_menu_desktop_plan.md)。重點：
 
 - **沿用 3.x 的運作方式，換上新的畫面**：每按一次右鍵啟動一個新介面的行程，只顯示精簡視窗，做完就結束；不做單一行程與佇列（2026-11-28 改回，取代 4.5 在 11-15 的決定）。這樣保留 3.x 本來就有的同時處理與互不拖累，也省掉行程交接。
 - 不用先選選項的動作用精簡視窗；列印、分割、批次重新命名、Markdown 由精簡視窗放大顯示選項，按下開始後原地縮回 440×200 顯示進度。
@@ -119,12 +119,12 @@
 
 ## 4. 4.0 之後的待辦順序
 
-> 2026-12-05 修訂：這一節原本把工作分配到「4.0.1」與「4.1」。那和發行流程不相容——改到程式碼的 PR 必須在同一個 PR 內升版號，合併就是上架，所以版本號只能在開 PR 時依「這次改了什麼」決定（[release_guideline.md](../development/release/release_guideline.md) 第 1、2 節），並經使用者同意，不能預先分配。本文件其他地方寫的「移到 4.1」一律讀作「移到 4.0 之後」。
+> 2026-12-05 修訂：這一節原本把工作分配到「4.0.1」與「4.1」。那和發行流程不相容——改到程式碼的 PR 必須在同一個 PR 內升版號，合併就是上架，所以版本號只能在開 PR 時依「這次改了什麼」決定（[release_guideline.md](../../development/release/release_guideline.md) 第 1、2 節），並經使用者同意，不能預先分配。本文件其他地方寫的「移到 4.1」一律讀作「移到 4.0 之後」。
 
 依序（只排順序，不寫版本號）：
 
-1. 主視窗排隊與插隊（[main_window_queue_plan.md](main_window_queue_plan.md)）：**已實作，使用者同意升第三碼，以 4.0.1.0 發行**（它讓原本會做的事不再把人卡住，沒有讓 Clickra 多會做一件事）。
-2. Office 改走 COM（[office_com_direct_plan.md](office_com_direct_plan.md)）。
+1. 主視窗排隊與插隊（[main_window_queue_plan.md](../main_window_queue_plan.md)）：**已實作，使用者同意升第三碼，以 4.0.1.0 發行**（它讓原本會做的事不再把人卡住，沒有讓 Clickra 多會做一件事）。
+2. Office 改走 COM（[office_com_direct_plan.md](../office_com_direct_plan.md)）。
 3. 刪除舊介面原始碼（`refactor/remove-legacy-ui`）；等 4.0 正式版穩定後再做。
 4. 體積再裁剪（第 3.1 節的 2～5）、分割與列印精簡視窗的記憶體。
 5. 合併的縮圖與預覽（原清單 14）、功能圖示（原排程第 7 步）、ViewModel 測試（原清單 9）。

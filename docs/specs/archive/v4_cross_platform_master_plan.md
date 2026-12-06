@@ -163,7 +163,7 @@ flowchart LR
 
 > **目標**：引進 Avalonia UI 11+，將 Fluent Dashboard、Settings、History 與進度視窗轉為跨平台 XAML 實現，以 NativeAOT 發布 Windows/Mac/Linux 桌面套件。
 > **PR 結構**：精簡收斂為 **2 個聚焦 PR**（不設置獨立且違規的 release 分支，版本升級與文件同步依規範在功能 PR 內以原子提交完成）。
-> **介面版面**：所有畫面依 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md)（含第 10 節決策紀錄）實作；本節與該規格衝突時以該規格為準。
+> **介面版面**：所有畫面依 [v4_desktop_ui_layout.md](../v4_desktop_ui_layout.md)（含第 10 節決策紀錄）實作；本節與該規格衝突時以該規格為準。
 
 #### 分支 6：`feat/avalonia-shell` (14 字元) —— **[進行中 🚀]**
 * **脈絡與目的**：建立 `src/Clickra.Desktop` 專案結構並實作 Avalonia 11 Fluent 現代主視窗、頂部三分頁導航、深淺色主題（預設淺色）與 NativeAOT 獨立打包支援。**本 PR 只做介面外框，不串接 Core 的轉檔、歷史與設定功能**（分頁文字讀取 Core 語系檔除外）。
@@ -202,9 +202,9 @@ flowchart LR
 
 新介面成為使用者預設介面的那一版才是 `v4.0.0.0`。以下全部完成並經 Windows 實機驗收後，才切換啟動器與發佈流程。每項各自一個 PR（分支名稱另定），完成後在此打勾並註明 PR 與版本。
 
-1. [ ] **多語系**：`Clickra.Desktop` 的介面文字目前幾乎都直接寫成繁體中文（2026-11-19 檢查，只有少數地方讀取 `Localization`）。全部改走 Core 語系檔，補齊繁中、簡中、英、日、韓五種語言（介面用語依 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.10，改前改後須經使用者確認）；檢查英文等較長文字在 760 寬度下不截斷、不換出版面。計畫見 [v4_localization_plan.md](v4_localization_plan.md)。
+1. [ ] **多語系**：`Clickra.Desktop` 的介面文字目前幾乎都直接寫成繁體中文（2026-11-19 檢查，只有少數地方讀取 `Localization`）。全部改走 Core 語系檔，補齊繁中、簡中、英、日、韓五種語言（介面用語依 [v4_desktop_ui_layout.md](../v4_desktop_ui_layout.md) 4.10，改前改後須經使用者確認）；檢查英文等較長文字在 760 寬度下不截斷、不換出版面。計畫見 [v4_localization_plan.md](../v4_localization_plan.md)。
 2. [ ] **Windows 實機驗收 `feat/avalonia-views`**：轉檔各動作、分割縮圖與放大預覽、列印、PDF → 圖片、有密碼的 PDF（`tmp/enc/` 測試檔）、自訂 AI 服務、拖曳資料夾、設為預設值、歷史、設定、760 × 600 最小視窗、深淺色主題、高 DPI。
-3. [ ] **有密碼的 PDF 當場解鎖**：[pdf_password_unlock_plan.md](pdf_password_unlock_plan.md)。完成後拿掉目錄「要先解密」的過渡停用。
+3. [ ] **有密碼的 PDF 當場解鎖**：[pdf_password_unlock_plan.md](../pdf_password_unlock_plan.md)。完成後拿掉目錄「要先解密」的過渡停用。
 4. [ ] **右鍵執行的精簡視窗**：依介面規格 4.x 與畫布「右鍵執行」一列（處理中、全部成功、需要密碼、有檔案沒成功、沒有 Office 轉檔工具），由 4.0 介面取代 3.x 進度視窗；安靜模式行為不變。
 5. [ ] **設定沿用**：3.x 的設定、歷史、待繼續任務、右鍵選單勾選在 4.0 原樣可用；第一次開啟 4.0 不重設任何使用者設定。
 6. [ ] **發佈流程**：
@@ -229,7 +229,7 @@ flowchart LR
 10. [ ] **商店素材**：五種語言的商店說明改寫為 4.0 介面；截圖重拍（深淺色各一套）。
 11. [ ] **文件**：README、ROADMAP、`v4_desktop_ui_layout.md` 狀態改為已實作；本計畫書階段三標為完成。
 12. [ ] **共用頁面預覽元件**：分割、合併、列印（以及之後的拼貼）使用同一套頁面縮圖（高度固定、寬度依頁面形狀）與放大預覽（蓋滿內容區、整頁／符合寬度、縮放、換頁），從分割的實作抽出成共用元件，各動作只決定工具列上的按鈕。
-13. [ ] **列印預覽與選項**：3.x 右鍵列印視窗已有預覽（`PdfPrintPreviewQuery`），4.0 列印卡片目前沒有，屬於退步，必做。版面已定案（2026-11-19，畫布 A3，見 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md)「列印預覽」）：左欄選項、右邊即時預覽。需同時補 Core：每張紙印幾頁、排列順序、頁框、實際大小／自訂 %、黑白、多份時分份（每張多頁的排法與拼貼共用）。
+13. [ ] **列印預覽與選項**：3.x 右鍵列印視窗已有預覽（`PdfPrintPreviewQuery`），4.0 列印卡片目前沒有，屬於退步，必做。版面已定案（2026-11-19，畫布 A3，見 [v4_desktop_ui_layout.md](../v4_desktop_ui_layout.md)「列印預覽」）：左欄選項、右邊即時預覽。需同時補 Core：每張紙印幾頁、排列順序、頁框、實際大小／自訂 %、黑白、多份時分份（每張多頁的排法與拼貼共用）。
 14. [ ] **合併的縮圖與預覽**：合併順序清單每列加第一頁縮圖，點兩下開放大預覽並可翻頁，讓檔名相似的檔案分得出來；圖片合併、拼接長圖同樣套用。頁面層級的順序調整仍屬之後的「整理頁面」功能。
 
 完成 1～14 後的 `v4.0.0.0` PR 只做：切換啟動器與發佈流程（6 的前兩項若尚未合併）、升版號、CHANGELOG、商店文件。
@@ -242,14 +242,14 @@ flowchart LR
 
 | 步驟 | 版本（預估） | 內容 | 清單項目／計畫 | 相依 |
 | :--- | :--- | :--- | :--- | :--- |
-| 0 | 3.22（與第 1 步同一個分支、同一版） | 修正：壓縮 PDF 不再移除內嵌字型，Fluent、經典儀表板、新介面都拿掉「精簡內容串流」與「移除內嵌字型」開關；處理途中找不到的輸入檔記為失敗，不再算成功。只改新介面（舊介面 4.0 退場，不另改）：繼續暫停的工作前先檢查檔案、拿掉「暫停的工作保留」設定改顯示「暫停了 N 天」、建議信不附數量。Core 依保留天數自動刪除暫停工作的邏輯原訂等第 12 步一起拿掉，2026-11-25 改為提前整個移除（含舊介面的保留天數設定與逐筆調整） | 見 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 決策紀錄 2026-11-20 | — |
-| 1 | 3.22 | 桌面端多語系：字串移入語系檔、五種語言、依語言選字型、日期格式、禁止寫死文字的測試 | 1；[v4_localization_plan.md](v4_localization_plan.md) | — |
+| 0 | 3.22（與第 1 步同一個分支、同一版） | 修正：壓縮 PDF 不再移除內嵌字型，Fluent、經典儀表板、新介面都拿掉「精簡內容串流」與「移除內嵌字型」開關；處理途中找不到的輸入檔記為失敗，不再算成功。只改新介面（舊介面 4.0 退場，不另改）：繼續暫停的工作前先檢查檔案、拿掉「暫停的工作保留」設定改顯示「暫停了 N 天」、建議信不附數量。Core 依保留天數自動刪除暫停工作的邏輯原訂等第 12 步一起拿掉，2026-11-25 改為提前整個移除（含舊介面的保留天數設定與逐筆調整） | 見 [v4_desktop_ui_layout.md](../v4_desktop_ui_layout.md) 決策紀錄 2026-11-20 | — |
+| 1 | 3.22 | 桌面端多語系：字串移入語系檔、五種語言、依語言選字型、日期格式、禁止寫死文字的測試 | 1；[v4_localization_plan.md](../v4_localization_plan.md) | — |
 | 2 | 3.22.x | Core 進度與錯誤訊息多語系（3.x 也受益） | 1；同上 3.6 | 1 |
-| 3 | 3.23 | Office 轉檔改走 COM，不再用會被防毒軟體攔下的 PowerShell 指令（影響現有使用者，優先） | [office_com_direct_plan.md](office_com_direct_plan.md) | — |
-| 4 | 3.24 | 有密碼的 PDF 當場解鎖、真正的「略過這個檔案」、右鍵執行遇到密碼改為略過；拿掉目錄的過渡停用 | 3；[pdf_password_unlock_plan.md](pdf_password_unlock_plan.md) | 1（新字串直接進語系檔） |
+| 3 | 3.23 | Office 轉檔改走 COM，不再用會被防毒軟體攔下的 PowerShell 指令（影響現有使用者，優先） | [office_com_direct_plan.md](../office_com_direct_plan.md) | — |
+| 4 | 3.24 | 有密碼的 PDF 當場解鎖、真正的「略過這個檔案」、右鍵執行遇到密碼改為略過；拿掉目錄的過渡停用 | 3；[pdf_password_unlock_plan.md](../pdf_password_unlock_plan.md) | 1（新字串直接進語系檔） |
 | 5 | 3.25 | 共用頁面預覽元件（從分割抽出）→ 列印預覽與新列印選項（含 Core 每張多頁等）→ 合併、圖片合併、拼接長圖的縮圖與預覽 | 12、13、14 | 1 |
 | 6 | 3.26 | 右鍵精簡視窗：由新介面取代 3.x 右鍵進度視窗（處理中、成功、需要密碼、失敗、沒有 Office 工具）；安靜模式不變 | 4 | 4（需要密碼的流程）、1 |
-| 7 | 3.26 | 功能圖示辨識度（16 px 與深色背景） | [feature_icon_recognition_plan.md](feature_icon_recognition_plan.md) | — |
+| 7 | 3.26 | 功能圖示辨識度（16 px 與深色背景） | [feature_icon_recognition_plan.md](../feature_icon_recognition_plan.md) | — |
 | 8 | 3.27 | 設定沿用（3.x 的設定、歷史、待繼續任務、右鍵勾選在新介面原樣可用）與 ViewModel 測試補齊 | 5、9 | 1～6 |
 | 9 | 3.27 | 體積裁剪（目標見第 5、6 節）；發佈流程先把 `Clickra.Desktop` 打包進正式套件但**不設為預設**，讓 `--desktop` 在正式版也能試用 | 7、6 的第二項 | 8 |
 | 10 | — | Windows 全面實機驗收（五種語言、深淺色、高 DPI、最小視窗）、商店截圖與說明、文件 | 2、10、11 | 1～9 |
@@ -257,7 +257,7 @@ flowchart LR
 | 12 | 4.0.x／4.1 | 移除 Fluent、Dashboard、右鍵進度視窗與只屬於它們的語系鍵、設定、封裝、CI 步驟（依 8 的四道檢查） | 8 | 11 後觀察一段時間無回報問題 |
 | 13 | 4.0 之後 | macOS／Linux 桌面套件 | 6 的第三項 | 12 |
 
-4.0 之後再排（不在上線前清單內）：拼貼（[collage_layout_plan.md](collage_layout_plan.md)）、整理頁面（排序、刪頁、旋轉，另寫計畫）、改用 PDFium 與跨平台圖片處理以回到單一 `net8.0`（見前文〈Core／CLI 平台目標〉）、PDF 極限壓縮後續階段（[pdf_compression_future_roadmap.md](pdf_compression_future_roadmap.md)）。
+4.0 之後再排（不在上線前清單內）：拼貼（[collage_layout_plan.md](../collage_layout_plan.md)）、整理頁面（排序、刪頁、旋轉，另寫計畫）、改用 PDFium 與跨平台圖片處理以回到單一 `net8.0`（見前文〈Core／CLI 平台目標〉）、PDF 極限壓縮後續階段（[pdf_compression_future_roadmap.md](../pdf_compression_future_roadmap.md)）。
 
 ---
 
