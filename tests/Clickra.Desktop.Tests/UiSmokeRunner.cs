@@ -1,6 +1,10 @@
 using System;
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -16,6 +20,17 @@ namespace Clickra.Desktop.Tests;
 
 internal static class UiSmokeRunner
 {
+    private sealed record SmokeFixtures(
+        string Pdf,
+        string Pdf2,
+        string EncryptedPdf,
+        string Png,
+        string Png2,
+        string Docx,
+        string Xlsx,
+        string Pptx,
+        string Markdown);
+
     public static int HandleCliAndCleanup(string[] args, int uiSmokeIdx, string suiteTempRoot)
     {
         string outDir = uiSmokeIdx + 1 < args.Length
@@ -47,19 +62,7 @@ internal static class UiSmokeRunner
                 })
                 .SetupWithoutStarting();
 
-            string samplePdf = CreateSamplePdf(Path.Combine(fixtureDir, "sample.pdf"));
-            string samplePdf2 = CreateSamplePdf(Path.Combine(fixtureDir, "sample2.pdf"));
-            string sampleEncryptedPdf = CreateSamplePdf(Path.Combine(fixtureDir, "sample_enc.pdf"), password: "smoke");
-            string samplePng = CreateSamplePng(Path.Combine(fixtureDir, "sample.png"));
-            string samplePng2 = CreateSamplePng(Path.Combine(fixtureDir, "sample2.png"));
-            string sampleDocx = Path.Combine(fixtureDir, "sample.docx");
-            File.WriteAllText(sampleDocx, "stub");
-            string sampleXlsx = Path.Combine(fixtureDir, "sample.xlsx");
-            File.WriteAllText(sampleXlsx, "stub");
-            string samplePptx = Path.Combine(fixtureDir, "sample.pptx");
-            File.WriteAllText(samplePptx, "stub");
-            string sampleMd = Path.Combine(fixtureDir, "sample.md");
-            File.WriteAllText(sampleMd, "# Smoke\n\nHello");
+            SmokeFixtures fixtures = CreateFixtures(fixtureDir);
 
             int captured = 0;
             foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
@@ -73,8 +76,8 @@ internal static class UiSmokeRunner
                     Application.Current.RequestedThemeVariant = theme;
                 }
 
-                captured += CaptureMainWindowTabsAndActions(themeDir, samplePdf, samplePdf2, sampleEncryptedPdf, samplePng, samplePng2, sampleDocx, sampleXlsx, samplePptx, sampleMd);
-                captured += CaptureCompactStatesAndOptions(themeDir, samplePdf);
+                captured += CaptureMainWindowTabsAndActions(themeDir, fixtures);
+                captured += CaptureCompactStatesAndOptions(themeDir, fixtures.Pdf);
             }
 
             Console.WriteLine($"[UI Smoke] Captured {captured} screenshots under {outputRoot}");
@@ -91,17 +94,30 @@ internal static class UiSmokeRunner
         }
     }
 
-    private static int CaptureMainWindowTabsAndActions(
-        string themeDir,
-        string samplePdf,
-        string samplePdf2,
-        string sampleEncryptedPdf,
-        string samplePng,
-        string samplePng2,
-        string sampleDocx,
-        string sampleXlsx,
-        string samplePptx,
-        string sampleMd)
+    private static SmokeFixtures CreateFixtures(string fixtureDir)
+    {
+        string docx = Path.Combine(fixtureDir, "sample.docx");
+        File.WriteAllText(docx, "stub");
+        string xlsx = Path.Combine(fixtureDir, "sample.xlsx");
+        File.WriteAllText(xlsx, "stub");
+        string pptx = Path.Combine(fixtureDir, "sample.pptx");
+        File.WriteAllText(pptx, "stub");
+        string md = Path.Combine(fixtureDir, "sample.md");
+        File.WriteAllText(md, "# Smoke\n\nHello");
+
+        return new SmokeFixtures(
+            CreateSamplePdf(Path.Combine(fixtureDir, "sample.pdf")),
+            CreateSamplePdf(Path.Combine(fixtureDir, "sample2.pdf")),
+            CreateSamplePdf(Path.Combine(fixtureDir, "sample_enc.pdf"), password: "smoke"),
+            CreateSamplePng(Path.Combine(fixtureDir, "sample.png")),
+            CreateSamplePng(Path.Combine(fixtureDir, "sample2.png")),
+            docx,
+            xlsx,
+            pptx,
+            md);
+    }
+
+    private static int CaptureMainWindowTabsAndActions(string themeDir, SmokeFixtures fixtures)
     {
         int count = 0;
         var vm = new MainWindowViewModel();
@@ -137,47 +153,7 @@ internal static class UiSmokeRunner
 
             foreach (string cmd in actionIds)
             {
-                string[] inputs = cmd switch
-                {
-                    "merge-pdf" => [samplePdf, samplePdf2],
-                    "decrypt-pdf" => [sampleEncryptedPdf],
-                    "word2pdf" => [sampleDocx],
-                    "excel2pdf" => [sampleXlsx],
-                    "ppt2pdf" => [samplePptx],
-                    "md2pdf" or "md2word" => [sampleMd],
-                    "img-merge" or "img-stitch" => [samplePng, samplePng2],
-                    "img2pdf" or "img-compress" or "img-to-png" => [samplePng],
-                    _ => [samplePdf]
-                };
-
-                if (!vm.Convert.PrepareRerun(cmd, inputs))
-                {
-                    throw new InvalidOperationException($"PrepareRerun returned false for '{cmd}'.");
-                }
-
-                if (cmd == "decrypt-pdf" && !string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
-                {
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    while (sw.ElapsedMilliseconds < 3000 &&
-                           !string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Dispatcher.UIThread.RunJobs();
-                        ActionItemViewModel? decryptAction = vm.Convert.AvailableActions
-                            .FirstOrDefault(a => string.Equals(a.Command, cmd, StringComparison.OrdinalIgnoreCase));
-                        if (decryptAction is not null)
-                        {
-                            vm.Convert.SelectAction(decryptAction);
-                            break;
-                        }
-                        System.Threading.Thread.Sleep(20);
-                    }
-                }
-
-                if (!string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException($"Failed to open action page for '{cmd}'.");
-                }
-
+                OpenActionPage(vm, cmd, ResolveInputsForCommand(cmd, fixtures));
                 CaptureWindow(window, Path.Combine(themeDir, $"action_{cmd}.png"));
                 count++;
             }
@@ -190,6 +166,59 @@ internal static class UiSmokeRunner
         return count;
     }
 
+    private static string[] ResolveInputsForCommand(string cmd, SmokeFixtures fixtures) => cmd switch
+    {
+        "merge-pdf" => [fixtures.Pdf, fixtures.Pdf2],
+        "decrypt-pdf" => [fixtures.EncryptedPdf],
+        "word2pdf" => [fixtures.Docx],
+        "excel2pdf" => [fixtures.Xlsx],
+        "ppt2pdf" => [fixtures.Pptx],
+        "md2pdf" or "md2word" => [fixtures.Markdown],
+        "img-merge" or "img-stitch" => [fixtures.Png, fixtures.Png2],
+        "img2pdf" or "img-compress" or "img-to-png" => [fixtures.Png],
+        _ => [fixtures.Pdf]
+    };
+
+    private static void OpenActionPage(MainWindowViewModel vm, string cmd, string[] inputs)
+    {
+        if (!vm.Convert.PrepareRerun(cmd, inputs))
+        {
+            throw new InvalidOperationException($"PrepareRerun returned false for '{cmd}'.");
+        }
+
+        if (cmd == "decrypt-pdf" &&
+            !string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
+        {
+            WaitForAsyncActionSelection(vm.Convert, cmd);
+        }
+
+        if (!string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Failed to open action page for '{cmd}'.");
+        }
+    }
+
+    private static void WaitForAsyncActionSelection(ConvertViewModel convertVm, string cmd)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < 3000)
+        {
+            Dispatcher.UIThread.RunJobs();
+            ActionItemViewModel? action = convertVm.AvailableActions
+                .FirstOrDefault(a => string.Equals(a.Command, cmd, StringComparison.OrdinalIgnoreCase));
+            if (action is not null)
+            {
+                convertVm.SelectAction(action);
+                return;
+            }
+            Thread.Sleep(20);
+        }
+    }
+
+    [SuppressMessage(
+        "SonarQube",
+        "S3011",
+        Justification = "UI smoke runner invokes internal preview helper without modifying production assemblies on chore branch.")]
     private static int CaptureCompactStatesAndOptions(string themeDir, string samplePdf)
     {
         int count = 0;
@@ -201,9 +230,9 @@ internal static class UiSmokeRunner
 
         count += CaptureCompactOptionsScreen(themeDir, "compact_state_options", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
 
-        System.Reflection.MethodInfo applyPreview = typeof(CompactProgressViewModel).GetMethod(
+        MethodInfo applyPreview = typeof(CompactProgressViewModel).GetMethod(
             "ApplyPreviewState",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            BindingFlags.Instance | BindingFlags.NonPublic)
             ?? throw new InvalidOperationException("CompactProgressViewModel.ApplyPreviewState not found.");
 
         foreach ((string name, CompactWindowState targetState) in new[]
