@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Clickra.Core.Application;
+using Clickra.Core.Modules.Sys.HistoryTasks.Presentation;
+using Clickra.Core.Modules.Sys.Settings.Application;
+using Clickra.Desktop.ViewModels;
+using SkiaSharp;
+
+namespace Clickra.Desktop.Tests;
+
+static partial class TestSuite
+{
+    public static void RegisterCompactProgressTests(TestRunner runner)
+    {
+        runner.Run("Batch 2 compact: pdf2img succeeds, emits valid PNG, and requests auto-close", TestCompactProgressPdfToImageAndAutoClose);
+        runner.Run("Batch 2 compact: corrupted PDF transitions to HasFailed without auto-close", TestCompactProgressFailureAndNoAutoClose);
+        runner.Run("Batch 2 compact: password-protected PDFs support wrong-then-right unlock and skip", TestCompactProgressPasswordSkipAndRetry);
+        runner.Run("Batch 2 compact: print options 760x620, split confirm execution, and cancel history", TestCompactProgressOptionsConfirmAndCancel);
+    }
+
+    private static void TestCompactProgressPdfToImageAndAutoClose()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "clickra_b2_cpdf2img_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        string pdfPath = CreateValidPdf(Path.Combine(dir, "slides.pdf"), pages: 1);
+
+        var prevOut = SettingsController.OutputDirectory;
+        try
+        {
+            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
+            RunOnUiThread(async ct =>
+            {
+                var vm = new CompactProgressViewModel(PdfToImageCommand, [pdfPath]);
+                bool autoCloseRequested = false;
+                vm.SucceededAutoCloseRequested += (_, _) => autoCloseRequested = true;
+
+                Assert.True(vm.IsProcessing, "Initial compact state must be Processing.");
+                await vm.StartAsync();
+
+                Assert.Equal(CompactWindowState.Succeeded, vm.State);
+                Assert.True(vm.IsSucceeded && vm.HasSucceededOutputs && vm.SucceededCount == 1,
+                    "Succeeded compact run must report Succeeded state and 1 output.");
+                Assert.True(autoCloseRequested, "Succeeded compact run without notices must request auto-close.");
+                Assert.True(vm.ShowAutoCloseHint, "ShowAutoCloseHint must be true when pointer is not hovered.");
+
+                vm.IsPointerHovered = true;
+                Assert.True(!vm.ShowAutoCloseHint, "ShowAutoCloseHint must pause while pointer is hovered.");
+                vm.IsPointerHovered = false;
+                Assert.True(vm.ShowAutoCloseHint, "ShowAutoCloseHint must resume after pointer leaves.");
+
+                string[] pngs = Directory.GetFiles(outDir, "*.png", SearchOption.AllDirectories);
+                Assert.Equal(1, pngs.Length);
+                AssertValidDecodedImage(pngs[0], SKEncodedImageFormat.Png);
+            });
+        }
+        finally
+        {
+            SettingsController.OutputDirectory = prevOut;
+            TryDeleteDir(dir);
+        }
+    }
+
+    private static void TestCompactProgressFailureAndNoAutoClose()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "clickra_b2_cfail_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        string badPdf = Path.Combine(dir, "broken.pdf");
+        File.WriteAllText(badPdf, "not a pdf");
+
+        var prevOut = SettingsController.OutputDirectory;
+        try
+        {
+            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
+            RunOnUiThread(async ct =>
+            {
+                var vm = new CompactProgressViewModel(CompressPdfCommand, [badPdf]);
+                bool autoCloseRequested = false;
+                vm.SucceededAutoCloseRequested += (_, _) => autoCloseRequested = true;
+
+                await vm.StartAsync();
+
+                Assert.Equal(CompactWindowState.HasFailed, vm.State);
+                Assert.True(vm.IsHasFailed && vm.IsFailedOutcome && !vm.IsStoppedOutcome,
+                    "Corrupted PDF must end in HasFailed outcome.");
+                Assert.True(vm.HasHighlightFile && vm.HighlightReason.Length > 0,
+                    "HasFailed must surface highlight filename and failure reason.");
+                Assert.True(!autoCloseRequested, "Failed compact run must not request auto-close.");
+            });
+        }
+        finally
+        {
+            SettingsController.OutputDirectory = prevOut;
+            TryDeleteDir(dir);
+        }
+    }
+
+    private static void TestCompactProgressPasswordSkipAndRetry()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "clickra_b2_cpwd_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        string locked1 = CreateValidPdf(Path.Combine(dir, "locked1.pdf"), pages: 1, userPassword: SampleUnlockCode);
+        string locked2 = CreateValidPdf(Path.Combine(dir, "locked2.pdf"), pages: 1, userPassword: SampleUnlockCode + "-2");
+
+        var prevOut = SettingsController.OutputDirectory;
+        try
+        {
+            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
+            RunOnUiThread(async ct =>
+            {
+                var vm = new CompactProgressViewModel(CompressPdfCommand, [locked1, locked2]);
+                int promptCount = 0;
+                vm.PasswordPromptOpened += (_, _) => promptCount++;
+
+                System.Threading.Tasks.Task runTask = vm.StartAsync();
+
+                // Prompt 1: wrong password -> error, then right password -> unlocks
+                await WaitUntilAsync(() => promptCount >= 1 && vm.IsNeedsPassword, ct);
+                Assert.True(vm.CanSkipPassword, "CanSkipPassword must be true when 2+ protected files exist.");
+                vm.PasswordInput = "wrong-password";
+                vm.SubmitPassword();
+
+                await WaitUntilAsync(() => promptCount >= 2 && vm.HasPasswordError, ct);
+                vm.PasswordInput = SampleUnlockCode;
+                vm.SubmitPassword();
+
+                // Prompt 2: skip second file
+                await WaitUntilAsync(() => promptCount >= 3 && vm.IsNeedsPassword, ct);
+                vm.SkipPassword();
+
+                await runTask;
+
+                Assert.Equal(CompactWindowState.HasSkipped, vm.State);
+                Assert.True(vm.IsHasSkipped, "Skipping a password-protected file must end in HasSkipped.");
+                IReadOnlyList<string> skipped = vm.GetSkippedFiles();
+                Assert.Equal(1, skipped.Count);
+            });
+        }
+        finally
+        {
+            SettingsController.OutputDirectory = prevOut;
+            TryDeleteDir(dir);
+        }
+    }
+
+    private static void TestCompactProgressOptionsConfirmAndCancel()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "clickra_b2_copts_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        string pdfPath = CreateValidPdf(Path.Combine(dir, "book.pdf"), pages: 2);
+        string mdPath = Path.Combine(dir, "note.md");
+        File.WriteAllText(mdPath, "# Hello");
+
+        var prevOut = SettingsController.OutputDirectory;
+        try
+        {
+            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
+            RunOnUiThread(async ct =>
+            {
+                int initialHistoryCount = HistoryFeed.Load(SettingsController.Language, completedLimit: 100).Items.Count;
+
+                // 1. Print options (760x620) + CancelOptions
+                var printVm = new CompactProgressViewModel("print-pdf", [pdfPath]);
+                printVm.PreparePrintOptions();
+                Assert.True(printVm.IsOptions && printVm.IsPrintOptions, "Print options must open in Options state.");
+                AssertDimension(printVm.ExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
+                AssertDimension(printVm.ExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
+                await WaitUntilAsync(() => printVm.Options is { IsLoadingPrinters: false }, ct);
+                AssertCancelLeavesNoSideEffects(printVm, outDir, initialHistoryCount);
+
+                // 2. Batch-rename options (720x520) + CancelOptions
+                var renameVm = new CompactProgressViewModel("batch-rename", [mdPath]);
+                renameVm.PrepareBatchRenameOptions();
+                AssertDimension(renameVm.ExpandedWidth, 720.0, "Rename ExpandedWidth must be 720.");
+                AssertDimension(renameVm.ExpandedHeight, 520.0, "Rename ExpandedHeight must be 520.");
+                renameVm.Rename!.UseAffix = true;
+                renameVm.Rename.Prefix = "cancelled_";
+                AssertCancelLeavesNoSideEffects(renameVm, outDir, initialHistoryCount);
+                Assert.True(File.Exists(mdPath), "Cancelled batch-rename must leave original file untouched.");
+
+                // 3. Markdown options (720x500) + CancelOptions
+                var mdVm = new CompactProgressViewModel("md2pdf", [mdPath]);
+                mdVm.PrepareMarkdownOptions();
+                AssertDimension(mdVm.ExpandedWidth, 720.0, "Markdown ExpandedWidth must be 720.");
+                AssertDimension(mdVm.ExpandedHeight, 500.0, "Markdown ExpandedHeight must be 500.");
+                AssertCancelLeavesNoSideEffects(mdVm, outDir, initialHistoryCount);
+
+                // 4. Split options (680x480) + CancelOptions, then ConfirmOptions executes and produces 2 PDFs
+                var cancelSplitVm = new CompactProgressViewModel("split-pdf", [pdfPath]);
+                cancelSplitVm.PrepareSplitOptions();
+                await WaitUntilAsync(() => cancelSplitVm.Split is { TotalPages: 2 }, ct);
+                AssertDimension(cancelSplitVm.ExpandedWidth, 680.0, "Split ExpandedWidth must be 680.");
+                AssertDimension(cancelSplitVm.ExpandedHeight, 480.0, "Split ExpandedHeight must be 480.");
+                try
+                {
+                    AssertCancelLeavesNoSideEffects(cancelSplitVm, outDir, initialHistoryCount);
+                }
+                finally
+                {
+                    cancelSplitVm.Split?.DisposeThumbnails();
+                }
+
+                var splitVm = new CompactProgressViewModel("split-pdf", [pdfPath]);
+                splitVm.PrepareSplitOptions();
+                await WaitUntilAsync(() => splitVm.Split is { TotalPages: 2 }, ct);
+                splitVm.Split!.Mode = 2;
+                splitVm.Split.PagesPerPart = 1;
+                Assert.True(splitVm.CanStartOptions, "Split with 1 page/part must be ready.");
+
+                bool confirmed = false;
+                splitVm.OptionsConfirmed += (_, _) => confirmed = true;
+                splitVm.ConfirmOptions();
+                Assert.True(confirmed, "ConfirmOptions must raise OptionsConfirmed.");
+
+                await WaitUntilAsync(() => splitVm.IsSucceeded, ct);
+                Assert.True(Directory.GetFiles(outDir, PdfSearchPattern, SearchOption.AllDirectories).Length >= 2,
+                    "Confirmed split-pdf must produce 2 split PDFs.");
+            });
+        }
+        finally
+        {
+            SettingsController.OutputDirectory = prevOut;
+            TryDeleteDir(dir);
+        }
+    }
+
+    private static void AssertCancelLeavesNoSideEffects(CompactProgressViewModel vm, string outDir, int initialHistoryCount)
+    {
+        bool cancelled = false;
+        vm.OptionsCancelled += (_, _) => cancelled = true;
+        vm.CancelOptions();
+        Assert.True(cancelled && vm.IsOptions, "CancelOptions must raise OptionsCancelled without leaving Options state.");
+        Assert.Equal(0, Directory.GetFiles(outDir).Length);
+        Assert.Equal(initialHistoryCount, HistoryFeed.Load(SettingsController.Language, completedLimit: 100).Items.Count);
+    }
+}

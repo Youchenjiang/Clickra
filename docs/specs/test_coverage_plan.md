@@ -67,11 +67,16 @@
 - 需要密碼：最後才問、略過、全部停止。
 - 每一列的文字與按鈕在各狀態下正確（包含這次修過的三處）。
 
-**第 2 批：右鍵精簡視窗與選項**
+**第 2 批：右鍵精簡視窗與選項**（已完成於 `test/compact-and-options`）
 `CompactProgressViewModel`、`ActionOptionsViewModel`、`RenameWorkspaceViewModel`、`SplitWorkspaceViewModel`、`TemplateCardViewModel`、`ZoomPreviewViewModel`。
-- 七個狀態的切換與自動關閉條件；四種選項畫面的放大尺寸與「取消＝不執行、不寫歷史」。
-- 每個選項的每個值對應到正確的執行參數（列印、分割、批次改名、Markdown、壓縮、轉圖片）。
-- 印表機清單晚到時索引不被洗掉（4.0 修過的 bug）。
+- [x] `CompactProgressViewModel` 狀態切換（`Options` / `Processing` / `NeedsPassword` / `Succeeded` / `HasSkipped` / `HasFailed`）、自動關閉事件與滑鼠懸停暫停提示；四種選項畫面（列印 `760x620`、批次改名 `720x520`、Markdown `720x500`、分割 `680x480`）的「取消＝不執行、不寫歷史」（`WaitingForEngine` / `MissingOfficeTool` 留待「待接縫」）。
+- [x] 各命令選項值對應到實際執行參數（壓縮、圖片壓縮、PDF 轉圖片、翻譯、解密、圖片轉格式、Markdown、分割、批次改名；列印依本機探測到的印表機驗證選取保留與參數輸出，無實體印表機替身注入留待「待接縫」）。
+- [x] `CompactProgressViewModel` 透過真實 Core 流程執行 `pdf2img` 與 `split-pdf`。
+
+**第 2 批後覆蓋率快照（2026-12-05，`test/compact-and-options`）：**
+- `Clickra.Core`：行覆蓋率 `77.46%`（21,232 / 27,409）、分支覆蓋率 `57.39%`（8,068 / 14,058）
+- `Clickra.Desktop`：行覆蓋率 `27.20%`（2,616 / 9,619）、分支覆蓋率 `29.73%`（1,300 / 4,373）
+- 關鍵檔案：`CompactProgressViewModel.cs` `63.62%`（分支 `44.09%`）、`ActionOptionsViewModel.cs` `67.81%`（分支 `50.00%`）、`SplitWorkspaceViewModel.cs` `77.70%`（分支 `61.69%`）、`RenameWorkspaceViewModel.cs` `74.07%`、`ZoomPreviewViewModel.cs` `65.48%`、`TemplateCardViewModel.cs` `79.01%`。
 
 **第 3 批：歷史、設定、主視窗**
 `HistoryViewModel`、`HistoryRowHost`、`HistoryRowViewModel`、`SettingsViewModel`、`MainWindowViewModel`、`OrderWorkspaceViewModel`、`ConvertActionCatalog`、`ExternalOpen`、`PrintPreviewViewModel`。
