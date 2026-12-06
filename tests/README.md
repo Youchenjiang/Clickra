@@ -2,16 +2,31 @@
 
 This directory is dedicated exclusively to **Clickra product code tests**:
 1. **`Clickra.Core.Tests/`**: C# contract suite (architecture guards, localization, settings, and functional unit tests).
-2. **`PdfRegression/`**: Python PDF translation, visual layout occupancy, and rendering regression suite.
+2. **`Clickra.Desktop.Tests/`**: Avalonia 12 headless UI logic & Windows SDK target tests (`MainWindowViewModel`, `ConvertViewModel`, `CompactProgressViewModel`, workspaces, and `--ui-smoke` capture).
+3. **`PdfRegression/`**: Python PDF translation, visual layout occupancy, and rendering regression suite.
 
 > Developer tooling, PR governance, and Store publication unit tests live under [`scripts/tests/`](../scripts/tests/README.md).
+> Ongoing coverage metrics and remaining test gaps are tracked in [testing_status.md](../docs/development/testing_status.md).
 
-## C# Contract Suite
+## C# Contract & Desktop Suites
 
-The primary test project is the C# contract suite:
+Run the Core and Desktop test projects:
 
 ```powershell
-dotnet run --project tests\Clickra.Core.Tests\Clickra.Core.Tests.csproj
+dotnet run --project tests\Clickra.Core.Tests\Clickra.Core.Tests.csproj -c Release
+dotnet run --project tests\Clickra.Desktop.Tests\Clickra.Desktop.Tests.csproj -c Release
+```
+
+To measure line/branch coverage and enforce the CI coverage gate (`Core >= 76.72% / 56.44%`, `Desktop >= 30.93% / 32.15%`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\measure_coverage.ps1 -Configuration Release -CheckThresholds
+```
+
+To run the local-only headless UI smoke screenshot suite (64 light/dark captures under `tmp\ui-smoke\run-<timestamp>\`; not run in CI):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\ui_smoke.ps1 -Configuration Release
 ```
 
 The C# test runner distinguishes **Guards** (architecture, localization, settings registry, and UI resource contracts) from **Functional** unit tests:
