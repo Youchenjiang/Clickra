@@ -53,7 +53,10 @@ to recover it before `push`, instead of invoking `gh pr view` directly.
 
 ## Branch Scope & Naming Discipline (Non-negotiable)
 
-- **Single Scope Rule**: Every branch must address exactly ONE focused capability or problem. If a task requires addressing multiple topics, it MUST be split into multiple PRs.
+- **Single Scope Rule**: Every branch must address exactly ONE focused capability or problem. If a task requires addressing multiple unrelated topics, it MUST be split into multiple PRs.
+- **No Over-Splitting (Branches Are Not Commits)**:
+  - **Same goal/type = ONE branch, multiple atomic commits**: Multi-batch work under the same goal and branch type (e.g., multiple test batches of a coverage plan, or sequential sub-tasks of a single feature/fix) MUST stay on **one branch** with separate atomic commits. NEVER treat a branch or PR as a single commit by opening a new branch/PR for each small batch.
+  - **Split only by distinct concern or branch type**: Open a separate branch only when the semantic intent or affected concern genuinely differs (e.g., `test/...` for test suites vs. `chore/...` for CI gates/scripts, or unrelated features/fixes).
 - **Allowed Prefixes**: The branch prefix must be one of the allowlisted types defined in `scripts/branch_policy.py`: `feat`, `feature`, `fix`, `refactor`, `hotfix`, `chore`, `docs`, `test`, `perf`, `style` (e.g., `feat/`, `fix/`, `refactor/`, `feature/`).
 - **Semantic Intent Matrix**:
   - `hotfix/`: Production emergency fixes or packaging repairs requiring an immediate release package (requires version bump).
