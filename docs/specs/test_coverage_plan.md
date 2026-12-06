@@ -78,12 +78,16 @@
 - `Clickra.Desktop`：行覆蓋率 `27.20%`（2,616 / 9,619）、分支覆蓋率 `29.73%`（1,300 / 4,373）
 - 關鍵檔案：`CompactProgressViewModel.cs` `63.62%`（分支 `44.09%`）、`ActionOptionsViewModel.cs` `67.81%`（分支 `50.00%`）、`SplitWorkspaceViewModel.cs` `77.70%`（分支 `61.69%`）、`RenameWorkspaceViewModel.cs` `74.07%`、`ZoomPreviewViewModel.cs` `65.48%`、`TemplateCardViewModel.cs` `79.01%`。
 
-**第 3 批：歷史、設定、主視窗**
-`HistoryViewModel`、`HistoryRowHost`、`HistoryRowViewModel`、`SettingsViewModel`、`MainWindowViewModel`、`OrderWorkspaceViewModel`、`ConvertActionCatalog`、`ExternalOpen`、`PrintPreviewViewModel`。
-- 再處理一次、繼續會進佇列；日期分組；清除。
-- 每個設定改了會存、重開會讀回；處理中「立即重新開啟」被擋。
-- 關閉視窗的詢問件數與三種選擇。
-- 列印預覽：每張紙頁數、方向、頁面範圍、多檔切換、用紙合計。
+**第 3 批：歷史、設定、主視窗**（已完成於 `test/history-settings-shell`）
+`HistoryViewModel`、`HistoryRowHost`、`HistoryRowViewModel`、`SettingsViewModel`、`MainWindowViewModel`、`OrderWorkspaceViewModel`、`ConvertActionCatalog`、`PrintPreviewViewModel`。
+- [x] 歷史分頁：日期分組、篩選（全部／成功／失敗）、展開／收合、「再轉一次」、清除歷史確認（取消保留／確認清空）、暫停任務於處理中擋下「繼續」並顯示提示、停止暫停任務。
+- [x] 設定與主視窗：設定變更存檔並於重開 `SettingsViewModel` 後讀回、處理中擋「立即重新開啟」（`CanRestartNow` / `RestartNow`）、主視窗分頁切換與 `OpenSettings` 導向。
+- [x] 合併排序與列印預覽：`OrderWorkspaceViewModel` 上下移動／反轉／排序／輸出名稱選項；`PrintPreviewViewModel` 多檔切換、每張頁數與範圍重算、放大預覽開關（關閉主視窗詢問對話框位於 `MainWindow.axaml.cs`、`HistoryRowHost` 遺失檔案挑選與 `ExternalOpen` 留待「待接縫」／實機驗收）。
+
+**第 3 批後覆蓋率快照（2026-12-06，`test/history-settings-shell`）：**
+- `Clickra.Core`：行覆蓋率 `77.62%`（21,275 / 27,409）、分支覆蓋率 `57.46%`（8,078 / 14,058）
+- `Clickra.Desktop`：行覆蓋率 `32.39%`（3,116 / 9,619）、分支覆蓋率 `34.46%`（1,507 / 4,373）
+- 關鍵檔案：`MainWindowViewModel.cs` `80.95%`、`OrderWorkspaceViewModel.cs` `90.59%`、`PrintPreviewViewModel.cs` `78.07%`、`HistoryViewModel.cs` `60.77%`、`HistoryRowViewModel.cs` `56.58%`、`SettingsViewModel.cs` `56.42%`、`HistoryRowHost.cs` `11.54%`、`ConvertActionCatalog.cs` `100.00%`。
 
 **第 4 批：Core 的缺口**
 - 先分類 0% 的檔案：`PdfAnnotationPatternBuilder`、`PdfFontStripper`、`PdfVectorMarkerRenderer`、`PdfAnnotationSpatialMatcher`、`PdfAnnotationTextMatcher`、`LegacyActiveRecordStore`、`TaskProgressController`。**沒有人呼叫的列出來回報**（刪除要改 `src/`，另案處理），有人呼叫的補測試。
