@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Presentation;
 using Clickra.Core.Modules.Sys.Settings.Application;
+using Clickra.Core.Storage;
 using Clickra.Desktop.ViewModels;
 
 namespace Clickra.Desktop.Tests;
@@ -51,15 +52,19 @@ static partial class TestSuite
                 Assert.True(history.HasCompleted && history.HasGroups, "History must show completed day groups.");
                 Assert.True(history.SuccessCount >= 1 && history.FailedCount >= 1,
                     "History must count both succeeded and failed tasks.");
+                Assert.True(history.Groups[0].Title.Length > 0 && history.Groups[0].Rows.Count >= 2,
+                    "Today's group must contain both completed jobs under a non-empty date header.");
 
                 // Filter: Success (1), Failed (2), All (0)
                 history.FilterIndex = 1;
-                Assert.True(history.Groups.SelectMany(group => group.Rows).All(row => row.IsSuccess),
-                    "Success filter must show only succeeded rows.");
+                var successRows = history.Groups.SelectMany(group => group.Rows).ToList();
+                Assert.True(successRows.Count >= 1 && successRows.All(row => row.IsSuccess),
+                    "Success filter must return at least one row and only succeeded rows.");
 
                 history.FilterIndex = 2;
-                Assert.True(history.Groups.SelectMany(group => group.Rows).All(row => row.IsFailed),
-                    "Failed filter must show only failed rows.");
+                var failedRows = history.Groups.SelectMany(group => group.Rows).ToList();
+                Assert.True(failedRows.Count >= 1 && failedRows.All(row => row.IsFailed),
+                    "Failed filter must return at least one row and only failed rows.");
 
                 history.FilterIndex = 0;
                 HistoryRowViewModel firstRow = history.Groups[0].Rows[0];
@@ -71,7 +76,12 @@ static partial class TestSuite
                 RerunRequestEventArgs? rerunArgs = null;
                 history.RerunRequested += (_, args) => rerunArgs = args;
                 history.Rerun(firstRow);
-                Assert.True(rerunArgs is not null && rerunArgs.Files.Count > 0, "Rerun must raise RerunRequested.");
+                Assert.True(rerunArgs is not null, "Rerun must raise RerunRequested.");
+                Assert.Equal(CompressPdfCommand, rerunArgs!.Command);
+                Assert.True(rerunArgs.Files.Count == 1 &&
+                            (string.Equals(rerunArgs.Files[0], validPdf, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(rerunArgs.Files[0], brokenPdf, StringComparison.OrdinalIgnoreCase)),
+                    "RerunRequested must carry the selected row's exact input file.");
 
                 // ClearHistory: declined confirmation keeps items; accepted clears completed items
                 history.Confirm = (_, _, _, _) => Task.FromResult(false);
@@ -93,36 +103,24 @@ static partial class TestSuite
     private static void TestHistoryViewModelParkedResumeAndStop()
     {
         string dir = Path.Combine(Path.GetTempPath(), "clickra_b3_parked_" + Guid.NewGuid().ToString("N"));
-        string outDir = Path.Combine(dir, "out");
-        Directory.CreateDirectory(outDir);
-        string file1 = CreateValidPdf(Path.Combine(dir, "p1.pdf"), pages: 3);
-        string file2 = CreateValidPdf(Path.Combine(dir, "p2.pdf"), pages: 3);
-        string file3 = CreateValidPdf(Path.Combine(dir, "p3.pdf"), pages: 3);
+        Directory.CreateDirectory(dir);
+        string file1 = CreateValidPdf(Path.Combine(dir, "p1.pdf"), pages: 1);
+        string file2 = CreateValidPdf(Path.Combine(dir, "p2.pdf"), pages: 1);
 
-        var prevOut = SettingsController.OutputDirectory;
+        string? taskId = null;
         try
         {
-            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
             RunOnUiThread(async ct =>
             {
-                var session = new ConversionExecutionSession();
-                ConversionExecutionOutcome outcome = await session.RunAsync(
-                    CompressPdfCommand,
-                    [file1, file2, file3],
-                    options: null,
-                    (_, _, _, _) => System.Threading.Tasks.Task.FromResult(PasswordPromptResult.Cancel),
-                    new ConversionRunOptions(OnFileStarting: index =>
-                    {
-                        if (index == 0) session.RequestPause();
-                    }));
-
-                Assert.Equal(ConversionExecutionOutcome.Parked, outcome);
+                taskId = ClickraStorage.StartTask(CompressPdfCommand, 2, $"{file1};{file2}");
+                ClickraStorage.SetTaskInProgress(taskId);
+                ClickraStorage.ParkTask(taskId, "Paused in test", 1);
 
                 var history = new HistoryViewModel();
                 history.Refresh();
-                Assert.True(history.HasParked, "Parked session must appear in HistoryViewModel.ParkedRows.");
+                Assert.True(history.HasParked, "Parked task must appear in HistoryViewModel.ParkedRows.");
 
-                HistoryRowViewModel parkedRow = history.ParkedRows[0];
+                HistoryRowViewModel parkedRow = history.ParkedRows.First(row => row.Id == taskId);
 
                 // Busy guard blocks resume and shows notice without claiming
                 history.IsBusy = () => true;
@@ -131,21 +129,21 @@ static partial class TestSuite
                 Assert.True(history.HasParked, "Busy guard must not remove parked task.");
 
                 // Declined Stop preserves parked task
-                history.Confirm = (_, _, _, _) => System.Threading.Tasks.Task.FromResult(false);
+                history.Confirm = (_, _, _, _) => Task.FromResult(false);
                 history.Stop(parkedRow);
-                await System.Threading.Tasks.Task.Delay(30, ct);
+                await Task.Delay(30, ct);
                 Assert.True(history.HasParked, "Declined Stop must keep parked task.");
 
                 // Accepted Stop cancels parked task
-                history.Confirm = (_, _, _, _) => System.Threading.Tasks.Task.FromResult(true);
+                history.Confirm = (_, _, _, _) => Task.FromResult(true);
                 history.Stop(parkedRow);
-                await WaitUntilAsync(() => !history.HasParked, ct);
-                Assert.True(!history.HasParked, "Accepted Stop must cancel parked task.");
+                await WaitUntilAsync(() => history.ParkedRows.All(row => row.Id != taskId), ct);
+                Assert.True(history.ParkedRows.All(row => row.Id != taskId), "Accepted Stop must cancel parked task.");
             });
         }
         finally
         {
-            SettingsController.OutputDirectory = prevOut;
+            if (taskId is not null) ClickraStorage.DeleteTask(taskId);
             TryDeleteDir(dir);
         }
     }

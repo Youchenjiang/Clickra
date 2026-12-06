@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Avalonia.Threading;
+using Clickra.Core.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Desktop.ViewModels;
 
@@ -44,8 +45,8 @@ static partial class TestSuite
             order.Reverse();
             Assert.Equal(fBeta, order.GetOrderedFiles()[0]);
 
-            // Sort by name ascending
-            order.SortIndex = 1;
+            // Sort by name ascending (SortIndex = 0)
+            order.SortIndex = 0;
             IReadOnlyList<string> sorted = order.GetOrderedFiles();
             Assert.Equal(fAlpha, sorted[0]);
             Assert.Equal(fBeta, sorted[1]);
@@ -54,7 +55,7 @@ static partial class TestSuite
             // OutputName & BuildOptions
             order.OutputName = "CombinedReport";
             Dictionary<string, object> opts = order.BuildOptions();
-            Assert.True(opts.Count > 0, "BuildOptions must emit output name option.");
+            Assert.Equal("CombinedReport", opts[SingleOutputConversionUseCaseBase.OutputNameOptionKey]?.ToString());
 
             // img-stitch mode
             order.SetFiles("img-stitch", [fAlpha, fBeta]);
@@ -99,13 +100,15 @@ static partial class TestSuite
                     preview.PreviousFile();
                     Assert.Equal(0, preview.CurrentFileIndex);
 
-                    // 4 pages per sheet + page range 1-3 -> 1 sheet
-                    options.PagesPerSheetIndex = 2; // 4-up
-                    options.PrintPages = "1-3";
-                    options.OrientationIndex = 1;
+                    // 2 pages per sheet + page range 1-2 + landscape -> 1 sheet (ignoring range would yield 2 sheets)
+                    options.PagesPerSheetIndex = 1; // 2-up
+                    options.PrintPages = "1-2";
+                    options.OrientationIndex = (int)PrintOrientation.Landscape;
                     preview.Update([pdf1, pdf2], options);
-                    await WaitUntilAsync(() => preview.SheetCount == 1, ct);
+                    await WaitUntilAsync(() => preview.SheetCount == 1 && preview.CurrentSheet?.Landscape == true, ct);
                     Assert.Equal(1, preview.SheetCount);
+                    Assert.Equal(2, preview.CurrentFile!.SelectedPagesCount);
+                    Assert.True(preview.CurrentSheet!.Landscape, "Landscape orientation must update PrintSheetViewModel.Landscape.");
 
                     // Open zoom preview and close
                     preview.OpenZoom();

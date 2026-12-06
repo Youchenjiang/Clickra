@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Avalonia;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Desktop.ViewModels;
 
@@ -16,9 +17,11 @@ static partial class TestSuite
     private static void TestSettingsViewModelPersistenceAndRestart()
     {
         string prevTheme = SettingsController.DesktopTheme;
+        var prevAppTheme = Application.Current?.RequestedThemeVariant;
         string prevLang = SettingsController.Language;
         bool prevQuiet = SettingsController.QuietMode;
         bool prevNotify = SettingsController.NotificationsEnabled;
+        string prevTranslateLang = SettingsController.TranslationTargetLanguage;
         string prevTranslateEngine = SettingsController.TranslateEngine;
         string prevAiEndpoint = SettingsController.TranslateAiEndpoint;
         string prevAiModel = SettingsController.TranslateAiModel;
@@ -121,9 +124,11 @@ static partial class TestSuite
         finally
         {
             SettingsController.DesktopTheme = prevTheme;
+            if (Application.Current is not null) Application.Current.RequestedThemeVariant = prevAppTheme;
             SettingsController.Language = prevLang;
             SettingsController.QuietMode = prevQuiet;
             SettingsController.NotificationsEnabled = prevNotify;
+            SettingsController.TranslationTargetLanguage = prevTranslateLang;
             SettingsController.TranslateEngine = prevTranslateEngine;
             SettingsController.TranslateAiEndpoint = prevAiEndpoint;
             SettingsController.TranslateAiModel = prevAiModel;
