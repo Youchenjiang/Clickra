@@ -14,6 +14,13 @@ Welcome to the technical design specifications and RFC directory. This folder co
 | **[v4_desktop_ui_layout.md](v4_desktop_ui_layout.md)** | `4.0` Desktop GUI | 現行規範 | Window size, page layouts, overflow/scroll rules, and visual tokens for the Avalonia desktop UI. |
 | **[translation_rules.md](translation_rules.md)** | `[F2-16]` PDF Translation | 現行規範 | Layout analysis, math formula protection, bypass rules, and repair pipelines. |
 
+### 進行中（In Progress）
+
+| Specification | Target Scope | Status | Description |
+| :--- | :--- | :--- | :--- |
+| **[v4_cross_platform_unification.md](v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0+` | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0） | Three-phase cross-platform unification RFC; macOS/Linux desktop, packaging, and shell integration pending. |
+| **[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0+` | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0） | Cross-platform era master implementation plan; macOS/Linux desktop, packaging, and shell integration pending. |
+
 ### 計畫中（Planned）
 
 | Specification | Target Scope | Status | Description |
@@ -43,8 +50,6 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 | Specification | Target Scope | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **[v4_cross_platform_unification.md](archive/v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0` | 已完成（4.0.0.0） | Three-phase cross-platform unification RFC. |
-| **[v4_cross_platform_master_plan.md](archive/v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0` | 已完成（4.0.0.0） | Cross-platform era master implementation plan. |
 | **[v4_release_plan.md](archive/v4_release_plan.md)** | `v4.0.0` release scope | 已完成（4.0.0.0） | 4.0 release scope, narrowing decisions, and acceptance round. |
 
 ---

@@ -32,7 +32,7 @@ Guides for building, testing, packaging, signing, and releasing Clickra:
 ## 📐 Specifications (docs/specs/)
 Functional and technical design specifications for future or specialized capabilities:
 - [Specifications Guide](specs/README.md): Index, status tracking, and roadmap mapping for all specifications.
-- [Cross-Platform 4.0 Specification](specs/archive/v4_cross_platform_unification.md): Three-phase migration toward net8.0, universal CLI, and unified modern GUI.
+- [Cross-Platform 4.0 Specification](specs/v4_cross_platform_unification.md): Three-phase migration toward net8.0, universal CLI, and unified modern GUI.
 - [Translation Rules Specification](specs/translation_rules.md): Layout analysis, bypass rules (§2), and translation repair.
 - [LibreOffice Engine Plan](specs/libreoffice_engine_plan.md): Local document conversion engine specifications.
 - [Markdown Document Templates](specs/markdown_document_templates.md): Template architecture and schema design.

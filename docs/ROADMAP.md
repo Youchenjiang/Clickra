@@ -16,6 +16,9 @@
 2. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 3. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
 4. **合併縮圖與預覽、功能圖示**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。
+5. **macOS 桌面版與安裝包**：於 macOS 驗證並打包 `Clickra.Desktop`（詳見 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+6. **Linux 桌面版與安裝包**：於 Linux 驗證並打包 `Clickra.Desktop`（詳見 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+7. **macOS／Linux 的右鍵整合**：補齊 macOS Finder Quick Actions 與 Linux 桌面檔案管理員右鍵整合（詳見 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#1-架構願景與核心思維-architecture-vision)）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -23,11 +26,11 @@
 
     - 解耦 Windows 專屬依賴（GDI+、Imazen.WebP、Windows.Data.Pdf 轉跨平台 SkiaSharp / PDFium 方案）。
 
-    - 規範詳見：[module_architecture_unification_manifesto.md](architecture/spec/module_architecture_unification_manifesto.md) 與 [v4_cross_platform_unification.md](specs/archive/v4_cross_platform_unification.md)。
+    - 規範詳見：[module_architecture_unification_manifesto.md](architecture/spec/module_architecture_unification_manifesto.md) 與 [v4_cross_platform_unification.md](specs/v4_cross_platform_unification.md)。
 
 - [ ] **[F1-17] v4.0.0 Unified Cross-Platform Modern GUI**：統一跨平台現代 XAML 介面（Windows 桌面端已於 4.0.0.0 成為預設介面，後續補齊 macOS 與 Linux 原生整合）。
 
-    - 規範詳見：[v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md)、[context_menu_desktop_plan.md](specs/context_menu_desktop_plan.md)、[feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)、[office_com_direct_plan.md](specs/office_com_direct_plan.md)、[test_coverage_plan.md](specs/test_coverage_plan.md)，以及已封存之 [v4_cross_platform_master_plan.md](specs/archive/v4_cross_platform_master_plan.md) 與 [v4_release_plan.md](specs/archive/v4_release_plan.md)。
+    - 規範詳見：[v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md)、[context_menu_desktop_plan.md](specs/context_menu_desktop_plan.md)、[feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)、[office_com_direct_plan.md](specs/office_com_direct_plan.md)、[test_coverage_plan.md](specs/test_coverage_plan.md)、[v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md)，以及已封存之 [v4_release_plan.md](specs/archive/v4_release_plan.md)。
 
     - 實踐自適應平台融合：macOS HIG Vibrancy、Linux 桌面主題（Adwaita/Breeze），並遵循 100% 來源檔案驅動調色盤。
 

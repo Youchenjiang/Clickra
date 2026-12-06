@@ -5,7 +5,7 @@
 | **文件狀態** | 已實作（v3.22.1.0，2026-11-21） |
 | **影響範圍** | `Clickra.Desktop`（全部畫面）、`Clickra.Core/Resources/Locales/*.json`、`Clickra.Core` 處理程式的進度與錯誤訊息、`tests/Clickra.Core.Tests` |
 | **起草日期** | 2026-11-20 |
-| **相關文件** | [v4_cross_platform_master_plan.md](archive/v4_cross_platform_master_plan.md)〈4.0 上線前清單〉、[v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.10 命名規則 |
+| **相關文件** | [v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)〈4.0 上線前清單〉、[v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.10 命名規則 |
 
 ## 1. 現況（2026-11-20 盤點）
 

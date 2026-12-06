@@ -5,7 +5,7 @@
 | **文件狀態** | 現行規範（4.0 桌面端版面決策紀錄） |
 | **目標版本** | `v4.0.0`（`src/Clickra.Desktop`，Avalonia 11） |
 | **起草日期** | 2026 年 11 月 |
-| **上層文件** | [v4_cross_platform_unification.md](archive/v4_cross_platform_unification.md) |
+| **上層文件** | [v4_cross_platform_unification.md](v4_cross_platform_unification.md) |
 | **設計畫布** | <https://claude.ai/artifact/SuP5eDuE5iPWDGd4W3osLb>（知道連結的人可開啟） |
 
 > 本文件只規範「畫面長什麼樣、空間不夠時怎麼辦」。程式如何拆分（View / ViewModel）不在範圍內。

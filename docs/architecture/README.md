@@ -10,7 +10,7 @@ Welcome to the Clickra architecture repository. This directory centralizes all a
 - 🏛️ **System Specification & Boundaries**: Read [`spec/clickra_architecture.md`](spec/clickra_architecture.md) for canonical module ownership, Mermaid runtime topologies, and dependency rules.
 - 📋 **Technical Debt & Boundary Leaks**: Check [`spec/architecture_backlog.md`](spec/architecture_backlog.md) for audited layer violations, circular dependencies, and current migration status.
 - 📜 **Module Standardization & Pipeline Manifesto**: Read [`spec/module_architecture_unification_manifesto.md`](spec/module_architecture_unification_manifesto.md) for the authoritative standard on self-declaring use case contracts, single execution pipeline, module directory conventions, and automated Roslyn architecture guards.
-- 🌐 **Cross-Platform 4.0 Vision & Roadmap**: Read [`../specs/archive/v4_cross_platform_unification.md`](../specs/archive/v4_cross_platform_unification.md) for the 3-phase roadmap (`v3.19.0` Core decoupling $\to$ `v3.20.0` Universal CLI $\to$ `v4.0.0` unified cross-platform desktop UI), NFR benchmarks, and legacy sunsetting criteria.
+- 🌐 **Cross-Platform 4.0 Vision & Roadmap**: Read [`../specs/v4_cross_platform_unification.md`](../specs/v4_cross_platform_unification.md) for the 3-phase roadmap (`v3.19.0` Core decoupling $\to$ `v3.20.0` Universal CLI $\to$ `v4.0.0` unified cross-platform desktop UI), NFR benchmarks, and legacy sunsetting criteria.
 - 🔄 **Regenerating Diagrams**: Run `powershell -ExecutionPolicy Bypass -File scripts\architecture\update_architecture_diagrams.ps1` from the repository root.
 
 ---

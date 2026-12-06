@@ -58,6 +58,8 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 
 ## Installation
 
+> **Platform availability**: The desktop UI and right-click context menu integration currently support **Windows only**. **macOS** and **Linux** provide the command-line tool (`Clickra.CLI`).
+
 ### Recommended: Microsoft Store (auto-updates)
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
 

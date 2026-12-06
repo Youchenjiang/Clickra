@@ -3,7 +3,7 @@
 | 欄位 | 內容 |
 | :--- | :--- |
 | **文件狀態** | 權威架構指導規範 (Authoritative Architecture Standard) |
-| **關聯文件** | [architecture_backlog.md](architecture_backlog.md), [v4_cross_platform_unification.md](../../specs/archive/v4_cross_platform_unification.md) |
+| **關聯文件** | [architecture_backlog.md](architecture_backlog.md), [v4_cross_platform_unification.md](../../specs/v4_cross_platform_unification.md) |
 | **制定日期** | 2026 年 11 月 |
 | **目標版本** | `v3.19.0` (Core 解耦與架構歸一) $\to$ `v4.0.0` (跨平台單一介面) |
 

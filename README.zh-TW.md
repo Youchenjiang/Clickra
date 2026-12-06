@@ -58,6 +58,8 @@
 
 ## 安裝說明
 
+> **平台支援說明**：桌面介面與右鍵選單目前只支援 **Windows**；**macOS** 與 **Linux** 提供命令列。
+
 ### 推薦：Microsoft Store（自動更新）
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
 
