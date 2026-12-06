@@ -100,8 +100,8 @@
 - `Clickra.Desktop`：行覆蓋率 `32.38%`（3,115 / 9,619）、分支覆蓋率 `34.44%`（1,506 / 4,373）
 
 **第 5 批：門檻與畫面檢查**（已完成於 `chore/coverage-gate`）
-- [x] CI 設門檻：`scripts/measure_coverage.ps1 -CheckThresholds` 與 `.github/workflows/ci.yml` 啟用門檻檢查（以 Batch 4 後實測 `Clickra.Core` `78.73%` / `58.84%`、`Clickra.Desktop` `32.40%` / `34.44%` 減 1 個百分點為下限：`Core >= 77.73% / 57.84%`、`Desktop >= 31.40% / 33.44%`）。
-- [x] 整理本機 UI smoke 腳本 `scripts/ui_smoke.ps1`（搭配 `Clickra.Desktop.Tests --ui-smoke`）：開主視窗三個分頁、18 個動作頁、右鍵七種狀態與四種選項畫面，深色淺色各一輪共 64 張截圖放 `tmp\ui-smoke\`，任一畫面開不起來或空白即失敗。只在本機跑，不進 CI。
+- [x] CI 設門檻：`scripts/measure_coverage.ps1 -CheckThresholds` 與 `.github/workflows/ci.yml` 啟用門檻檢查（以 CI 無夾具實測 `Clickra.Core` `77.72%` / `57.44%`、`Clickra.Desktop` `32.40%` / `34.44%` 減 1 個百分點為下限：`Core >= 76.72% / 56.44%`、`Desktop >= 31.40% / 33.44%`）。
+- [x] 整理本機 UI smoke 腳本 `scripts/ui_smoke.ps1`（搭配 `Clickra.Desktop.Tests --ui-smoke`）：開主視窗三個分頁、18 個動作頁、右鍵七種狀態與四種選項畫面，深色淺色各一輪共 64 張截圖放 `tmp\ui-smoke\run-<timestamp>\`，任一畫面開不起來或空白即失敗。只在本機跑，不進 CI。
 
 ### 待 Windows 目標（需 `net8.0-windows10.0.19041.0` 的測試項目）
 
