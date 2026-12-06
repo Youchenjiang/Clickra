@@ -4,6 +4,11 @@ param(
     [string]$OutputDir = "tmp/coverage",
     [switch]$NoBuild,
     [switch]$SkipHtml,
+    [switch]$CheckThresholds,
+    [double]$MinCoreLine = 76.72,
+    [double]$MinCoreBranch = 56.44,
+    [double]$MinDesktopLine = 30.93,
+    [double]$MinDesktopBranch = 32.15,
     [string]$CoverageTool = "dotnet-coverage"
 )
 
@@ -256,6 +261,34 @@ try {
     Write-Host "Cobertura   : $(Join-Path $resolvedOutput 'Cobertura.xml')"
     Write-Host "CSV report  : $(Join-Path $resolvedOutput 'coverage_by_file.csv')"
     Write-Host "MD report   : $(Join-Path $resolvedOutput 'coverage_by_file.md')"
+
+    if ($CheckThresholds) {
+        $thresholds = @{
+            "Clickra.Core"    = @{ Line = $MinCoreLine; Branch = $MinCoreBranch }
+            "Clickra.Desktop" = @{ Line = $MinDesktopLine; Branch = $MinDesktopBranch }
+        }
+        $failures = New-Object System.Collections.Generic.List[string]
+        foreach ($asmName in $thresholds.Keys) {
+            $row = $assemblyRows | Where-Object { $_.Assembly -eq $asmName } | Select-Object -First 1
+            if ($null -eq $row) {
+                $failures.Add("$asmName missing from coverage summary.")
+                continue
+            }
+            $req = $thresholds[$asmName]
+            $exactLinePct = if ($row.CoverableLines -gt 0) { 100.0 * $row.CoveredLines / $row.CoverableLines } else { 0.0 }
+            $exactBranchPct = if ($row.TotalBranches -gt 0) { 100.0 * $row.CoveredBranches / $row.TotalBranches } else { 0.0 }
+            if ($exactLinePct -lt $req.Line) {
+                $failures.Add(("{0} line coverage {1:F4}% is below threshold {2}%." -f $asmName, $exactLinePct, $req.Line))
+            }
+            if ($exactBranchPct -lt $req.Branch) {
+                $failures.Add(("{0} branch coverage {1:F4}% is below threshold {2}%." -f $asmName, $exactBranchPct, $req.Branch))
+            }
+        }
+        if ($failures.Count -gt 0) {
+            throw ("Coverage gate failed:`n - " + ($failures -join "`n - "))
+        }
+        Write-Host ("Coverage gate passed (Core >= {0}%/{1}%, Desktop >= {2}%/{3}%)." -f $MinCoreLine, $MinCoreBranch, $MinDesktopLine, $MinDesktopBranch)
+    }
 }
 finally {
     if ($stagingDir -and (Test-Path $stagingDir)) {

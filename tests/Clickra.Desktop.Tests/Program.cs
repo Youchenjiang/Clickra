@@ -7,6 +7,12 @@ string suiteTempRoot = Path.Combine(Path.GetTempPath(), $"clickra-desktop-tests-
 Directory.CreateDirectory(suiteTempRoot);
 Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", suiteTempRoot);
 
+int uiSmokeIdx = Array.FindIndex(args, a => a.Equals("--ui-smoke", StringComparison.OrdinalIgnoreCase));
+if (uiSmokeIdx >= 0)
+{
+    return UiSmokeRunner.HandleCliAndCleanup(args, uiSmokeIdx, suiteTempRoot);
+}
+
 bool requireFixtures = args.Contains("--require-fixtures", StringComparer.Ordinal);
 bool guardsOnly = args.Contains("--guards", StringComparer.OrdinalIgnoreCase) ||
                   args.Contains("--guards-only", StringComparer.OrdinalIgnoreCase);

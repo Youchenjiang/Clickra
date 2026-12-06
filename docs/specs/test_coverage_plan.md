@@ -1,6 +1,6 @@
 # 補齊測試覆蓋
 
-> 狀態：進行中（2026-12-05 起草）。使用者決定：覆蓋率要量，也要補。
+> 狀態：已完成（2026-12-06 Batch 0～5 全部完成；CI 覆蓋率門檻已啟用）。
 > 範圍：`tests/`、量測腳本與 CI；原則上不改 `src/`（見第 5 節）。
 > 寫本計畫前已對照 `.agent/guidelines.md` 與 `release_guideline.md`。
 
@@ -99,9 +99,9 @@
 - `Clickra.Core`：行覆蓋率 `78.45%`（21,502 / 27,409）、分支覆蓋率 `58.28%`（8,193 / 14,058）
 - `Clickra.Desktop`：行覆蓋率 `32.38%`（3,115 / 9,619）、分支覆蓋率 `34.44%`（1,506 / 4,373）
 
-**第 5 批：門檻與畫面檢查**
-- CI 設門檻：兩個專案的行與分支覆蓋率不得低於當時數字減 1 個百分點；之後每次提高都同步調高。
-- 把歷次驗收用的截圖腳本整理成 `scripts/ui_smoke.ps1`：打包後依序開主視窗三個分頁、每個動作頁、右鍵七種狀態與四種選項畫面，深色淺色各一輪，截圖放 `tmp\ui-smoke\`，任一畫面開不起來就失敗。只在本機跑，不進 CI。
+**第 5 批：門檻與畫面檢查**（已完成於 `chore/coverage-gate`）
+- [x] CI 設門檻：`scripts/measure_coverage.ps1 -CheckThresholds` 與 `.github/workflows/ci.yml` 啟用門檻檢查（以 CI 無夾具實測 `Clickra.Core` `77.72%` / `57.44%`、`Clickra.Desktop` CI 實測 `31.93%` / `33.16%` 減 1 個百分點為下限：`Core >= 76.72% / 56.44%`、`Desktop >= 30.93% / 32.15%`）。
+- [x] 整理本機 UI smoke 腳本 `scripts/ui_smoke.ps1`（搭配 `Clickra.Desktop.Tests --ui-smoke`）：開主視窗三個分頁、18 個動作頁、右鍵七種狀態與四種選項畫面，深色淺色各一輪共 64 張截圖放 `tmp\ui-smoke\run-<timestamp>\`，任一畫面開不起來或空白即失敗。只在本機跑，不進 CI。
 
 ### 待 Windows 目標（需 `net8.0-windows10.0.19041.0` 的測試項目）
 
