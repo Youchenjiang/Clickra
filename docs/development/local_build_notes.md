@@ -105,7 +105,6 @@ The project provides built-in PowerShell scripts for automated version bumping a
 > - `packaging/msix/AppxManifest.xml`
 > - `src/resources/AppxManifest.xml`
 > - `src/resources/ClickraShell.dll.manifest`
-> - `src/resources/Clickra.exe.manifest`
 >
 > A mismatch will cause MSIX signing failures because the certificate subject must match the Identity Publisher. CI enforces this automatically ??any PR that introduces an inconsistent CN will fail the `Validate publisher CN consistency across manifests` step.
 
@@ -124,86 +123,21 @@ The project provides built-in PowerShell scripts for automated version bumping a
 
 ## How to Add New Features
 
-Adding a new conversion command (e.g. `excel2pdf`) requires changes across **6 layers and 13+ files**. Missing any step will cause silent failures ??the feature may compile but not appear in the right-click menu, not execute, or produce no output.
+Adding a new conversion command spans `Clickra.Core` (`Modules/<Module>/`, `ConversionUseCases.cs`), `src/Shared/ConvertCommandMetadata.cs`, `Clickra.CLI` (`ClickraCli.cs`), `Clickra.Desktop` (`ConvertActionCatalog.cs`, `ActionOptionsViewModel.cs` / `CompactProgressViewModel.cs`, and option Views/ViewModels), `ClickraShell/ComMethods.cs`, 5-language localization (`src/Clickra.Core/Resources/Locales/*.json` and `Clickra.Desktop`), and tests (`tests/Clickra.Core.Tests/`, `tests/Clickra.Desktop.Tests/`).
 
-### Checklist: Adding a New Conversion Command
+Follow the authoritative 7-stage checklist in **[new_command_checklist.md](new_command_checklist.md)** rather than maintaining a duplicate table here.
 
-Use this checklist every time you add a new file conversion command. The Excel to PDF implementation (`feature/excel-to-pdf`) serves as the reference example.
-
----
-
-#### Layer 1: Core Processor
-
-| # | File | What to do |
-|---|------|------------|
-| 1 | `src/Clickra.Core/Processors/<New>Processor.cs` | Create processor class extending `SingleFileProcessorBase` or `MultiFileProcessorBase`. Implement `GetOutputSuffix()` and `ProcessSingleFile()`. |
-| 2 | `src/Clickra.Core/FileProcessor.cs` | Add a public static method (e.g. `ConvertExcelToPdf`) that instantiates your processor and calls `Process()`. |
-
-#### Layer 2: CLI Command Routing
-
-| # | File | What to do |
-|---|------|------------|
-| 3 | `src/Clickra.CLI/Cli/ClickraCli.cs` | Add `case "newcmd":` in the main switch (line ~113). Validate extensions, call `FileProcessor.ConvertXxx()` in quiet mode or `ProgressWindow.Show()` in GUI mode. |
-| 4 | `src/Clickra.CLI/Cli/ClickraCli.cs` | **Line 46**: Add your command to the help/version string: `"Commands: ppt2pdf, word2pdf, newcmd, ..."` |
-| 5 | `src/Clickra.CLI/Cli/ClickraCli.Arguments.cs` | **Line 37-44**: Add your command to the `ExpandDirectoryArguments()` switch: `"newcmd" => new[] { ".ext1", ".ext2" }`. Without this, passing a folder as CLI input silently returns 0 files. |
-
-#### Layer 3: Progress Window (GUI Execution)
-
-| # | File | What to do |
-|---|------|------------|
-| 6 | `src/Clickra.CLI/Progress/ProgressWindow.Process.cs` | **Line ~58 switch**: Add `case "newcmd":` calling `FileProcessor.ConvertXxx()`. **Without this, right-click conversion does NOTHING** ??the progress window shows "completed" but no file is created. |
-| 7 | `src/Clickra.CLI/Progress/ProgressWindow.Process.cs` | **Line ~232 `GetOutputPath()`**: Add your command to the output path switch so history logs the correct output file path. |
-
-#### Layer 4: Dashboard UI
-
-| # | File | What to do |
-|---|------|------------|
-| 8 | `src/Clickra.CLI/Dashboard/DashboardWindow.State.cs` | Add your command string to the `ConvertCommands` array at the correct index. |
-| 9 | `src/Clickra.CLI/Dashboard/DashboardWindow.Convert.cs` | **Line ~105 `HandleDroppedFiles()`**: Add an `else if` branch for your file extensions so drag-and-drop auto-selects the correct card. |
-| 10 | `src/Clickra.CLI/Dashboard/DashboardWindow.Paint.Overview.cs` | **Line ~32**: Add a `DrawEngineRow()` call for your engine status (e.g. `IsOfficeInstalled("Excel")`). Also shift the Statistics section Y-coordinates down by ~20px to make room. |
-| 11 | `src/Clickra.CLI/Dashboard/DashboardWindow.Paint.About.cs` | **Line ~182 `IsOfficeInstalled()`**: If your engine uses Office COM, add a new case to the progId switch (e.g. `"Excel" => "Excel.Application"`). |
-| 12 | `src/Clickra.CLI/Dashboard/DashboardWindow.Paint.History.cs` | Add `case "newcmd":` in the history tag color switch with an appropriate color. |
-
-#### Layer 5: Localization (5 Languages)
-
-| # | File | What to do |
-|---|------|------------|
-| 13 | `src/Clickra.Core/Localization/Localization.cs` | Add keys in **all 5 language dictionaries** (zh-TW, zh-CN, en-US, ja-JP, ko-KR): `cmd_xxx` (card label), `engine_xxx` (status row label). |
-
-#### Layer 6: Windows Shell Extension (Right-Click Menu)
-
-| # | File | What to do |
-|---|------|------------|
-| 14 | `src/ClickraShell/ComMethods.cs` **Line 26 `MenuKeys`** | Add your menu resource key (e.g. `"Menu_NewCmd"`) at the correct index. |
-| 15 | `src/ClickraShell/ComMethods.cs` **Line 27 `SubArgs`** | Add your CLI sub-command (e.g. `"newcmd"`) at the **same index** as MenuKeys. |
-| 16 | `src/ClickraShell/ComMethods.cs` **Line 97-111 `IsSupported()`** | Add a case for your index mapping file extensions. |
-| 17 | `src/ClickraShell/ComMethods.cs` **Line 125-128 `GetState()`** | If your command requires a minimum file count (e.g. merge requires 2+), add it to the `countOk` switch. **WARNING**: After inserting a new command, ALL existing indices shift ??update the indices for existing commands too. |
-| 18 | `packaging/msix/Strings/*/Resources.resw` (5 files) | Add `Menu_NewCmd` resource string in all 5 languages (en-us, zh-tw, zh-cn, ja-jp, ko-kr). |
-
----
-
-### Common Pitfalls (Lessons Learned)
+### Common Pitfalls & Index Management
 
 | Pitfall | Symptom | Root Cause |
 |---------|---------|------------|
-| Missing `ProgressWindow.Process.cs` case | Right-click shows progress then "completed" but **no output file created** | Switch falls through without executing any code |
-| Missing `ExpandDirectoryArguments` case | CLI: `Clickra newcmd C:\Folder` returns "?曆??啣????獢? | Directory expansion yields 0 files for unknown commands |
-| Wrong `GetState` indices | Menu item doesn't appear or appears for wrong file types | Inserting a new command shifts all subsequent indices |
-| Missing `engine_xxx` key | Dashboard crashes or shows raw key name | Localization dictionary missing key for all 5 languages |
-| Missing `GetOutputPath` case | History log shows output path as directory instead of file | Default case returns `outputDir` instead of specific file path |
-| Missing `IsOfficeInstalled` progId | Engine status always shows "?芸?鋆? even when Office is installed | Registry check uses wrong ProgID |
+| Missing `ConversionUseCases` registration | Command fails metadata/execution guard or does nothing | `ConversionUseCases.Registry` missing entry for command ID |
+| Missing `ConvertCommandMetadata` entry | Command lacks source-file color governance or extension rules | `ConvertCommandMetadata.Commands` not updated |
+| Missing `ConvertActionCatalog` / option ViewModel wiring | Action missing or unconfigurable in `Clickra.Desktop` | `ConvertActionCatalog.cs` or `ActionOptionsViewModel.cs` not updated |
+| Wrong `GetState` / `SubArgs` indices | Explorer menu item missing or shown for wrong file types | Inserting into `ComMethods.cs` arrays shifted subsequent indices |
+| Missing localization key | `Clickra.Desktop` shows raw key or fails 5-language guard | `Locales/*.json` or `Clickra.Desktop` localization missing key |
 
-### Index Management Rule
-
-The `ComMethods.cs` arrays (`MenuKeys`, `SubArgs`) and the `IsSupported()`/`GetState()` index switches are **positionally coupled**. When you insert a new command at index N:
-
-1. All commands at index >= N shift right by 1
-2. Update `IsSupported()` cases for all shifted commands
-3. Update `GetState()` count-check cases for all shifted commands
-4. Update `DashboardWindow.State.cs` `ConvertCommands` array order to match
-5. Update `DashboardWindow.Convert.cs` `HandleDroppedFiles()` index references
-
-**Always verify the index mapping by counting from 0 after your change.**
+When inserting a command into `src/ClickraShell/ComMethods.cs` (`MenuKeys`, `SubArgs`, `IsSupported()`, `GetState()`), verify all positional indices from `0` and run `tests/Clickra.Core.Tests` and `tests/Clickra.Desktop.Tests` to catch any mismatch.
 
 ## Git & Development Workflow
 To keep the `main` branch stable, direct pushes to `main` are prohibited. All changes must be made via **Pull Requests (PR)**.
@@ -310,7 +244,7 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 
 | Scope | Area |
 |-------|------|
-| `cli` | `Clickra.CLI` (dashboard, progress window, CLI args) |
+| `cli` | `Clickra.CLI` (headless CLI commands, arguments, terminal progress) |
 | `core` | `Clickra.Core` (processors, storage, localization) |
 | `shell` | `ClickraShell` (Windows context menu, COM) |
 | `msix` | MSIX packaging and manifests |
@@ -386,7 +320,7 @@ feat(excel): add excel2pdf, fix GetState index, add engine status
 # CORRECT ??three separate commits:
 feat(excel): add Excel to PDF conversion support
 fix(shell): correct GetState index offset after inserting excel2pdf
-feat(dashboard): add Excel engine status row to overview tab
+feat(core): add Office engine status check for Excel
 ```
 
 **Quick reference**:
