@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Avalonia;
@@ -11,12 +10,28 @@ using Avalonia.Threading;
 using Clickra.Desktop.ViewModels;
 using Clickra.Desktop.Views;
 using PdfSharp.Pdf;
+using SkiaSharp;
 
 namespace Clickra.Desktop.Tests;
 
 internal static class UiSmokeRunner
 {
-    public static int Run(string outputRoot)
+    public static int HandleCliAndCleanup(string[] args, int uiSmokeIdx, string suiteTempRoot)
+    {
+        string outDir = uiSmokeIdx + 1 < args.Length
+            ? args[uiSmokeIdx + 1]
+            : Path.Combine(Directory.GetCurrentDirectory(), "tmp", "ui-smoke");
+        try
+        {
+            return RunUiSmoke(outDir);
+        }
+        finally
+        {
+            TryDeleteDirectory(suiteTempRoot);
+        }
+    }
+
+    public static int RunUiSmoke(string outputRoot)
     {
         Directory.CreateDirectory(outputRoot);
         string fixtureDir = Path.Combine(Path.GetTempPath(), $"clickra-ui-smoke-{Guid.NewGuid():N}");
@@ -33,9 +48,16 @@ internal static class UiSmokeRunner
                 .SetupWithoutStarting();
 
             string samplePdf = CreateSamplePdf(Path.Combine(fixtureDir, "sample.pdf"));
+            string samplePdf2 = CreateSamplePdf(Path.Combine(fixtureDir, "sample2.pdf"));
+            string sampleEncryptedPdf = CreateSamplePdf(Path.Combine(fixtureDir, "sample_enc.pdf"), password: "smoke");
             string samplePng = CreateSamplePng(Path.Combine(fixtureDir, "sample.png"));
+            string samplePng2 = CreateSamplePng(Path.Combine(fixtureDir, "sample2.png"));
             string sampleDocx = Path.Combine(fixtureDir, "sample.docx");
             File.WriteAllText(sampleDocx, "stub");
+            string sampleXlsx = Path.Combine(fixtureDir, "sample.xlsx");
+            File.WriteAllText(sampleXlsx, "stub");
+            string samplePptx = Path.Combine(fixtureDir, "sample.pptx");
+            File.WriteAllText(samplePptx, "stub");
             string sampleMd = Path.Combine(fixtureDir, "sample.md");
             File.WriteAllText(sampleMd, "# Smoke\n\nHello");
 
@@ -51,7 +73,7 @@ internal static class UiSmokeRunner
                     Application.Current.RequestedThemeVariant = theme;
                 }
 
-                captured += CaptureMainWindowTabsAndActions(themeDir, samplePdf, samplePng, sampleDocx, sampleMd);
+                captured += CaptureMainWindowTabsAndActions(themeDir, samplePdf, samplePdf2, sampleEncryptedPdf, samplePng, samplePng2, sampleDocx, sampleXlsx, samplePptx, sampleMd);
                 captured += CaptureCompactStatesAndOptions(themeDir, samplePdf);
             }
 
@@ -65,25 +87,20 @@ internal static class UiSmokeRunner
         }
         finally
         {
-            try
-            {
-                if (Directory.Exists(fixtureDir))
-                {
-                    Directory.Delete(fixtureDir, recursive: true);
-                }
-            }
-            catch
-            {
-                // Best-effort cleanup of temp fixture dir.
-            }
+            TryDeleteDirectory(fixtureDir);
         }
     }
 
     private static int CaptureMainWindowTabsAndActions(
         string themeDir,
         string samplePdf,
+        string samplePdf2,
+        string sampleEncryptedPdf,
         string samplePng,
+        string samplePng2,
         string sampleDocx,
+        string sampleXlsx,
+        string samplePptx,
         string sampleMd)
     {
         int count = 0;
@@ -120,15 +137,43 @@ internal static class UiSmokeRunner
 
             foreach (string cmd in actionIds)
             {
-                string input = cmd switch
+                string[] inputs = cmd switch
                 {
-                    "word2pdf" or "excel2pdf" or "ppt2pdf" => sampleDocx,
-                    "md2pdf" or "md2word" => sampleMd,
-                    "img2pdf" or "img-merge" or "img-stitch" or "img-compress" or "img-to-png" => samplePng,
-                    _ => samplePdf
+                    "merge-pdf" => [samplePdf, samplePdf2],
+                    "decrypt-pdf" => [sampleEncryptedPdf],
+                    "word2pdf" => [sampleDocx],
+                    "excel2pdf" => [sampleXlsx],
+                    "ppt2pdf" => [samplePptx],
+                    "md2pdf" or "md2word" => [sampleMd],
+                    "img-merge" or "img-stitch" => [samplePng, samplePng2],
+                    "img2pdf" or "img-compress" or "img-to-png" => [samplePng],
+                    _ => [samplePdf]
                 };
 
-                if (!vm.Convert.PrepareRerun(cmd, [input]))
+                if (!vm.Convert.PrepareRerun(cmd, inputs))
+                {
+                    throw new InvalidOperationException($"PrepareRerun returned false for '{cmd}'.");
+                }
+
+                if (cmd == "decrypt-pdf" && !string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    while (sw.ElapsedMilliseconds < 3000 &&
+                           !string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        ActionItemViewModel? decryptAction = vm.Convert.AvailableActions
+                            .FirstOrDefault(a => string.Equals(a.Command, cmd, StringComparison.OrdinalIgnoreCase));
+                        if (decryptAction is not null)
+                        {
+                            vm.Convert.SelectAction(decryptAction);
+                            break;
+                        }
+                        System.Threading.Thread.Sleep(20);
+                    }
+                }
+
+                if (!string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException($"Failed to open action page for '{cmd}'.");
                 }
@@ -149,27 +194,30 @@ internal static class UiSmokeRunner
     {
         int count = 0;
 
-        count += CaptureCompactOptionsScreen(themeDir, "compact_options_print", "print-pdf", [samplePdf], 760, 620);
-        count += CaptureCompactOptionsScreen(themeDir, "compact_options_rename", "batch-rename", [samplePdf], 720, 520);
-        count += CaptureCompactOptionsScreen(themeDir, "compact_options_markdown", "md2pdf", [samplePdf], 720, 500);
-        count += CaptureCompactOptionsScreen(themeDir, "compact_options_split", "split-pdf", [samplePdf], 680, 480);
+        count += CaptureCompactOptionsScreen(themeDir, "compact_options_print", "print-pdf", [samplePdf], vm => vm.PreparePrintOptions(), 760, 620);
+        count += CaptureCompactOptionsScreen(themeDir, "compact_options_rename", "batch-rename", [samplePdf], vm => vm.PrepareBatchRenameOptions(), 720, 520);
+        count += CaptureCompactOptionsScreen(themeDir, "compact_options_markdown", "md2pdf", [samplePdf], vm => vm.PrepareMarkdownOptions(), 720, 500);
+        count += CaptureCompactOptionsScreen(themeDir, "compact_options_split", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
 
-        var stateProperty = typeof(CompactProgressViewModel).GetProperty(nameof(CompactProgressViewModel.State))
-            ?? throw new InvalidOperationException("CompactProgressViewModel.State property not found.");
+        count += CaptureCompactOptionsScreen(themeDir, "compact_state_options", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
+
+        System.Reflection.MethodInfo applyPreview = typeof(CompactProgressViewModel).GetMethod(
+            "ApplyPreviewState",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("CompactProgressViewModel.ApplyPreviewState not found.");
 
         foreach ((string name, CompactWindowState targetState) in new[]
                  {
-                     ("compact_state_options", CompactWindowState.Options),
                      ("compact_state_waiting_engine", CompactWindowState.WaitingForEngine),
                      ("compact_state_missing_office", CompactWindowState.MissingOfficeTool),
                      ("compact_state_processing", CompactWindowState.Processing),
-                     ("compact_state_needs_password", CompactWindowState.NeedsPassword),
+                     ("compact_state_needs_password", CompactWindowState.NeedsPasswordSingle),
                      ("compact_state_succeeded", CompactWindowState.Succeeded),
                      ("compact_state_failed", CompactWindowState.HasFailed)
                  })
         {
             var vm = new CompactProgressViewModel("compress-pdf", [samplePdf]);
-            stateProperty.SetValue(vm, targetState);
+            applyPreview.Invoke(vm, [targetState]);
 
             var win = new CompactProgressWindow
             {
@@ -197,10 +245,12 @@ internal static class UiSmokeRunner
         string fileName,
         string command,
         string[] files,
+        Action<CompactProgressViewModel> prepareOptions,
         double width,
         double height)
     {
         var vm = new CompactProgressViewModel(command, files);
+        prepareOptions(vm);
         var win = new CompactProgressWindow
         {
             DataContext = vm,
@@ -235,12 +285,41 @@ internal static class UiSmokeRunner
         {
             throw new InvalidOperationException($"Screenshot '{outputPath}' was empty or not created.");
         }
+
+        using SKBitmap? decoded = SKBitmap.Decode(outputPath);
+        if (decoded is null || decoded.Width <= 0 || decoded.Height <= 0 || !HasVisibleVariation(decoded))
+        {
+            throw new InvalidOperationException($"Screenshot '{outputPath}' rendered blank or uniform content.");
+        }
     }
 
-    private static string CreateSamplePdf(string path)
+    private static bool HasVisibleVariation(SKBitmap bitmap)
+    {
+        SKColor first = bitmap.GetPixel(0, 0);
+        int stepX = Math.Max(1, bitmap.Width / 40);
+        int stepY = Math.Max(1, bitmap.Height / 40);
+        for (int y = 0; y < bitmap.Height; y += stepY)
+        {
+            for (int x = 0; x < bitmap.Width; x += stepX)
+            {
+                if (bitmap.GetPixel(x, y) != first)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static string CreateSamplePdf(string path, string? password = null)
     {
         using var doc = new PdfDocument();
         doc.AddPage();
+        if (!string.IsNullOrEmpty(password))
+        {
+            doc.SecuritySettings.UserPassword = password;
+            doc.SecuritySettings.OwnerPassword = password;
+        }
         doc.Save(path);
         return path;
     }
@@ -254,5 +333,20 @@ internal static class UiSmokeRunner
         }
         bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
         return path;
+    }
+
+    private static void TryDeleteDirectory(string dir)
+    {
+        try
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup of temp directory.
+        }
     }
 }

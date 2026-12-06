@@ -10,27 +10,7 @@ Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", suiteTempRoot);
 int uiSmokeIdx = Array.FindIndex(args, a => a.Equals("--ui-smoke", StringComparison.OrdinalIgnoreCase));
 if (uiSmokeIdx >= 0)
 {
-    string outDir = uiSmokeIdx + 1 < args.Length
-        ? args[uiSmokeIdx + 1]
-        : Path.Combine(Directory.GetCurrentDirectory(), "tmp", "ui-smoke");
-    try
-    {
-        return UiSmokeRunner.Run(outDir);
-    }
-    finally
-    {
-        try
-        {
-            if (Directory.Exists(suiteTempRoot))
-            {
-                Directory.Delete(suiteTempRoot, recursive: true);
-            }
-        }
-        catch
-        {
-            // Best-effort cleanup of the isolated data dir.
-        }
-    }
+    return UiSmokeRunner.HandleCliAndCleanup(args, uiSmokeIdx, suiteTempRoot);
 }
 
 bool requireFixtures = args.Contains("--require-fixtures", StringComparer.Ordinal);
