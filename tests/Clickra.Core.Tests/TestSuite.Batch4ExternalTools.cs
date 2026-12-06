@@ -17,19 +17,22 @@ static partial class TestSuite
 
     private static void TestPowerShellHelperClassificationAndProgIds()
     {
+        const string powerPointApp = "PowerPoint";
         Assert.Equal("Word.Application", PowerShellHelper.GetMicrosoftOfficeProgId("Word") ?? "");
         Assert.Equal("Excel.Application", PowerShellHelper.GetMicrosoftOfficeProgId("Excel") ?? "");
-        Assert.Equal("PowerPoint.Application", PowerShellHelper.GetMicrosoftOfficeProgId("PowerPoint") ?? "");
+        Assert.Equal("PowerPoint.Application", PowerShellHelper.GetMicrosoftOfficeProgId(powerPointApp) ?? "");
         Assert.True(PowerShellHelper.GetMicrosoftOfficeProgId("unknown") is null, "Unknown appType must return null ProgID.");
 
         var comEx = new COMException("COM failure", unchecked((int)0x800706BA));
-        Assert.True(PowerShellHelper.ShouldFallBackToLibreOffice("auto", "PowerPoint", CancellationToken.None),
+        Assert.True(!PowerShellHelper.IsRecoverableMicrosoftOfficeFailure(comEx),
+            "COMException does not derive from the recoverable exception whitelist and must return false.");
+        Assert.True(PowerShellHelper.ShouldFallBackToLibreOffice("auto", powerPointApp, CancellationToken.None),
             "Auto engine should allow LibreOffice fallback for PowerPoint when not cancelled.");
-        Assert.True(!PowerShellHelper.ShouldFallBackToLibreOffice("microsoft", "PowerPoint", CancellationToken.None),
+        Assert.True(!PowerShellHelper.ShouldFallBackToLibreOffice("microsoft", powerPointApp, CancellationToken.None),
             "Strict microsoft engine must not fall back to LibreOffice.");
         using var cancelledCts = new CancellationTokenSource();
         cancelledCts.Cancel();
-        Assert.True(!PowerShellHelper.ShouldFallBackToLibreOffice("auto", "PowerPoint", cancelledCts.Token),
+        Assert.True(!PowerShellHelper.ShouldFallBackToLibreOffice("auto", powerPointApp, cancelledCts.Token),
             "Cancelled token must never fall back to LibreOffice.");
         Assert.True(PowerShellHelper.IsRecoverableMicrosoftOfficeFailure(new TimeoutException("timeout")),
             "TimeoutException should be treated as recoverable Office failure.");
@@ -46,14 +49,38 @@ static partial class TestSuite
             "LibreOfficeHelper must support Word, Excel, and PowerPoint.");
         Assert.True(!LibreOfficeHelper.CanConvert("unknown"), "Unknown appType must not be convertible.");
 
-        Assert.True(!LibreOfficeHelper.LooksLikeLibreOfficeExecutable(@"C:\Windows\System32\notepad.exe"),
-            "notepad.exe must not look like LibreOffice executable.");
-        Assert.True(!LibreOfficeHelper.LooksLikeLibreOfficeExecutable(Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid():N}", "soffice.exe")),
-            "Non-existent soffice.exe must return false.");
+        string tempDir = Path.Combine(Path.GetTempPath(), $"clickra_lo_helper_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string fakeNotepad = Path.Combine(tempDir, "notepad.exe");
+            File.WriteAllText(fakeNotepad, "");
+            Assert.True(!LibreOfficeHelper.LooksLikeLibreOfficeExecutable(fakeNotepad),
+                "notepad.exe must not look like LibreOffice executable.");
 
-        Assert.Equal("", LibreOfficeHelper.GetResolvedExecutablePath(removalPending: true, @"C:\Program Files\LibreOffice\program\soffice.exe"));
-        Assert.True(!LibreOfficeHelper.TryResolveExecutable(Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid():N}", "soffice.exe"), out _),
-            "Missing LibreOffice path must fail TryResolveExecutable.");
+            string missingSoffice = Path.Combine(tempDir, "missing", "soffice.exe");
+            Assert.True(!LibreOfficeHelper.LooksLikeLibreOfficeExecutable(missingSoffice),
+                "Non-existent soffice.exe must return false.");
+            Assert.True(!LibreOfficeHelper.TryResolveExecutable(missingSoffice, out _),
+                "Missing LibreOffice path must fail TryResolveExecutable.");
+
+            string validSoffice = Path.Combine(tempDir, "soffice.exe");
+            File.WriteAllText(validSoffice, "stub");
+            foreach (string dep in new[] { "soffice.bin", "mergedlo.dll", "sal3.dll", "cppu3.dll", "cppuhelper3MSC.dll" })
+            {
+                File.WriteAllText(Path.Combine(tempDir, dep), "stub");
+            }
+            Assert.True(LibreOfficeHelper.LooksLikeLibreOfficeExecutable(validSoffice),
+                "Existing soffice.exe must be recognized as LibreOffice executable.");
+            Assert.Equal("", LibreOfficeHelper.GetResolvedExecutablePath(removalPending: true, validSoffice));
+            Assert.Equal(Path.GetFullPath(validSoffice), LibreOfficeHelper.GetResolvedExecutablePath(removalPending: false, validSoffice));
+            Assert.True(LibreOfficeHelper.TryResolveExecutable(validSoffice, out string resolvedPath) && !string.IsNullOrWhiteSpace(resolvedPath),
+                "Existing LibreOffice path must succeed TryResolveExecutable.");
+        }
+        finally
+        {
+            TryDeleteTestDir(tempDir);
+        }
     }
 
     private static void TestLibreOfficeEngineInstallerPureHelpers()
@@ -61,9 +88,9 @@ static partial class TestSuite
         Assert.True(LibreOfficeEngineInstaller.BuiltInManifest.LibreOffice.Version.Length > 0, "BuiltInManifest must contain LibreOffice package.");
         Assert.True(LibreOfficeEngineInstaller.RecommendedPackage.Version.Length > 0, "RecommendedPackage must have a version.");
 
-        Assert.True(LibreOfficeEngineInstaller.IsAsciiPath(@"C:\Clickra\Tools\LibreOffice"),
+        Assert.True(LibreOfficeEngineInstaller.IsAsciiPath(Path.Combine("Clickra", "Tools", "LibreOffice")),
             "ASCII path must return true.");
-        Assert.True(!LibreOfficeEngineInstaller.IsAsciiPath(@"C:\使用者\Clickra\LibreOffice"),
+        Assert.True(!LibreOfficeEngineInstaller.IsAsciiPath(Path.Combine("使用者", "Clickra", "LibreOffice")),
             "Non-ASCII path must return false.");
 
         Assert.True(LibreOfficeEngineInstaller.LooksLikeProductCode("{12345678-1234-1234-1234-1234567890AB}"),
@@ -71,22 +98,22 @@ static partial class TestSuite
         Assert.True(!LibreOfficeEngineInstaller.LooksLikeProductCode("not-a-product-code"),
             "Plain string must not be recognized as MSI product code.");
 
-        Assert.True(LibreOfficeEngineInstaller.PathsReferToSameInstallation(
-            @"C:\Program Files\LibreOffice\program\soffice.exe",
-            @"C:\Program Files\LibreOffice\program\soffice.exe"),
+        string installDir = Path.Combine(Path.GetTempPath(), $"clickra_lo_inst_{Guid.NewGuid():N}");
+        string sofficeExe = Path.Combine(installDir, "program", "soffice.exe");
+        Assert.True(LibreOfficeEngineInstaller.PathsReferToSameInstallation(sofficeExe, sofficeExe),
             "Identical paths must refer to same installation.");
 
         Assert.Equal("{11111111-1111-1111-1111-111111111111}",
             LibreOfficeEngineInstaller.SelectUniqueProductCode(
-                [new LibreOfficeRegistryProduct("{11111111-1111-1111-1111-111111111111}", "LibreOffice", @"C:\Program Files\LibreOffice")],
-                [@"C:\Program Files\LibreOffice\program\soffice.exe"]) ?? "");
+                [new LibreOfficeRegistryProduct("{11111111-1111-1111-1111-111111111111}", "LibreOffice", installDir)],
+                [sofficeExe]) ?? "");
         Assert.True(LibreOfficeEngineInstaller.SelectUniqueProductCode(
             [
-                new LibreOfficeRegistryProduct("a", "LibreOffice A", @"C:\A"),
-                new LibreOfficeRegistryProduct("b", "LibreOffice B", @"C:\B")
+                new LibreOfficeRegistryProduct("{22222222-2222-2222-2222-222222222222}", "LibreOffice A", installDir),
+                new LibreOfficeRegistryProduct("{33333333-3333-3333-3333-333333333333}", "LibreOffice B", installDir)
             ],
-            []) is null,
-            "Multiple product codes must return null (ambiguous).");
+            [sofficeExe]) is null,
+            "Multiple matching product codes must return null (ambiguous).");
 
         string tempFile = Path.Combine(Path.GetTempPath(), $"clickra_sha_{Guid.NewGuid():N}.bin");
         try
