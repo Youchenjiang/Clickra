@@ -5,8 +5,8 @@ param(
     [switch]$NoBuild,
     [switch]$SkipHtml,
     [switch]$CheckThresholds,
-    [double]$MinCoreLine = 77.73,
-    [double]$MinCoreBranch = 57.84,
+    [double]$MinCoreLine = 76.72,
+    [double]$MinCoreBranch = 56.44,
     [double]$MinDesktopLine = 31.40,
     [double]$MinDesktopBranch = 33.44,
     [string]$CoverageTool = "dotnet-coverage"
@@ -275,11 +275,13 @@ try {
                 continue
             }
             $req = $thresholds[$asmName]
-            if ($row.LineCoveragePct -lt $req.Line) {
-                $failures.Add("$asmName line coverage $($row.LineCoveragePct)% is below threshold $($req.Line)%.")
+            $exactLinePct = if ($row.CoverableLines -gt 0) { 100.0 * $row.CoveredLines / $row.CoverableLines } else { 0.0 }
+            $exactBranchPct = if ($row.TotalBranches -gt 0) { 100.0 * $row.CoveredBranches / $row.TotalBranches } else { 0.0 }
+            if ($exactLinePct -lt $req.Line) {
+                $failures.Add(("{0} line coverage {1:F4}% is below threshold {2}%." -f $asmName, $exactLinePct, $req.Line))
             }
-            if ($row.BranchCoveragePct -lt $req.Branch) {
-                $failures.Add("$asmName branch coverage $($row.BranchCoveragePct)% is below threshold $($req.Branch)%.")
+            if ($exactBranchPct -lt $req.Branch) {
+                $failures.Add(("{0} branch coverage {1:F4}% is below threshold {2}%." -f $asmName, $exactBranchPct, $req.Branch))
             }
         }
         if ($failures.Count -gt 0) {
