@@ -1,7 +1,8 @@
 # 新介面接手右鍵執行
 
 > 狀態：已實作並隨 4.0.0.0 發行（2026-12-02）。2026-12-01 修訂：第二類動作不再開完整視窗，改由精簡視窗放大顯示選項（第 3 節）。
-> 對應：[v4_release_plan.md](v4_release_plan.md) 第 4 個 PR；[v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.5；畫布「Clickra 4.0 版面方案」的「右鍵執行」一列。
+> 對應：[v4_release_plan.md](archive/v4_release_plan.md) 第 4 個 PR；[v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.5；畫布「Clickra 4.0 版面方案」的「右鍵執行」一列。
+> 效能門檻：右鍵點擊到精簡視窗出現 **<= 0.5 秒**、閒置記憶體 **<= 60 MB**。
 > 範圍：`Clickra.Desktop` 新增右鍵執行模式與精簡視窗；`ClickraLauncher`、`ClickraShell` 改成啟動它。完成後 3.x 右鍵進度視窗（`Clickra.CLI/Progress`）與套件裡的 `Clickra.exe` 才能移除（第 6 個 PR）。
 
 ## 1. 方向：沿用 3.x 的運作方式，換上新的畫面

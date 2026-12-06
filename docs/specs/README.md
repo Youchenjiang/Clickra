@@ -38,9 +38,14 @@ Welcome to the technical design specifications and RFC directory. This folder co
 | **[main_window_queue_plan.md](main_window_queue_plan.md)** | Main window job queue | 已實作（4.0.1.0） | Concurrent 2-job execution, per-tool quotas, Prioritize/yield, and 10 s completion banner auto-dismiss. |
 | **[remove_legacy_ui_plan.md](remove_legacy_ui_plan.md)** | Remove Legacy UI | 已實作（4.0.2.0） | Remove `Clickra.Fluent`, legacy CLI progress windows, and `--deploy`; switch Windows CLI to headless console. |
 | **[test_coverage_plan.md](test_coverage_plan.md)** | Test coverage (`Clickra.Core` + `Clickra.Desktop`) | 六批已完成（目標未達） | Batch 0–5 completed; CI coverage gate enabled. Ongoing status tracked in [testing_status.md](../development/testing_status.md). |
-| **[v4_cross_platform_unification.md](v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0` | 已完成（4.0.0.0） | Three-phase cross-platform unification RFC. |
-| **[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0` | 已完成（4.0.0.0） | Cross-platform era master implementation plan. |
-| **[v4_release_plan.md](v4_release_plan.md)** | `v4.0.0` release scope | 已完成（4.0.0.0） | 4.0 release scope, narrowing decisions, and acceptance round. |
+
+### 封存（Archived）
+
+| Specification | Target Scope | Status | Description |
+| :--- | :--- | :--- | :--- |
+| **[v4_cross_platform_unification.md](archive/v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0` | 已完成（4.0.0.0） | Three-phase cross-platform unification RFC. |
+| **[v4_cross_platform_master_plan.md](archive/v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0` | 已完成（4.0.0.0） | Cross-platform era master implementation plan. |
+| **[v4_release_plan.md](archive/v4_release_plan.md)** | `v4.0.0` release scope | 已完成（4.0.0.0） | 4.0 release scope, narrowing decisions, and acceptance round. |
 
 ---
 

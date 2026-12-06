@@ -50,6 +50,7 @@
 - [ ] production signing 完成後必須執行 strict signature verification；signer certificate Subject 必須與 packaged `AppxManifest.xml` Publisher **完全一致**，不一致時 fail closed
 - [ ] 在 production signer 尚未明確選定、整合並驗證前，GitHub Release 只建立 release notes，不得附加 `Clickra.msix`；不得發布 unsigned、自簽或不受公開信任的 direct-download asset
 - [ ] GitHub direct-download 與 Store package 因 Publisher 不同而屬於不同 package family；兩者皆為單一整合套件架構（NativeAOT + `Clickra.Desktop`）
+- [ ] MSIX 下載體積上限：單一 `Clickra.msix` 下載大小不得超過 **50 MB**（自 4.0 上線計畫確立並長期維持）
 
 ---
 

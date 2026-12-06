@@ -86,7 +86,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 真的用 Word、Excel、PowerPoint、LibreOffice 轉檔；使用者開著 PowerPoint 時轉檔。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
-- 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 `v4_release_plan.md`）。
+- 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。
 
 ### 3.5 完全沒有量測的

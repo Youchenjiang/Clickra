@@ -2,7 +2,7 @@
 
 > 狀態：已實作（4.0.2.0，2026-12-05）
 > 範圍：`src/Clickra.Fluent` 整個專案、`src/Clickra.CLI` 裡的視窗程式碼、相關的建置腳本、CI、測試與文件。
-> 相關：[v4_release_plan.md](v4_release_plan.md)（4.0 起安裝檔已不含 `Clickra.exe` 與 Fluent）、[context_menu_desktop_plan.md](context_menu_desktop_plan.md)。
+> 相關：[v4_release_plan.md](archive/v4_release_plan.md)（4.0 起安裝檔已不含 `Clickra.exe` 與 Fluent）、[context_menu_desktop_plan.md](context_menu_desktop_plan.md)。
 > 寫本計畫前已對照 `.agent/guidelines.md` 與 `release_guideline.md`。
 
 ## 1. 現況
