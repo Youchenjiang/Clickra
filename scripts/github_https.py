@@ -414,3 +414,71 @@ def create_pr_via_rest(repo, *, title, body, head, base="main", label=None,
                 f"PR #{number} ({html_url}) created, but metadata update failed: {exc}; reconcile before retry"
             ) from exc
     return html_url
+
+
+def list_milestones_via_rest(repo, *, opener=urlopen, token=None):
+    """List all GitHub milestones (open and closed) via REST API."""
+    if not REPO_RE.fullmatch(repo):
+        raise ValueError(f"invalid repository: {repo}")
+    tok = token if token is not None else _github_token()
+    items = []
+    page = 1
+    while True:
+        batch = json.loads(_request_text(
+            f"{API_BASE}/repos/{repo}/milestones?state=all&per_page=100&page={page}",
+            opener=opener,
+            token=tok,
+        ))
+        if not isinstance(batch, list):
+            raise RuntimeError("repository milestones returned invalid data")
+        items.extend(batch)
+        if len(batch) < 100:
+            return items
+        page += 1
+
+
+def create_milestone_via_rest(repo, *, title, state="open", description="",
+                              opener=urlopen, token=None):
+    """Create a GitHub milestone via REST API."""
+    if not REPO_RE.fullmatch(repo):
+        raise ValueError(f"invalid repository: {repo}")
+    if state not in ("open", "closed"):
+        raise ValueError(f"invalid milestone state: {state}")
+    tok = token if token is not None else _github_token()
+    payload = {"title": title, "state": state}
+    if description:
+        payload["description"] = description
+    return json.loads(_request_text(
+        f"{API_BASE}/repos/{repo}/milestones",
+        method="POST",
+        payload=payload,
+        opener=opener,
+        token=tok,
+    ))
+
+
+def get_pr_via_rest(repo, pr_number, *, opener=urlopen, token=None):
+    """Fetch a single pull request via REST API."""
+    if not REPO_RE.fullmatch(repo):
+        raise ValueError(f"invalid repository: {repo}")
+    tok = token if token is not None else _github_token()
+    return json.loads(_request_text(
+        f"{API_BASE}/repos/{repo}/pulls/{int(pr_number)}",
+        opener=opener,
+        token=tok,
+    ))
+
+
+def assign_pr_milestone_via_rest(repo, pr_number, milestone_number, *,
+                                 opener=urlopen, token=None):
+    """Patch ONLY the milestone field of a PR/issue via REST API."""
+    if not REPO_RE.fullmatch(repo):
+        raise ValueError(f"invalid repository: {repo}")
+    tok = token if token is not None else _github_token()
+    return json.loads(_request_text(
+        f"{API_BASE}/repos/{repo}/issues/{int(pr_number)}",
+        method="PATCH",
+        payload={"milestone": int(milestone_number)},
+        opener=opener,
+        token=tok,
+    ))
