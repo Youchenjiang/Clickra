@@ -6,7 +6,12 @@
 
 本文件定義了 Clickra 後續的功能擴張與架構演進方向。
 
-> **文件角色**：ROADMAP 是里程碑／產品方向追蹤，不是 live Git/PR/release/Store state 的權威來源。文中的版本、PR、日期、「目前」「最高優先級」等敘述若帶有時間背景，均視為該時間點的 planning snapshot；執行 branch、release 或 Store 操作前必須重新查目前 repository / GitHub / Store evidence 與當次 rollout governance。
+> **文件角色**：
+> - **本文件是功能帳本**：每個功能一個固定編號（`[Fx-y]`／`[Rx-y]`），記錄完成版本與各階段狀態。
+> - **只加註不刪除**：已完成的項目不刪除；已移除的功能加註移除版本，不刪除；編號不重用、不跳號。
+> - **為什麼不只列未完成的**：早期功能沒有規格文件，`CHANGELOG.md` 依版本排列，只有這裡能依功能看到完整脈絡。
+> - **精簡原則**：要精簡時，縮短敘述，不減少項目。
+> - **非即時狀態權威**：本文件不是 live Git／PR／release／Store 狀態的權威來源。文中的版本、PR、日期、「目前」「最高優先級」等敘述若帶有時間背景，均視為該時間點的 planning snapshot；執行 branch、release 或 Store 操作前必須重新查目前 repository／GitHub／Store evidence 與當次 rollout governance。
 
 > **里程碑對應**：各子項標題前的編號（如 `[F2-1] Word to PDF`）即 GitHub 里程碑，命名與 GitHub 一致。
 
