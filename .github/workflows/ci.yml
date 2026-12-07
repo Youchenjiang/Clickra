@@ -146,6 +146,97 @@ jobs:
           fi
           echo "Clickra .NET tool package verified successfully."
 
+  unix-desktop-probe:
+    name: Desktop Probe (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            os: ubuntu-latest
+            rid: linux-x64
+            screenshot: desktop-linux.png
+          - name: macOS ARM64
+            os: macos-latest
+            rid: osx-arm64
+            screenshot: desktop-macos.png
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build Clickra.Desktop (net8.0)
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe
+          set -o pipefail
+          dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true -warnaserror 2>&1 | tee tmp/unix-probe/build.log
+
+      - name: Probe NativeAOT publish (non-blocking)
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe
+          set -o pipefail
+          dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
+
+      - name: Probe launch and screenshot on Linux (Xvfb)
+        if: matrix.os == 'ubuntu-latest'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe
+          sudo apt-get update
+          sudo apt-get install -y xvfb scrot libice6 libsm6 libfontconfig1
+          Xvfb :99 -screen 0 1280x800x24 &
+          XVFB_PID=$!
+          export DISPLAY=:99
+          sleep 2
+          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
+          if [ -x "$BIN" ]; then
+            "$BIN" > tmp/unix-probe/smoke.log 2>&1 &
+          else
+            dotnet src/Clickra.Desktop/bin/Release/net8.0/Clickra.Desktop.dll > tmp/unix-probe/smoke.log 2>&1 &
+          fi
+          APP_PID=$!
+          sleep 5
+          ps -p "$APP_PID" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1 || echo "Process exited before screenshot" >> tmp/unix-probe/smoke.log
+          DISPLAY=:99 scrot "tmp/unix-probe/${{ matrix.screenshot }}" >> tmp/unix-probe/smoke.log 2>&1 || true
+          kill "$APP_PID" "$XVFB_PID" 2>/dev/null || true
+
+      - name: Probe launch and screenshot on macOS
+        if: matrix.os == 'macos-latest'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe
+          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
+          if [ -x "$BIN" ]; then
+            "$BIN" > tmp/unix-probe/smoke.log 2>&1 &
+          else
+            dotnet src/Clickra.Desktop/bin/Release/net8.0/Clickra.Desktop.dll > tmp/unix-probe/smoke.log 2>&1 &
+          fi
+          APP_PID=$!
+          sleep 5
+          ps -p "$APP_PID" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1 || echo "Process exited before screenshot" >> tmp/unix-probe/smoke.log
+          screencapture -x "tmp/unix-probe/${{ matrix.screenshot }}" >> tmp/unix-probe/smoke.log 2>&1 || true
+          kill "$APP_PID" 2>/dev/null || true
+
+      - name: Upload Unix Desktop probe artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unix-desktop-probe-${{ matrix.rid }}
+          path: tmp/unix-probe
+          if-no-files-found: warn
+          retention-days: 7
+
   build:
     # Keep the historical required-check name while making the expensive
     # component builds independent. This job fails closed if any matrix leg fails.
