@@ -184,7 +184,7 @@
 
     - [ ] macOS／Linux 的右鍵整合
 
-    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS（HIG Vibrancy、Finder Quick Actions）與 Linux（Adwaita/Breeze、桌面 Actions）待後續實作與打包驗收。
+    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS（HIG Vibrancy、Finder Quick Actions）與 Linux（Adwaita/Breeze、桌面 Actions）待後續實作與打包驗收。（2026-12-07 進度：完成 macOS／Linux 唯讀盤點，並於 `feat/unix-desktop-support` 加入 `ubuntu-latest`／`macos-latest` 的 `net8.0` 試編、NativeAOT 試打包與開窗冒煙驗證。）
 
 - [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 

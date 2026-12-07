@@ -19,7 +19,12 @@
 
 桌面介面裡直接用到 Windows 專屬功能的地方不多（約 6 個檔案：`Controls/Motion.cs`、`Views/Dialogs.cs`、`Views/CompactProgressWindow.axaml.cs`、`PrintPreviewViewModel.cs`、`SplitWorkspaceViewModel.cs` 等，涉及 P/Invoke、登錄檔、`System.Drawing`、`explorer.exe`）。
 
-真正的限制在 Core：**PDF 頁面影像靠 Windows 內建的 PDF 引擎**（`Windows.Data.Pdf`），圖片編解碼靠 WIC。沒有它們，下列功能在 macOS、Linux 上無法運作：分割的縮圖、列印預覽的頁面影像、PDF 轉圖片、放大預覽、HEIC。列印本身與 Microsoft Office 轉檔也是 Windows 專屬（另外兩個平台只能用 LibreOffice）。
+真正的限制在 Core：**PDF 頁面影像靠 Windows 內建的 PDF 引擎**（`Windows.Data.Pdf`），圖片編解碼與列印靠 `System.Drawing`／WIC／`Imazen.WebP.win-x64`。2026-12-07 盤點 18 個動作在 macOS／Linux 的狀態：
+- **5 個完全可用**：`merge-pdf`、`decrypt-pdf`、`translate-pdf`、`md2pdf`、`batch-rename`。
+- **3 個需要本機安裝 LibreOffice**：`word2pdf`、`excel2pdf`、`ppt2pdf`（兩平台無 Microsoft Office COM，且設定頁自動下載 MSI 為 Windows 專屬）。
+- **1 個半可用（無縮圖）**：`split-pdf`（核心分割可用，但 `SplitWorkspaceViewModel`／`PdfPageThumbnailQuery` 依賴 `Windows.Data.Pdf` 與 `System.Drawing.Bitmap`）。
+- **2 個待實測**：`compress-pdf`（`PdfStructuralCompressionOptimizer` 影像重取樣引用 `System.Drawing`）、`md2word`（`MarkdownToWordProcessor` 內嵌圖片尺寸量測引用 `System.Drawing`）。
+- **7 個目前做不到**：`pdf2img`（`Windows.Data.Pdf`＋`System.Drawing`＋`Imazen.WebP.win-x64`）、`print-pdf`（`System.Drawing.Printing`／`System.Drawing`），以及圖片類全部 5 個動作（`img2pdf`、`imgmerge`、`imgstitch`、`img-compress`、`img-to-*`，皆卡在 `System.Drawing`＋`WicImageHelper`）。
 
 ## 2. 這個 PR 的目標
 
@@ -72,7 +77,7 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 - CI 在三個平台都跑桌面介面的測試。
 - 合併時更新 [testing_status.md](../development/testing_status.md)：新增「macOS／Linux 只能實機驗的項目」。
 
-## 5. 開始前要使用者決定
+## 5. 開始前要使用者決定（以下四項待使用者確認）
 
 1. **第一版的功能範圍。** 沒有跨平台的 PDF 引擎，macOS／Linux 上就沒有：分割的縮圖、列印預覽、PDF 轉圖片、列印。可用的是：壓縮、合併、解密、翻譯、Markdown、圖片類（部分）、批次改名、Office 轉檔（需 LibreOffice）、分割（沒有縮圖，只能用「每頁一份」「每 N 頁一份」）。
    - 甲：先出這個縮減版，做不到的標示清楚。
