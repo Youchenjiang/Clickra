@@ -5,7 +5,7 @@
 ## 0. 授權閘門（每次對話必須先套用）
 
 - 只讀檢查預設允許；本地檔案修改只有在使用者要求修改時才允許。
-- 建立/切換/刪除分支、commit、push/force-push、建立/修改/合併/關閉 PR、resolve review thread、建立/修改/刪除 release、dispatch/rerun/cancel workflow，以及 Microsoft Store/Partner Center 寫入，都必須在**當次對話**取得對應的明確授權。
+- 建立/切換/刪除分支、commit、push/force-push、建立/修改/合併/關閉 PR、建立里程碑、修改 PR 的里程碑、resolve review thread、建立/修改/刪除 release、dispatch/rerun/cancel workflow，以及 Microsoft Store/Partner Center 寫入，都必須在**當次對話**取得對應的明確授權（其中建立里程碑與修改 PR 的里程碑僅能經由 `python scripts/pr_tool.py milestone` 執行）。
 - 授權是逐項的，不可推論擴張。例如「force-push `v3.6.3.0` tag」只授權該 tag 操作，不授權開分支、開 PR、改 workflow、合併 PR 或提交商店。
 - **使用者意圖嚴格解讀（Strict Intent Interpretation）**：使用者給出「修」、「改」、「處理」等指令時，其授權範圍**嚴格限定於本地程式碼編輯與修復**。嚴禁將其推論為關閉既有 PR、放棄分支、建立替代 PR 或執行其他生命週期操作。
 - **嚴禁擅自關閉或廢棄 PR（PR Lifecycle Red Line）**：既有 PR 除非使用者在對話中以明確字眼要求（例如「關閉 PR」、「close PR」、「放棄 PR」），否則**嚴禁自主執行 `gh pr close` 或廢棄分支**。CI 失敗、靜態分析報錯、Reviewer 反饋一律在原分支追加修復 commit。

@@ -34,6 +34,8 @@ python scripts/pr_tool.py prepare --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py prepare --initial --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py push --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py create --title 'feat(agent): improve PR workflow' --body-file 'C:\path\to\pr-body.md' --label agent --milestone 'Plan'
+python scripts/pr_tool.py milestone create --title '[F1-18] Main Window Concurrent Queue & Prioritization' --closed --description 'https://github.com/Youchenjiang/Clickra/blob/main/docs/ROADMAP.md'
+python scripts/pr_tool.py milestone assign --milestone '[F1-18] Main Window Concurrent Queue & Prioritization' --pr 265
 ```
 
 `status` reports PR base/head, state, review decision, check rollup and all
