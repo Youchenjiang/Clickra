@@ -126,6 +126,7 @@ class PrMilestoneTests(unittest.TestCase):
         requests_seen = []
 
         def fake_opener(req, timeout=30):
+            self.assertGreater(timeout, 0)
             body = json.loads(req.data.decode("utf-8")) if req.data else None
             requests_seen.append((req.get_method(), req.full_url, body))
             if req.get_method() == "GET" and "/milestones" in req.full_url:

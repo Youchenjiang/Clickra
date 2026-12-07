@@ -71,7 +71,7 @@ class ProcessGuardTests(unittest.TestCase):
                 "SSL_CERT_FILE": cert_path,
                 **marker,
             }
-            process_guard._PROXY_NOTICE_SHOWN = False
+            process_guard._PROXY_STATE["noticed"] = False
             cleaned = process_guard.direct_network_env(base)
             for key in (
                 "HTTP_PROXY", "https_proxy", "ALL_PROXY",
@@ -109,6 +109,25 @@ class ProcessGuardTests(unittest.TestCase):
         }
         cleaned = process_guard.direct_network_env(base)
         self.assertEqual(base, cleaned)
+
+    def test_mixed_environment_preserves_corporate_proxy_and_ca(self):
+        import os
+        import tempfile
+        cert_path = os.path.join(tempfile.gettempdir(), "proxy_cert_9999.pem")
+        base = {
+            "TEMP": tempfile.gettempdir(),
+            "HTTP_PROXY": "http://127.0.0.1:60844",
+            "HTTPS_PROXY": "http://proxy.corp.local:8443",
+            "GIT_SSL_CAINFO": cert_path,
+            "SSL_CERT_FILE": "/etc/ssl/corporate-ca.pem",
+            "ANTIGRAVITY_LS_VERSION": "1.2.3",
+        }
+        process_guard._PROXY_STATE["noticed"] = False
+        cleaned = process_guard.direct_network_env(base)
+        self.assertNotIn("HTTP_PROXY", cleaned)
+        self.assertNotIn("GIT_SSL_CAINFO", cleaned)
+        self.assertEqual("http://proxy.corp.local:8443", cleaned["HTTPS_PROXY"])
+        self.assertEqual("/etc/ssl/corporate-ca.pem", cleaned["SSL_CERT_FILE"])
 
 
 if __name__ == "__main__":
