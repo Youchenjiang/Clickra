@@ -1580,6 +1580,31 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public bool HasRecentHistory => RecentItems.Count > 0;
 
+    public bool IsContextMenuSupported =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
+        Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
+
+    public string MenuIntroPropertiesText =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_properties"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_properties_macos"),
+            _ => Strings.T("ui_menu_intro_properties_linux"),
+        };
+
+    public string MenuIntroTitleText =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_also_works_in_file_explorer"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_finder_title"),
+            _ => Strings.T("ui_menu_intro_file_manager_title"),
+        };
+
+    public string MenuIntroBodyText =>
+        IsContextMenuSupported
+            ? Strings.T("ui_menu_intro_right_click_a_file_and")
+            : Strings.T("ui_menu_intro_coming_soon");
+
     private string ResolveOutputDirectory() =>
         ConversionExecutionSession.ResolveOutputDirectory(
             _customOutputPath,
