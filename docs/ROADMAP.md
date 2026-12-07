@@ -15,11 +15,29 @@
 
 > **里程碑對應**：各子項標題前的編號（如 `[F2-1] Word to PDF`）即 GitHub 里程碑，命名與 GitHub 一致。
 
+> **里程碑規則**（與 `scripts/pr_preflight.py` 同步）：
+> - 每個 PR 必須掛一個里程碑；標籤為 `docs`、`chore`、`release`、`hotfix`、`deps`（或 `dependencies`）者可免。
+> - PR 掛的里程碑必須在本文件找得到。
+> - 該里程碑在本文件仍是未完成（`[ ]`）時，該 PR 必須更新本文件（記錄進度或打勾）。
+> - PR 標題不寫編號，編號只放在里程碑欄位。
+
+> **何時給新編號、何時歸在現有編號**：
+> - **給新編號**（三項都成立）：(1) 有自己的目標，能用一句話說出做完是什麼樣子；(2) 可以獨立完成與發行，不需要等另一個項目；(3) 現有項目的標題都沒有涵蓋它。
+> - **歸在現有編號底下當階段**：(1) 是朝該項目的目標前進的一步（做完後該項目離打勾更近）；(2) 是同一個功能的延伸、補強或後續階段；(3) 沒有該項目，它單獨存在沒有意義。
+> - **不給編號也不加階段**：修 bug、文字調整、版面微調；PR 掛該功能的里程碑即可，必要時在該項補一行。
+> - 新編號須先提議、經使用者同意後才使用。
+
+> **系列的定義**：`F1` 使用者看得到的介面與操作方式；`F2` 新的轉檔或處理能力；`F3` 診斷、維護、轉檔引擎；`F4` PDF 無障礙；`R1` 使用者感覺不到變化的重構、測試、工具。
+
+> **帳本編號與版本號是兩套標準**：版本號看「使用者多了什麼能力」（見 [release_guideline.md](development/release/release_guideline.md) 第 1 節），帳本編號看「是不是一個獨立追蹤的目標」，結果不一定一致。例如：主視窗排隊在版本上是 Patch（`4.0.1.0`），在帳本上是新項目 `[F1-18]`。
+
+> **單一檔案原則**：本文件不拆成多個檔案；推送檢查與整潔度測試都以單一 `docs/ROADMAP.md` 為準。
+
 ## 目前待辦順序
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **macOS／Linux 桌面版、安裝包與右鍵整合**（下一個 PR；見下方 `[F1-17]` 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+1. **macOS／Linux 桌面版、安裝包與右鍵整合**（下一個 PR；見下方 `[F1-17]`、[unix_desktop_plan.md](specs/unix_desktop_plan.md) 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（詳見 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -149,7 +167,7 @@
 
 - [ ] **[F1-17] v4.0.0 Unified Cross-Platform Modern GUI**：統一跨平台現代 XAML 介面。
 
-    - 規範詳見：[4.0 跨平台總計畫 (v4_cross_platform_master_plan.md)](specs/v4_cross_platform_master_plan.md)、[4.0 上線計畫 (v4_release_plan.md)](specs/archive/v4_release_plan.md)、[主視窗排隊計畫 (main_window_queue_plan.md)](specs/main_window_queue_plan.md)、[錯誤日誌計畫 (error_log_plan.md)](specs/error_log_plan.md)、[桌面端右鍵執行計畫 (context_menu_desktop_plan.md)](specs/context_menu_desktop_plan.md)、[4.0 桌面端版面規格 (v4_desktop_ui_layout.md)](specs/v4_desktop_ui_layout.md)、[4.0 桌面多語系計畫 (v4_localization_plan.md)](specs/v4_localization_plan.md)、[文案指南 (ui_writing_guide.md)](specs/ui_writing_guide.md)、[PDF 當場解鎖計畫 (pdf_password_unlock_plan.md)](specs/pdf_password_unlock_plan.md)、[功能圖示識別度計畫 (feature_icon_recognition_plan.md)](specs/feature_icon_recognition_plan.md)、[Office COM 直調計畫 (office_com_direct_plan.md)](specs/office_com_direct_plan.md)、[PowerPoint 使用者實例計畫 (powerpoint_user_instance_plan.md)](specs/powerpoint_user_instance_plan.md) 與 [補齊測試覆蓋計畫 (test_coverage_plan.md)](specs/test_coverage_plan.md)、[刪除舊介面原始碼計畫 (remove_legacy_ui_plan.md)](specs/remove_legacy_ui_plan.md)。
+    - 規範詳見：[4.0 跨平台總計畫 (v4_cross_platform_master_plan.md)](specs/v4_cross_platform_master_plan.md)、[macOS 與 Linux 桌面版計畫 (unix_desktop_plan.md)](specs/unix_desktop_plan.md)、[4.0 上線計畫 (v4_release_plan.md)](specs/archive/v4_release_plan.md)、[主視窗排隊計畫 (main_window_queue_plan.md)](specs/main_window_queue_plan.md)、[錯誤日誌計畫 (error_log_plan.md)](specs/error_log_plan.md)、[桌面端右鍵執行計畫 (context_menu_desktop_plan.md)](specs/context_menu_desktop_plan.md)、[4.0 桌面端版面規格 (v4_desktop_ui_layout.md)](specs/v4_desktop_ui_layout.md)、[4.0 桌面多語系計畫 (v4_localization_plan.md)](specs/v4_localization_plan.md)、[文案指南 (ui_writing_guide.md)](specs/ui_writing_guide.md)、[PDF 當場解鎖計畫 (pdf_password_unlock_plan.md)](specs/pdf_password_unlock_plan.md)、[功能圖示識別度計畫 (feature_icon_recognition_plan.md)](specs/feature_icon_recognition_plan.md)、[Office COM 直調計畫 (office_com_direct_plan.md)](specs/office_com_direct_plan.md)、[PowerPoint 使用者實例計畫 (powerpoint_user_instance_plan.md)](specs/powerpoint_user_instance_plan.md) 與 [補齊測試覆蓋計畫 (test_coverage_plan.md)](specs/test_coverage_plan.md)、[刪除舊介面原始碼計畫 (remove_legacy_ui_plan.md)](specs/remove_legacy_ui_plan.md)。
 
     - 版本節奏（2026-11-19）：`feat/avalonia-views` 以 v3.21.0.0 合併，新介面維持預覽（不進正式套件）；新介面成為預設介面時才是 v4.0.0.0，前置工作見總計畫〈4.0 上線前清單〉（多語系、實機驗收、密碼當場解鎖、右鍵精簡視窗、設定沿用、發佈流程、體積、舊介面退場、測試、商店素材、文件）。（2026-11-21 進度：v3.22.1.0 完成 Core 處理器進度與錯誤訊息五語系本地化，規範見 v4_localization_plan.md 與 ui_writing_guide.md。）（2026-11-25 進度：v3.22.3.0 完成桌面端視窗最小化圖示置中、UIPI 拖放穿透、拖放安全邊界與歷史清單發起時間降冪排序，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：v3.22.4.0 完成轉檔畫面檔案窄列返回起始按鈕與動作頁面淡出語意對齊，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：v3.22.5.0 完成 Core 列印排版引擎 PrintLayoutPlanner、批次規劃 PrintBatchPlanner、印表機快取探索與 PrintPreviewQuery 預覽契約，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：桌面端完成列印預覽工作區 PrintPreviewViewModel、PrintSheetControl 向量/縮圖繪製、多檔案切換分頁、全螢幕放大預覽與印表機預設值設定，規範見 print_preview_plan.md 與 v4_desktop_ui_layout.md。）（2026-11-26 進度：v3.22.8.0 移除暫停轉換工作的保留天數上限與過期判定，暫停工作永久保留直至使用者手動停止，規範見 v4_desktop_ui_layout.md 第 10 節與 v4_cross_platform_master_plan.md。）（2026-11-26 進度：v3.22.9.0 完成 PDF 密碼當場解鎖、略過生命週期、無介面右鍵執行略過與解密略過無密碼檔案，規範見 pdf_password_unlock_plan.md 與 v4_desktop_ui_layout.md。）（2026-11-28 進度：v3.22.10.0 修正桌面端「檢視記錄」改為選取 `history.log`、結果頁整合單一「再轉一次」按鈕，並補齊壓縮／翻譯／列印三批解鎖單元測試，同時確立 `v4_release_plan.md`、`error_log_plan.md` 與 `context_menu_desktop_plan.md` 規格。）（2026-11-28 進度：v3.23.0.0 完成集中錯誤日誌 `ClickraLog`，寫入每日 `logs/clickra-yyyy-MM-dd.log`、支援跨行程具名互斥鎖、路徑與密碼／金鑰遮罩、5 MB 輪替與 14 天清理，並串接桌面端「查看日誌」與問題回報，規範見 error_log_plan.md。）（2026-11-29 進度：v3.23.1.0 完成 PowerPoint 使用者實例保護，共用使用者 PowerPoint 時不改 `DisplayAlerts`、不 `Quit()` 且固定複製暫存複本匯出，逾時僅結束 Clickra 自啟之 Office PID，Excel 改以唯讀開啟，規範見 powerpoint_user_instance_plan.md。）（2026-11-29 進度：v3.24.0.0 完成 `Clickra.Desktop` 右鍵執行精簡視窗與安靜模式，並修正損毀 Office 檔案誤報為未安裝 Office 之問題，規範見 context_menu_desktop_plan.md；正式套件尚未納入 `Clickra.Desktop.exe`，既有右鍵執行行為維持不變。）（2026-12-02 進度：v4.0.0.0 新介面成為預設、安裝檔不再含舊介面，並於右鍵執行一律使用精簡視窗，涵蓋分割、列印、批次改名與 Markdown 的選項畫面，規範見 v4_release_plan.md 與 context_menu_desktop_plan.md；4.0.0.0 已於 2026-12-02 送 Microsoft Store 審核，v4.0.1.0 主視窗排隊已實作於 `feat/main-window-queue`，含首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、同時 2 件與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」、關閉視窗寫出未完成件數與成功列 10 秒自動收起，並一併將 4.0.0.0 細節頁「取消」按鈕改回「停止」，規範見 main_window_queue_plan.md 與 v4_desktop_ui_layout.md。）（2026-12-05 進度：測試補齊第 0 批於 PR #266 合併後，接續優化 CI 覆蓋率單次蒐集與 `-SkipHtml` 報告產出；第 1 批於 PR #267 補齊 `ConvertViewModel`、`ConversionExecutionSession` 與 `ConversionJobItemViewModel` 流程測試，規範見 test_coverage_plan.md；並於 `refactor/remove-legacy-ui` 刪除 `Clickra.Fluent`、CLI 舊視窗與 `--deploy`，`Clickra.Desktop` 改為 `net8.0`／`net8.0-windows10.0.19041.0` 多目標，同時補入完成列計時器與執行後端兩個測試接縫，規範見 remove_legacy_ui_plan.md。後續於 `test/desktop-windows-target` 驗證 Windows SDK 目標解析、補齊 `SplitWorkspaceViewModel`、`pdf2img`、`PrintPreviewViewModel`、WIC 圖片轉檔與兩處接縫整合測試，並更新 `test_coverage_plan.md` 覆蓋率快照（Core 77.43%、Desktop 23.10%）；第 2 批於 `test/compact-and-options` 補齊 `CompactProgressViewModel`、`ActionOptionsViewModel`、`RenameWorkspaceViewModel`、`SplitWorkspaceViewModel`、`TemplateCardViewModel` 與 `ZoomPreviewViewModel` 測試（Core 77.46%、Desktop 27.20%）；第 3 批於 `test/history-settings-shell` 補齊 `HistoryViewModel`、`SettingsViewModel`、`MainWindowViewModel`、`OrderWorkspaceViewModel` 與 `PrintPreviewViewModel` 測試（Core 77.62%、Desktop 32.39%）；第 4 批於 `test/core-coverage-gaps` 完成 Core 0% 檔案盤點與核心／外部工具純邏輯補測（Core 78.45%）；第 5 批於 `chore/coverage-gate` 在 CI 啟用行／分支覆蓋率門檻（`Core >= 76.72% / 56.44%`、`Desktop >= 30.93% / 32.15%`）並整理本機 `scripts/ui_smoke.ps1` 截圖檢查（64 張深淺色畫面）。）
 
@@ -167,7 +185,7 @@
 
     - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS（HIG Vibrancy、Finder Quick Actions）與 Linux（Adwaita/Breeze、桌面 Actions）待後續實作與打包驗收。
 
-- [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)）。
+- [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 
     - 支援首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、最多同時 2 件並行與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」與成功列 10 秒自動收起。
 
@@ -531,7 +549,7 @@
 
     - **Localization 字典結構性重複 (2026/08/09 記錄)**：SonarCloud 的 Duplications measures 將 `Localization.cs` 的 5 種語言字典鍵結構（鍵相同、值不同）判為重複（New Code 12 行、54.5%）。這是 i18n 字典資料結構的必然模式，且 repo 既有 4 個 143 行字典本就互相重複；消除需將 Localization 重構成「基底字典 + 語言覆寫」的架構級改動，留待 Localization 專項重構，不影響品質閘門（New Code 重複率 0.6% < 3%）。
 
-- [x] **[R1-7] Per-Task Queue & Concurrent Conversion Infrastructure**：per-task 任務佇列與並行轉換基礎架構。
+- [x] **[R1-7] Per-Task Queue & Concurrent Conversion Infrastructure**：per-task 任務佇列與並行轉換基礎架構（主視窗排隊 UI 見 `[F1-18]`）。
 
     - 以 `tasks/task-{id}.tmp` 取代單一 `active.tmp` IPC，解決多個並行轉換互相覆蓋進度的問題。
 
