@@ -1,6 +1,7 @@
 # 轉檔時不動使用者開著的 PowerPoint
 
 > 狀態：已實作（2026-11-29 完成實作與實機驗收，於 3.22.10.0 重現後修正）。
+> 里程碑：[F2-4] PPT to PDF
 > 範圍：`Clickra.Core` 的 Office 轉檔（`PowerShellHelper.cs`、`MicrosoftOfficeConversionStrategy.cs`）。3.x 與 4.0 共用，所以舊介面、新介面、右鍵執行都受影響。
 > 相關：[office_com_direct_plan.md](office_com_direct_plan.md)（之後改走 COM 時要帶著同一條規則）；`OfficeEngineLock`（PR #256，處理 Clickra 自己的兩件工作，不處理本問題）。
 
