@@ -34,6 +34,7 @@ python scripts/pr_tool.py prepare --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py prepare --initial --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py push --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py create --title 'feat(agent): improve PR workflow' --body-file 'C:\path\to\pr-body.md' --label agent --milestone 'Plan'
+python scripts/pr_tool.py create --draft --title 'feat(agent): probe workflow' --body-file 'C:\path\to\pr-body.md' --label agent --milestone 'Plan'
 python scripts/pr_tool.py milestone create --title '[F1-18] Main Window Concurrent Queue & Prioritization' --closed --description 'https://github.com/Youchenjiang/Clickra/blob/main/docs/ROADMAP.md'
 python scripts/pr_tool.py milestone assign --milestone '[F1-18] Main Window Concurrent Queue & Prioritization' --pr 265
 ```
@@ -165,7 +166,10 @@ repository, remote branch commit, body/title/options fingerprint, and ensure
 there is no existing PR for the branch (including closed PRs). After a separate
 explicit user authorization, run the same command with `--execute --authorize`
 set to the exact preview value. It creates only one PR targeting `main`,
-with explicit label and optional milestone/assignee, and verifies the PR HEAD
+with explicit label and optional milestone/assignee (and optional `--draft` to
+create a Draft PR; the preview output marks `draft` and binds the authorization
+fingerprint to the draft state so draft and non-draft tokens are not
+interchangeable), and verifies the PR HEAD
 from GitHub afterward. Lost or ambiguous responses are **not** retried
 automatically; inspect remote state first. It cannot comment, merge, or
 resolve review threads. A fresh `verify` is required after CI providers run.
