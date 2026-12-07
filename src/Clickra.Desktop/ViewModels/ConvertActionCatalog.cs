@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Shared;
 using Clickra.Desktop.L10n;
 
@@ -19,28 +20,37 @@ public static class ConvertActionCatalog
 
     private static string ToPdfTitle => Strings.T("ui_catalog_convert_to_pdf");
 
-    public static IReadOnlyList<ActionItemViewModel> GetActions()
+    public static IReadOnlyList<ActionItemViewModel> GetActions(
+        DesktopPlatform? platformOverride = null,
+        Func<bool>? isLibreOfficeReady = null)
     {
+        DesktopPlatform platform = platformOverride ?? PlatformCapabilityCatalog.GetCurrentPlatform();
+        Lazy<bool> libreOfficeReady = new(() =>
+            isLibreOfficeReady?.Invoke() ?? LibreOfficeSettingsController.GetOfficeReadiness().LibreOfficeReady);
+
+        ActionItemViewModel Build(string command, string name, string toolTip, string fullFeatureName, string geometry) =>
+            CreateAction(command, name, toolTip, fullFeatureName, geometry, platform, libreOfficeReady);
+
         return
         [
-            CreateAction("compress-pdf", Strings.T("ui_catalog_compress"), Strings.T("ui_catalog_make_pdfs_smaller"), Strings.T("ui_feature_compress_pdf"), CompressGeometry),
-            CreateAction("merge-pdf", Strings.T("ui_catalog_merge"), Strings.T("ui_catalog_combine_these_files_into_one"), Strings.T("ui_feature_merge_pdf"), MergeGeometry),
-            CreateAction("split-pdf", Strings.T("ui_catalog_split"), Strings.T("ui_catalog_split_each_file_into_several"), Strings.T("ui_feature_split_pdf"), SplitGeometry),
-            CreateAction("pdf2img", Strings.T("ui_catalog_convert_to_images"), Strings.T("ui_catalog_turn_each_page_into_an"), Strings.T("ui_feature_pdf_to_images"), ImgGeometry),
-            CreateAction("translate-pdf", Strings.T("ui_catalog_translate"), Strings.T("ui_catalog_translate_the_text_into_another"), Strings.T("ui_feature_translate_pdf"), TranslateGeometry),
-            CreateAction("decrypt-pdf", Strings.T("ui_catalog_decrypt"), Strings.T("ui_catalog_remove_the_password_or_usage"), Strings.T("ui_feature_decrypt_pdf"), DecryptGeometry),
-            CreateAction("print-pdf", Strings.T("ui_catalog_print"), Strings.T("ui_catalog_send_files_to_a_printer"), Strings.T("ui_feature_print_pdf"), PrintGeometry),
-            CreateAction("word2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_documents_into_pdfs"), "Word → PDF", DocGeometry),
-            CreateAction("excel2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_spreadsheets_into_pdfs"), "Excel → PDF", DocGeometry),
-            CreateAction("ppt2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_presentations_into_pdfs"), "PPT → PDF", DocGeometry),
-            CreateAction("md2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_markdown_into_pdf"), "MD → PDF", DocGeometry),
-            CreateAction("md2word", Strings.T("ui_catalog_convert_to_word"), Strings.T("ui_catalog_turn_markdown_into_word"), "MD → Word", DocGeometry),
-            CreateAction("img2pdf", Strings.T("ui_catalog_convert_each_to_pdf"), Strings.T("ui_catalog_turn_each_image_into_its"), Strings.T("ui_feature_images_to_pdf"), DocGeometry),
-            CreateAction("img-merge", Strings.T("ui_catalog_combine_into_one_pdf"), Strings.T("ui_catalog_put_these_images_into_one"), Strings.T("ui_feature_merge_images"), MergeGeometry),
-            CreateAction("img-stitch", Strings.T("ui_catalog_stitch_into_a_long_image"), Strings.T("ui_catalog_join_images_top_to_bottom"), Strings.T("ui_feature_stitch_images"), ImgGeometry),
-            CreateAction("img-compress", Strings.T("ui_feature_compress_images"), Strings.T("ui_catalog_make_images_smaller"), Strings.T("ui_feature_compress_images"), CompressGeometry),
-            CreateAction("img-to-png", Strings.T("ui_catalog_change_format"), Strings.T("ui_catalog_convert_images_to_another_format"), Strings.T("ui_feature_convert_image_format"), ImgGeometry),
-            CreateAction("batch-rename", Strings.T("ui_catalog_rename"), Strings.T("ui_catalog_give_files_new_names"), Strings.T("ui_feature_batch_rename"), RenameGeometry),
+            Build("compress-pdf", Strings.T("ui_catalog_compress"), Strings.T("ui_catalog_make_pdfs_smaller"), Strings.T("ui_feature_compress_pdf"), CompressGeometry),
+            Build("merge-pdf", Strings.T("ui_catalog_merge"), Strings.T("ui_catalog_combine_these_files_into_one"), Strings.T("ui_feature_merge_pdf"), MergeGeometry),
+            Build("split-pdf", Strings.T("ui_catalog_split"), Strings.T("ui_catalog_split_each_file_into_several"), Strings.T("ui_feature_split_pdf"), SplitGeometry),
+            Build("pdf2img", Strings.T("ui_catalog_convert_to_images"), Strings.T("ui_catalog_turn_each_page_into_an"), Strings.T("ui_feature_pdf_to_images"), ImgGeometry),
+            Build("translate-pdf", Strings.T("ui_catalog_translate"), Strings.T("ui_catalog_translate_the_text_into_another"), Strings.T("ui_feature_translate_pdf"), TranslateGeometry),
+            Build("decrypt-pdf", Strings.T("ui_catalog_decrypt"), Strings.T("ui_catalog_remove_the_password_or_usage"), Strings.T("ui_feature_decrypt_pdf"), DecryptGeometry),
+            Build("print-pdf", Strings.T("ui_catalog_print"), Strings.T("ui_catalog_send_files_to_a_printer"), Strings.T("ui_feature_print_pdf"), PrintGeometry),
+            Build("word2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_documents_into_pdfs"), "Word → PDF", DocGeometry),
+            Build("excel2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_spreadsheets_into_pdfs"), "Excel → PDF", DocGeometry),
+            Build("ppt2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_presentations_into_pdfs"), "PPT → PDF", DocGeometry),
+            Build("md2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_markdown_into_pdf"), "MD → PDF", DocGeometry),
+            Build("md2word", Strings.T("ui_catalog_convert_to_word"), Strings.T("ui_catalog_turn_markdown_into_word"), "MD → Word", DocGeometry),
+            Build("img2pdf", Strings.T("ui_catalog_convert_each_to_pdf"), Strings.T("ui_catalog_turn_each_image_into_its"), Strings.T("ui_feature_images_to_pdf"), DocGeometry),
+            Build("img-merge", Strings.T("ui_catalog_combine_into_one_pdf"), Strings.T("ui_catalog_put_these_images_into_one"), Strings.T("ui_feature_merge_images"), MergeGeometry),
+            Build("img-stitch", Strings.T("ui_catalog_stitch_into_a_long_image"), Strings.T("ui_catalog_join_images_top_to_bottom"), Strings.T("ui_feature_stitch_images"), ImgGeometry),
+            Build("img-compress", Strings.T("ui_feature_compress_images"), Strings.T("ui_catalog_make_images_smaller"), Strings.T("ui_feature_compress_images"), CompressGeometry),
+            Build("img-to-png", Strings.T("ui_catalog_change_format"), Strings.T("ui_catalog_convert_images_to_another_format"), Strings.T("ui_feature_convert_image_format"), ImgGeometry),
+            Build("batch-rename", Strings.T("ui_catalog_rename"), Strings.T("ui_catalog_give_files_new_names"), Strings.T("ui_feature_batch_rename"), RenameGeometry),
         ];
     }
 
@@ -49,7 +59,9 @@ public static class ConvertActionCatalog
         string name,
         string toolTip,
         string fullFeatureName,
-        string geometry)
+        string geometry,
+        DesktopPlatform platform,
+        Lazy<bool> libreOfficeReady)
     {
         string fileType = ConvertCommandMetadata.GetFileTypeForCommand(command);
         string color = fileType switch
@@ -63,6 +75,17 @@ public static class ConvertActionCatalog
             _ => "#5C5C5C"
         };
 
+        PlatformActionCapability capability = PlatformCapabilityCatalog.GetCapability(command, platform);
+        bool isEnabled = capability.Availability switch
+        {
+            ActionAvailability.Available => true,
+            ActionAvailability.RequiresLibreOffice => libreOfficeReady.Value,
+            _ => false,
+        };
+        string unavailableReason = !isEnabled && capability.ReasonKey is not null
+            ? Strings.T(capability.ReasonKey)
+            : string.Empty;
+
         return new ActionItemViewModel(
             command,
             name,
@@ -70,6 +93,8 @@ public static class ConvertActionCatalog
             fullFeatureName,
             fileType,
             color,
-            geometry);
+            geometry,
+            isEnabled,
+            unavailableReason);
     }
 }

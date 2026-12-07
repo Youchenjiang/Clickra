@@ -119,8 +119,12 @@ public sealed class ActionItemViewModel : ViewModelBase
     public Avalonia.Media.IImage? Icon => FeatureIcons.Get(Command);
 
     private bool _isSuggested;
-    public string CardTip => ToolTip;
-    public static bool IsAvailable => true;
+    public string CardTip => HasUnavailableReason ? UnavailableReason : ToolTip;
+    public bool IsEnabled { get; }
+    public string UnavailableReason { get; }
+    public bool HasUnavailableReason => !string.IsNullOrEmpty(UnavailableReason);
+    public double CardOpacity => IsEnabled ? 1.0 : 0.48;
+    public bool IsAvailable => IsEnabled;
     /// <summary>解密 when some files are protected: first and outlined.</summary>
     public bool IsSuggested { get => _isSuggested; set { _isSuggested = value; OnPropertyChanged(); } }
 
@@ -131,7 +135,9 @@ public sealed class ActionItemViewModel : ViewModelBase
         string fullFeatureName,
         string sourceDomain,
         string colorHex,
-        string iconGeometry)
+        string iconGeometry,
+        bool isEnabled = true,
+        string unavailableReason = "")
     {
         Command = command;
         Name = name;
@@ -140,6 +146,8 @@ public sealed class ActionItemViewModel : ViewModelBase
         SourceDomain = sourceDomain;
         ColorHex = colorHex;
         IconGeometry = iconGeometry;
+        IsEnabled = isEnabled;
+        UnavailableReason = unavailableReason;
     }
 }
 
@@ -751,6 +759,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public void SelectAction(ActionItemViewModel action)
     {
+        if (!action.IsEnabled) return;
+
         // 轉換格式 is one card for the five img-to-* commands: select one that fits these files (a PNG
         // cannot be converted to PNG); the options card picks the real target.
         string selectCommand = action.Command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase)

@@ -162,6 +162,16 @@ public partial class SettingsPage : UserControl
 
     private void BuildContextMenuChecklist()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            MenuEnabledBox.IsChecked = false;
+            MenuEnabledBox.IsEnabled = false;
+            MenuExpandButton.IsVisible = false;
+            MenuChecklist.IsVisible = false;
+            MenuSummary.Text = Strings.T("ui_settings_menu_not_supported_yet");
+            return;
+        }
+
         HashSet<string> hidden = Clickra.Shared.ContextMenuVisibility.ParseHidden(
             Clickra.Core.Storage.ClickraStorage.GetSetting(Clickra.Core.Storage.ClickraSettings.ContextMenuHidden));
         MenuEnabledBox.IsChecked = Clickra.Core.Storage.ClickraStorage.GetSettingBool(Clickra.Core.Storage.ClickraSettings.ContextMenuEnabled);

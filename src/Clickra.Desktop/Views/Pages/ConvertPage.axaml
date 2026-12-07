@@ -513,7 +513,9 @@
                                 <DataTemplate>
                                     <Button Classes="catalogCard" Margin="6" Tag="{Binding}"
                                             Classes.suggested="{Binding IsSuggested}"
-                                            ToolTip.Tip="{Binding ToolTip}"
+                                            IsEnabled="{Binding IsEnabled}"
+                                            Opacity="{Binding CardOpacity}"
+                                            ToolTip.Tip="{Binding CardTip}"
                                             Command="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).SelectAction}"
                                             CommandParameter="{Binding}">
                                         <StackPanel Classes="cardStack" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -523,6 +525,9 @@
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <TextBlock Classes="cardName" Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}"
+                                                       FontSize="11" Classes="secondary" TextWrapping="Wrap"
+                                                       TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="148" />
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>

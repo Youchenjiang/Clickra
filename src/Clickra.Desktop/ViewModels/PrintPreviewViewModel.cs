@@ -635,7 +635,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
         var needRendering = GatherCellsNeedingRendering(file, sheet);
         sheet.NotifyInvalidated();
-        if (needRendering.Count == 0) return;
+        if (!OperatingSystem.IsWindows() || needRendering.Count == 0) return;
 
         var cts = new CancellationTokenSource();
         _renderCts = cts;
@@ -769,6 +769,8 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         string? filePath = CurrentFile?.FilePath;
         bool darken = _darkenText;
         bool grayscale = _grayscale;
+
+        if (!OperatingSystem.IsWindows()) return;
 
         Task.Run(() =>
         {
