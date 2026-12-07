@@ -1,6 +1,6 @@
 # macOS 與 Linux 的桌面版
 
-> 狀態：計畫（2026-12-07 起草）。使用者 2026-12-07 決定：這是下一個 PR。
+> 狀態：實作中（2026-12-08 定案）。使用者 2026-12-07 決定：這是下一個 PR。
 > 里程碑：[F1-17] v4.0.0 Unified Cross-Platform Modern GUI
 > 上層計畫：[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md) 階段三尚未完成的部分（排程表第 13 步）。
 > 寫本計畫前已對照 `AGENTS.md`、`.agent/guidelines.md`、`release_guideline.md`。
@@ -77,14 +77,12 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 - CI 在三個平台都跑桌面介面的測試。
 - 合併時更新 [testing_status.md](../development/testing_status.md)：新增「macOS／Linux 只能實機驗的項目」。
 
-## 5. 開始前要使用者決定（以下四項待使用者確認）
+## 5. 已定案決定（2026-12-08）
 
-1. **第一版的功能範圍。** 沒有跨平台的 PDF 引擎，macOS／Linux 上就沒有：分割的縮圖、列印預覽、PDF 轉圖片、列印。可用的是：壓縮、合併、解密、翻譯、Markdown、圖片類（部分）、批次改名、Office 轉檔（需 LibreOffice）、分割（沒有縮圖，只能用「每頁一份」「每 N 頁一份」）。
-   - 甲：先出這個縮減版，做不到的標示清楚。
-   - 乙：先把 PDF 引擎換成跨平台的再出。功能完整，但那是另一個較大的工作，也會動到 Windows 版與 50 MB 的大小上限。
-2. **macOS 的簽章與公證。** 沒有簽章的 App 第一次開啟會被系統擋下，使用者要手動放行。正式簽章需要 Apple 開發者帳號（年費）。先不簽、在 README 寫明放行步驟，還是申請帳號？
-3. **實機驗收用什麼機器。** Antigravity 在 Windows 上，無法實機驗 macOS 與 Linux。使用者手上有沒有 Mac 或 Linux 機器？沒有的話只能靠 CI 上的自動檢查與截圖，可信度較低，要在發佈說明裡寫明是預覽版。
-4. **Linux 要支援哪些桌面環境與封裝格式**（建議：先 GNOME 加 tarball）。
+1. **第一版的功能範圍。** 可啟動、可用不依賴 Windows 的功能（`merge-pdf`、`decrypt-pdf`、`translate-pdf`、`md2pdf`、`batch-rename`、`split-pdf` 無縮圖、以及本機已安裝 LibreOffice 時的 Office 轉 PDF）；其餘動作在清單中停用並顯示原因，發佈時標示為預覽版。圖片功能與 PDF 轉圖的跨平台化不在本 PR，之後另立項目。
+2. **macOS 的簽章與公證。** 暫不簽章，於使用說明寫明首次開啟的系統放行步驟。
+3. **實機驗收方式。** 驗證以 CI 自動檢查與截圖（`unix-desktop-probe`）為準，非 Windows 桌面端標示為預覽版。
+4. **Linux 支援範圍與封裝格式。** 只保證 GNOME 桌面環境，以 tarball 發佈。
 
 ## 6. 不在這個 PR 內
 
