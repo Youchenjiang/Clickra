@@ -53,7 +53,7 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 
 ### Local-First & Privacy
 - **100% Local Processing for Core Operations**: PDF merging, splitting, compression, decryption, Office-to-PDF conversion, image conversion, compression, and stitching are performed 100% locally on your device.
-- **Zero Collection or Telemetry**: Clickra does not collect, store, or transmit any personal information, telemetry, analytics data, or usage logs.
+- **Zero Collection or Telemetry**: Clickra does not collect or transmit any personal information, telemetry, analytics data, or usage logs to external servers. Conversion history (`history.log`) and diagnostic logs (`logs/`) are stored strictly locally on your device.
 - **Explicit Network Operations**: Only optional **PDF Translation** (`translate-pdf`) and optional **On-Demand LibreOffice Download** in Settings connect to external services. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Installation
