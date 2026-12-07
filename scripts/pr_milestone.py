@@ -81,22 +81,18 @@ def create_milestone(repo, *, title, closed=False, description="",
     }
 
 
-def assign_milestone(repo, *, milestone, prs, execute=False, authorization=None,
-                     list_fn=list_milestones_via_rest,
-                     get_pr_fn=get_pr_via_rest,
-                     patch_fn=assign_pr_milestone_via_rest):
-    """Preview or assign one existing milestone to one or more PRs (milestone field only)."""
-    if not prs:
-        raise ValueError("at least one PR number is required")
-    ordered_prs = []
+def _unique_pr_numbers(prs):
+    """Return deduplicated integer PR numbers preserving input order."""
+    ordered = []
     for pr_num in prs:
         num = int(pr_num)
-        if num not in ordered_prs:
-            ordered_prs.append(num)
+        if num not in ordered:
+            ordered.append(num)
+    return ordered
 
-    milestones = list_fn(repo)
-    target = next((m for m in milestones if m.get("title") == milestone), None)
 
+def _collect_pr_preview(repo, ordered_prs, milestone, get_pr_fn):
+    """Fetch current milestone status for each PR in preview."""
     preview_rows = []
     missing_prs = []
     for num in ordered_prs:
@@ -121,29 +117,12 @@ def assign_milestone(repo, *, milestone, prs, execute=False, authorization=None,
                 "status": "missing",
                 "error": str(exc),
             })
+    return preview_rows, missing_prs
 
-    fingerprint = hashlib.sha256(
-        json.dumps([milestone, ordered_prs], ensure_ascii=False).encode("utf-8")
-    ).hexdigest()[:16]
-    approval = f"milestone-assign:{repo}:{fingerprint}"
 
-    if not execute:
-        return {
-            "preview": approval,
-            "milestone": milestone,
-            "milestone_exists": target is not None,
-            "milestone_number": target.get("number") if target else None,
-            "prs": preview_rows,
-        }
-
-    if authorization != approval:
-        raise ValueError("exact milestone assignment authorization required; preview first")
-    if target is None:
-        raise ValueError(f"GitHub milestone does not exist: {milestone}")
-    if missing_prs:
-        raise RuntimeError(f"PR(s) not found: {missing_prs}")
-
-    milestone_num = target["number"]
+def _execute_milestone_assign(repo, milestone, milestone_num, preview_rows,
+                              get_pr_fn, patch_fn):
+    """Assign and verify milestone for each PR, failing closed with progress."""
     completed = []
     for idx, row in enumerate(preview_rows):
         num = row["pr"]
@@ -167,7 +146,45 @@ def assign_milestone(repo, *, milestone, prs, execute=False, authorization=None,
                 f"milestone assign failed on PR #{num}: {exc}; "
                 f"completed={[c['pr'] for c in completed]}, remaining={remaining}"
             ) from exc
+    return completed
 
+
+def assign_milestone(repo, *, milestone, prs, execute=False, authorization=None,
+                     list_fn=list_milestones_via_rest,
+                     get_pr_fn=get_pr_via_rest,
+                     patch_fn=assign_pr_milestone_via_rest):
+    """Preview or assign one existing milestone to one or more PRs (milestone field only)."""
+    if not prs:
+        raise ValueError("at least one PR number is required")
+    ordered_prs = _unique_pr_numbers(prs)
+    milestones = list_fn(repo)
+    target = next((m for m in milestones if m.get("title") == milestone), None)
+    preview_rows, missing_prs = _collect_pr_preview(repo, ordered_prs, milestone, get_pr_fn)
+
+    fingerprint = hashlib.sha256(
+        json.dumps([milestone, ordered_prs], ensure_ascii=False).encode("utf-8")
+    ).hexdigest()[:16]
+    approval = f"milestone-assign:{repo}:{fingerprint}"
+
+    if not execute:
+        return {
+            "preview": approval,
+            "milestone": milestone,
+            "milestone_exists": target is not None,
+            "milestone_number": target.get("number") if target else None,
+            "prs": preview_rows,
+        }
+
+    if authorization != approval:
+        raise ValueError("exact milestone assignment authorization required; preview first")
+    if target is None:
+        raise ValueError(f"GitHub milestone does not exist: {milestone}")
+    if missing_prs:
+        raise RuntimeError(f"PR(s) not found: {missing_prs}")
+
+    completed = _execute_milestone_assign(
+        repo, milestone, target["number"], preview_rows, get_pr_fn, patch_fn
+    )
     return {
         "status": "assigned",
         "milestone": milestone,
