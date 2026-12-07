@@ -19,7 +19,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **macOS／Linux 桌面版、安裝包與右鍵整合**（下一個 PR；詳見 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+1. **macOS／Linux 桌面版、安裝包與右鍵整合**（下一個 PR；見下方 `[F1-17]` 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（詳見 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -153,13 +153,23 @@
 
     - 版本節奏（2026-11-19）：`feat/avalonia-views` 以 v3.21.0.0 合併，新介面維持預覽（不進正式套件）；新介面成為預設介面時才是 v4.0.0.0，前置工作見總計畫〈4.0 上線前清單〉（多語系、實機驗收、密碼當場解鎖、右鍵精簡視窗、設定沿用、發佈流程、體積、舊介面退場、測試、商店素材、文件）。（2026-11-21 進度：v3.22.1.0 完成 Core 處理器進度與錯誤訊息五語系本地化，規範見 v4_localization_plan.md 與 ui_writing_guide.md。）（2026-11-25 進度：v3.22.3.0 完成桌面端視窗最小化圖示置中、UIPI 拖放穿透、拖放安全邊界與歷史清單發起時間降冪排序，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：v3.22.4.0 完成轉檔畫面檔案窄列返回起始按鈕與動作頁面淡出語意對齊，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：v3.22.5.0 完成 Core 列印排版引擎 PrintLayoutPlanner、批次規劃 PrintBatchPlanner、印表機快取探索與 PrintPreviewQuery 預覽契約，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：桌面端完成列印預覽工作區 PrintPreviewViewModel、PrintSheetControl 向量/縮圖繪製、多檔案切換分頁、全螢幕放大預覽與印表機預設值設定，規範見 print_preview_plan.md 與 v4_desktop_ui_layout.md。）（2026-11-26 進度：v3.22.8.0 移除暫停轉換工作的保留天數上限與過期判定，暫停工作永久保留直至使用者手動停止，規範見 v4_desktop_ui_layout.md 第 10 節與 v4_cross_platform_master_plan.md。）（2026-11-26 進度：v3.22.9.0 完成 PDF 密碼當場解鎖、略過生命週期、無介面右鍵執行略過與解密略過無密碼檔案，規範見 pdf_password_unlock_plan.md 與 v4_desktop_ui_layout.md。）（2026-11-28 進度：v3.22.10.0 修正桌面端「檢視記錄」改為選取 `history.log`、結果頁整合單一「再轉一次」按鈕，並補齊壓縮／翻譯／列印三批解鎖單元測試，同時確立 `v4_release_plan.md`、`error_log_plan.md` 與 `context_menu_desktop_plan.md` 規格。）（2026-11-28 進度：v3.23.0.0 完成集中錯誤日誌 `ClickraLog`，寫入每日 `logs/clickra-yyyy-MM-dd.log`、支援跨行程具名互斥鎖、路徑與密碼／金鑰遮罩、5 MB 輪替與 14 天清理，並串接桌面端「查看日誌」與問題回報，規範見 error_log_plan.md。）（2026-11-29 進度：v3.23.1.0 完成 PowerPoint 使用者實例保護，共用使用者 PowerPoint 時不改 `DisplayAlerts`、不 `Quit()` 且固定複製暫存複本匯出，逾時僅結束 Clickra 自啟之 Office PID，Excel 改以唯讀開啟，規範見 powerpoint_user_instance_plan.md。）（2026-11-29 進度：v3.24.0.0 完成 `Clickra.Desktop` 右鍵執行精簡視窗與安靜模式，並修正損毀 Office 檔案誤報為未安裝 Office 之問題，規範見 context_menu_desktop_plan.md；正式套件尚未納入 `Clickra.Desktop.exe`，既有右鍵執行行為維持不變。）（2026-12-02 進度：v4.0.0.0 新介面成為預設、安裝檔不再含舊介面，並於右鍵執行一律使用精簡視窗，涵蓋分割、列印、批次改名與 Markdown 的選項畫面，規範見 v4_release_plan.md 與 context_menu_desktop_plan.md；4.0.0.0 已於 2026-12-02 送 Microsoft Store 審核，v4.0.1.0 主視窗排隊已實作於 `feat/main-window-queue`，含首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、同時 2 件與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」、關閉視窗寫出未完成件數與成功列 10 秒自動收起，並一併將 4.0.0.0 細節頁「取消」按鈕改回「停止」，規範見 main_window_queue_plan.md 與 v4_desktop_ui_layout.md。）（2026-12-05 進度：測試補齊第 0 批於 PR #266 合併後，接續優化 CI 覆蓋率單次蒐集與 `-SkipHtml` 報告產出；第 1 批於 PR #267 補齊 `ConvertViewModel`、`ConversionExecutionSession` 與 `ConversionJobItemViewModel` 流程測試，規範見 test_coverage_plan.md；並於 `refactor/remove-legacy-ui` 刪除 `Clickra.Fluent`、CLI 舊視窗與 `--deploy`，`Clickra.Desktop` 改為 `net8.0`／`net8.0-windows10.0.19041.0` 多目標，同時補入完成列計時器與執行後端兩個測試接縫，規範見 remove_legacy_ui_plan.md。後續於 `test/desktop-windows-target` 驗證 Windows SDK 目標解析、補齊 `SplitWorkspaceViewModel`、`pdf2img`、`PrintPreviewViewModel`、WIC 圖片轉檔與兩處接縫整合測試，並更新 `test_coverage_plan.md` 覆蓋率快照（Core 77.43%、Desktop 23.10%）；第 2 批於 `test/compact-and-options` 補齊 `CompactProgressViewModel`、`ActionOptionsViewModel`、`RenameWorkspaceViewModel`、`SplitWorkspaceViewModel`、`TemplateCardViewModel` 與 `ZoomPreviewViewModel` 測試（Core 77.46%、Desktop 27.20%）；第 3 批於 `test/history-settings-shell` 補齊 `HistoryViewModel`、`SettingsViewModel`、`MainWindowViewModel`、`OrderWorkspaceViewModel` 與 `PrintPreviewViewModel` 測試（Core 77.62%、Desktop 32.39%）；第 4 批於 `test/core-coverage-gaps` 完成 Core 0% 檔案盤點與核心／外部工具純邏輯補測（Core 78.45%）；第 5 批於 `chore/coverage-gate` 在 CI 啟用行／分支覆蓋率門檻（`Core >= 76.72% / 56.44%`、`Desktop >= 30.93% / 32.15%`）並整理本機 `scripts/ui_smoke.ps1` 截圖檢查（64 張深淺色畫面）。）
 
-    - 建置 Clickra.Desktop 統一桌面端（以 Avalonia 11+ 為評估首選候選框架）。
+    - [x] Windows 新介面成為預設（4.0.0.0）
 
-    - 實踐自適應平台融合：Windows Fluent (Mica/Acrylic)、macOS HIG Vibrancy、Linux 桌面主題（Adwaita/Breeze），並遵循 100% 來源檔案驅動調色盤。
+    - [x] 右鍵改用精簡視窗，含四種選項畫面（4.0.0.0，[context_menu_desktop_plan.md](specs/context_menu_desktop_plan.md)）
 
-    - 支援 Windows COM 右鍵、macOS Finder Quick Actions、Linux 桌面 Actions。
+    - [x] 刪除舊介面原始碼（4.0.2.0，[remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）
 
-    - [x] 舊 Win32 GDI+ 與 WinUI 3 代碼已於 `4.0.2.0` 物理刪除，終結雙軌維護（Windows 端桌面版與右鍵精簡視窗已完成；macOS 與 Linux 桌面版及右鍵整合待後續完成）。
+    - [ ] macOS 桌面版與安裝包
+
+    - [ ] Linux 桌面版與安裝包
+
+    - [ ] macOS／Linux 的右鍵整合
+
+    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS（HIG Vibrancy、Finder Quick Actions）與 Linux（Adwaita/Breeze、桌面 Actions）待後續實作與打包驗收。
+
+- [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)）。
+
+    - 支援首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、最多同時 2 件並行與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」與成功列 10 秒自動收起。
 
 - [x] **[F1-13] Store-Resilient Optional Fluent Delivery**：AOT 主套件＋Fluent Optional Package（政策凍結，並已於 4.0.2.0 隨 Fluent 退場而終止，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
@@ -493,8 +503,6 @@
 
     - [x] **Python 腳本測試統一納管 (2026/10 完成)**：建立 `scripts/tests/` 統一測試目錄與共用測試基礎架構，涵蓋 `pr_tool`、`bump_version`、`pdf_rules` 等工具。
 
-    - [x] **桌面端測試與 CI 覆蓋率門檻 (4.0.2.0 後完成)**：建立 `Clickra.Desktop.Tests` 並於 CI 啟用行／分支覆蓋率門檻與本機 `ui_smoke.ps1`（詳見 [test_coverage_plan.md](specs/test_coverage_plan.md) 與 [testing_status.md](development/testing_status.md)）。
-
     - **升級測試框架**：後續規劃將自建的 `TestRunner` 升級為業界標準的單元測試框架（如 xUnit 或 NUnit），以利於在 CI 流程中整合覆蓋率分析。
 
 - [ ] **[R1-5] Quality Gate Observations**：品質閘門觀察。
@@ -550,6 +558,10 @@
     - **自動化防護守衛**：引入 `scripts/tests/test_repo_hygiene.py`，以自動化測試守衛根目錄白名單、`docs/` 結構規範、嚴禁未經核准的散落檔案與工具目錄重現。
 
     - **PR 工具品質閘門強化**：升級 `scripts/pr_tool.py` 與 `scripts/sonar_audit.py`，完整可視化 SonarCloud 品質閘門（Quality Gate）、重複率（Duplication Density）、評級與安全性熱點狀態。
+
+- [x] **[R1-9] Desktop Test Suite & CI Coverage Gate**：桌面端測試與覆蓋率門檻（已完成；規範見 [test_coverage_plan.md](specs/test_coverage_plan.md)，未達的目標與待接縫連到 [testing_status.md](development/testing_status.md)）。
+
+    - 建立 `tests/Clickra.Desktop.Tests`，完成第 0～5 批補測，於 CI 啟用行／分支覆蓋率門檻（`scripts/measure_coverage.ps1 -CheckThresholds`）並整理本機 `scripts/ui_smoke.ps1` 截圖檢查。
 
 
 
