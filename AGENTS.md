@@ -31,4 +31,4 @@ The complete, authoritative rules are in [.agent/guidelines.md](.agent/guideline
 
 ## Visual & Color Governance Red Line
 
-- Clickra's command palette strictly derives from input source file type (`ConvertCommandMetadata.GetFileTypeForCommand`), enforced in CI (`TestCommandTagColorsFollowSourceFileGovernance`). See [.agent/guidelines.md](.agent/guidelines.md#4-架構規則).
+- Clickra's command palette strictly derives from input source file type (`ConvertCommandMetadata.GetFileTypeForCommand`), enforced in CI (`TestCommandTagColorsFollowSourceFileGovernance`). See [.agent/guidelines.md](.agent/guidelines.md#7-視覺與色彩治理).

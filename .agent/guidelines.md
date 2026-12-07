@@ -96,14 +96,7 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 - **架構權威**：current component / packaging / execution-path architecture 只以 `docs/architecture/spec/clickra_architecture.md`（或 `docs/architecture/`）與實際 project/workflow/manifest 為準；不要從本文件維護第二份「三層架構」摘要。`Clickra.Core` 持有共享轉換/儲存契約，`Clickra.Desktop`、`Clickra.CLI`、`ClickraLauncher`、`ClickraShell` 的邊界依 architecture document。
 - **Partial Class 拆分**：大檔案按功能拆分，每個 partial class 檔案職責單一。
 - **Processor 繼承**：單一檔案處理繼承 `SingleFileProcessorBase`，多檔案處理繼承 `MultiFileProcessorBase`。
-- **視覺與色彩治理（Visual & Color Governance）**：Clickra 的命令色彩配置 100% 源自輸入來源檔案類型（`ConvertCommandMetadata.GetFileTypeForCommand`），絕不依目標輸出、分類或任意樣式決定：
-  - `Word`（`.doc`, `.docx`）-> Word Blue（`#0078D4`）
-  - `Excel`（`.xls`, `.xlsx`）-> Excel Green（`#107C41`）
-  - `PowerPoint`（`.ppt`, `.pptx`）-> PPT Bright Orange（`#D83B01`）
-  - `Markdown`（`.md`）-> Markdown Purple（`#6048A4`）
-  - `Image`（`.png`, `.jpg`, `.webp`, `.heic`, `.gif`）-> Photo Teal（`#00828C`）
-  - `PDF`（`.pdf`）-> PDF Slate Blue-Grey（`#475569`）
-  - **Strict Invariant**：任何命令不得繞過此對照表；圖示、hover 光暈、卡片選取框與歷史標籤必須與此來源驅動色票保持 100% 同步。架構守衛 `TestCommandTagColorsFollowSourceFileGovernance` 會在 CI 強制檢查。
+- **視覺與色彩治理**：見 [§7 視覺與色彩治理](#7-視覺與色彩治理)。
 
 ## 5. 溝通協議
 - **禁止自主 Push**：除非使用者明確下達 `/auto_commit` 或 `git push` 指令，否則禁止推送。
@@ -115,96 +108,16 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 - **先觀察機制**：停下來，讀錯誤訊息、讀相關原始碼、讀文件。理解它**為什麼**失敗，再動手修。
 - **歸一化問題**：把問題縮到最小的可驗證單元。例如：先用最簡單的輸入測試 API 有沒有回應，確認基本機制能運作後，再處理完整需求。
 - **自我覺察**：問自己「我是在解決問題，還是在嘗試各種隨機解法？」前者有觀察，後者只有試驗。
+- **完整方法論與案例**：見 [problem_solving.md](problem_solving.md)（別暴力嘗試、歸一縮放構造法與對比案例）。
 
-## 7. 問題解決方法論：別暴力嘗試
+## 7. 視覺與色彩治理
 
-> 一段可以貼進 Clickra agent 規則的行為規則。
-
-### 可直接套用的規則
-
-遇到問題時：
-1. 不要立即嘗試修復。失敗的嘗試不會讓你更接近答案，只是消耗 token。
-2. 先停下來，讀錯誤訊息、讀原始碼、讀文件，理解系統為什麼這樣運作。
-3. 把問題縮到最簡單的形式（像 base case），先讓最小單元跑通，再往上堆疊。
-4. 問自己：「我是在解決問題，還是在嘗試各種隨機解法？」
-
-### 核心心法
-
-**難題求一，得一求全。**
-
-遇到問題時，不要急著嘗試解法。先把問題縮到最簡單的形式，看懂它的運作機制，再回來解決原本的問題。
-
-### 為什麼你會卡住
-
-想像你被關在一個黑箱裡，外面的人叫你「把開關打開」。你不知道箱子裡有什麼，所以你開始亂摸——碰到一個按鈕就按，碰到一條線就拉。每次失敗，你就換一個地方試。
-
-這就是暴力嘗試的本質：**你在跟一個你不理解的系統搏鬥**。你假裝它有某種結構，但你從來沒有驗證過。
-
-每一次失敗的嘗試都不是「接近答案一步」，而是「又一次在黑暗中摸索」。你沒有獲得任何關於系統運作方式的資訊，只是消耗了時間和 token。
-
-真正該做的是：**先把箱子打開，看看裡面的齒輪怎麼轉。**
-
-### 正確的思維模式
-
-#### 類比一：物理學家的單位脈衝
-
-工程師面對複雜的訊號系統，不會直接把完整訊號丟進去測試。他們會先丟一個「單位脈衝」——一個最簡單、瞬間的輸入。因為單位脈衝的反應能告訴你系統的全部特性。
-
-你在解問題時也是一樣：不要一開始就丟完整需求進去試，先找到那個「單位脈衝」——問題的最簡單形式。
-
-#### 類比二：程式設計師的 Base Case
-
-寫遞迴的人一定知道 base case。如果沒有 base case，遞迴就會無限展開直到爆掉。你不會說「我先隨便跑幾次看看會不會停」；你會先定義最簡單的情況下答案是什麼。
-
-遇到問題時也是一樣：**先把參數設為最小值，看看會發生什麼。**
-
-#### 類比三：最小可驗證單元
-
-寫測試的人知道單元測試的價值。不要先寫整合測試再看著它失敗；先把最小功能單位驗證通過，確認它真的能運作，再往上堆疊。
-
-遇到問題時：**找到那個最小的、可以獨立驗證的單元，先讓它跑通。**
-
-### 你該問自己的問題
-
-不是指令，是幫助你看見自己在做什麼：
-
-- **「我有真正理解過這個系統嗎？」** 還是我只是在嘗試各種隨機解法？
-- **「如果我把問題縮到最小，我能看到什麼？」** 那個最簡單的形式長什麼樣？
-- **「我是在嘗試解決問題，還是在嘗試各種隨機解法？」** 兩者的差別在於：前者有觀察，後者只有試驗。
-
-### 對比案例
-
-**問題**：你的 agent 嘗試呼叫某個 API，每次都失敗。
-
-**暴力嘗試**：
-1. 嘗試不同的 endpoint → 失敗。
-2. 嘗試不同的參數格式 → 失敗。
-3. 嘗試加上 header → 失敗。
-4. 嘗試換一個 API → 失敗。
-5. 結論：「這個框架真難用」。
-
-**歸一縮放構造法**：
-1. 停下來，不要嘗試新的 API 呼叫。
-2. 問自己：這個框架的 API 呼叫機制是什麼？去讀文件或原始碼。
-3. 發現它需要先初始化 session，所有呼叫都要帶上 session token。
-4. 先用最簡單的請求驗證 session 機制能運作。
-5. 確認理解後，把這個邏輯套用到原本的需求。
-6. 結論：「原來如此，我之前根本不知道它需要 session。」
-
-差別不在於最後有沒有解決問題，而在於第二種方式讓你獲得了關於系統的知識。下次遇到類似問題，不需要再從頭摸索。
-
----
-
-## 視覺與色彩治理紀律（Visual & Color Governance Discipline - Non-negotiable）
-
-- **100% 來源檔案驅動原則（Source File-Driven Policy）**：
-  Clickra 的所有卡片色彩、邊框、光暈與歷史標籤，必須 100% 嚴格依賴「輸入來源檔案類型」（`ConvertCommandMetadata.GetFileTypeForCommand`）。絕對嚴禁依目標產出物、動作分類或個人隨機喜好填色。
-- **來源領域專屬色彩定義**：
-  - `Word`（`.doc`, `.docx`）➜ Word 經典藍（`#0078D4`）
-  - `Excel`（`.xls`, `.xlsx`）➜ Excel 經典綠（`#107C41`）
-  - `PowerPoint`（`.ppt`, `.pptx`）➜ PPT 亮橘色（`#D83B01`）
-  - `Markdown`（`.md`）➜ Markdown 官方深紫（`#6048A4`）
-  - `Image`（`.png`, `.jpg`, `.webp`, `.heic`, `.gif` 等）➜ 相片青碧色（`#00828C`）
-  - `PDF`（`.pdf`）➜ PDF 冷靜石墨藍灰（`#475569`）
-- **硬性架構守門約束**：
-  全數 20 項指令皆由測試守門 `TestCommandTagColorsFollowSourceFileGovernance` 自動稽核。任何試圖覆寫個別指令顏色的代碼變更將在 CI 與本地測試中被直接阻擋。
+- **100% 來源檔案驅動原則（Source File-Driven Policy）**：Clickra 的所有命令色彩配置、卡片邊框、hover 光暈與歷史標籤，必須 100% 嚴格源自「輸入來源檔案類型」（`ConvertCommandMetadata.GetFileTypeForCommand`），絕不依目標輸出、動作分類或任意樣式決定。
+- **來源領域色彩對照表**：
+  - `Word`（`.doc`, `.docx`）→ Word 經典藍（`#0078D4`）
+  - `Excel`（`.xls`, `.xlsx`）→ Excel 經典綠（`#107C41`）
+  - `PowerPoint`（`.ppt`, `.pptx`）→ PPT 亮橘色（`#D83B01`）
+  - `Markdown`（`.md`）→ Markdown 官方深紫（`#6048A4`）
+  - `Image`（`.png`, `.jpg`, `.webp`, `.heic`, `.gif` 等）→ 相片青碧色（`#00828C`）
+  - `PDF`（`.pdf`）→ PDF 冷靜石墨藍灰（`#475569`）
+- **Strict Invariant（硬性架構守門約束）**：任何命令不得繞過此對照表；圖示、卡片選取框、hover 光暈與歷史標籤必須與此來源驅動色票保持 100% 同步。全數註冊指令由測試守衛 `TestCommandTagColorsFollowSourceFileGovernance` 自動稽核，任何試圖覆寫個別指令顏色的代碼變更將在 CI 與本地測試中被直接阻擋。
