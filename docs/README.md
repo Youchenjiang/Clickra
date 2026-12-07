@@ -2,6 +2,18 @@
 
 Welcome to the Clickra documentation index. All project documentation is organized into clear domain categories:
 
+## 🧭 Which Document Answers Which Question?
+
+| Question | Where to Look |
+| :--- | :--- |
+| Feature progress, history, and numbering | [ROADMAP.md](ROADMAP.md) |
+| What changed in a specific release version | [CHANGELOG.md](../CHANGELOG.md) |
+| How a feature is designed and why (and its current status) | [docs/specs/](specs/README.md) (check the status line at the top of each spec) |
+| Desktop UI layout and design decisions | [v4_desktop_ui_layout.md §10](specs/v4_desktop_ui_layout.md#10-決策紀錄) |
+| What test coverage or seams are still missing | [testing_status.md](development/testing_status.md) |
+| AI agent & repository rules | [.agent/guidelines.md](../.agent/guidelines.md) |
+| How to bump versions, build, and release | [release_guideline.md](development/release/release_guideline.md) |
+
 ## 🗺️ Roadmap & High-Level Plans
 - [ROADMAP.md](ROADMAP.md): High-level feature roadmap, architecture milestones, and technical debt ledger.
 
