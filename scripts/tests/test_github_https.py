@@ -204,6 +204,37 @@ class GithubHttpsTests(unittest.TestCase):
                 token="tok",
             )
 
+    def test_create_pr_via_rest_draft_payload(self):
+        """create_pr_via_rest includes draft:true only when draft=True."""
+        payloads = []
+
+        def fake_opener(req, **_kwargs):
+            if req.get_method() == "POST":
+                payloads.append(json.loads(req.data.decode("utf-8")))
+                return _FakeResponse('{"number": 265, "html_url": "https://github.com/Youchenjiang/Clickra/pull/265"}')
+            return _FakeResponse("{}")
+
+        github_https.create_pr_via_rest(
+            "Youchenjiang/Clickra",
+            title="chore: draft test",
+            body="body",
+            head="feat/test",
+            draft=True,
+            opener=fake_opener,
+            token="tok",
+        )
+        github_https.create_pr_via_rest(
+            "Youchenjiang/Clickra",
+            title="chore: ready test",
+            body="body",
+            head="feat/test",
+            draft=False,
+            opener=fake_opener,
+            token="tok",
+        )
+        self.assertTrue(payloads[0].get("draft"))
+        self.assertFalse(payloads[1].get("draft", False))
+
     def test_pr_tool_command_falls_back_only_on_tls_error(self):
         """pr_tool.command forwards exact argv to fallback only on x509 failures."""
         tls_fail = subprocess.CompletedProcess(
