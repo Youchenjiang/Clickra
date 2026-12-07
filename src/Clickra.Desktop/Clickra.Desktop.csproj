@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <!-- Multi-target net8.0 (headless tests & cross-platform builds) and Windows 10 SDK (NativeAOT MSIX). -->
     <TargetFrameworks>net8.0;net8.0-windows10.0.19041.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RollForward>LatestMajor</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
