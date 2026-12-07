@@ -1,6 +1,7 @@
 # Markdown document templates
 
 > 狀態：已實作（[F2-31]，並隨 4.0 持續維護）
+> 里程碑：[F2-31] Markdown to PDF
 
 Clickra uses the same renderer-neutral document-template model for Markdown → PDF and Markdown → Word.
 

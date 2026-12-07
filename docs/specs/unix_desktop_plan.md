@@ -1,0 +1,106 @@
+# macOS 與 Linux 的桌面版
+
+> 狀態：計畫（2026-12-07 起草）。使用者 2026-12-07 決定：這是下一個 PR。
+> 里程碑：[F1-17] v4.0.0 Unified Cross-Platform Modern GUI
+> 上層計畫：[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md) 階段三尚未完成的部分（排程表第 13 步）。
+> 寫本計畫前已對照 `AGENTS.md`、`.agent/guidelines.md`、`release_guideline.md`。
+
+## 1. 現況（2026-12-06 查證）
+
+| | Windows | macOS | Linux |
+| :--- | :--- | :--- | :--- |
+| 命令列 | 有 | 有 | 有 |
+| 桌面介面 | 有，已上架 | 沒有 | 沒有 |
+| 右鍵整合 | 有 | 沒有 | 沒有 |
+| CI 編譯桌面介面 | 有 | **沒有** | **沒有** |
+| 有人實際開過視窗 | 有 | 沒有 | 沒有 |
+
+桌面介面用 Avalonia 寫，專案同時有 `net8.0` 與 Windows 兩種目標，所以理論上能在另外兩個平台編譯，但從來沒有驗證過。
+
+桌面介面裡直接用到 Windows 專屬功能的地方不多（約 6 個檔案：`Controls/Motion.cs`、`Views/Dialogs.cs`、`Views/CompactProgressWindow.axaml.cs`、`PrintPreviewViewModel.cs`、`SplitWorkspaceViewModel.cs` 等，涉及 P/Invoke、登錄檔、`System.Drawing`、`explorer.exe`）。
+
+真正的限制在 Core：**PDF 頁面影像靠 Windows 內建的 PDF 引擎**（`Windows.Data.Pdf`），圖片編解碼靠 WIC。沒有它們，下列功能在 macOS、Linux 上無法運作：分割的縮圖、列印預覽的頁面影像、PDF 轉圖片、放大預覽、HEIC。列印本身與 Microsoft Office 轉檔也是 Windows 專屬（另外兩個平台只能用 LibreOffice）。
+
+## 2. 這個 PR 的目標
+
+macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該平台上做得到的動作；做不到的動作明確標示，不會點了才失敗。並補上兩個平台的右鍵整合。
+
+一個分支、多個原子提交（同一個目標，不拆成多個 PR）。唯一會另案處理的是「把 PDF 引擎換成跨平台的」，因為那會改變 Windows 版的行為與安裝檔大小，是不同的事，見第 6 節。
+
+## 3. 步驟
+
+**第 1 步：盤點（只讀，回報後才動手）**
+
+- 在 CI 的 `ubuntu-latest` 與 `macos-latest` 試編 `Clickra.Desktop`（`net8.0`），列出所有編譯錯誤與警告。
+- 逐一列出 18 個動作在三個平台的狀態：能用／要 LibreOffice／目前做不到（原因）。
+- 列出桌面介面裡每一處 Windows 專屬呼叫，以及在另外兩個平台應該怎麼做（換成跨平台寫法、用平台判斷包起來、或該功能不提供）。
+- 設定頁、歷史頁、系統匣圖示、通知、開啟所在資料夾、檔案挑選、字型、深色淺色跟隨系統：各自在兩個平台的狀態。
+- 文字裡寫死 Windows 概念的地方（「檔案總管」「右鍵選單」「工作列」）。
+
+**第 2 步：能編譯、能跑測試**
+
+- CI 在兩個平台編譯 `Clickra.Desktop`，並執行 `Clickra.Desktop.Tests` 裡不依賴 Windows 引擎的測試（測試要能標示自己需要哪個平台）。
+- Windows 專屬的呼叫改成平台判斷或抽象；**Windows 上的行為不得改變**（現有測試與 `ui_smoke.ps1` 全過）。
+
+**第 3 步：做不到的動作要說清楚**
+
+- 該平台做不到的動作在動作清單裡停用，並寫明原因（例如「這個功能目前只支援 Windows」）；不可以讓使用者選了、放了檔案才失敗。
+- 需要 LibreOffice 的動作，沿用現有「還沒有能轉 Office 文件的工具」的引導。
+- 平台用語：「檔案總管」在 macOS 是 Finder、Linux 是檔案管理員；其餘照 `ui_writing_guide.md`，五個語言檔。
+
+**第 4 步：打包與發佈**
+
+- macOS：`.app`（Apple Silicon；Intel 視盤點結果），壓成 `.dmg` 或 `.zip`。
+- Linux：x64 的 tarball；AppImage 視盤點結果。
+- `release.yml` 加入建置與上傳到 GitHub Release；Store 流程不受影響。
+- README 的安裝段落與「只支援 Windows」那句同步更新。
+
+**第 5 步：右鍵整合**
+
+- macOS：Finder 的快速動作（Quick Actions／Services）。
+- Linux：至少支援 GNOME 的檔案管理員（Nautilus）；KDE（Dolphin）視工作量。
+- 都是呼叫桌面介面的右鍵執行模式（精簡視窗），和 Windows 同一套；安裝與移除方式要寫明。
+
+**第 6 步：實機驗收**
+
+- 兩個平台各做一次：開啟、放檔案、每個可用的動作跑一次、設定與歷史、深色淺色、右鍵執行。
+- 誰來驗、用什麼機器，見第 5 節。
+
+## 4. 測試
+
+- 新增或改動的平台判斷都要有測試；平台能力表（哪個動作在哪個平台可用）是一張可測的資料表，不是散在各處的 `if`。
+- CI 在三個平台都跑桌面介面的測試。
+- 合併時更新 [testing_status.md](../development/testing_status.md)：新增「macOS／Linux 只能實機驗的項目」。
+
+## 5. 開始前要使用者決定
+
+1. **第一版的功能範圍。** 沒有跨平台的 PDF 引擎，macOS／Linux 上就沒有：分割的縮圖、列印預覽、PDF 轉圖片、列印。可用的是：壓縮、合併、解密、翻譯、Markdown、圖片類（部分）、批次改名、Office 轉檔（需 LibreOffice）、分割（沒有縮圖，只能用「每頁一份」「每 N 頁一份」）。
+   - 甲：先出這個縮減版，做不到的標示清楚。
+   - 乙：先把 PDF 引擎換成跨平台的再出。功能完整，但那是另一個較大的工作，也會動到 Windows 版與 50 MB 的大小上限。
+2. **macOS 的簽章與公證。** 沒有簽章的 App 第一次開啟會被系統擋下，使用者要手動放行。正式簽章需要 Apple 開發者帳號（年費）。先不簽、在 README 寫明放行步驟，還是申請帳號？
+3. **實機驗收用什麼機器。** Antigravity 在 Windows 上，無法實機驗 macOS 與 Linux。使用者手上有沒有 Mac 或 Linux 機器？沒有的話只能靠 CI 上的自動檢查與截圖，可信度較低，要在發佈說明裡寫明是預覽版。
+4. **Linux 要支援哪些桌面環境與封裝格式**（建議：先 GNOME 加 tarball）。
+
+## 6. 不在這個 PR 內
+
+- 把 PDF 頁面影像與圖片編解碼換成跨平台引擎（例如 PDFium、Skia），回到單一 `net8.0` 目標。這會改變 Windows 版的行為與大小，另案評估。
+- macOS／Linux 的自動更新、套件管理器（Homebrew、Flathub、AUR）。
+- ARM64 Linux、Intel Mac（視盤點結果決定是否順手加）。
+
+## 7. 提交
+
+分支：`feat/unix-desktop-support`（3 個單詞、20 個字元），從最新 `main` 開。
+
+1. `docs(docs)`：本計畫、ROADMAP。
+2. `chore(ci)`：兩個平台編譯與測試桌面介面。
+3. `refactor(shell)`：Windows 專屬呼叫改成平台判斷或抽象（Windows 行為不變）。
+4. `feat(shell)`：平台能力表、做不到的動作停用與說明、平台用語。
+5. `feat(msix)` 或 `chore(ci)`：macOS 與 Linux 的打包與 `release.yml`。
+6. `feat(shell)`：macOS 與 Linux 的右鍵整合。
+7. `test(shell)`：平台判斷與能力表的測試；`testing_status.md`。
+8. `docs(docs)`：README、安裝說明、跨平台計畫的狀態。
+9. `chore(msix)`：升版號與 manifests；`docs(docs)`：CHANGELOG 與 Store 說明（分開提交）。
+
+版本號：開 PR 前依 release_guideline 第 2 節決定，須經使用者同意。（Clickra 多了兩個可以使用桌面介面的平台，屬於「多會做一件事」；合併後 Windows 版也會跟著上架一版。）
+
+第 1 步盤點回報後、第 3 個提交後、第 5 個提交後，各停一次。
