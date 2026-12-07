@@ -48,14 +48,24 @@ by an audit. Read-only queries require GitHub CLI login.
 
 When running commands inside Antigravity, each shell invocation is injected with
 process-scoped proxy and CA environment variables (`HTTP_PROXY` / `HTTPS_PROXY`,
-`GIT_SSL_CAINFO`, `SSL_CERT_FILE`). On Windows, system `git` uses the
-`schannel` TLS backend, which does not read `GIT_SSL_CAINFO`, so invoking `git`
-or `gh` directly fails with `SEC_E_UNTRUSTED_ROOT` / `x509: certificate signed
-by unknown authority`. Both `scripts/pr_tool.py` and `scripts/gh_guard.py`
-already handle this environment cleanly (PR #264), so always route GitHub and
-push operations through these two tools. Never disable TLS certificate
-verification or import the transient sandbox CA into the system certificate
-store.
+`GIT_SSL_CAINFO`, `SSL_CERT_FILE`). This behavior is unrelated to sandbox mode
+and has no toggle in Antigravity configuration; its root CA is generated locally
+when `language_server` starts and is intentionally not added to the Windows
+certificate store. Because `dotnet`/NuGet (including `NU1900` package audit
+during restore) and `git`'s `schannel` backend only trust the Windows
+certificate store, direct `git`, `gh`, or `dotnet` calls fail with
+`SEC_E_UNTRUSTED_ROOT`, `x509`, or `NU1900` errors (pushes on `2026-12-06`
+only succeeded when no NuGet restore was needed).
+
+To handle this cleanly without changing any persistent settings or disabling TLS
+verification, `scripts/process_guard.py` (`direct_network_env`) automatically
+strips the loopback proxy (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, including
+lowercase) and injected CA variables when spawning external-network
+subprocesses (`git`, `gh`, `pre-push`, `dotnet` restore/build) whenever a
+loopback proxy and Antigravity signature (`ANTIGRAVITY_LS_VERSION` or
+`%TEMP%\proxy_cert_*.pem`) are detected. Set `CLICKRA_KEEP_PROXY=1` to preserve
+the proxy environment. Never disable TLS certificate verification, never disable
+NuGet audit, and never import the transient CA into the system certificate store.
 Thread pagination supports PRs with more than 100 review threads. Provider
 checks are shown when they appear in the GitHub check rollup; missing checks
 must not be interpreted as passing.
