@@ -86,20 +86,21 @@ _PROXY_KEYS = (
     "all_proxy",
 )
 _CA_KEYS = ("GIT_SSL_CAINFO", "SSL_CERT_FILE", "git_ssl_cainfo", "ssl_cert_file")
-_PROXY_NOTICE_SHOWN = False
+_PROXY_STATE = {"noticed": False}
 
 
 def _is_loopback_proxy(value):
+    """Return True when proxy URL/host points to a loopback address."""
     if not value or not value.strip():
         return False
     raw = value.strip()
-    if "://" not in raw:
-        raw = f"http://{raw}"
-    host = (urlparse(raw).hostname or "").lower()
+    target = raw if "://" in raw else f"//{raw}"
+    host = (urlparse(target).hostname or "").lower()
     return host in ("127.0.0.1", "localhost", "::1")
 
 
 def _is_temp_proxy_cert(path_str, env):
+    """Return True when path points to a temp proxy_cert_*.pem file."""
     if not path_str or not path_str.strip():
         return False
     candidate = Path(path_str.strip())
@@ -125,7 +126,6 @@ def _is_temp_proxy_cert(path_str, env):
 
 def direct_network_env(base_env=None):
     """Return subprocess env with Antigravity loopback proxy and injected CA stripped."""
-    global _PROXY_NOTICE_SHOWN
     env = dict(os.environ if base_env is None else base_env)
     if env.get("CLICKRA_KEEP_PROXY") == "1":
         return env
@@ -144,15 +144,22 @@ def direct_network_env(base_env=None):
     if not has_antigravity:
         return env
 
-    for key in (*_PROXY_KEYS, *_CA_KEYS):
-        env.pop(key, None)
-    if not _PROXY_NOTICE_SHOWN:
+    removed = False
+    for key in _PROXY_KEYS:
+        if _is_loopback_proxy(env.get(key)):
+            env.pop(key, None)
+            removed = True
+    for key in _CA_KEYS:
+        if _is_temp_proxy_cert(env.get(key), env):
+            env.pop(key, None)
+            removed = True
+    if removed and not _PROXY_STATE["noticed"]:
         print(
             "Bypassing Antigravity loopback proxy and injected CA for direct "
             "network subprocesses (set CLICKRA_KEEP_PROXY=1 to keep).",
             file=sys.stderr,
         )
-        _PROXY_NOTICE_SHOWN = True
+        _PROXY_STATE["noticed"] = True
     return env
 
 
