@@ -4,6 +4,8 @@ This file is the entry point for all AI agents working in Clickra.
 
 The complete, authoritative rules are in [.agent/guidelines.md](.agent/guidelines.md).
 
+**Rule Maintenance**: Always add or modify rules in [.agent/guidelines.md](.agent/guidelines.md) first; only add a one-line summary with a link to the corresponding section here if the rule is a red line. If this file and `.agent/guidelines.md` ever diverge, `.agent/guidelines.md` governs.
+
 ## Mandatory Authorization Gate (Red Line)
 
 - Read-only inspection is allowed by default; local edits require a user request.
