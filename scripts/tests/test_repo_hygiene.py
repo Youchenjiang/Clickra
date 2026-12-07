@@ -262,6 +262,56 @@ class RepoHygieneTests(unittest.TestCase):
             f"Broken .agent/guidelines.md anchors in AGENTS.md: {missing}",
         )
 
+    def test_roadmap_feature_ids_contiguous(self):
+        """Ensure each ROADMAP [Fx-y]/[Rx-y] series is contiguous 1..max without duplicates."""
+        roadmap_text = (REPO_ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+        matches = re.findall(
+            r"^-\s+\[[ x]\]\s+\*\*\[([FR]\d+-\d+)\]",
+            roadmap_text,
+            re.MULTILINE,
+        )
+        self.assertTrue(matches, "Expected ROADMAP feature/refactoring entries")
+
+        by_series: dict[str, list[int]] = {}
+        for item_id in matches:
+            series, num = item_id.split("-")
+            by_series.setdefault(series, []).append(int(num))
+
+        for series, nums in sorted(by_series.items()):
+            max_num = max(nums)
+            missing = sorted(set(range(1, max_num + 1)) - set(nums))
+            duplicates = sorted({n for n in nums if nums.count(n) > 1})
+            self.assertEqual(
+                [],
+                missing,
+                f"ROADMAP series {series} has missing IDs: {missing}",
+            )
+            self.assertEqual(
+                [],
+                duplicates,
+                f"ROADMAP series {series} has duplicate IDs: {duplicates}",
+            )
+
+    def test_roadmap_required_sections_present(self):
+        """Ensure ROADMAP keeps required structural sections."""
+        roadmap_text = (REPO_ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+        required_headings = [
+            "## 目前待辦順序",
+            "## 1. ",
+            "## 2. ",
+            "## 3. ",
+            "## 4. ",
+            "## 5. ",
+            "### 實施階段規劃",
+            "### 領域能力對照矩陣",
+        ]
+        missing = [h for h in required_headings if h not in roadmap_text]
+        self.assertEqual(
+            [],
+            missing,
+            f"ROADMAP.md is missing required sections: {missing}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
