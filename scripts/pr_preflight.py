@@ -355,8 +355,15 @@ RELEASE_FILE_PREFIXES = (
 )
 
 
+def _is_release_affecting_file(path):
+    normalized = path.replace("\\", "/")
+    if normalized.startswith("src/") and normalized.lower().endswith(".md"):
+        return False
+    return normalized.startswith(RELEASE_FILE_PREFIXES)
+
+
 def _check_release_impact(changed_files, branch_name, labels):
-    file_hit = any(f.startswith(RELEASE_FILE_PREFIXES) for f in changed_files)
+    file_hit = any(_is_release_affecting_file(f) for f in changed_files)
     branch_hit = branch_name.startswith("hotfix/")
     label_hit = "hotfix" in labels
     reasons = []
