@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 from github_https import gh_https_fallback, is_gh_tls_error
-from process_guard import executable, invoke
+from process_guard import executable, invoke, direct_network_env
 from branch_policy import validate_branch_name
 
 ALLOWED_TYPES = "feat|fix|refactor|docs|test|chore|style|perf|security"
@@ -33,7 +33,7 @@ def git(*args):
         return subprocess.run(
             [executable("git"), "-c", "http.sslBackend=openssl", *args],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            check=False, shell=False, timeout=GIT_TIMEOUT,
+            check=False, shell=False, timeout=GIT_TIMEOUT, env=direct_network_env(),
         )
     return res
 

@@ -13,7 +13,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from process_guard import executable
+from process_guard import direct_network_env, executable
 
 API_BASE = "https://api.github.com"
 GITHUB_ACCEPT = "application/vnd.github+json"
@@ -52,6 +52,7 @@ def _github_token():
         proc = subprocess.run(
             [executable("gh"), "auth", "token"],
             capture_output=True, text=True, check=False, shell=False, timeout=10,
+            env=direct_network_env(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             return proc.stdout.strip()

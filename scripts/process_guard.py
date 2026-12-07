@@ -3,9 +3,13 @@
 All commands use argv arrays with shell disabled. This protects against shell
 metacharacter interpretation; it is not a substitute for per-command authorization.
 """
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tempfile
+from urllib.parse import urlparse
 import re
 
 MAIN_REF = "origin/main"
@@ -73,11 +77,91 @@ def _validate_argv(argv):
         _validate_github_args(argv)
 
 
+_PROXY_KEYS = (
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+)
+_CA_KEYS = ("GIT_SSL_CAINFO", "SSL_CERT_FILE", "git_ssl_cainfo", "ssl_cert_file")
+_PROXY_NOTICE_SHOWN = False
+
+
+def _is_loopback_proxy(value):
+    if not value or not value.strip():
+        return False
+    raw = value.strip()
+    if "://" not in raw:
+        raw = f"http://{raw}"
+    host = (urlparse(raw).hostname or "").lower()
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
+def _is_temp_proxy_cert(path_str, env):
+    if not path_str or not path_str.strip():
+        return False
+    candidate = Path(path_str.strip())
+    if not (
+        candidate.name.startswith("proxy_cert_")
+        and candidate.name.lower().endswith(".pem")
+    ):
+        return False
+    temp_roots = [
+        env.get("TEMP"),
+        env.get("TMP"),
+        env.get("TMPDIR"),
+        tempfile.gettempdir(),
+    ]
+    cand_norm = os.path.normcase(os.path.abspath(str(candidate)))
+    for root in temp_roots:
+        if root and root.strip():
+            root_norm = os.path.normcase(os.path.abspath(root.strip()))
+            if cand_norm.startswith(root_norm + os.sep) or cand_norm == root_norm:
+                return True
+    return False
+
+
+def direct_network_env(base_env=None):
+    """Return subprocess env with Antigravity loopback proxy and injected CA stripped."""
+    global _PROXY_NOTICE_SHOWN
+    env = dict(os.environ if base_env is None else base_env)
+    if env.get("CLICKRA_KEEP_PROXY") == "1":
+        return env
+
+    has_loopback = any(
+        _is_loopback_proxy(env.get(k))
+        for k in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy")
+    )
+    if not has_loopback:
+        return env
+
+    has_antigravity = bool((env.get("ANTIGRAVITY_LS_VERSION") or "").strip()) or any(
+        _is_temp_proxy_cert(env.get(k), env)
+        for k in ("GIT_SSL_CAINFO", "SSL_CERT_FILE")
+    )
+    if not has_antigravity:
+        return env
+
+    for key in (*_PROXY_KEYS, *_CA_KEYS):
+        env.pop(key, None)
+    if not _PROXY_NOTICE_SHOWN:
+        print(
+            "Bypassing Antigravity loopback proxy and injected CA for direct "
+            "network subprocesses (set CLICKRA_KEEP_PROXY=1 to keep).",
+            file=sys.stderr,
+        )
+        _PROXY_NOTICE_SHOWN = True
+    return env
+
+
 def invoke(argv, *, capture=True, env=None, timeout=30):
     """Run a previously authorized git/gh command using an absolute executable."""
     _validate_argv(argv)
     if env is not None and not isinstance(env, dict):
         raise ValueError("invalid environment")
+    effective_env = direct_network_env(env)
     return subprocess.run([executable(argv[0]), *argv[1:]], text=True,
-                          capture_output=capture, env=env, timeout=timeout,
+                          capture_output=capture, env=effective_env, timeout=timeout,
                           check=False, shell=False)

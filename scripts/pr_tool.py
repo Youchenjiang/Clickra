@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 from gh_guard import resolve_thread
+from process_guard import direct_network_env
 from github_https import gh_https_fallback, is_gh_tls_error
 from process_guard import invoke
 from pr_audit import inventory, paged
@@ -428,7 +429,7 @@ def _ready(body_file):
     body = Path(body_file).resolve()
     if not body.is_file():
         raise ValueError(f"PR body file does not exist: {body}")
-    env = dict(os.environ, CLICKRA_PR_BODY_FILE=str(body))
+    env = direct_network_env(dict(os.environ, CLICKRA_PR_BODY_FILE=str(body)))
     hook = Path(__file__).resolve().parent / "hooks" / "pre-push"
     shell = shutil.which("sh")
     if not shell and os.name == "nt":
