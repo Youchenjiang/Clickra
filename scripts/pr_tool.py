@@ -484,8 +484,8 @@ def _execute_action(args, run):
     if args.action == "create":
         result = guarded_create(repo, branch, title=args.title, body_file=args.body_file,
                                 label=args.label, milestone=args.milestone,
-                                assignee=args.assignee, execute=args.execute,
-                                authorization=args.authorize)
+                                assignee=args.assignee, draft=args.draft,
+                                execute=args.execute, authorization=args.authorize)
         print(json.dumps(result))
         return 0
     if args.action == "milestone":
@@ -607,6 +607,7 @@ def main(argv=None, run=command):
     creator.add_argument("--label", required=True)
     creator.add_argument("--milestone")
     creator.add_argument("--assignee")
+    creator.add_argument("--draft", action="store_true")
     creator.add_argument("--authorize")
     creator.add_argument("--execute", action="store_true")
     resolver = sub.add_parser("resolve", help="Resolve exactly one explicitly authorized thread")

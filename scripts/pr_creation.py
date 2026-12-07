@@ -216,17 +216,18 @@ def _handle_create_result(result, repo, head):
 
 
 def create(repo, branch, *, title, body_file, label, milestone=None, assignee=None,
-           execute=False, authorization=None, runner=subprocess.run):
+           draft=False, execute=False, authorization=None, runner=subprocess.run):
     """Preview first; one authorized create attempt, then independently re-read."""
     body, data = validate_creation_inputs(title, body_file, label, milestone, assignee)
     head = current_branch(repo, branch)
     validate_metadata(repo, label, milestone, assignee, head=head)
+    is_draft = bool(draft)
     fingerprint = hashlib.sha256(
-        json.dumps([title, data, label, milestone, assignee], ensure_ascii=False).encode("utf-8")
+        json.dumps([title, data, label, milestone, assignee, is_draft], ensure_ascii=False).encode("utf-8")
     ).hexdigest()[:16]
     approval = f"{repo}:{branch}:{head}:{fingerprint}"
     if not execute:
-        return {"preview": approval}
+        return {"preview": approval, "draft": is_draft}
     if authorization != approval:
         raise ValueError("exact PR creation authorization required")
     current_head = current_branch(repo, branch)
@@ -238,6 +239,8 @@ def create(repo, branch, *, title, body_file, label, milestone=None, assignee=No
         args.extend(["--milestone", milestone])
     if assignee:
         args.extend(["--assignee", assignee])
+    if is_draft:
+        args.append("--draft")
     try:
         result = runner(args, shell=False, check=False, capture_output=True,
                         text=True, timeout=60, env=direct_network_env())
@@ -251,6 +254,7 @@ def create(repo, branch, *, title, body_file, label, milestone=None, assignee=No
         created_url = create_pr_via_rest(
             repo, title=title, body=data, head=branch, base="main",
             label=label, milestone_number=milestone_num, assignee=assignee,
+            draft=is_draft,
         )
         return _verify_created_url(created_url, repo, head)
     return _handle_create_result(result, repo, head)
