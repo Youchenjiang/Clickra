@@ -8,6 +8,7 @@ Ensures that:
 5. Temporary, build, and scratch artifacts are never tracked by git.
 """
 
+import re
 import subprocess
 import sys
 import unittest
@@ -232,6 +233,83 @@ class RepoHygieneTests(unittest.TestCase):
             [],
             violations,
             f"Banned temporary or binary files tracked by git: {violations}",
+        )
+
+    def test_agents_guideline_anchors_exist(self):
+        """Ensure every .agent/guidelines.md#anchor link in AGENTS.md resolves."""
+        agents_text = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        guidelines_text = (
+            REPO_ROOT / ".agent" / "guidelines.md"
+        ).read_text(encoding="utf-8")
+
+        headings = set()
+        for line in guidelines_text.splitlines():
+            m = re.match(r"^#{1,6}\s+(.+?)\s*$", line)
+            if m:
+                slug = "".join(
+                    "-" if ch == " " else ch
+                    for ch in m.group(1).strip().lower()
+                    if ch == " " or ch in ("-", "_") or ch.isalnum()
+                )
+                headings.add(slug)
+
+        anchors = re.findall(r"\(\.agent/guidelines\.md#([^)]+)\)", agents_text)
+        self.assertTrue(anchors, "Expected at least one guideline anchor in AGENTS.md")
+        missing = [a for a in anchors if a not in headings]
+        self.assertEqual(
+            [],
+            missing,
+            f"Broken .agent/guidelines.md anchors in AGENTS.md: {missing}",
+        )
+
+    def test_roadmap_feature_ids_contiguous(self):
+        """Ensure each ROADMAP [Fx-y]/[Rx-y] series is contiguous 1..max without duplicates."""
+        roadmap_text = (REPO_ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+        matches = re.findall(
+            r"^-\s+\[[ x]\]\s+\*\*\[([FR]\d+-\d+)\]",
+            roadmap_text,
+            re.MULTILINE,
+        )
+        self.assertTrue(matches, "Expected ROADMAP feature/refactoring entries")
+
+        by_series: dict[str, list[int]] = {}
+        for item_id in matches:
+            series, num = item_id.split("-")
+            by_series.setdefault(series, []).append(int(num))
+
+        for series, nums in sorted(by_series.items()):
+            max_num = max(nums)
+            missing = sorted(set(range(1, max_num + 1)) - set(nums))
+            duplicates = sorted({n for n in nums if nums.count(n) > 1})
+            self.assertEqual(
+                [],
+                missing,
+                f"ROADMAP series {series} has missing IDs: {missing}",
+            )
+            self.assertEqual(
+                [],
+                duplicates,
+                f"ROADMAP series {series} has duplicate IDs: {duplicates}",
+            )
+
+    def test_roadmap_required_sections_present(self):
+        """Ensure ROADMAP keeps required structural sections."""
+        roadmap_text = (REPO_ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+        required_headings = [
+            "## 目前待辦順序",
+            "## 1. ",
+            "## 2. ",
+            "## 3. ",
+            "## 4. ",
+            "## 5. ",
+            "### 實施階段規劃",
+            "### 領域能力對照矩陣",
+        ]
+        missing = [h for h in required_headings if h not in roadmap_text]
+        self.assertEqual(
+            [],
+            missing,
+            f"ROADMAP.md is missing required sections: {missing}",
         )
 
 

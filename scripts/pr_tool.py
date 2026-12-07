@@ -15,6 +15,9 @@ import subprocess
 import sys
 
 from gh_guard import resolve_thread
+from process_guard import direct_network_env
+from pr_milestone import assign_milestone as guarded_assign_milestone
+from pr_milestone import create_milestone as guarded_create_milestone
 from github_https import gh_https_fallback, is_gh_tls_error
 from process_guard import invoke
 from pr_audit import inventory, paged
@@ -428,7 +431,7 @@ def _ready(body_file):
     body = Path(body_file).resolve()
     if not body.is_file():
         raise ValueError(f"PR body file does not exist: {body}")
-    env = dict(os.environ, CLICKRA_PR_BODY_FILE=str(body))
+    env = direct_network_env(dict(os.environ, CLICKRA_PR_BODY_FILE=str(body)))
     hook = Path(__file__).resolve().parent / "hooks" / "pre-push"
     shell = shutil.which("sh")
     if not shell and os.name == "nt":
@@ -484,6 +487,20 @@ def _execute_action(args, run):
                                 assignee=args.assignee, execute=args.execute,
                                 authorization=args.authorize)
         print(json.dumps(result))
+        return 0
+    if args.action == "milestone":
+        if args.milestone_action == "create":
+            result = guarded_create_milestone(
+                repo, title=args.title, closed=args.closed,
+                description=args.description, execute=args.execute,
+                authorization=args.authorize,
+            )
+        else:
+            result = guarded_assign_milestone(
+                repo, milestone=args.milestone, prs=args.pr,
+                execute=args.execute, authorization=args.authorize,
+            )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
     number = pr_number(args.pr, repo, branch, run)
     return _execute_pr_action(args, run, repo, number)
@@ -598,6 +615,19 @@ def main(argv=None, run=command):
     resolver.add_argument("--authorize")
     resolver.add_argument("--repair-evidence", help="Verified fix reference for an outdated thread")
     resolver.add_argument("--execute", action="store_true", help="Execute explicitly authorized resolution; default is read-only preview")
+    ms = sub.add_parser("milestone", help="Preview or execute guarded milestone creation/assignment")
+    ms_sub = ms.add_subparsers(dest="milestone_action", required=True)
+    ms_create = ms_sub.add_parser("create", help="Preview or create a milestone matching ROADMAP.md")
+    ms_create.add_argument("--title", required=True)
+    ms_create.add_argument("--closed", action="store_true")
+    ms_create.add_argument("--description", default="")
+    ms_create.add_argument("--authorize")
+    ms_create.add_argument("--execute", action="store_true")
+    ms_assign = ms_sub.add_parser("assign", help="Preview or assign a milestone to PR(s)")
+    ms_assign.add_argument("--milestone", required=True)
+    ms_assign.add_argument("--pr", nargs="+", type=int, required=True)
+    ms_assign.add_argument("--authorize")
+    ms_assign.add_argument("--execute", action="store_true")
     args = parser.parse_args(argv)
     try:
         return _execute_action(args, run)

@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from github_https import create_pr_via_rest, gh_https_fallback, is_gh_tls_error
-from process_guard import executable, invoke
+from process_guard import direct_network_env, executable, invoke
 from pr_preflight import valid_commit_subject, validate_pr_body
 from branch_policy import validate_branch_name
 from pr_publication import BRANCH, SHA, remote_head
@@ -23,7 +23,7 @@ def _read(argv):
     if result.returncode and argv[:2] == ["git", "ls-remote"] and os.environ.get("GIT_SSL_CAINFO"):
         retry = subprocess.run(
             [executable("git"), "-c", "http.sslBackend=openssl", *argv[1:]],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30, env=direct_network_env(),
         )
         if retry.returncode == 0:
             return retry.stdout.strip()
@@ -55,7 +55,8 @@ def _fetch_github_entries(repo, kind):
             "--paginate", "--slurp"]
     result = subprocess.run(
         argv,
-        shell=False, check=False, capture_output=True, text=True, timeout=30)
+        shell=False, check=False, capture_output=True, text=True, timeout=30,
+        env=direct_network_env())
     if result.returncode:
         if is_gh_tls_error(argv, result.stderr or result.stdout):
             return _fetch_entries_via_rest(repo, kind)
@@ -83,7 +84,8 @@ def _validate_remote_assignee(repo, assignee):
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     result = subprocess.run(
         argv,
-        shell=False, check=False, capture_output=True, text=True, timeout=30)
+        shell=False, check=False, capture_output=True, text=True, timeout=30,
+        env=direct_network_env())
     if result.returncode:
         if is_gh_tls_error(argv, result.stderr or result.stdout):
             gh_https_fallback(["gh", "api", f"repos/{repo}/assignees/{assignee}"])
@@ -237,7 +239,8 @@ def create(repo, branch, *, title, body_file, label, milestone=None, assignee=No
     if assignee:
         args.extend(["--assignee", assignee])
     try:
-        result = runner(args, shell=False, check=False, capture_output=True, text=True, timeout=60)
+        result = runner(args, shell=False, check=False, capture_output=True,
+                        text=True, timeout=60, env=direct_network_env())
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError("PR create outcome unknown; inspect PR list before any retry") from exc
     if result.returncode and is_gh_tls_error(args, result.stderr or result.stdout):

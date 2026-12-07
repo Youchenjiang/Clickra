@@ -2,12 +2,24 @@
 
 Welcome to the Clickra documentation index. All project documentation is organized into clear domain categories:
 
+## 🧭 Which Document Answers Which Question?
+
+| Question | Where to Look |
+| :--- | :--- |
+| Feature progress, history, and numbering | [ROADMAP.md](ROADMAP.md) |
+| What changed in a specific release version | [CHANGELOG.md](../CHANGELOG.md) |
+| How a feature is designed and why (and its current status) | [docs/specs/](specs/README.md) (check the status line at the top of each spec) |
+| Desktop UI layout and design decisions | [v4_desktop_ui_layout.md §10](specs/v4_desktop_ui_layout.md#10-決策紀錄) |
+| What test coverage or seams are still missing | [testing_status.md](development/testing_status.md) |
+| AI agent & repository rules | [.agent/guidelines.md](../.agent/guidelines.md) |
+| How to bump versions, build, and release | [release_guideline.md](development/release/release_guideline.md) |
+
 ## 🗺️ Roadmap & High-Level Plans
 - [ROADMAP.md](ROADMAP.md): High-level feature roadmap, architecture milestones, and technical debt ledger.
 
 ## 🏛️ Architecture (docs/architecture/)
 Architecture documentation, boundary invariants, layered structure maps, and ADRs:
-- [Architecture Overview](architecture/README.md): .NET 8 baseline, NativeAOT compilation, and subsystem boundaries.
+- [Architecture Overview](architecture/README.md): .NET 8 runtime baseline, .NET 10 test runners, NativeAOT compilation, and subsystem boundaries.
 - [Layered Architecture Maps](architecture/diagrams/overview.html): Interactive L0–L4 layered diagrams.
 - [Architecture Specifications](architecture/spec/): System architecture specifications and architectural audit reports.
 - [Module Standardization Manifesto](architecture/spec/module_architecture_unification_manifesto.md): Authoritative engineering standard on self-declaration contracts and single pipeline engine.
@@ -22,6 +34,7 @@ Guides for building, testing, packaging, signing, and releasing Clickra:
 - [PR Tool Documentation](development/tools/pr_tool.md): Local gates, preflight checks, and PR acceptance assistant.
 - [Module Conventions](development/module_conventions.md): Capability-first module structure and layer invariants.
 - [New Command Checklist](development/new_command_checklist.md): Step-by-step checklist for introducing new CLI/UI commands.
+- [Testing Status & Coverage Gaps](development/testing_status.md): Current test coverage metrics, CI gates, and remaining gaps.
 - [Store Submission Guide](development/release/store_submission_guide.md): Microsoft Store package submission and flight rules.
 - [Shell Diagnostic Guide](development/shell/shell_diagnostic_guide.md): Windows Explorer shell extension diagnostics.
 - [Shell Extension Best Practices](development/shell/shell_extension_best_practices.md): Shell menu registration and COM server guidance.
@@ -45,7 +58,7 @@ Localized listing metadata for the Microsoft Store:
 - [Japanese (ja-JP)](store/StoreListing_JA.md)
 - [Korean (ko-KR)](store/StoreListing_KO.md)
 
-## 📜 Historical Archives (docs/history/ & docs/development/archive/)
+## 📜 Historical Archives (docs/development/archive/)
 Archived design proposals, support tickets, and completed phase implementation plans retained for provenance:
 - [Dual-Track MSIX Guide](development/archive/dual_track_guide.md): Deprecated dual-track build configuration.
 - [Application UI Architecture Consolidation Plan](development/archive/application_ui_architecture_consolidation_plan.md): Completed UI consolidation plan.
@@ -55,4 +68,5 @@ Archived design proposals, support tickets, and completed phase implementation p
 - [SignPath Foundation Readiness](development/archive/signpath_foundation_application_readiness.md): SignPath open-source signing application.
 - [Store Optional Fluent Plan](development/archive/store_optional_fluent_plan.md): Store optional package research and gates.
 - [Fluent Direct Distribution Plan](development/archive/fluent_direct_distribution_plan.md): Standalone Fluent MSIX direct distribution design.
-- [Certification Fix v3.0.4](history/certification-fix-v3.0.4.md): Historical Windows App Certification Kit remediation.
+- [Architecture Evaluation Report (2026-10-12)](development/archive/evaluation_report_20261012.md): Initial baseline architecture evaluation.
+- [Certification Fix v3.0.4](development/archive/certification-fix-v3.0.4.md): Historical Windows App Certification Kit remediation.

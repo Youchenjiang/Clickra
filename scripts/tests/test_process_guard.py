@@ -54,6 +54,81 @@ class ProcessGuardTests(unittest.TestCase):
             self.assertIs(False, run.call_args.kwargs["shell"])
             self.assertIs(False, run.call_args.kwargs["check"])
 
+    def test_strips_antigravity_loopback_proxy_and_temp_ca(self):
+        import os
+        import tempfile
+        cert_path = os.path.join(tempfile.gettempdir(), "proxy_cert_1234.pem")
+        for marker in (
+            {"ANTIGRAVITY_LS_VERSION": "1.2.3"},
+            {"TEMP": tempfile.gettempdir(), "GIT_SSL_CAINFO": cert_path},
+        ):
+            base = {
+                "PATH": "/usr/bin",
+                "HTTP_PROXY": "http://127.0.0.1:60844",
+                "https_proxy": "http://localhost:60844",
+                "ALL_PROXY": "socks5://127.0.0.1:60844",
+                "GIT_SSL_CAINFO": cert_path,
+                "SSL_CERT_FILE": cert_path,
+                **marker,
+            }
+            process_guard._PROXY_STATE["noticed"] = False
+            cleaned = process_guard.direct_network_env(base)
+            for key in (
+                "HTTP_PROXY", "https_proxy", "ALL_PROXY",
+                "GIT_SSL_CAINFO", "SSL_CERT_FILE",
+            ):
+                self.assertNotIn(key, cleaned)
+            self.assertEqual("/usr/bin", cleaned["PATH"])
+
+    def test_keeps_non_loopback_proxy(self):
+        base = {
+            "HTTP_PROXY": "http://proxy.corp.local:8080",
+            "HTTPS_PROXY": "http://proxy.corp.local:8080",
+            "ANTIGRAVITY_LS_VERSION": "1.2.3",
+            "SSL_CERT_FILE": "/etc/ssl/cert.pem",
+        }
+        cleaned = process_guard.direct_network_env(base)
+        self.assertEqual(base, cleaned)
+
+    def test_keeps_loopback_proxy_without_antigravity_signature(self):
+        base = {
+            "HTTP_PROXY": "http://127.0.0.1:8888",
+            "HTTPS_PROXY": "http://127.0.0.1:8888",
+            "SSL_CERT_FILE": "/etc/ssl/custom.pem",
+        }
+        cleaned = process_guard.direct_network_env(base)
+        self.assertEqual(base, cleaned)
+
+    def test_keeps_proxy_when_clickra_keep_proxy_set(self):
+        base = {
+            "HTTP_PROXY": "http://127.0.0.1:60844",
+            "HTTPS_PROXY": "http://127.0.0.1:60844",
+            "ANTIGRAVITY_LS_VERSION": "1.2.3",
+            "GIT_SSL_CAINFO": "C:/Temp/proxy_cert_abc.pem",
+            "CLICKRA_KEEP_PROXY": "1",
+        }
+        cleaned = process_guard.direct_network_env(base)
+        self.assertEqual(base, cleaned)
+
+    def test_mixed_environment_preserves_corporate_proxy_and_ca(self):
+        import os
+        import tempfile
+        cert_path = os.path.join(tempfile.gettempdir(), "proxy_cert_9999.pem")
+        base = {
+            "TEMP": tempfile.gettempdir(),
+            "HTTP_PROXY": "http://127.0.0.1:60844",
+            "HTTPS_PROXY": "http://proxy.corp.local:8443",
+            "GIT_SSL_CAINFO": cert_path,
+            "SSL_CERT_FILE": "/etc/ssl/corporate-ca.pem",
+            "ANTIGRAVITY_LS_VERSION": "1.2.3",
+        }
+        process_guard._PROXY_STATE["noticed"] = False
+        cleaned = process_guard.direct_network_env(base)
+        self.assertNotIn("HTTP_PROXY", cleaned)
+        self.assertNotIn("GIT_SSL_CAINFO", cleaned)
+        self.assertEqual("http://proxy.corp.local:8443", cleaned["HTTPS_PROXY"])
+        self.assertEqual("/etc/ssl/corporate-ca.pem", cleaned["SSL_CERT_FILE"])
+
 
 if __name__ == "__main__":
     unittest.main()

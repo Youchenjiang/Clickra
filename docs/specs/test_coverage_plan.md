@@ -1,6 +1,7 @@
 # 補齊測試覆蓋
 
-> 狀態：已完成（2026-12-06 Batch 0～5 全部完成；CI 覆蓋率門檻已啟用）。
+> 狀態：六批已完成（Batch 0～5，2026-12-06），目標未達（Core 78.6%／58.8% vs 82%／65%、Desktop ViewModel 66.2%／45.2% vs 70%／50%），之後以 [testing_status.md](../development/testing_status.md) 為準。
+> 里程碑：[R1-9] Desktop Test Suite & CI Coverage Gate
 > 範圍：`tests/`、量測腳本與 CI；原則上不改 `src/`（見第 5 節）。
 > 寫本計畫前已對照 `.agent/guidelines.md` 與 `release_guideline.md`。
 

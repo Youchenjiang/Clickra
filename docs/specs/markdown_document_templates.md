@@ -1,5 +1,8 @@
 # Markdown document templates
 
+> 狀態：已實作（[F2-31]，並隨 4.0 持續維護）
+> 里程碑：[F2-31] Markdown to PDF
+
 Clickra uses the same renderer-neutral document-template model for Markdown → PDF and Markdown → Word.
 
 For ordinary users, the supported import workflow is **a Word `.docx` template**. Clickra reads the document's Word styles and page layout, converts the relevant settings into its internal template model, and applies that model consistently to both PDF and DOCX output. Users do not need to author a Clickra-specific JSON file.

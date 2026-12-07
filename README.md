@@ -1,7 +1,7 @@
 <div align="center">
 <img src="assets/primary/clickra-icon-primary-256.png" alt="Clickra Logo" width="80" height="80" />
 <h1>Clickra</h1>
-<p>High-performance context-menu utility suite for Windows 10 &amp; 11</p>
+<p>High-performance document conversion and PDF utility suite for Windows 10 &amp; 11</p>
 <p>
 <a href="https://apps.microsoft.com/detail/9NGLBF6P1KLD"><img src="https://img.shields.io/badge/Microsoft%20Store-Clickra-blue?style=flat-square&logo=microsoft-store" alt="Microsoft Store" /></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square" alt="License: Apache 2.0" /></a>
@@ -11,60 +11,54 @@
 </p>
 </div>
 
-**Clickra** is a high-performance context-menu utility suite for Windows 10 and Windows 11. It brings fast document conversion and PDF tools straight to File Explorer's right-click menu.
-
-Most productivity scripts are written in Python and pay a 1–2 second "cold start" penalty on every invocation. Clickra uses a hybrid Windows architecture instead: a **NativeAOT** shell boundary for instant menu responses, a **WinUI 3 Fluent** dashboard and progress UI, and 100% local processing with no Python runtime.
+**Clickra** is a local-first document conversion and PDF utility suite for Windows 10 and Windows 11. It brings 18 file-processing tools to File Explorer's right-click menu and a unified desktop app, with zero Python runtime cold-start overhead.
 
 ## Core Features
 
-### Modern Context Menu (Windows 10/11)
-On Windows 11, all commands live in the `Clickra` sub-menu with localized icons. Windows 10 uses the compatible classic context-menu integration.
+### Right-Click Context Menu & Compact Window
+- **Explorer Integration**: All enabled actions live in the `Clickra` right-click submenu with localized titles and per-command icons.
+- **Compact Progress Window**: Launching an action from the right-click menu opens a lightweight progress window that supports multiple concurrent batches, Office engine queue notices, and per-file password unlock, skip, or stop controls.
+- **Per-Action Options & Quiet Mode**: Print, Batch Rename, Markdown, and Split open their dedicated option screens before starting. You can also enable quiet mode in Settings to run right-click tasks in the background with completion notifications.
 
-### Fluent Dashboard
-A responsive WinUI 3 dashboard for conversion, settings, history, and diagnostics, with real-time detection of PDF and Office engine readiness.
+### Main Window (Convert, History, Settings)
+- **Convert**: Drop or select files to run up to 2 jobs concurrently while additional jobs queue automatically. Use **Prioritize** to pause/yield and run a queued job next, or remove and stop jobs at any time. Recent items refresh automatically when switching back from History or Settings.
+- **History**: Browse past tasks grouped by date, filter by status (All, Completed, Failed), expand failure details, **Process again**, resume paused tasks (kept until manually stopped), or open the diagnostic log.
+- **Settings**: Configure output folder preferences, interface language (System or 5 languages: English, Traditional Chinese, Simplified Chinese, Japanese, Korean), appearance (Light, Dark, System), right-click menu behavior and visible items, per-action defaults (PDF compression, PDF-to-images, PDF translation, Print, Office engine, Markdown, image compression), and About/Logs/Problem Report links.
 
 ### Office to PDF
-Silently exports Word, Excel, and PowerPoint documents to high-quality PDFs in the background. Supports Auto, Microsoft Office, and LibreOffice engine modes — LibreOffice can be downloaded and managed from Clickra as a free local fallback.
+Converts Word, Excel, and PowerPoint documents to PDF in the background via installed **Microsoft Office** or local **LibreOffice**. Supports Auto, Microsoft Office, and LibreOffice modes — LibreOffice can be downloaded and managed directly from Settings as a local fallback.
 
 ### Markdown Documents
-- **Markdown to PDF / Word** — convert `.md` and `.markdown` files while preserving headings, paragraphs, lists, quotes, code blocks, tables, links, and local relative images.
-- **Document templates** — choose built-in Default, Minimal, or Academic styles, or import a Word `.docx` template for shared PDF/DOCX typography and page layout.
-- **Per-conversion options** — select paper size, text scaling, code theme, and document template before conversion without changing global settings.
+- **Markdown to PDF / Word**: Convert `.md` and `.markdown` files while preserving headings, paragraphs, lists, quotes, code blocks, tables, links, and local relative images.
+- **Document Templates & Options**: Choose built-in Default, Minimal, or Academic styles, or import a Word `.docx` template, with per-conversion paper size, text scaling, and code theme options.
 
 ### PDF Tools
-- **Merge** — combine selected PDFs into one document in filename order.
-- **Split** — visual PDF splitter with page previews (custom segments, split-each-page, fixed-page modes).
-- **Compress** — high-fidelity native compression with a 4-stop quality slider.
-- **Remove Password** — decrypt protected PDFs directly from the right-click menu.
-- **PDF to Images** — export pages to high-resolution PNG, JPG, or WebP with configurable DPI (72–300) and page ranges.
+- **Compress**: Shrink PDF file size with a 4-stop quality slider.
+- **Merge**: Combine multiple PDFs into one document in custom order.
+- **Split**: Visual PDF splitter with page thumbnails and custom-segment, every-page, or fixed-page modes.
+- **PDF to Images**: Export pages to PNG, JPG, or WebP with configurable DPI (72–300) and page ranges.
+- **PDF Translation**: Translate PDF text while preserving layout, CJK font scaling, and technical identifiers, using **Google Translate** (free) or a **Custom AI service** (OpenAI-compatible endpoint, model, and API key).
+- **Decrypt**: Remove passwords or usage restrictions from protected PDFs; all PDF tools also support in-place password unlock and per-file skip.
+- **Print**: Live print preview workspace with multi-up sheet layouts (1/2/4/6/9/16 pages per sheet), paper/color/copies/scaling options, and zoom preview.
 
 ### Images
-- **Images to PDF** — package JPG, PNG, and WebP files into a multi-page PDF, pixel-perfect.
-- **Compress** — optimize and shrink image file sizes while preserving visual clarity.
-- **Stitch** — join multiple images vertically into a single long-form image.
-- **Format Conversion** — convert images between PNG, JPG, WebP, GIF, and HEIC right from the context menu.
+- **Images to PDF**: Convert each image (JPG, PNG, WebP) into its own PDF.
+- **Merge Images**: Combine multiple images into a single multi-page PDF.
+- **Stitch Images**: Join multiple images vertically into one long image.
+- **Compress Images**: Shrink image file sizes while keeping visual clarity.
+- **Format Conversion**: Convert images between PNG, JPG, WebP, GIF, and HEIC.
 
 ### Batch Renaming
-- **Files & Folders** — powerful batch renaming for files and folders with sequential numbering, prefix/suffix, search & replace (string/regex), timestamps, case transforms, and two-phase cyclic swap safety (`A ⇄ B`).
-- **Seamless Integration** — launch directly from File Explorer's right-click menu, the Fluent dashboard's File Organization section, or the CLI (`Clickra batch-rename`).
-
-### PDF Translation
-Translates PDF content while preserving layout — heading hierarchy, typography, merged tables, fixed artwork, captions, and links — with CJK font scaling and re-joined technical identifiers.
-
-### Conversion History
-Locally tracks every conversion in a Fluent master-detail view with paths, operation types, timestamps, duration, and status.
+- Rename files and folders with sequential numbering, prefix/suffix, search & replace (plain text or regex), timestamps, case transforms, extension edits, and cyclic swap safety (`A ⇄ B`).
 
 ### Local-First & Privacy
-Clickra operates on a strict **Local-First** philosophy:
-- **100% Offline by Default**: PDF merge/split/compress/decrypt, Markdown conversion, image conversion/compression/stitching, and Office-to-PDF run entirely on your local machine. Your documents never leave your device.
-- **Zero Telemetry**: No tracking, analytics, or background telemetry.
-- **Transparent Network Access**: Only the optional PDF Translation connects to public translation APIs, and the optional LibreOffice installer connects to the official Document Foundation repository. See [PRIVACY.md](PRIVACY.md) and [docs/architecture/](docs/architecture/README.md) for details.
+- **100% Local Processing for Core Operations**: PDF merging, splitting, compression, decryption, Office-to-PDF conversion, image conversion, compression, and stitching are performed 100% locally on your device.
+- **Zero Collection or Telemetry**: Clickra does not collect or transmit any personal information, telemetry, analytics data, or usage logs to external servers. Conversion history (`history.log`) and diagnostic logs (`logs/`) are stored strictly locally on your device.
+- **Explicit Network Operations**: Only optional **PDF Translation** (`translate-pdf`) and optional **On-Demand LibreOffice Download** in Settings connect to external services. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Installation
 
-### Code signing policy
-
-Clickra's production direct-download signing rules, maintainer roles, privacy reference, and release-signing controls are documented in the [Code signing policy](docs/development/release/code_signing_policy.md).
+> **Platform availability**: The desktop UI and right-click context menu integration currently support **Windows only**. **macOS** and **Linux** provide the command-line tool (`Clickra.CLI`).
 
 ### Recommended: Microsoft Store (auto-updates)
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
@@ -77,19 +71,20 @@ dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchen
 Run `clickra --help` or `clickra --info` to get started.
 
 ### Standalone CLI Binaries (NativeAOT)
-Self-contained, zero-dependency executable archives for Linux (`clickra-cli-linux-x64.tar.gz`), macOS (`clickra-cli-osx-arm64.tar.gz`), and Windows (`clickra-cli-win-x64.zip`) are available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases).
+Self-contained console-only executable archives for Linux (`clickra-cli-linux-x64.tar.gz`), macOS (`clickra-cli-osx-arm64.tar.gz`), and Windows (`clickra-cli-win-x64.zip`) are available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases).
 
-### Manual: GitHub Release
+### Release MSIX Archive (GitHub Releases)
+Each tagged release on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) attaches `Clickra-store.msix` (a copy of the same package published to Microsoft Store, provided for verification and archival) alongside release notes. End users should install directly from Microsoft Store above rather than sideloading from GitHub Releases.
 
-GitHub direct-download MSIX publication is temporarily unavailable while Clickra's production direct-signing integration is being established. Current GitHub Releases provide release notes/history only; use the Microsoft Store installation path above for signed end-user installation.
-
-When direct-download publication is enabled, the GitHub package will use the NativeAOT interface only and will not expose the Microsoft Store Fluent optional-package installation path.
+Clickra's signing policy and maintainer controls are documented in the [Code signing policy](docs/development/release/code_signing_policy.md).
 
 ### Uninstall
-
-Open **Settings > Apps > Installed apps**, find **Clickra**, and choose **Uninstall**. The packaged Explorer integration is removed with the Clickra app package. Optional external software such as Microsoft Office or LibreOffice is not part of the Clickra app package and remains independently managed.
+Open **Settings > Apps > Installed apps**, find **Clickra**, and choose **Uninstall**. The packaged Explorer integration is removed with the Clickra app package. Optional external software such as Microsoft Office or LibreOffice remains independently managed.
 
 ## Local Development
+
+### Project Structure
+Clickra consists of five projects: `Clickra.Core` (domain & processing engine), `Clickra.Desktop` (NativeAOT Avalonia UI), `Clickra.CLI` (cross-platform headless CLI), `ClickraLauncher` (NativeAOT entry router), and `ClickraShell` (NativeAOT Explorer context-menu COM server). See [docs/architecture/](docs/architecture/README.md).
 
 ### Requirements
 - Windows 10 or 11
@@ -102,25 +97,20 @@ git clone https://github.com/Youchenjiang/Clickra.git
 cd Clickra
 powershell -File scripts/build_msix.ps1
 ```
-> **Note**: For local development, running `dotnet run` without `-r` defaults to universal `net8.0` (using text-layer PDF fallback). To run or preview with the full Windows built-in PDF engine and WIC decoders, pass `-r win-x64` (e.g. `dotnet run --project src/Clickra.Desktop/Clickra.Desktop.csproj -r win-x64`).
+> **Note**: Running `dotnet run` without `-r` defaults to universal `net8.0` (using text-layer PDF fallback). To run with the Windows built-in PDF engine and WIC decoders, pass `-r win-x64` (e.g. `dotnet run --project src/Clickra.Desktop/Clickra.Desktop.csproj -r win-x64`).
 
 ### Test
 ```bash
 dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+dotnet run --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
 ```
 
-Full setup, packaging, and Git workflow details: [local_build_notes.md](docs/development/local_build_notes.md)
+Full setup, coverage measurement, UI smoke checks, and Git workflow details: [local_build_notes.md](docs/development/local_build_notes.md)
 
 ## Contributing
 Before opening a pull request, please see:
-- [local_build_notes.md](docs/development/local_build_notes.md) — build, packaging, and Git workflow
+- [local_build_notes.md](docs/development/local_build_notes.md) — build, testing, packaging, and Git workflow
 - [docs/development/release/release_guideline.md](docs/development/release/release_guideline.md) — versioning and release checklists
 - [docs/development/shell/shell_extension_best_practices.md](docs/development/shell/shell_extension_best_practices.md) — COM and NativeAOT shell invariants
 - [docs/development/shell/shell_diagnostic_guide.md](docs/development/shell/shell_diagnostic_guide.md) — shell extension logging and diagnostics
-- [docs/development/archive/dual_track_guide.md](docs/development/archive/dual_track_guide.md) — historical Fluent/NativeAOT dual-track distribution design
-- [docs/architecture/](docs/architecture/README.md) — NativeAOT/Fluent architecture and diagrams
-- [docs/ROADMAP.md](docs/ROADMAP.md) — product roadmap and milestones
-- [CHANGELOG.md](CHANGELOG.md) — full version history
-
-## License
-Licensed under the **Apache License 2.0**. Core components use **PDFsharp** and **Imazen.WebP** (MIT), plus **libwebp** (BSD 3-Clause). See `THIRD-PARTY-NOTICES.txt` for redistributed third-party notices.
+- [docs/architecture/](docs/architecture/README.md) — system architecture and layered diagrams

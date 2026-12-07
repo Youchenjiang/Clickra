@@ -65,6 +65,23 @@ Compile results into a table:
 
 Report any regressions compared to prior runs (check session checkpoints for historical counts).
 
+## Additional Test & Coverage Gates
+
+- **Core & Desktop Suites**:
+  ```powershell
+  dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+  dotnet run --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
+  ```
+- **Coverage Gate** (`Core >= 76.72% / 56.44%`, `Desktop >= 30.93% / 32.15%`):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/measure_coverage.ps1 -Configuration Release -CheckThresholds
+  ```
+- **Local UI Smoke Screenshots** (64 light/dark captures under `tmp/ui-smoke/run-<timestamp>/`, local only):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/ui_smoke.ps1 -Configuration Release
+  ```
+- **Ongoing Test Gaps**: See `docs/development/testing_status.md`.
+
 ## Notes
 
 - Diagnostic scripts directory: `Clickra/scripts/diagnostics/` (24 scripts including `_pdf_utils.py` shared library).

@@ -1,5 +1,8 @@
 # LibreOffice Offline Engine Plan
 
+> 狀態：已實作（[F2-5]，並隨 4.0 持續維護）
+> 里程碑：[F2-5] LibreOffice Offline Office Engine
+
 ## Goal
 
 Add an optional offline conversion engine for users who do not have Microsoft Office installed. The first supported scope is Office-to-PDF conversion for Word, Excel, and PowerPoint files.

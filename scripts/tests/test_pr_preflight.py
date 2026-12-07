@@ -534,6 +534,22 @@ class PrPreflightTests(unittest.TestCase):
         errors = _check_version_bump("origin/main")
         self.assertTrue(any("reserved for non-release maintenance" in e for e in errors))
 
+    def test_src_markdown_is_not_release_affecting(self):
+        from pr_preflight import _check_release_impact
+        affects, reasons = _check_release_impact(
+            ["src/resources/README.md"], "docs/align-with-v4", []
+        )
+        self.assertFalse(affects)
+        self.assertEqual([], reasons)
+
+    def test_src_code_remains_release_affecting(self):
+        from pr_preflight import _check_release_impact
+        affects, reasons = _check_release_impact(
+            ["src/Clickra.Core/Example.cs"], "feat/example", []
+        )
+        self.assertTrue(affects)
+        self.assertIn("release-affecting files", reasons)
+
 
 
 class PrePushHookRefTests(unittest.TestCase):

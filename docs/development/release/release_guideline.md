@@ -49,7 +49,8 @@
 - [ ] direct build 必須以實際 production signing certificate 的完整 Subject 作為 package/sparse Publisher，重新編譯 unsigned MSIX，並在 build 後還原原始 Store identity 檔案
 - [ ] production signing 完成後必須執行 strict signature verification；signer certificate Subject 必須與 packaged `AppxManifest.xml` Publisher **完全一致**，不一致時 fail closed
 - [ ] 在 production signer 尚未明確選定、整合並驗證前，GitHub Release 只建立 release notes，不得附加 `Clickra.msix`；不得發布 unsigned、自簽或不受公開信任的 direct-download asset
-- [ ] GitHub direct-download 與 Store package 因 Publisher 不同而屬於不同 package family；GitHub direct-download 目前為 **NativeAOT-only**，不得宣稱或顯示 Store Fluent optional-package 安裝入口。若未來需要 direct-download Fluent，必須另建與 direct main 相同 Publisher 的配套 optional package
+- [ ] GitHub direct-download 與 Store package 因 Publisher 不同而屬於不同 package family；兩者皆為單一整合套件架構（NativeAOT + `Clickra.Desktop`）
+- [ ] MSIX 下載體積上限：單一 `Clickra.msix` 下載大小不得超過 **50 MB**（自 4.0 上線計畫確立並長期維持）
 
 ---
 
@@ -102,22 +103,13 @@ $$\text{Version} = \text{Major} . \text{Minor} . \text{Patch} . \mathbf{0}$$
 
 ### 3.1 核心專案與編譯配置 (Core & Compilation) — `bump_version.ps1` 自動處理
 *   **[Directory.Build.props](../../../src/Directory.Build.props)**:
-    更新 `<Version>X.Y.Z.0</Version>` 標籤。這會自動套用至所有編譯出來的 C# 二進位檔 (`Clickra.exe`, `ClickraShell.dll` 等)。
+    更新 `<Version>X.Y.Z.0</Version>` 標籤。這會自動套用至所有編譯出來的 .NET 組件與 NativeAOT 二進位檔（`Clickra.Desktop.exe`、`ClickraLauncher.exe`、`ClickraShell.dll` 等）。
 *   **[src/resources/AppxManifest.xml](../../../src/resources/AppxManifest.xml)**:
     更新 `<Identity ... Version="X.Y.Z.0" />`。此處為本地開發與資源包專用的 Manifest。
 
 ### 3.2 MSIX 打包配置 (MSIX Packaging) — `bump_version.ps1` 自動處理
 *   **[packaging/msix/AppxManifest.xml](../../../packaging/msix/AppxManifest.xml)**:
-    更新 `<Identity ... Version="X.Y.Z.0" />`。此為主套件（AOT）的商店 Manifest。
-*   **[packaging/msix/AppxManifest.Fluent.xml](../../../packaging/msix/AppxManifest.Fluent.xml)**:
-    更新 `<Identity ... Version="X.Y.Z.0" />`。此為 Fluent 可選套件的商店 Manifest。
-
-> [!NOTE]
-> Clickra 的 `X.Y.Z.0` 應用程式版本與 Windows App SDK 套件版本是兩套不同資料。
-> Windows App SDK 版本只在 `src/Clickra.Fluent/Clickra.Fluent.csproj` 更新；
-> `scripts/build_msix.ps1` 會依該版本自動對齊打包副本中的
-> `Microsoft.WindowsAppRuntime` family 與 `MinVersion`。不要用
-> `bump_version.ps1` 管理 Windows App SDK 版本。
+    更新 `<Identity ... Version="X.Y.Z.0" />`。此為單一主套件的商店 Manifest。
 
 ### 3.3 專案文件 (Documentation) — 需手動更新
 *   **[CHANGELOG.md](../../../CHANGELOG.md)**: 腳本會自動插入 TODO placeholder，需手動替換為實際變更描述。

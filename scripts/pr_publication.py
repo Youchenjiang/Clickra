@@ -3,7 +3,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from process_guard import executable, invoke
+from process_guard import direct_network_env, executable, invoke
 from branch_policy import validate_branch_name
 
 BRANCH = re.compile(r"(?!main\Z|master\Z)[A-Za-z0-9][A-Za-z0-9._/-]*\Z")
@@ -14,14 +14,15 @@ def remote_head(branch):
     if not BRANCH.fullmatch(branch) or ".." in branch or "//" in branch:
         raise ValueError("invalid remote branch")
     git_exe = executable("git")
+    net_env = direct_network_env()
     result = subprocess.run(
         [git_exe, "ls-remote", "origin", f"refs/heads/{branch}"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30, env=net_env)
     if result.returncode and os.environ.get("GIT_SSL_CAINFO") and "sec_e_untrusted_root" in (result.stderr or "").lower():
         # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         result = subprocess.run(
             [git_exe, "-c", "http.sslBackend=openssl", "ls-remote", "origin", f"refs/heads/{branch}"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, shell=False, timeout=30, env=net_env)
     fields = result.stdout.split()
     if result.returncode or len(fields) != 2 or fields[1] != f"refs/heads/{branch}" or not SHA.fullmatch(fields[0]):
         raise RuntimeError("remote branch SHA cannot be verified")
@@ -57,7 +58,7 @@ def push(body_file, authorization, *, execute=False, runner=subprocess.run):
         return {"preview": expected}
     if authorization != expected:
         raise ValueError("exact branch:SHA approval required; preview first")
-    env = dict(os.environ, CLICKRA_PR_BODY_FILE=str(body))
+    env = direct_network_env(dict(os.environ, CLICKRA_PR_BODY_FILE=str(body)))
     # Force the repository's versioned hook for this push, even if a clone has
     # an unrelated global/user hooksPath configuration.
     result = runner([executable("git"), "-c", "core.hooksPath=scripts/hooks", "push", "origin",

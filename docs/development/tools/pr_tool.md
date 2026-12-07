@@ -34,6 +34,8 @@ python scripts/pr_tool.py prepare --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py prepare --initial --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py push --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py create --title 'feat(agent): improve PR workflow' --body-file 'C:\path\to\pr-body.md' --label agent --milestone 'Plan'
+python scripts/pr_tool.py milestone create --title '[F1-18] Main Window Concurrent Queue & Prioritization' --closed --description 'https://github.com/Youchenjiang/Clickra/blob/main/docs/ROADMAP.md'
+python scripts/pr_tool.py milestone assign --milestone '[F1-18] Main Window Concurrent Queue & Prioritization' --pr 265
 ```
 
 `status` reports PR base/head, state, review decision, check rollup and all
@@ -43,6 +45,29 @@ associated with the current branch. `audit` additionally reads all pages of
 inline review comments, general PR comments and submitted review summaries;
 `--json` includes the complete bodies and thread states. No review is resolved
 by an audit. Read-only queries require GitHub CLI login.
+
+## Sandbox Proxy & TLS Certificate Context (Antigravity)
+
+When running commands inside Antigravity, each shell invocation is injected with
+process-scoped proxy and CA environment variables (`HTTP_PROXY` / `HTTPS_PROXY`,
+`GIT_SSL_CAINFO`, `SSL_CERT_FILE`). This behavior is unrelated to sandbox mode
+and has no toggle in Antigravity configuration; its root CA is generated locally
+when `language_server` starts and is intentionally not added to the Windows
+certificate store. Because `dotnet`/NuGet (including `NU1900` package audit
+during restore) and `git`'s `schannel` backend only trust the Windows
+certificate store, direct `git`, `gh`, or `dotnet` calls fail with
+`SEC_E_UNTRUSTED_ROOT`, `x509`, or `NU1900` errors (pushes on `2026-12-06`
+only succeeded when no NuGet restore was needed).
+
+To handle this cleanly without changing any persistent settings or disabling TLS
+verification, `scripts/process_guard.py` (`direct_network_env`) automatically
+strips the loopback proxy (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, including
+lowercase) and injected CA variables when spawning external-network
+subprocesses (`git`, `gh`, `pre-push`, `dotnet` restore/build) whenever a
+loopback proxy and Antigravity signature (`ANTIGRAVITY_LS_VERSION` or
+`%TEMP%\proxy_cert_*.pem`) are detected. Set `CLICKRA_KEEP_PROXY=1` to preserve
+the proxy environment. Never disable TLS certificate verification, never disable
+NuGet audit, and never import the transient CA into the system certificate store.
 Thread pagination supports PRs with more than 100 review threads. Provider
 checks are shown when they appear in the GitHub check rollup; missing checks
 must not be interpreted as passing.

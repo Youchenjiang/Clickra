@@ -2,7 +2,7 @@
 
 | 欄位 | 內容 |
 | :--- | :--- |
-| **文件狀態** | 已核准規劃 (Approved Proposal) |
+| **文件狀態** | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0）。尚未完成：macOS 桌面版與安裝包、Linux 桌面版與安裝包、兩個平台的右鍵整合。 |
 | **目標版本** | `v3.19.0` (Core 解耦) $\to$ `v3.20.0` (Universal CLI) $\to$ `v4.0.0` (統一跨平台介面) |
 | **起草日期** | 2026 年 11 月 |
 | **生效週期** | 長期架構指導文件 (Long-term Architectural North Star) |
@@ -147,6 +147,7 @@ flowchart TD
    - 新跨平台桌面介面（Avalonia）在 **Windows 10/11、macOS 與 Linux** 三大平台完整通過 GUI 功能性驗收：包含檔案拖放、轉檔前參數自宣告設定、多語言本地化即時切換、歷史紀錄檢索。
    - 完成跨平台打包驗收：Windows MSIX / Store、macOS 應用程式套裝 (.app / .dmg) 及 Linux 發行包（tarball / Flatpak）。
    - 達成後：執行 `git rm -r src/Clickra.Fluent`。
+   - **執行紀錄（4.0.2.0）**：舊介面原始碼（`src/Clickra.Fluent` 與 `src/Clickra.CLI` 舊視窗）已於 `4.0.2.0` 提前刪除（見 [remove_legacy_ui_plan.md](remove_legacy_ui_plan.md)），早於上述三平台通過驗收與打包條件；理由為舊介面本來只能在 Windows 執行，刪除不影響 macOS／Linux，且 `4.0.0.0` 起正式安裝檔已不含舊介面。
 2. **`src/Clickra.CLI/Progress/` 與 `Dashboard/` (舊 Win32 GDI+ 介面) 刪除條件**：
    - **保留承諾**：在階段二（CLI ANSI 終端進度條完成）時，Win32 GDI+ Dashboard 與 ProgressWindow 是 Windows 免安裝環境下唯一的圖形化回退介面，**嚴禁在階段二過早刪除**！
    - **最終刪除條件（階段三）**：

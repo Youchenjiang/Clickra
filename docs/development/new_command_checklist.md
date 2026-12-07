@@ -30,40 +30,38 @@ When introducing a new conversion capability or command into Clickra, follow thi
 
 ---
 
-## 4. UI & Dispatch Adapters (`src/Clickra.CLI/` & `src/Clickra.Fluent/`)
+## 4. CLI & Desktop UI Adapters (`src/Clickra.CLI/` & `src/Clickra.Desktop/`)
 
-- [ ] **Native Execution Adapter**:
-  - `src/Clickra.CLI/Progress/NativeConversionExecutionAdapter.cs`: Ensure the command is routed in `TryRun`.
-  - Simple commands automatically fall back to `ConversionUseCases.TryGet` with `RunSimple`.
-  - If interactive prompts (password, page ranges) are required, implement a dedicated `Run<Command>` flow.
 - [ ] **CLI Dispatch**:
-  - `src/Clickra.CLI/Cli/ClickraCli.cs`: Wire into the appropriate `Dispatch<Type>Command` branch (`DispatchPdfCommand`, `DispatchImageCommand`, etc.).
-- [ ] **Fluent UI**:
-  - `src/Clickra.Fluent/MainPage.xaml`: Add UI button/card with matching `Tag="<command-id>"`.
-  - `src/Clickra.Fluent/MainPage.xaml.cs`: Wire button click handler and localization.
+  - `src/Clickra.CLI/Cli/ClickraCli.cs`: Wire into the appropriate `Dispatch<Type>Command` branch (`DispatchPdfCommand`, `DispatchImageCommand`, etc.) using `ConversionUseCases`.
+- [ ] **Desktop UI (`Clickra.Desktop`)**:
+  - `src/Clickra.Desktop/ViewModels/ConvertActionCatalog.cs`: Add action item with matching `<command-id>`, localized title/tooltip/feature keys, and geometry.
+  - `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` (and `CompactProgressViewModel.cs` if right-click options apply): Wire command options and execution parameters.
+  - `tests/Clickra.Desktop.Tests/`: Add headless behavioral tests for the new action and options.
 
 ---
 
 ## 5. Shell Extension & MSIX Packaging Assets
 
-- [ ] **Win11 Shell Extension**:
-  - `src/ClickraShell/ComMethods.cs`: Add command string to `SubArgs`, label key to `MenuKeys`, and icon filename to `IconFiles`.
+- [ ] **Explorer Context Menu (`ClickraShell`)**:
+  - `src/ClickraShell/ComMethods.cs`: Add command string to `SubArgs`, label key to `MenuKeys`, and icon filename to `IconFiles` (if exposed in Explorer right-click menu).
 - [ ] **Localization Strings**:
-  - `packaging/msix/Strings/<culture>/Resources.resw`: Add menu item translations for all 5 supported languages (`en-us`, `zh-tw`, `zh-cn`, `ja-jp`, `ko-kr`).
+  - Add menu and UI translations across all 5 supported languages (`en-US`, `zh-TW`, `zh-CN`, `ja-JP`, `ko-KR`) in `src/Clickra.Core/Resources/Locales/*.json` and `Clickra.Desktop` localization resources, following `docs/specs/ui_writing_guide.md`.
 - [ ] **Icon Assets**:
-  - `packaging/msix/Layout/menu-<command-id>.ico`: Place standard 256x256 multi-tier icon.
-  - Run `pwsh scripts/verify_icon_assets.ps1` to ensure all 21+ menu icons are verified.
+  - Place feature/menu icons under `assets/features/` / `packaging/msix/Layout/menu-<command-id>.ico` and run `pwsh scripts/verify_icon_assets.ps1`.
 
 ---
 
-## 6. Architecture Guard Verification
+## 6. Architecture Guard & Coverage Verification
 
-Run the full local test suite:
+Run the full local test suites and coverage gate:
 ```powershell
-dotnet test tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj
+dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+dotnet run --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
+powershell -ExecutionPolicy Bypass -File scripts/measure_coverage.ps1 -Configuration Release -CheckThresholds
 ```
 Verify all guards pass:
-1. `Convert execution: every ConvertCommandMetadata command is covered in NativeConversionExecutionAdapter and ConversionUseCases`
+1. `Convert execution: every ConvertCommandMetadata command is covered in ConversionUseCases`
 2. `Shell menu: commands reconcile with ConvertCommandRegistry metadata`
 3. `Convert registry: every command label key is declared and translated in all 5 languages`
 4. `Color governance: every command tag color strictly adheres to input source file policy`
@@ -71,12 +69,13 @@ Verify all guards pass:
 
 ---
 
-## 7. Documentation & Milestone Sync
+## 7. Documentation & Testing Status Sync
 
+- [ ] **Testing Status**:
+  - Update [docs/development/testing_status.md](testing_status.md) whenever adding new features/screens, fixing a bug (record or close gaps), or raising CI coverage thresholds.
 - [ ] **Roadmap Synchronization**:
-  - Check docs/ROADMAP.md for the corresponding milestone ID (e.g. [F2-10]).
-  - Mark the milestone as completed (- [x]) and note the release version.
+  - Check `docs/ROADMAP.md` for the corresponding milestone ID and update its status.
 - [ ] **Product Documentation**:
-  - Update README.md and README.zh-TW.md feature lists to include the new command and supported formats.
+  - Update `README.md` and `README.zh-TW.md` feature lists to include the new command and supported formats.
 - [ ] **Architecture Records**:
-  - Update docs/architecture/spec/clickra_architecture.md (Mermaid diagram and module description) if a new module was introduced under src/Clickra.Core/Modules/.
+  - Update `docs/architecture/spec/clickra_architecture.md` if a new module was introduced under `src/Clickra.Core/Modules/`.

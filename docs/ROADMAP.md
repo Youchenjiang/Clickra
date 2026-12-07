@@ -2,25 +2,51 @@
 
 
 
-**規劃週期**：2026年10月 — 2026年12月
+**規劃週期**：2026 年 12 月起
 
+本文件定義了 Clickra 後續的功能擴張與架構演進方向。
 
-
-本文件定義了 Clickra 後續的功能擴張與視覺體驗優化標準，目標是從一個實用的腳本套件進化為精緻的 Windows 應用程式。
-
-
-
-> **文件角色**：ROADMAP 是里程碑／產品方向追蹤，不是 live Git/PR/release/Store state 的權威來源。文中的版本、PR、日期、「目前」「最高優先級」等敘述若帶有時間背景，均視為該時間點的 planning snapshot；執行 branch、release 或 Store 操作前必須重新查目前 repository / GitHub / Store evidence 與當次 rollout governance。
-
-
+> **文件角色**：
+> - **本文件是功能帳本**：每個功能一個固定編號（`[Fx-y]`／`[Rx-y]`），記錄完成版本與各階段狀態。
+> - **只加註不刪除**：已完成的項目不刪除；已移除的功能加註移除版本，不刪除；編號不重用、不跳號。
+> - **為什麼不只列未完成的**：早期功能沒有規格文件，`CHANGELOG.md` 依版本排列，只有這裡能依功能看到完整脈絡。
+> - **精簡原則**：要精簡時，縮短敘述，不減少項目。
+> - **非即時狀態權威**：本文件不是 live Git／PR／release／Store 狀態的權威來源。文中的版本、PR、日期、「目前」「最高優先級」等敘述若帶有時間背景，均視為該時間點的 planning snapshot；執行 branch、release 或 Store 操作前必須重新查目前 repository／GitHub／Store evidence 與當次 rollout governance。
 
 > **里程碑對應**：各子項標題前的編號（如 `[F2-1] Word to PDF`）即 GitHub 里程碑，命名與 GitHub 一致。
 
+> **里程碑規則**（與 `scripts/pr_preflight.py` 同步）：
+> - 每個 PR 必須掛一個里程碑；標籤為 `docs`、`chore`、`release`、`hotfix`、`deps`（或 `dependencies`）者可免。
+> - PR 掛的里程碑必須在本文件找得到。
+> - 該里程碑在本文件仍是未完成（`[ ]`）時，該 PR 必須更新本文件（記錄進度或打勾）。
+> - PR 標題不寫編號，編號只放在里程碑欄位。
+> - 一份規格可以對應多個編號。
 
+> **何時給新編號、何時歸在現有編號**：
+> - **給新編號**（三項都成立）：(1) 有自己的目標，能用一句話說出做完是什麼樣子；(2) 可以獨立完成與發行，不需要等另一個項目；(3) 現有項目的標題都沒有涵蓋它。
+> - **歸在現有編號底下當階段**：(1) 是朝該項目的目標前進的一步（做完後該項目離打勾更近）；(2) 是同一個功能的延伸、補強或後續階段；(3) 沒有該項目，它單獨存在沒有意義。
+> - **不給編號也不加階段**：修 bug、文字調整、版面微調；PR 掛該功能的里程碑即可，必要時在該項補一行。
+> - 新編號須先提議、經使用者同意後才使用。
+
+> **系列的定義**：`F1` 使用者看得到的介面與操作方式；`F2` 新的轉檔或處理能力；`F3` 診斷、維護、轉檔引擎；`F4` PDF 無障礙；`R1` 使用者感覺不到變化的重構、測試、工具。
+
+> **帳本編號與版本號是兩套標準**：版本號看「使用者多了什麼能力」（見 [release_guideline.md](development/release/release_guideline.md) 第 1 節），帳本編號看「是不是一個獨立追蹤的目標」，結果不一定一致。例如：主視窗排隊在版本上是 Patch（`4.0.1.0`），在帳本上是新項目 `[F1-18]`。
+
+> **單一檔案原則**：本文件不拆成多個檔案；推送檢查與整潔度測試都以單一 `docs/ROADMAP.md` 為準。
+
+## 目前待辦順序
+
+依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
+
+1. **macOS／Linux 桌面版、安裝包與右鍵整合**（下一個 PR；見下方 `[F1-17]`、[unix_desktop_plan.md](specs/unix_desktop_plan.md) 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
+3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
+4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
+5. **合併縮圖與預覽、功能圖示**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
-為了提升 Clickra 的產品質感，已導入符合 Windows 11 Fluent Design 的視覺元素：
+4.0 起以統一的 `Clickra.Desktop`（Avalonia）作為桌面介面與右鍵精簡視窗（Windows 10/11）；以下依時間順序記錄各版介面演進與現況：
 
 
 
@@ -28,11 +54,11 @@
 
     - **精確顯示**：已實作 `GetState` 邏輯，確保在不支援的檔案上完全隱藏選單。
 
-- [x] **[F1-2] Native Dashboard Implementation**：Native 儀表板實作（v3.0.6）。
+- [x] **[F1-2] Native Dashboard Implementation**：Native 儀表板實作（v3.0.6；已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - 基於 Native Win32 與 AOT 實作，整合 Office 狀態偵測。
 
-- [x] **[F1-3] GUI with Options**：具備設定選項的 GUI（v3.0.8）。
+- [x] **[F1-3] GUI with Options**：具備設定選項的 GUI（v3.0.8；舊 Dashboard 介面已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **轉換設定與歷史**：提供 Dashboard 設定介面，顯示轉換歷史紀錄。
 
@@ -42,7 +68,7 @@
 
     - 已實作基本啟動顯示（暫不開發額外的現代化介面）。
 
-- [x] **[F1-5] GUI & Layout Fixes**：Dashboard 視窗與佈局修復（v3.0.9）。
+- [x] **[F1-5] GUI & Layout Fixes**：Dashboard 視窗與佈局修復（v3.0.9；舊 Dashboard 介面已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **最大化佈局修復**：修正視窗最大化後佈局未自適應縮放、背景出現大片黑色空區塊與元件重複重疊繪製的問題。
 
@@ -50,7 +76,7 @@
 
     - **高 DPI 模糊修正 (High DPI Awareness)**：修正高解析度螢幕（2K/4K 等）下畫面模糊的問題，宣告 DPI 感知（DPI Aware）並在 Win32/GDI+ 繪製與佈局計算中動態套用 DPI 縮放因子。
 
-- [x] **[F1-6] Dashboard Minor Enhancements**：Dashboard 細部功能優化（v3.0.9）。
+- [x] **[F1-6] Dashboard Minor Enhancements**：Dashboard 細部功能優化（v3.0.9；舊 Dashboard 介面已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **偏好設定自訂路徑**：於設定頁面新增可開啟 Windows 原生資料夾瀏覽器 (FolderBrowserDialog) 的按鈕，允許使用者設定任意自訂的預設輸出目錄。
 
@@ -60,7 +86,7 @@
 
     - **快速轉檔流程優化**：改為「檔案優先」互動流程，使用者先拖入/選取檔案，系統自動識別類型後，動態標註 (Highlight) 可用的轉檔動作，並停用 (Disable) 不支援的動作。
 
-- [x] **[F1-7] Window Behavior & System Tray Optimization**：視窗行為與系統匣最佳化（v3.1.0）。
+- [x] **[F1-7] Window Behavior & System Tray Optimization**：視窗行為與系統匣最佳化（v3.1.0；舊 Dashboard／進度視窗已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **系統匣支援調整**：新增進度視窗的最小化至系統匣支援（顯示轉換進度 % 與通知），並由進度視窗作為主要的系統匣承載介面。
 
@@ -72,7 +98,7 @@
 
     - **右鍵選單優化**：當選取項目僅為「單個 PDF」時，在右鍵選單中隱藏 Clickra 主選單，避免出現空的子選單。
 
-- [x] **[F1-8] Dashboard History Layout Optimization**：儀表板歷史排版優化（v3.2.0）。
+- [x] **[F1-8] Dashboard History Layout Optimization**：儀表板歷史排版優化（v3.2.0；舊 Dashboard 介面已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **歷史紀錄與檔名寬度自適應**：實作歷史紀錄排版自適應與檔名寬度自適應，優化設定介面文字排版以消除重疊。
 
@@ -80,19 +106,19 @@
 
     - **翻譯目標語言簡化**：移除多餘且暫不可用的 PDF 翻譯目標語言，僅保留下拉式選單與繁體中文選項。
 
-- [x] **[F1-9] Progress Window Inline Input Optimization**：進度視窗內嵌輸入框優化（v3.3.0）。
+- [x] **[F1-9] Progress Window Inline Input Optimization**：進度視窗內嵌輸入框優化（v3.3.0；舊右鍵進度視窗已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **內嵌式密碼輸入**：實作於進度視窗內繪製與管理 Win32 Edit 控制項，實現無閃爍且支援 Enter 鍵送出、Esc 鍵取消的內嵌密碼輸入。
 
     - **加密狀態預檢**：自動判定 PDF 是否有加密，無加密檔案直接顯示提示不進行重複要求。
 
-- [x] **[F1-10] Fluent Dashboard Migration (WinUI 3)**：Fluent 主介面與右鍵進度遷移。
+- [x] **[F1-10] Fluent Dashboard Migration (WinUI 3)**：Fluent 主介面與右鍵進度遷移（已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - Dashboard、Settings、History 與右鍵轉換進度已移至 `Clickra.Fluent`，直接重用 `Clickra.Core`、既有設定格式與歷史格式。
 
     - Explorer 透過 packaged activation 啟動 Fluent；NativeAOT Shell 維持輕量 COM 邊界，舊 Win32 UI 保留為 NativeAOT 軌道 fallback（見 F1-11）。
 
-- [x] **[F1-11] Dual-Track Distribution (Fluent / NativeAOT)**：雙軌發行。
+- [x] **[F1-11] Dual-Track Distribution (Fluent / NativeAOT)**：雙軌發行（雙軌與舊介面已於 4.0.0.0–4.0.2.0 退場移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - 2026/08 決定維持兩條軌道：本機有 .NET 8+ 與 Windows App Runtime → 安裝 Fluent；任一缺失 → 安裝 NativeAOT（零依賴）。
 
@@ -142,19 +168,29 @@
 
 - [ ] **[F1-17] v4.0.0 Unified Cross-Platform Modern GUI**：統一跨平台現代 XAML 介面。
 
-    - 規範詳見：[4.0 跨平台總計畫 (v4_cross_platform_master_plan.md)](specs/v4_cross_platform_master_plan.md)、[4.0 上線計畫 (v4_release_plan.md)](specs/v4_release_plan.md)、[主視窗排隊計畫 (main_window_queue_plan.md)](specs/main_window_queue_plan.md)、[錯誤日誌計畫 (error_log_plan.md)](specs/error_log_plan.md)、[桌面端右鍵執行計畫 (context_menu_desktop_plan.md)](specs/context_menu_desktop_plan.md)、[4.0 桌面端版面規格 (v4_desktop_ui_layout.md)](specs/v4_desktop_ui_layout.md)、[4.0 桌面多語系計畫 (v4_localization_plan.md)](specs/v4_localization_plan.md)、[文案指南 (ui_writing_guide.md)](specs/ui_writing_guide.md)、[PDF 當場解鎖計畫 (pdf_password_unlock_plan.md)](specs/pdf_password_unlock_plan.md)、[功能圖示識別度計畫 (feature_icon_recognition_plan.md)](specs/feature_icon_recognition_plan.md)、[Office COM 直調計畫 (office_com_direct_plan.md)](specs/office_com_direct_plan.md)、[PowerPoint 使用者實例計畫 (powerpoint_user_instance_plan.md)](specs/powerpoint_user_instance_plan.md) 與 [補齊測試覆蓋計畫 (test_coverage_plan.md)](specs/test_coverage_plan.md)、[刪除舊介面原始碼計畫 (remove_legacy_ui_plan.md)](specs/remove_legacy_ui_plan.md)。
+    - 規範詳見：[4.0 跨平台總計畫 (v4_cross_platform_master_plan.md)](specs/v4_cross_platform_master_plan.md)、[macOS 與 Linux 桌面版計畫 (unix_desktop_plan.md)](specs/unix_desktop_plan.md)、[4.0 上線計畫 (v4_release_plan.md)](specs/archive/v4_release_plan.md)、[主視窗排隊計畫 (main_window_queue_plan.md)](specs/main_window_queue_plan.md)、[錯誤日誌計畫 (error_log_plan.md)](specs/error_log_plan.md)、[桌面端右鍵執行計畫 (context_menu_desktop_plan.md)](specs/context_menu_desktop_plan.md)、[4.0 桌面端版面規格 (v4_desktop_ui_layout.md)](specs/v4_desktop_ui_layout.md)、[4.0 桌面多語系計畫 (v4_localization_plan.md)](specs/v4_localization_plan.md)、[文案指南 (ui_writing_guide.md)](specs/ui_writing_guide.md)、[PDF 當場解鎖計畫 (pdf_password_unlock_plan.md)](specs/pdf_password_unlock_plan.md)、[功能圖示識別度計畫 (feature_icon_recognition_plan.md)](specs/feature_icon_recognition_plan.md)、[Office COM 直調計畫 (office_com_direct_plan.md)](specs/office_com_direct_plan.md)、[PowerPoint 使用者實例計畫 (powerpoint_user_instance_plan.md)](specs/powerpoint_user_instance_plan.md) 與 [補齊測試覆蓋計畫 (test_coverage_plan.md)](specs/test_coverage_plan.md)、[刪除舊介面原始碼計畫 (remove_legacy_ui_plan.md)](specs/remove_legacy_ui_plan.md)。
 
     - 版本節奏（2026-11-19）：`feat/avalonia-views` 以 v3.21.0.0 合併，新介面維持預覽（不進正式套件）；新介面成為預設介面時才是 v4.0.0.0，前置工作見總計畫〈4.0 上線前清單〉（多語系、實機驗收、密碼當場解鎖、右鍵精簡視窗、設定沿用、發佈流程、體積、舊介面退場、測試、商店素材、文件）。（2026-11-21 進度：v3.22.1.0 完成 Core 處理器進度與錯誤訊息五語系本地化，規範見 v4_localization_plan.md 與 ui_writing_guide.md。）（2026-11-25 進度：v3.22.3.0 完成桌面端視窗最小化圖示置中、UIPI 拖放穿透、拖放安全邊界與歷史清單發起時間降冪排序，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：v3.22.4.0 完成轉檔畫面檔案窄列返回起始按鈕與動作頁面淡出語意對齊，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：v3.22.5.0 完成 Core 列印排版引擎 PrintLayoutPlanner、批次規劃 PrintBatchPlanner、印表機快取探索與 PrintPreviewQuery 預覽契約，規範見 v4_desktop_ui_layout.md。）（2026-11-25 進度：桌面端完成列印預覽工作區 PrintPreviewViewModel、PrintSheetControl 向量/縮圖繪製、多檔案切換分頁、全螢幕放大預覽與印表機預設值設定，規範見 print_preview_plan.md 與 v4_desktop_ui_layout.md。）（2026-11-26 進度：v3.22.8.0 移除暫停轉換工作的保留天數上限與過期判定，暫停工作永久保留直至使用者手動停止，規範見 v4_desktop_ui_layout.md 第 10 節與 v4_cross_platform_master_plan.md。）（2026-11-26 進度：v3.22.9.0 完成 PDF 密碼當場解鎖、略過生命週期、無介面右鍵執行略過與解密略過無密碼檔案，規範見 pdf_password_unlock_plan.md 與 v4_desktop_ui_layout.md。）（2026-11-28 進度：v3.22.10.0 修正桌面端「檢視記錄」改為選取 `history.log`、結果頁整合單一「再轉一次」按鈕，並補齊壓縮／翻譯／列印三批解鎖單元測試，同時確立 `v4_release_plan.md`、`error_log_plan.md` 與 `context_menu_desktop_plan.md` 規格。）（2026-11-28 進度：v3.23.0.0 完成集中錯誤日誌 `ClickraLog`，寫入每日 `logs/clickra-yyyy-MM-dd.log`、支援跨行程具名互斥鎖、路徑與密碼／金鑰遮罩、5 MB 輪替與 14 天清理，並串接桌面端「查看日誌」與問題回報，規範見 error_log_plan.md。）（2026-11-29 進度：v3.23.1.0 完成 PowerPoint 使用者實例保護，共用使用者 PowerPoint 時不改 `DisplayAlerts`、不 `Quit()` 且固定複製暫存複本匯出，逾時僅結束 Clickra 自啟之 Office PID，Excel 改以唯讀開啟，規範見 powerpoint_user_instance_plan.md。）（2026-11-29 進度：v3.24.0.0 完成 `Clickra.Desktop` 右鍵執行精簡視窗與安靜模式，並修正損毀 Office 檔案誤報為未安裝 Office 之問題，規範見 context_menu_desktop_plan.md；正式套件尚未納入 `Clickra.Desktop.exe`，既有右鍵執行行為維持不變。）（2026-12-02 進度：v4.0.0.0 新介面成為預設、安裝檔不再含舊介面，並於右鍵執行一律使用精簡視窗，涵蓋分割、列印、批次改名與 Markdown 的選項畫面，規範見 v4_release_plan.md 與 context_menu_desktop_plan.md；4.0.0.0 已於 2026-12-02 送 Microsoft Store 審核，v4.0.1.0 主視窗排隊已實作於 `feat/main-window-queue`，含首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、同時 2 件與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」、關閉視窗寫出未完成件數與成功列 10 秒自動收起，並一併將 4.0.0.0 細節頁「取消」按鈕改回「停止」，規範見 main_window_queue_plan.md 與 v4_desktop_ui_layout.md。）（2026-12-05 進度：測試補齊第 0 批於 PR #266 合併後，接續優化 CI 覆蓋率單次蒐集與 `-SkipHtml` 報告產出；第 1 批於 PR #267 補齊 `ConvertViewModel`、`ConversionExecutionSession` 與 `ConversionJobItemViewModel` 流程測試，規範見 test_coverage_plan.md；並於 `refactor/remove-legacy-ui` 刪除 `Clickra.Fluent`、CLI 舊視窗與 `--deploy`，`Clickra.Desktop` 改為 `net8.0`／`net8.0-windows10.0.19041.0` 多目標，同時補入完成列計時器與執行後端兩個測試接縫，規範見 remove_legacy_ui_plan.md。後續於 `test/desktop-windows-target` 驗證 Windows SDK 目標解析、補齊 `SplitWorkspaceViewModel`、`pdf2img`、`PrintPreviewViewModel`、WIC 圖片轉檔與兩處接縫整合測試，並更新 `test_coverage_plan.md` 覆蓋率快照（Core 77.43%、Desktop 23.10%）；第 2 批於 `test/compact-and-options` 補齊 `CompactProgressViewModel`、`ActionOptionsViewModel`、`RenameWorkspaceViewModel`、`SplitWorkspaceViewModel`、`TemplateCardViewModel` 與 `ZoomPreviewViewModel` 測試（Core 77.46%、Desktop 27.20%）；第 3 批於 `test/history-settings-shell` 補齊 `HistoryViewModel`、`SettingsViewModel`、`MainWindowViewModel`、`OrderWorkspaceViewModel` 與 `PrintPreviewViewModel` 測試（Core 77.62%、Desktop 32.39%）；第 4 批於 `test/core-coverage-gaps` 完成 Core 0% 檔案盤點與核心／外部工具純邏輯補測（Core 78.45%）；第 5 批於 `chore/coverage-gate` 在 CI 啟用行／分支覆蓋率門檻（`Core >= 76.72% / 56.44%`、`Desktop >= 30.93% / 32.15%`）並整理本機 `scripts/ui_smoke.ps1` 截圖檢查（64 張深淺色畫面）。）
 
-    - 建置 Clickra.Desktop 統一桌面端（以 Avalonia 11+ 為評估首選候選框架）。
+    - [x] Windows 新介面成為預設（4.0.0.0）
 
-    - 實踐自適應平台融合：Windows Fluent (Mica/Acrylic)、macOS HIG Vibrancy、Linux 桌面主題（Adwaita/Breeze），並遵循 100% 來源檔案驅動調色盤。
+    - [x] 右鍵改用精簡視窗，含四種選項畫面（4.0.0.0，[context_menu_desktop_plan.md](specs/context_menu_desktop_plan.md)）
 
-    - 支援 Windows COM 右鍵、macOS Finder Quick Actions、Linux 桌面 Actions。
+    - [x] 刪除舊介面原始碼（4.0.2.0，[remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）
 
-    - 達成跨平台功能性、原生打包與零依賴單檔驗收後，物理刪除舊 Win32 GDI+ 與 WinUI 3 代碼，終結雙軌維護。
+    - [ ] macOS 桌面版與安裝包
 
-- [ ] **[F1-13] Store-Resilient Optional Fluent Delivery**：AOT 主套件＋Fluent Optional Package（**政策凍結**；等待 Microsoft 權威政策／escalation 結論）。
+    - [ ] Linux 桌面版與安裝包
+
+    - [ ] macOS／Linux 的右鍵整合
+
+    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS（HIG Vibrancy、Finder Quick Actions）與 Linux（Adwaita/Breeze、桌面 Actions）待後續實作與打包驗收。
+
+- [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
+
+    - 支援首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、最多同時 2 件並行與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」與成功列 10 秒自動收起。
+
+- [x] **[F1-13] Store-Resilient Optional Fluent Delivery**：AOT 主套件＋Fluent Optional Package（政策凍結，並已於 4.0.2.0 隨 Fluent 退場而終止，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **v3.7.0 進度**：Clickra 與 Clickra.Fluent 兩份 AppxManifest.xml 版本已同步至 3.7.0.0；Fluent conversion window v2 已合併（PR #54）；Store submission build script 就緒（PR #55）。
 
@@ -174,7 +210,7 @@
 
     - 完整技術決策、風險、驗收矩陣與原子化提交規劃見 `docs/development/archive/store_optional_fluent_plan.md`。
 
-- [ ] **[F1-12] Fluent Release Stabilization (Dual-Track)**：Fluent 發布穩定化。
+- [x] **[F1-12] Fluent Release Stabilization (Dual-Track)**：Fluent 發布穩定化（已於 4.0.2.0 隨 Fluent 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **v3.7.0 進度**：Fluent conversion window v2（PR #54）已完成統一轉檔視窗架構、系統匣通知圖標與每任務進度佇列；Uninstall safety（PR #51）已加入 COM 代理程序模組路徑驗證。
 
@@ -200,7 +236,7 @@
 
 - [x] **[F2-4] PPT to PDF**：PPT 轉 PDF（v3.0.0）。
 
-- [x] **[F2-5] LibreOffice Offline Office Engine**：LibreOffice 離線 Office 轉檔引擎（v3.5.0）。
+- [x] **[F2-5] LibreOffice Offline Office Engine**：LibreOffice 離線 Office 轉檔引擎（v3.5.0；規範見 [libreoffice_engine_plan.md](specs/libreoffice_engine_plan.md)）。
 
     - 支援 Auto / Microsoft Office / LibreOffice 三種 Office 轉檔引擎模式，讓未安裝 Microsoft Office 的使用者可透過本機 LibreOffice 進行 Word、Excel 與 PowerPoint 轉 PDF。
 
@@ -262,7 +298,7 @@
 
     - 實作「背景淨白」功能（僅針對亮度高且飽和度低之中性灰底色進行提亮與漂白，過濾折痕與掃描陰影；完整保留彩色印章、彩色照片及印刷色），並將裁剪出的正反面證件（身分證、健保卡）或數張單據發票一鍵拼合成單張 A4 頁面。
 
-- [x] **[F2-14] PDF Math Translate**：PDF 學術論文翻譯（v3.2.0）。純 C# 原生實現（相容 Native AOT）。自動識別與保護 LaTeX 公式，目前已實作免金鑰 Google 翻譯引擎，具備併發控制與速率限制。
+- [x] **[F2-14] PDF Math Translate**：PDF 學術論文翻譯（v3.2.0）。純 C# 原生實現（相容 Native AOT）。自動識別與保護 LaTeX 公式，目前已實作翻譯引擎（設定頁支援免費方案與 OpenAI 相容介面），具備併發控制與速率限制。規範見 [translation_rules.md](specs/translation_rules.md) 與 [pdf_translation_architecture_review.md](architecture/spec/pdf_translation_architecture_review.md)。
 
 - [x] **[F2-15] PDF Layout Fixes & High-concurrency Translation Optimization**：PDF 佈局修復與高併發翻譯優化（v3.2.1）。解決中文字型與數學字型 TTC 閃退，實作 table 頁面動態橫向合併門檻維持表格列對齊，並重構為 Google Mobile 批次翻譯。
 
@@ -324,7 +360,7 @@
 
     - 圖片格式轉換先選目標格式，再開始轉換；壓縮先選壓縮模式、品質／目標大小與尺寸；PDF 等具操作參數的功能亦採相同 preflight UX。
 
-    - 設定頁只保存「預設值」與長期偏好，當次操作可覆寫且不污染後續任務；Explorer 右鍵、Fluent、NativeAOT Dashboard 與 CLI 必須維持同一套 option contract。
+    - 設定頁只保存「預設值」與長期偏好，當次操作可覆寫且不污染後續任務；Explorer 右鍵、`Clickra.Desktop` 與 CLI 必須維持同一套 option contract。
 
     - 對需要互動的命令建立共用 conversion-options model／prompt contract，避免每個 UI 各自複製一套參數與驗證邏輯。
 
@@ -336,7 +372,7 @@
 
     - 對 PNG/GIF/TIFF 等格式分開定義無損／有損策略與多影格安全規則，避免以單一「壓縮」語意涵蓋彼此不同的編碼能力。
 
-- [x] **[F2-31] Markdown to PDF (2026/10/08 完成)**：將 `.md` / `.markdown` 文件轉為 PDF，保留標題、段落、清單、引用、程式碼區塊、表格、連結與圖片等常用 Markdown 結構，並整合 CLI、Dashboard／Fluent 與 Explorer 右鍵選單。
+- [x] **[F2-31] Markdown to PDF (2026/10/08 完成)**：將 `.md` / `.markdown` 文件轉為 PDF，保留標題、段落、清單、引用、程式碼區塊、表格、連結與圖片等常用 Markdown 結構，並整合 CLI、`Clickra.Desktop` 與 Explorer 右鍵選單（範本規格見 [markdown_document_templates.md](specs/markdown_document_templates.md)）。
 
     - 同步提供 Markdown → Word（DOCX），PDF / DOCX 共用文件樣式模型與 DOCX 範本匯入，避免兩種輸出各自維護排版規格。
 
@@ -454,7 +490,7 @@
 
 
 
-- [x] **[R1-1] Modularization**：模組化拆分（v3.0.6）。
+- [x] **[R1-1] Modularization**：模組化拆分（v3.0.6；五專案現況架構見 [clickra_architecture.md](architecture/spec/clickra_architecture.md)）。
 
     - 已完成 `src/Clickra.UI` 與 `src/Clickra.Core` 的解耦與 AOT 轉型。
 
@@ -462,21 +498,21 @@
 
     - 統一整理專案內的檔案命名規範，消除歷史遺留的不一致命名（包括腳本標準化分類至 `scripts/diagnostics/`、測試檔案命名標準化、以及文檔檔名統一採用 lowercase snake_case）。
 
-- [ ] **[R1-3] Complexity Reduction**：圈複雜度重構（技術債）。
+- [x] **[R1-3] Complexity Reduction**：圈複雜度重構（技術債；舊 Dashboard／ProgressWindow 項目已於 4.0.2.0 移除）。
 
-    - **視窗訊息路由器 (WndProc Router)**：重構 `DashboardWindow.Events.cs` 的 `WndProc` (當前複雜度 137)，將龐大的 `switch` 拆分為單純的訊息路由，將特定 Win32 訊息指派至專屬的事件方法中處理。
+    - [x] **視窗訊息路由器 (WndProc Router)**：重構 `DashboardWindow.Events.cs` 的 `WndProc`（相關舊介面檔案已於 4.0.2.0 移除，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - [x] **命令模式拆分 (Command Pattern) (2026/08/11 完成)**：重構 `DashboardWindow.Events.Click.cs` 的 `HandleLButtonDown` (原複雜度 130)，將點擊區域偵測與具體功能執行解耦，使每個轉檔功能封裝為獨立的 Command 物件（`ConvertCommandDef` 登錄 + `ConvertCommand`），`HandleLButtonDown` 現為薄路由器（委派給各 tab 的 handler）。
 
-    - **CLI 入口點精簡**：重構 `ClickraCli.cs` 的 `Main` (當前複雜度 89)，將參數解析與 Dashboard 啟動移至獨立的啟動類別。
+    - [x] **CLI 入口點精簡**：`ClickraCli.cs` 已改用 `ConversionUseCases` 調度（舊視窗路徑已於 4.0.2.0 移除）。
 
-    - **進度視窗複雜度 (2026/08/08 記錄)**：重構 `ProgressWindow` 系列四個高複雜度方法——`Controls.cs` 的 `InstanceWndProc` (156, critical)、`Process.cs` 的 `RunProcessing` (57, critical)、`Paint.cs` 的 `Paint` (47, very-high)、`VisualSplitter.cs` 的 `PaintVisualSplitter` (35, very-high)，將訊息路由與繪圖拆分為職責單一的方法。
+    - [x] **進度視窗複雜度 (2026/08/08 記錄)**：`ProgressWindow` 系列檔案已於 4.0.2.0 隨舊介面移除（見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - [x] **SonarCloud 認知複雜度 (2026/08/09 記錄，同日完成重構)**：SonarCloud 標記 8 個超過認知複雜度門檻 15 的方法已全部重構——`PaintVisualSplitter` (60) 拆成 8 個職責單一的方法（mode bar / n-selector / body / cards / preview panel / preview page / buttons / zoom overlay）、`ProcessSingleFile` (28) 抽 `SplitEachPage`/`ExtractSegments`/`ExtractSingleRange`、`DrawPageImages` (17) 抽 `TryDecodeEmbeddedImage`、`DrawPageWords` (16) 抽 `ResolveWordColor`/`TryDrawWord`、`ApplyVisualSplitMode` (16) 每模式抽方法、`HandleVersionOrDeploy` (17) 抽 `TryHandleVisualSplitterArgs`、`DispatchPdfCommand` (19) 抽 `DispatchPdfCase`/`HandleSplitPdfQuiet`、`ShowInstance` (16) 抽 `RunMessageLoop`。全量重建 0 警告 0 錯誤，分割測試全 PASS。
 
     - [x] **已移除 (2026/08/09)**：`RenderSyntheticPageThumbnail`（無呼叫端的 dead code，複雜度 17、未用參數、非 static）已直接刪除，消除 SonarCloud S1172/S2325/S3776 三項。
 
-    - **DashboardHistoryTab 複雜度 (2026/08/28 記錄)**：`DashboardWindow.Paint.History.cs` 的 `DrawHistoryTab` 圈複雜度 69（critical），DeepSource CS-R1140。active tasks 迴圈 + history entries 迴圈 + expanded details（4 個 scrollable 欄位 × scrollbar 計算）+ ConversionStatus switch 堆疊而成。需拆分為 `DrawActiveTasks`、`DrawHistoryEntries`、`DrawExpandedDetails` 等職責單一的方法。
+    - [x] **DashboardHistoryTab 複雜度 (2026/08/28 記錄)**：`DashboardWindow.Paint.History.cs` 已於 4.0.2.0 隨舊介面移除（見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
 - [ ] **[R1-4] Test Suite Architecture Standardization**：測試套件架構標準化（技術債）。
 
@@ -506,7 +542,7 @@
 
     - **Localization "Excel" 結構性重複 (2026/08/23 記錄)**：`Localization.cs` 的 5 種語言字典中 "Excel" 出現5次，SonarCloud 警告 Define a constant。此為 i18n 字典結構性重複（同 R1-5 Localization 字典重複），不單獨處理。
 
-    - **CS-R1137 readonly 誤報 ×3**：`_isPromptingVisualSplitter`（volatile 欄位不得宣告 readonly）、`_visualSplitZoomDragLastX/Y`（拖曳期間持續變動）——DeepSource 誤判，需在儀表板標 ignore，不得為此改程式碼。
+    - [x] **CS-R1137 readonly 誤報 ×3**：`_isPromptingVisualSplitter` 與 `_visualSplitZoomDragLastX/Y` 所屬之 `VisualSplitter.cs` 已於 4.0.2.0 隨舊介面移除（見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 
     - **SonarCloud S8970 null-forgiving ×10 已全數修正 (2026/08/09)**：`VisualSplitter.cs` 的 `_tipFont!`/`_msgFont ?? _tipFont!` 並非無法處理——它們是缺 null guard 的症狀。正確修法：n-selector 用 `Font? uiFont = _msgFont ?? _tipFont; if (uiFont == null) return;`、zoom overlay 用 `tipFont`/`uiFont` 兩個非 null local + 前置 guard。全量重建 0 警告 0 錯誤，`!` 在該檔歸零。教訓：遇到「直接刪除會報編譯警告」的 analyzer finding，正確做法是重構出可證明的非 null 路徑，而非保留運算子並標記誤判。
 
@@ -514,7 +550,7 @@
 
     - **Localization 字典結構性重複 (2026/08/09 記錄)**：SonarCloud 的 Duplications measures 將 `Localization.cs` 的 5 種語言字典鍵結構（鍵相同、值不同）判為重複（New Code 12 行、54.5%）。這是 i18n 字典資料結構的必然模式，且 repo 既有 4 個 143 行字典本就互相重複；消除需將 Localization 重構成「基底字典 + 語言覆寫」的架構級改動，留待 Localization 專項重構，不影響品質閘門（New Code 重複率 0.6% < 3%）。
 
-- [x] **[R1-7] Per-Task Queue & Concurrent Conversion Infrastructure**：per-task 任務佇列與並行轉換基礎架構。
+- [x] **[R1-7] Per-Task Queue & Concurrent Conversion Infrastructure**：per-task 任務佇列與並行轉換基礎架構（主視窗排隊 UI 見 `[F1-18]`）。
 
     - 以 `tasks/task-{id}.tmp` 取代單一 `active.tmp` IPC，解決多個並行轉換互相覆蓋進度的問題。
 
@@ -536,13 +572,24 @@
 
 - [x] **[R1-8] Repository Hygiene & Tooling Governance**：倉儲治理與工具鏈規範化（2026/10 完成）。
 
-    - **治理專案落實**：完成五階段重構（架構文件標準化、根目錄純淨化、腳本測試收斂、工具目錄廢止與診斷收納、文件體系化）。
+    - **治理專案落實**：完成五階段重構（架構文件標準化、根目錄純淨化、腳本測試收斂、工具目錄廢止與診斷收納、文件體系化；原評估報告已封存至 [evaluation_report_20261012.md](development/archive/evaluation_report_20261012.md)）。
 
     - **自動化防護守衛**：引入 `scripts/tests/test_repo_hygiene.py`，以自動化測試守衛根目錄白名單、`docs/` 結構規範、嚴禁未經核准的散落檔案與工具目錄重現。
 
     - **PR 工具品質閘門強化**：升級 `scripts/pr_tool.py` 與 `scripts/sonar_audit.py`，完整可視化 SonarCloud 品質閘門（Quality Gate）、重複率（Duplication Density）、評級與安全性熱點狀態。
 
+- [x] **[R1-9] Desktop Test Suite & CI Coverage Gate**：桌面端測試與覆蓋率門檻（已完成；規範見 [test_coverage_plan.md](specs/test_coverage_plan.md)，未達的目標與待接縫連到 [testing_status.md](development/testing_status.md)）。
 
+    - 建立 `tests/Clickra.Desktop.Tests`，完成第 0～5 批補測，於 CI 啟用行／分支覆蓋率門檻（`scripts/measure_coverage.ps1 -CheckThresholds`）並整理本機 `scripts/ui_smoke.ps1` 截圖檢查。
+
+
+
+### 架構技術債（自 architecture_backlog.md 併入）
+
+| # | 優先 | 問題 | 位置 | 建議 |
+|---|---|---|---|---|
+| D4 | ⚪ | `LegacyActiveRecordStore` / `ConversionTaskProgressController` 仍保留舊相容紀錄寫入 | `Core/Storage/LegacyActiveRecordStore.cs`、`Core/Application/ConversionTaskProgressController.cs` | 與 `TaskProgressController.cs` 一併於下次會升版的 `refactor/` 移除或評估保留邊界 |
+| D5 | ⚪ | 多個模組的用例直接呼叫靜態 `SettingsController` 讀全域設定，而非由呼叫端傳入 | `OfficeToPdfUseCaseBase.cs`、`ImageFormatConvertUseCase.cs`、`ImgCompressUseCase.cs`、`TranslatePdfUseCase.cs`、`MarkdownConversionUseCaseBase.cs`、`CompressPdfUseCase.cs`、`DecryptPdfUseCase.cs` | 若重構請求選項傳遞時可順便改由呼叫端注入 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
@@ -574,9 +621,11 @@
 
 - [ ] **[F3-6] Office Engine Abstraction & Integration Tests**：Office 轉檔引擎抽象化與整合測試。
 
-    - 將 `PowerShellHelper.ExportOfficeToPdf` 目前直接讀取設定、呼叫 Microsoft Office COM 與 LibreOffice process 的流程抽出可測試的 engine resolver/strategy。
+    - [x] 將 `PowerShellHelper.ExportOfficeToPdf` 目前直接讀取設定、呼叫 Microsoft Office COM 與 LibreOffice process 的流程抽出可測試的 engine resolver/strategy（`IOfficeConversionStrategy`，`v3.19.9.0` 完成）。
 
-    - 補上 Auto / Microsoft Office / LibreOffice 模式、Microsoft Office 失敗後 LibreOffice fallback、無可用引擎、pending restart 與使用者指定引擎等整合測試，避免只能靠實機手測驗證。
+    - [ ] **Office 改走 COM（免 PowerShell）**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 直調，取代背景 PowerShell 呼叫（規範見 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
+
+    - [ ] 補上 Auto / Microsoft Office / LibreOffice 模式、Microsoft Office 失敗後 LibreOffice fallback、無可用引擎、pending restart 與使用者指定引擎等整合測試，避免只能靠實機手測驗證。
 
 
 
@@ -610,7 +659,7 @@ flowchart TD
 
     subgraph Phase1["Phase 1: 高頻轉檔缺口補齊 (近期重點)"]
 
-        F2_10["[F2-10] PDF to Image (PNG/JPG/WEBP/長圖拼接)"]
+        F2_10["[F2-10] PDF to Image (長圖拼接)"]
 
         F2_32["[F2-32] 結構化資料互轉 (JSON/YAML/TOML/XML/CSV)"]
 
@@ -656,23 +705,23 @@ flowchart TD
 
 
 
-| 領域分類 | 格式與能力範圍 | Clickra 現況 (v3.18.0) | 目標里程碑 | 預期技術策略 |
+| 領域分類 | 格式與能力範圍 | Clickra 現況 (v4.0.2.0) | 目標里程碑 | 預期技術策略 |
 
 | :--- | :--- | :--- | :--- | :--- |
 
-| **PDF 核心操作** | 合併、分割、密碼移除、PDF 壓縮 | ✅ 完整支援 (v3.6.5) | `[F2-9]` 極限壓縮 | 內建 DFS GC、Object Streams、JBIG2 |
+| **PDF 核心操作** | 合併、分割、密碼移除、PDF 壓縮、列印預覽 | ✅ 完整支援 (v4.0.2.0，含處理中現場解鎖) | `[F2-9]` 極限壓縮 | 內建 DFS GC、Object Streams、JBIG2 |
 
-| **Office 轉 PDF** | Word / Excel / PPT → PDF | ✅ COM + LibreOffice 雙引擎 | `[F3-6]` 引擎抽象化 | 保持微軟 COM + LibreOffice 雙引擎優勢 |
+| **Office 轉 PDF** | Word / Excel / PPT → PDF | ✅ Office + LibreOffice 雙引擎 | `[F3-6]`、`office_com_direct` | NativeAOT COM 直調 + LibreOffice 備援 |
 
-| **PDF 導出轉檔** | PDF → Image (PNG/JPG/WEBP/長圖) | 🟡 階段一已支援 | `[F2-10]` | 原生 Direct2D/WIC，免重型依賴 (v3.17.0 頁面批次匯出) |
+| **PDF 導出轉檔** | PDF → Image (PNG/JPG/WEBP/長圖) | 🟡 階段一頁面匯出已支援 | `[F2-10]` | 原生 Direct2D/WIC，免重型依賴 (v3.17.0 頁面批次匯出) |
 
 | **PDF 簡報還原** | PDF → PPTX | ❌ 待實作 | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
 
-| **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | Google Mobile / DeepL API 安全遷移 |
+| **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | MyMemory / OpenAI 相容介面 / DeepL API 安全遷移 |
 
-| **影像格式互轉** | PNG, JPG, WEBP, GIF, HEIC | ✅ 支援互轉與無損壓縮 | `[F2-34]` 現代影像 | 補齊 SVG, AVIF, TIFF, BMP, ICO 圖標包 |
+| **影像格式互轉與處理** | PNG, JPG, WEBP, GIF, HEIC 互轉、壓縮、拼接長圖、轉/合併 PDF | ✅ 完整支援 (v4.0.2.0) | `[F2-34]` 現代影像 | 補齊 SVG, AVIF, TIFF, BMP, ICO 圖標包 |
 
-| **資料夾與檔案批次命名** | 規則引擎、流水號、正則替換、安全交換更名 | ✅ 完整支援 (v3.18.0) | [F2-21] 批次命名 | 兩階段交換暫存目錄、即時差異高亮 |
+| **資料夾與檔案批次命名** | 規則引擎、流水號、正則替換、安全交換更名 | ✅ 完整支援 (v3.18.0) | `[F2-21]` 批次命名 | 兩階段交換暫存目錄、即時差異高亮 |
 
 | **結構化資料** | JSON, YAML, TOML, XML, CSV | ❌ 尚未具備 | `[F2-32]` | 純 C# 記憶體資料樹，零外部依賴 NativeAOT |
 
@@ -682,7 +731,7 @@ flowchart TD
 
 | **輕量多媒體** | 影片抽音訊 (MP3/WAV)、影片轉動態 GIF | ❌ 尚未具備 | `[F2-36]` | Windows Media Foundation COM 或本機調度 |
 
-| **電子書與排版** | Markdown 轉 PDF/Word，EPUB 互轉 | ⚠️ Markdown 已支援 | `[F2-37]` EPUB | 純 C# 解析 XHTML/CSS，產出標準 EPUB/PDF |
+| **電子書與排版** | Markdown 轉 PDF/DOCX，EPUB 互轉 | ⚠️ Markdown 轉 PDF/DOCX 已支援 | `[F2-37]` EPUB | 純 C# 解析 XHTML/CSS，產出標準 EPUB/PDF |
 
 
 

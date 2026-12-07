@@ -15,95 +15,52 @@ The `scripts/build_msix.ps1` script has been updated to automatically detect thi
 
 ## Packaging Requirements
 
-## Current Main MSIX architecture
+## Current MSIX Architecture
 
-The current automated release pipeline ships one production MSIX:
+The automated release pipeline ships one unified production MSIX:
 
-- **`Clickra.msix`**: NativeAOT Main package containing `ClickraLauncher.exe` (entry point), `Clickra.exe` (CLI / AOT Dashboard), and `ClickraShell.dll` (Explorer integration). The Main manifest does not declare Windows App Runtime.
+- **`Clickra.msix`**: Single self-contained package containing `ClickraLauncher.exe` (NativeAOT entry router), `Clickra.Desktop.exe` (NativeAOT Avalonia 12 UI + compact progress window), `Clickra.CLI` (headless console CLI), and `ClickraShell.dll` (NativeAOT Explorer integration).
 
-The repository also contains `AppxManifest.Fluent.xml` and `scripts/build_store.ps1` for the proposed Fluent optional-package / related-set path. Those files are a **conditional PoC/migration path**, not proof that the current `release.yml` builds or publishes a Fluent optional MSIX. See [`store_optional_fluent_plan.md`](store_optional_fluent_plan.md) before using that path.
-
-### Build Scripts
-- `scripts/build_msix.ps1` — canonical current Main MSIX build used by `release.yml`.
-- `scripts/build_store.ps1` — conditional Main + Optional PoC path; use only when the optional-package gates/runbook explicitly permit it.
+### Build & Test Scripts
+- `scripts/build_msix.ps1` — canonical MSIX build used locally and by `release.yml`.
+- `scripts/reinstall_msix.ps1 -Launch` — reinstall the locally built MSIX and launch Clickra for manual verification.
+- `scripts/measure_coverage.ps1 -Configuration Release -CheckThresholds` — collect coverage across `Clickra.Core.Tests` + `Clickra.Desktop.Tests` and enforce the CI gate (`Core >= 76.72% / 56.44%`, `Desktop >= 30.93% / 32.15%`).
+- `scripts/ui_smoke.ps1` — local-only headless UI smoke screenshot check (64 light/dark captures under `tmp\ui-smoke\run-<timestamp>\`).
 
 ### Launcher Routing
-`ClickraLauncher.exe` (NativeAOT, zero dependency) is the Main MSIX entry point:
-1. It attempts packaged Fluent activation through `IApplicationActivationManager`.
-2. If activation is unavailable or the launched Fluent process does not stay alive, it falls back to `Clickra.exe` (AOT Dashboard).
+`ClickraLauncher.exe` (NativeAOT, zero dependency) is the MSIX entry point:
+1. It launches `Clickra.Desktop.exe` (forwarding any command-line / right-click arguments).
+2. If `Clickra.Desktop.exe` is absent (CLI-only layout), it falls back to the headless CLI.
 
 ### Key Files
-- `packaging/msix/AppxManifest.xml` — current Main MSIX manifest.
-- `packaging/msix/AppxManifest.Fluent.xml` — proposed optional-package manifest; conditional path.
+- `packaging/msix/AppxManifest.xml` — current MSIX manifest.
 - `.github/workflows/release.yml` — current tag/manual release behavior.
-- `scripts/build_msix.ps1` — current Main package build.
-- `scripts/build_store.ps1` — optional-package PoC build path.
+- `scripts/build_msix.ps1` — current MSIX package build.
+- `docs/development/testing_status.md` — ongoing test coverage and gap tracker.
 
-- Version revision number (4th digit) MUST be 0 for Microsoft Store.
-- `ClickraLauncher.exe` and `Clickra.exe` must remain independently runnable because the Main package must work without Fluent.
-- `src/Clickra.Fluent/Clickra.Fluent.csproj` remains the source of truth for the Windows App SDK version used by Fluent development/optional packaging; it is not consumed by the current Main-only `build_msix.ps1` artifact.
+- Version revision number (4th digit) MUST be `0` for Microsoft Store.
 
 ## Technical Context (For AI Handoff)
-- **Architecture**: `ClickraShell` and `Clickra.CLI` are NativeAOT.
-  `Clickra.Fluent` is the framework-dependent WinUI 3 dashboard and right-click
-  task-progress UI.
-- **UI roles**: `MainPage` / `TaskProgressPage` are the Fluent UI surfaces when Fluent is available. The production Main package must still provide the raw Win32 `DashboardWindow` / `ProgressWindow` path through `Clickra.exe` as the zero-dependency fallback.
-- **Legacy fallback rendering**: The following rules apply only to
-  `DashboardWindow*.cs` and `ProgressWindow*.cs`, which use raw Win32 APIs and
-  GDI+:
-  - *Rule 1*: Always use `W` (Unicode) suffixed APIs and `Marshal.StringToHGlobalUni` to prevent MSIX title bar truncation (the "C" bug).
-  - *Rule 2*: Do not attempt Mica/Acrylic rendering. We use a solid `#202020` dark background because GDI+ cannot blend with DWM Mica properly.
-  - *Rule 3*: ProgressWindow uses `WM_TIMER` (16ms) to drive smooth cubic easing animations and shimmer glow overlays. It dynamically fetches system accent color via `DwmGetColorizationColor`.
-  - *Rule 4*: For fonts on high-DPI screens, always initialize with `GraphicsUnit.Pixel` to prevent double/quadratic scaling (overlapping text), and use language-adaptive font names.
-  - *Rule 5*: The history record table layout dynamically calculates column widths (Adaptive layout) and uses custom-drawn text truncation to prevent column contents from overlapping.
-- **Translation Languages**:
-  - Redundant translation targets (English, Japanese, Korean, Simplified Chinese) have been removed from the Settings panel. Only the active dropdown and the functional "Traditional Chinese" (蝜?銝剜?) option are retained.
-- **Office Detection in MSIX**: Standard `Type.GetTypeFromProgID` fails inside the MSIX container. You must use direct registry checks (`HKLM\SOFTWARE\Classes\PowerPoint.Application`).
-- **Cross-process Sync & Locking**:
-  - We use explicit argument passing for command tags and start times (`CompleteActiveRecord` signature in `ClickraStorage.cs` / `ClickraCli.cs`) instead of reading `active.tmp` inside the storage class, resolving concurrency race conditions.
-  - Named Mutexes (`Global\Clickra_Language_Mutex`, `Global\Clickra_Dashboard_Mutex`) and file locks are utilized to normalize language, enforce single-instance dashboard check, and prevent settings race conditions in MSIX.
-- **UI Interactions & Horizontal Scrollbars**:
-  - Minimize-to-tray is supported in the progress window via `WM_SYSCOMMAND` + `SC_MINIMIZE`.
-  - Conversions can be aborted via `WM_CLOSE` and prompt confirmation, terminating spawned PowerShell Office background processes using process tree kill.
-  - Horizontal scrolling is supported in history card details and progress status overflow text using custom-drawn scrollbars, dragging thumb tracking, `WM_MOUSEWHEEL` handling, and GDI+ clipping regions.
-- **Code Layout Restrictions (`ClickraStorage.cs`)**:
-  - Avoid moving private helper methods (`WriteActiveFileInternal`/`ReadActiveFileInternal`) above public active record methods. Keep the original method ordering to prevent noisy, massive diff blocks in git history.
+- **Architecture**: `Clickra.Core` holds shared domain workflows, processors, and storage; `Clickra.Desktop` (Avalonia 12 NativeAOT) owns `MainWindow`, `CompactProgressWindow`, and quiet mode; `Clickra.CLI` is headless console-only; `ClickraLauncher` routes packaged launches; `ClickraShell` is the NativeAOT COM context-menu handler.
+- **Office Detection in MSIX**: Standard `Type.GetTypeFromProgID` fails inside the MSIX container. Use direct registry checks (`HKLM\SOFTWARE\Classes\PowerPoint.Application`).
+- **Cross-process Sync & Locking**: Named Mutexes (`OfficeEngineLock` for PowerPoint/LibreOffice, `Local\ClickraLogMutex_v1` for centralized `ClickraLog`) and `TaskQueueStore` / `ClickraStorage` handle cross-process safety.
+- **bump_version.ps1 Encoding**: `bump_version.ps1` reads release metadata through `[System.IO.File]` APIs and preserves each target file's existing UTF-8 BOM state. Run version preparation as a single-writer operation on a clean checkout.
 
-## Inline Password Input Technical Context
-- **Fluent password input (`decrypt-pdf`)**:
-  - `TaskProgressPage` uses a WinUI `ContentDialog` with `PasswordBox`.
-  - Cancelling the dialog cancels the conversion without creating output.
-- **Legacy fallback password input**:
-  - The password prompt for `decrypt-pdf` is rendered **inline** inside the `ProgressWindow` Win32 window ??**not** as a separate dialog. Child `EDIT` (with `ES_PASSWORD`) and `BUTTON` controls are created via `CreateWindowExW` directly on `_hwnd`.
-  - `WS_CLIPCHILDREN` is set on the parent window to prevent GDI+ paint calls from overwriting the child controls and causing flickering.
-  - The main message loop uses `IsDialogMessageW` to enable Tab/Enter/Esc navigation for the child controls, and `TranslateMessage` is called for all non-dialog messages to ensure `WM_CHAR` is generated and text can be typed.
-  - The `EDIT` control is subclassed via `SetWindowLongPtrW(GWL_WNDPROC)` to intercept `VK_RETURN` (submit) and `VK_ESCAPE` (cancel) key presses.
-  - Cross-thread signaling: the background processing thread calls `PostMessageW(WM_USER_SHOW_PASSWORD_INPUT)` and then blocks on `_passwordEvent.WaitOne()`. The UI thread handles the event, creates the controls, and signals back via `_passwordEvent.Set()` after the user confirms or cancels.
-  - `WM_CTLCOLOREDIT` (0x0133) is handled to paint the edit control background `#2D2D2D` with white foreground text to match the dark theme.
-  - Encryption pre-check: `decrypt-pdf` validates whether the input PDF is actually encrypted before prompting. Unencrypted files display a red-cross error message and abort without prompting.
-- **bump_version.ps1 Encoding Fix**:
-  - `bump_version.ps1` reads release metadata through `[System.IO.File]` APIs and preserves each target file's existing UTF-8 BOM state when writing it back. Files that already carry a BOM keep it; BOM-free files remain BOM-free. This avoids both PowerShell 5.1 ANSI decoding hazards and accidental BOM loss/addition in Markdown and XML files.
-  - Run version preparation as a single-writer operation on a clean checkout. Concurrent editors, formatters, or release processes are unsupported because they can cause lost updates independently of the BOM-preservation logic.
+## How to Build & Test (Manual Compilation)
+To build the four NativeAOT products and assemble the MSIX package, run:
 
-## How to Build (Manual Compilation)
-The current Main package contains three binaries:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_msix.ps1
+```
 
-1.  **CLI (NativeAOT)**:
-    ```powershell
-    dotnet publish src\Clickra.CLI\Clickra.csproj -c Release -r win-x64 -o publish\cli --self-contained true
-    ```
-2.  **Shell extension (NativeAOT)**:
-    ```powershell
-    dotnet publish src\ClickraShell\ClickraShell.csproj -c Release -r win-x64 -o publish\shell --self-contained true
-    ```
-3.  **Launcher (NativeAOT)**:
-    ```powershell
-    dotnet publish src\ClickraLauncher\ClickraLauncher.csproj -c Release -r win-x64 -o publish\launcher --self-contained true
-    ```
+Or build/run individual test suites:
 
-For Fluent development, build `src\Clickra.Fluent\Clickra.Fluent.csproj` separately. It is not assembled into the current Main `Clickra.msix` by `scripts/build_msix.ps1`.
-
-Use `scripts/build_msix.ps1` for the actual current Main package so the CLI, Launcher, Shell, assets, strings, codec runtime files, and manifest are assembled consistently.
+```powershell
+dotnet run --project tests\Clickra.Core.Tests\Clickra.Core.Tests.csproj -c Release
+dotnet run --project tests\Clickra.Desktop.Tests\Clickra.Desktop.Tests.csproj -c Release
+powershell -ExecutionPolicy Bypass -File scripts\measure_coverage.ps1 -Configuration Release -CheckThresholds
+powershell -ExecutionPolicy Bypass -File scripts\ui_smoke.ps1 -Configuration Release
+```
 
 ### 本地開發與 Windows 渲染目標說明 (Target Framework & Windows PDF / WIC Engine)
 
@@ -146,10 +103,8 @@ The project provides built-in PowerShell scripts for automated version bumping a
 > **Publisher CN Must Be Consistent Across All Manifests**: Every XML/manifest file that declares a `Publisher` or `publisher` attribute must use the same CN value: `CN=CBF59877-21AD-4BC4-8F91-FE8DA520A138`. This includes:
 >
 > - `packaging/msix/AppxManifest.xml`
-> - `packaging/msix/AppxManifest.Fluent.xml`
 > - `src/resources/AppxManifest.xml`
 > - `src/resources/ClickraShell.dll.manifest`
-> - `src/resources/Clickra.exe.manifest`
 >
 > A mismatch will cause MSIX signing failures because the certificate subject must match the Identity Publisher. CI enforces this automatically ??any PR that introduces an inconsistent CN will fail the `Validate publisher CN consistency across manifests` step.
 
@@ -158,7 +113,7 @@ The project provides built-in PowerShell scripts for automated version bumping a
 >
 > No production code-signing provider is currently selected for GitHub direct downloads. The tag-triggered workflow therefore creates release notes without attaching `Clickra.msix`. Direct MSIX publication must remain disabled until a provider is explicitly selected, integrated, and validated; unsigned or untrusted direct assets must never be published.
 >
-> Because the Publisher change creates a different package family, the Store-owned Fluent optional package is intentionally unavailable to GitHub direct-download builds. The NativeAOT settings UI exposes the Store Fluent install action only when the running package Publisher matches the Store Publisher above. GitHub direct-download builds are NativeAOT-only until a matching direct-distribution Fluent package exists.
+> GitHub direct-download builds use the same unified NativeAOT + `Clickra.Desktop` single-package architecture.
 
 #### vswhere / VS Installer PATH Requirement (NativeAOT link failure)
 
@@ -168,86 +123,21 @@ The project provides built-in PowerShell scripts for automated version bumping a
 
 ## How to Add New Features
 
-Adding a new conversion command (e.g. `excel2pdf`) requires changes across **6 layers and 13+ files**. Missing any step will cause silent failures ??the feature may compile but not appear in the right-click menu, not execute, or produce no output.
+Adding a new conversion command spans `Clickra.Core` (`Modules/<Module>/`, `ConversionUseCases.cs`), `src/Shared/ConvertCommandMetadata.cs`, `Clickra.CLI` (`ClickraCli.cs`), `Clickra.Desktop` (`ConvertActionCatalog.cs`, `ActionOptionsViewModel.cs` / `CompactProgressViewModel.cs`, and option Views/ViewModels), `ClickraShell/ComMethods.cs`, 5-language localization (`src/Clickra.Core/Resources/Locales/*.json` and `Clickra.Desktop`), and tests (`tests/Clickra.Core.Tests/`, `tests/Clickra.Desktop.Tests/`).
 
-### Checklist: Adding a New Conversion Command
+Follow the authoritative 7-stage checklist in **[new_command_checklist.md](new_command_checklist.md)** rather than maintaining a duplicate table here.
 
-Use this checklist every time you add a new file conversion command. The Excel to PDF implementation (`feature/excel-to-pdf`) serves as the reference example.
-
----
-
-#### Layer 1: Core Processor
-
-| # | File | What to do |
-|---|------|------------|
-| 1 | `src/Clickra.Core/Processors/<New>Processor.cs` | Create processor class extending `SingleFileProcessorBase` or `MultiFileProcessorBase`. Implement `GetOutputSuffix()` and `ProcessSingleFile()`. |
-| 2 | `src/Clickra.Core/FileProcessor.cs` | Add a public static method (e.g. `ConvertExcelToPdf`) that instantiates your processor and calls `Process()`. |
-
-#### Layer 2: CLI Command Routing
-
-| # | File | What to do |
-|---|------|------------|
-| 3 | `src/Clickra.CLI/Cli/ClickraCli.cs` | Add `case "newcmd":` in the main switch (line ~113). Validate extensions, call `FileProcessor.ConvertXxx()` in quiet mode or `ProgressWindow.Show()` in GUI mode. |
-| 4 | `src/Clickra.CLI/Cli/ClickraCli.cs` | **Line 46**: Add your command to the help/version string: `"Commands: ppt2pdf, word2pdf, newcmd, ..."` |
-| 5 | `src/Clickra.CLI/Cli/ClickraCli.Arguments.cs` | **Line 37-44**: Add your command to the `ExpandDirectoryArguments()` switch: `"newcmd" => new[] { ".ext1", ".ext2" }`. Without this, passing a folder as CLI input silently returns 0 files. |
-
-#### Layer 3: Progress Window (GUI Execution)
-
-| # | File | What to do |
-|---|------|------------|
-| 6 | `src/Clickra.CLI/Progress/ProgressWindow.Process.cs` | **Line ~58 switch**: Add `case "newcmd":` calling `FileProcessor.ConvertXxx()`. **Without this, right-click conversion does NOTHING** ??the progress window shows "completed" but no file is created. |
-| 7 | `src/Clickra.CLI/Progress/ProgressWindow.Process.cs` | **Line ~232 `GetOutputPath()`**: Add your command to the output path switch so history logs the correct output file path. |
-
-#### Layer 4: Dashboard UI
-
-| # | File | What to do |
-|---|------|------------|
-| 8 | `src/Clickra.CLI/Dashboard/DashboardWindow.State.cs` | Add your command string to the `ConvertCommands` array at the correct index. |
-| 9 | `src/Clickra.CLI/Dashboard/DashboardWindow.Convert.cs` | **Line ~105 `HandleDroppedFiles()`**: Add an `else if` branch for your file extensions so drag-and-drop auto-selects the correct card. |
-| 10 | `src/Clickra.CLI/Dashboard/DashboardWindow.Paint.Overview.cs` | **Line ~32**: Add a `DrawEngineRow()` call for your engine status (e.g. `IsOfficeInstalled("Excel")`). Also shift the Statistics section Y-coordinates down by ~20px to make room. |
-| 11 | `src/Clickra.CLI/Dashboard/DashboardWindow.Paint.About.cs` | **Line ~182 `IsOfficeInstalled()`**: If your engine uses Office COM, add a new case to the progId switch (e.g. `"Excel" => "Excel.Application"`). |
-| 12 | `src/Clickra.CLI/Dashboard/DashboardWindow.Paint.History.cs` | Add `case "newcmd":` in the history tag color switch with an appropriate color. |
-
-#### Layer 5: Localization (5 Languages)
-
-| # | File | What to do |
-|---|------|------------|
-| 13 | `src/Clickra.Core/Localization/Localization.cs` | Add keys in **all 5 language dictionaries** (zh-TW, zh-CN, en-US, ja-JP, ko-KR): `cmd_xxx` (card label), `engine_xxx` (status row label). |
-
-#### Layer 6: Windows Shell Extension (Right-Click Menu)
-
-| # | File | What to do |
-|---|------|------------|
-| 14 | `src/ClickraShell/ComMethods.cs` **Line 26 `MenuKeys`** | Add your menu resource key (e.g. `"Menu_NewCmd"`) at the correct index. |
-| 15 | `src/ClickraShell/ComMethods.cs` **Line 27 `SubArgs`** | Add your CLI sub-command (e.g. `"newcmd"`) at the **same index** as MenuKeys. |
-| 16 | `src/ClickraShell/ComMethods.cs` **Line 97-111 `IsSupported()`** | Add a case for your index mapping file extensions. |
-| 17 | `src/ClickraShell/ComMethods.cs` **Line 125-128 `GetState()`** | If your command requires a minimum file count (e.g. merge requires 2+), add it to the `countOk` switch. **WARNING**: After inserting a new command, ALL existing indices shift ??update the indices for existing commands too. |
-| 18 | `packaging/msix/Strings/*/Resources.resw` (5 files) | Add `Menu_NewCmd` resource string in all 5 languages (en-us, zh-tw, zh-cn, ja-jp, ko-kr). |
-
----
-
-### Common Pitfalls (Lessons Learned)
+### Common Pitfalls & Index Management
 
 | Pitfall | Symptom | Root Cause |
 |---------|---------|------------|
-| Missing `ProgressWindow.Process.cs` case | Right-click shows progress then "completed" but **no output file created** | Switch falls through without executing any code |
-| Missing `ExpandDirectoryArguments` case | CLI: `Clickra newcmd C:\Folder` returns "?曆??啣????獢? | Directory expansion yields 0 files for unknown commands |
-| Wrong `GetState` indices | Menu item doesn't appear or appears for wrong file types | Inserting a new command shifts all subsequent indices |
-| Missing `engine_xxx` key | Dashboard crashes or shows raw key name | Localization dictionary missing key for all 5 languages |
-| Missing `GetOutputPath` case | History log shows output path as directory instead of file | Default case returns `outputDir` instead of specific file path |
-| Missing `IsOfficeInstalled` progId | Engine status always shows "?芸?鋆? even when Office is installed | Registry check uses wrong ProgID |
+| Missing `ConversionUseCases` registration | Command fails metadata/execution guard or does nothing | `ConversionUseCases.Registry` missing entry for command ID |
+| Missing `ConvertCommandMetadata` entry | Command lacks source-file color governance or extension rules | `ConvertCommandMetadata.Commands` not updated |
+| Missing `ConvertActionCatalog` / option ViewModel wiring | Action missing or unconfigurable in `Clickra.Desktop` | `ConvertActionCatalog.cs` or `ActionOptionsViewModel.cs` not updated |
+| Wrong `GetState` / `SubArgs` indices | Explorer menu item missing or shown for wrong file types | Inserting into `ComMethods.cs` arrays shifted subsequent indices |
+| Missing localization key | `Clickra.Desktop` shows raw key or fails 5-language guard | `Locales/*.json` or `Clickra.Desktop` localization missing key |
 
-### Index Management Rule
-
-The `ComMethods.cs` arrays (`MenuKeys`, `SubArgs`) and the `IsSupported()`/`GetState()` index switches are **positionally coupled**. When you insert a new command at index N:
-
-1. All commands at index >= N shift right by 1
-2. Update `IsSupported()` cases for all shifted commands
-3. Update `GetState()` count-check cases for all shifted commands
-4. Update `DashboardWindow.State.cs` `ConvertCommands` array order to match
-5. Update `DashboardWindow.Convert.cs` `HandleDroppedFiles()` index references
-
-**Always verify the index mapping by counting from 0 after your change.**
+When inserting a command into `src/ClickraShell/ComMethods.cs` (`MenuKeys`, `SubArgs`, `IsSupported()`, `GetState()`), verify all positional indices from `0` and run `tests/Clickra.Core.Tests` and `tests/Clickra.Desktop.Tests` to catch any mismatch.
 
 ## Git & Development Workflow
 To keep the `main` branch stable, direct pushes to `main` are prohibited. All changes must be made via **Pull Requests (PR)**.
@@ -354,7 +244,7 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 
 | Scope | Area |
 |-------|------|
-| `cli` | `Clickra.CLI` (dashboard, progress window, CLI args) |
+| `cli` | `Clickra.CLI` (headless CLI commands, arguments, terminal progress) |
 | `core` | `Clickra.Core` (processors, storage, localization) |
 | `shell` | `ClickraShell` (Windows context menu, COM) |
 | `msix` | MSIX packaging and manifests |
@@ -430,7 +320,7 @@ feat(excel): add excel2pdf, fix GetState index, add engine status
 # CORRECT ??three separate commits:
 feat(excel): add Excel to PDF conversion support
 fix(shell): correct GetState index offset after inserting excel2pdf
-feat(dashboard): add Excel engine status row to overview tab
+feat(core): add Office engine status check for Excel
 ```
 
 **Quick reference**:
@@ -540,45 +430,45 @@ runtime path is:
 
 ```text
 Explorer selection
-  -> Sparse Package/MSIX identity
+  -> MSIX identity
   -> ClickraShell.dll
   -> DllGetClassObject / ClassFactory
   -> IExplorerCommand and IEnumExplorerCommand
-  -> IApplicationActivationManager
-  -> packaged Clickra.Fluent.exe command arguments
-  -> TaskProgressPage
+  -> ClickraLauncher.exe
+  -> Clickra.Desktop.exe (CompactProgressWindow or quiet mode)
 ```
 
 When changing the context menu, keep these project boundaries in mind:
 
 - `src/ClickraShell` owns COM identity, vtables, selection handling, and menu
   command routing.
-- `src/Clickra.Fluent` owns the primary dashboard and task-progress execution.
-- `src/Clickra.CLI` owns CLI execution and the legacy Win32 fallback UI.
+- `src/Clickra.Desktop` owns `MainWindow`, `CompactProgressWindow`, and quiet-mode
+  execution.
+- `src/Clickra.CLI` owns headless console execution.
 - `src/resources/AppxManifest.xml` and `packaging/msix/AppxManifest.xml` must
   agree on identity, CLSID, version, and supported Windows versions.
-- `packaging/msix/Strings/*/Resources.resw` contains the five localized menu
-  labels; update all locales when adding a command.
+- `src/Clickra.Core/Resources/Locales/*.json` and `Clickra.Desktop` localization
+  resources contain the five supported languages; update all locales when adding a command.
 
 ### Build and package verification
 
 For a fast compile check:
 
 ```powershell
-dotnet build src\Clickra.CLI\Clickra.csproj -c Release
+dotnet build src\Clickra.Desktop\Clickra.Desktop.csproj -c Release -r win-x64
 ```
 
 For a shell or packaging change, use the full pipeline:
 
 ```powershell
-powershell -File scripts\build_msix.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build_msix.ps1
+powershell -ExecutionPolicy Bypass -File scripts\reinstall_msix.ps1 -Launch
 ```
 
-The script publishes the NativeAOT projects (CLI, Shell, Launcher), assembles
-the MSIX layout, creates `Clickra.msix`, and
-signs it when a matching development certificate is available. Launch the
-packaged Fluent app directly before testing Explorer, then restart Explorer
-after each reinstall so it reloads `ClickraShell.dll`.
+The script publishes the NativeAOT products (`Clickra.Desktop`, CLI, Shell, Launcher),
+assembles the MSIX layout, creates `Clickra.msix`, and signs it when a matching
+development certificate is available. Restart Explorer after reinstalling if
+necessary so it reloads `ClickraShell.dll`.
 
 ### Context-menu change checklist
 

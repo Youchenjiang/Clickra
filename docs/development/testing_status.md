@@ -1,0 +1,108 @@
+# 測試現況與缺口
+
+> 這是一份**持續更新**的文件：記錄目前測試蓋到哪裡、還缺什麼、為什麼缺。
+> 建立：2026-12-06（[test_coverage_plan.md](../specs/test_coverage_plan.md) 六批做完後的盤點；使用者決定測試先到這裡，以現況為基準，之後只能往上）。
+> 補測的過程與每批數字見該計畫書；本文件只記「現在」與「還缺」。
+
+## 何時要更新這份文件
+
+1. **新功能或新畫面**：規格的「測試」一節寫明要測什麼；合併時把「還沒測到的部分」加進第 3 節。不可以只寫「已實機驗收」。
+2. **發現產品 bug**：修正時補一個會重現它的測試；補不了的，在第 3 節記下原因。
+3. **覆蓋率門檻調整**：CI 門檻每次提高，同步更新第 1 節的數字與日期。
+4. **缺口補上了**：從第 3 節移除該項，不留「已完成」的紀錄（紀錄看 git）。
+
+重跑數字：`scripts/measure_coverage.ps1`（本機含 HTML 報告，放 `tmp\coverage\`）。
+
+## 1. 現在的數字（2026-12-06，main `4412f64b`，4.0.2.0）
+
+| 範圍 | 行 | 分支 | 當初目標（行／分支） |
+| :--- | ---: | ---: | ---: |
+| `Clickra.Core` | 78.6% | 58.8% | 82%／65%（未達） |
+| `Clickra.Desktop` 邏輯層（`ViewModels/`） | 66.2% | 45.2% | 70%／50%（未達） |
+| `Clickra.Desktop` 畫面（`Views/`、`Controls/`、AXAML） | 0.4% | 0.8% | 不設目標 |
+| `Clickra.Desktop` 整體 | 34.8% | 34.4% | — |
+
+CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。CI 不帶大型範例檔，所以數字比本機略低。
+
+沒有量測的專案：`Clickra.CLI`（命令列進入點）、`ClickraLauncher`、`ClickraShell`。見第 3.5 節。
+
+測試在哪裡：
+- `tests/Clickra.Core.Tests`：Core 的功能測試與掃原始碼的守衛。
+- `tests/Clickra.Desktop.Tests`：新介面邏輯層，直接引用 `Clickra.Desktop`（Windows 目標，與上架版同一種編法），用 Avalonia headless。
+- `scripts/ui_smoke.ps1`：深色、淺色各 32 張畫面檢查，**只在本機跑**。
+- `tests/PdfRegression`：PDF 翻譯的回歸比對。
+
+## 2. 蓋得夠的部分
+
+- 排隊的排程（`ConversionJobQueue` 88%／80%）：名額、排隊、先做這個、讓出與接回、移除。
+- 每件工作的執行（`ConversionExecutionSession` 81%／66%）：開始、停止、暫停讓出、接回。
+- 畫面上按「先做這個」的讓出與接回、完成列 10 秒自動收起（用可注入的執行後端與計時）。
+- 選項對應到執行參數：壓縮、圖片壓縮、PDF 轉圖片、翻譯、解密、圖片轉格式、Markdown、分割、批次改名。
+- 分割、批次改名、合併排序、列印預覽的工作區（74%～89%）。
+- 右鍵精簡視窗的主要狀態切換與四種選項畫面的「取消＝不執行、不寫歷史」。
+
+## 3. 還缺的（依風險排序）
+
+### 3.1 新介面邏輯層
+
+| 檔案 | 行／分支 | 缺什麼 | 為什麼還沒做 |
+| :--- | ---: | :--- | :--- |
+| `ConvertViewModel.cs` | 57.9%／34.0% | 例外分支：檔案中途不見、輸出資料夾不能寫、動作清單在處理中更新、重跑與接回的邊界、拖放進行中的各種組合 | 一般流程已測；例外情境要逐一造，數量多 |
+| `CompactProgressViewModel.cs` | 63.6%／44.1% | 「等 PowerPoint 空出來」與「沒有 Office 轉檔工具」兩個狀態 | 需要能假裝引擎忙碌或不存在的接點（待接縫） |
+| `ActionOptionsViewModel.cs` | 68.5%／50.0% | 列印：沒有實體印表機時的選項與參數 | 需要可替換的印表機來源（待接縫）；目前依本機實際印表機驗證 |
+| `HistoryRowHost.cs` | 11.5%／9.7% | 檔案不見時重新指定、開啟所在資料夾、各列操作 | 會開系統的檔案挑選視窗（待接縫） |
+| `SettingsViewModel.cs` | 56.4%／32.0% | LibreOffice 下載與移除、翻譯金鑰驗證、各設定的錯誤回饋 | 牽涉網路與外部程式 |
+| `HistoryViewModel.cs`、`HistoryRowViewModel.cs` | 約 60%／約 43% | 暫停工作的各種原因文字、失敗原因分類的顯示 | 尚未排 |
+| `ConversionJobItemViewModel.cs` | 73.0%／38.8% | 每種狀態下文字與按鈕的全部組合 | 尚未排 |
+| `ExternalOpen.cs`、`ConversionSession.cs` | 0% | 開啟檔案、資料夾、網址 | 會真的開外部程式（待接縫） |
+
+### 3.2 待接縫（要改 `src/` 才測得到）
+
+改 `src/` 的 PR 必須升版並上架，所以這些累積成一批再做，升版類型由使用者決定。
+
+- 引擎狀態來源：讓測試能假裝「PowerPoint 被佔用」「沒有任何 Office 轉檔工具」。
+- 印表機來源：讓測試能提供假的印表機清單與能力。
+- 檔案挑選與外部開啟：`HistoryRowHost` 的重新指定檔案、`ExternalOpen`。
+- 主視窗關閉時的詢問：邏輯寫在 `MainWindow.axaml.cs`（畫面的程式碼），要搬到邏輯層才測得到。
+
+已經做掉的接縫（4.0.2.0）：完成列的計時、執行後端。
+
+### 3.3 Core
+
+| 項目 | 行覆蓋 | 說明 |
+| :--- | ---: | :--- |
+| `PdfTranslatedPdfRebuilder`、`PdfTranslatedParagraphRenderer`、`PdfFontStripper`、`PdfVectorMarkerRenderer` | 0%～34% | 翻譯後重建 PDF。只有帶大型學術 PDF 範例時才會跑到，CI 不帶範例；本機用 `tests/PdfRegression` 驗 |
+| `PdfPrintProcessor` | 6% | 真的送印的部分。只測了頁面尺寸與方向的讀取 |
+| `PowerShellHelper`、`LibreOfficeHelper`、`LibreOfficeEngineInstaller` | 30%～36% | 只測了組指令、解析輸出、錯誤分類、雜湊驗證；真的啟動 Office 或 LibreOffice 的部分沒有 |
+| `BatchRenameUseCase` | 40% | 規則組合還有缺 |
+| `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
+| `LegacyActiveRecordStore` | 0% | 讀舊版資料格式的相容程式；需要舊格式的範例資料 |
+| 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
+
+### 3.4 只能實機驗的（不打算自動化）
+
+每次發行前照「4.0 驗收」表做，不計入覆蓋率：
+
+- 真的用 Word、Excel、PowerPoint、LibreOffice 轉檔；使用者開著 PowerPoint 時轉檔。
+- 真的送印。
+- 檔案總管右鍵選單出現與執行；安靜模式的通知。
+- 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
+- 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。
+
+### 3.5 完全沒有量測的
+
+- **畫面（AXAML 與其程式碼）**：0%。`ui_smoke.ps1` 只確認 64 個畫面開得起來並截圖，不比對內容，也不在 CI 跑。按鈕接錯命令、綁定打錯字，目前要靠人看。
+- **`Clickra.CLI`**：命令列進入點（參數解析、用法說明、結束碼）沒有量覆蓋率；`TestSuite.CliHeadless` 主要是檢查原始碼文字。
+- **`ClickraLauncher`**：啟動新介面、更新後的重試、錯誤訊息，沒有自動測試。
+- **`ClickraShell`**：右鍵選單擴充，沒有自動測試。
+
+### 3.6 該刪而不是該測的
+
+- `TaskProgressController.cs`（77 行）、`ConversionTaskProgressController.cs`（16 行）：舊進度視窗留下的，已沒有人呼叫。刪除要改 `src/`，併入下一個會升版的 PR。
+
+## 4. 測試怎麼寫（沿用計畫書的規則）
+
+- 測行為，不測實作；不為了數字寫沒有斷言的測試。
+- 發現產品 bug 不順手修：先寫會失敗的測試、回報，另開 `fix/` 分支。
+- 每個測試用自己的暫存 `CLICKRA_DATA_DIR`；不依賴執行順序、真實時間、這台機器的設定。
+- 只加測試的 PR 不改 `src/`、不升版。

@@ -1,5 +1,6 @@
 # Clickra 跨平台新世代（Cross-Platform Era）完整工程計畫書
 
+> **文件狀態**：階段一、二已完成；階段三僅 Windows 完成（4.0.0.0）。尚未完成：macOS 桌面版與安裝包、Linux 桌面版與安裝包、兩個平台的右鍵整合。
 > **目標版本演進**：`v3.19.0` (Core 解耦) $\to$ `v3.20.0` (跨平台 Universal CLI) $\to$ `v4.0.0` (Avalonia 跨平台桌面介面)  
 > **發行架構**：.NET 8+ / NativeAOT 零依賴單檔發布（Windows x64 / Linux x64 & ARM64 / macOS x64 & Apple Silicon）  
 > **發布日期**：2026 年 11 月
@@ -201,18 +202,19 @@ flowchart LR
 
 新介面成為使用者預設介面的那一版才是 `v4.0.0.0`。以下全部完成並經 Windows 實機驗收後，才切換啟動器與發佈流程。每項各自一個 PR（分支名稱另定），完成後在此打勾並註明 PR 與版本。
 
-1. [ ] **多語系**：`Clickra.Desktop` 的介面文字目前幾乎都直接寫成繁體中文（2026-11-19 檢查，只有少數地方讀取 `Localization`）。全部改走 Core 語系檔，補齊繁中、簡中、英、日、韓五種語言（介面用語依 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.10，改前改後須經使用者確認）；檢查英文等較長文字在 760 寬度下不截斷、不換出版面。計畫見 [v4_localization_plan.md](v4_localization_plan.md)。
-2. [ ] **Windows 實機驗收 `feat/avalonia-views`**：轉檔各動作、分割縮圖與放大預覽、列印、PDF → 圖片、有密碼的 PDF（`tmp/enc/` 測試檔）、自訂 AI 服務、拖曳資料夾、設為預設值、歷史、設定、760 × 600 最小視窗、深淺色主題、高 DPI。
-3. [ ] **有密碼的 PDF 當場解鎖**：[pdf_password_unlock_plan.md](pdf_password_unlock_plan.md)。完成後拿掉目錄「要先解密」的過渡停用。
-4. [ ] **右鍵執行的精簡視窗**：依介面規格 4.x 與畫布「右鍵執行」一列（處理中、全部成功、需要密碼、有檔案沒成功、沒有 Office 轉檔工具），由 4.0 介面取代 3.x 進度視窗；安靜模式行為不變。
-5. [ ] **設定沿用**：3.x 的設定、歷史、待繼續任務、右鍵選單勾選在 4.0 原樣可用；第一次開啟 4.0 不重設任何使用者設定。
-6. [ ] **發佈流程**：
-   - [ ] 啟動器（`ClickraLauncher`）改為優先開 `Clickra.Desktop`，Fluent／Win32 退為備援，最後一版再移除。
-   - [ ] `release.yml` 發佈 `Clickra.Desktop`（Windows `-r win-x64`，使用 Windows PDF 引擎）並打包進 MSIX；`build_store.ps1` 同步。
-   - [ ] macOS／Linux 桌面套件（App Bundle／AppImage）與 CI 矩陣；若延後，4.0 先只發 Windows 並在此註明。
-7. [ ] **體積**：`Clickra.Desktop.exe` 目前約 64 MB（2026-11-18，`-r win-x64` NativeAOT），超過第 5 節 35～40 MB 的目標。依第 6 節裁剪後重新量測，或修訂目標並記錄理由。
-8. [ ] **舊介面退場**：決定 Fluent（WinUI 3）可選套件與 Win32 Dashboard 的退場時間；商店上的 Fluent 可選套件如何處理；在 4.0 CHANGELOG 與商店說明公告。
-   - **要移除的範圍**（2026-11-20 盤點）：
+1. [x] **多語系**：`Clickra.Desktop` 全部改走 Core 語系檔，補齊繁中、簡中、英、日、韓五種語言（`v3.22.1.0` 完成，見 [v4_localization_plan.md](v4_localization_plan.md)）。
+2. [x] **Windows 實機驗收 `feat/avalonia-views`**：已完成 Windows 10/11 實機驗收。
+3. [x] **有密碼的 PDF 當場解鎖**：[pdf_password_unlock_plan.md](pdf_password_unlock_plan.md)（`v3.22.9.0` 完成）。
+4. [x] **右鍵執行的精簡視窗**：[context_menu_desktop_plan.md](context_menu_desktop_plan.md)（`4.0.0.0` 完成）。
+5. [x] **設定沿用**：3.x 的設定、歷史、待繼續任務、右鍵選單勾選在 4.0 原樣可用。
+6. **發佈流程**：
+   - [x] 啟動器（`ClickraLauncher`）改為優先開 `Clickra.Desktop`（`4.0.0.0` 完成，舊介面已於 `4.0.2.0` 移除）。
+   - [x] `release.yml` 發佈 `Clickra.Desktop`（Windows `-r win-x64`，使用 Windows PDF 引擎）並打包進 MSIX；`build_store.ps1` 同步。
+   - [ ] macOS／Linux 桌面套件（App Bundle／AppImage）與 CI 矩陣，以及兩平台右鍵整合（4.0 先發 Windows，此項尚未完成）。
+7. [x] **體積**：`4.0.0.0` 單一 MSIX 下載大小約 40.4 MB（符合 50 MB 上限；後續裁剪持續追蹤於 [ROADMAP.md](../ROADMAP.md#目前待辦順序)）。
+8. [x] **舊介面退場**：已於 `4.0.2.0` 刪除 `src/Clickra.Fluent`、`Clickra.CLI` 舊視窗與相關封裝／CI／語系鍵（見 [remove_legacy_ui_plan.md](remove_legacy_ui_plan.md)）。
+   - **執行紀錄**：舊介面原始碼已於 `4.0.2.0` 刪除，早於 [v4_cross_platform_unification.md](v4_cross_platform_unification.md) 第 6 節原訂的「三平台通過驗收與打包」條件；理由是舊介面本來只能在 Windows 執行，刪除不影響 macOS／Linux，且 4.0 起安裝檔已不含舊介面。
+   - **要移除的範圍**（2026-11-20 盤點，已於 `4.0.2.0` 執行完畢）：
      - 專案與程式：`src/Clickra.Fluent`、`Clickra.CLI/Dashboard`；`Clickra.CLI/Progress`（右鍵進度視窗）等清單 4 的精簡視窗取代後才移除；`ClickraLauncher` 的 Fluent 啟動路徑。CLI 本身（右鍵執行、無介面模式、.NET 全域工具）保留。
      - 封裝與發佈：`packaging/msix/AppxManifest.Fluent.xml`、`build_store.ps1` 的可選套件、`release.yml` 與 `ci.yml` 中只為 Fluent／Dashboard 存在的步驟。
      - 語系鍵：550 個鍵中約 334 個只被舊介面引用（Fluent 95、Dashboard 52、兩者共用 43、右鍵進度視窗 108、Fluent 與進度視窗共用 36），另有 21 個沒有直接字面引用（多為由命令登錄表動態查詢的 `cmd_*`）。
@@ -224,18 +226,18 @@ flowchart LR
      4. 建置與封裝腳本只引用存在的專案與檔案（建置失敗即可發現），並以 `-warnaserror` 建置確保沒有未使用的程式碼警告被忽略。
      5. 文件：以同一組禁用名稱搜尋 `docs/`（歷史文件例外），README、ROADMAP、商店說明不再提到舊介面。
    - 多語系（清單 1）只新增 `ui_*` 鍵並共用 `cmd_*` 等功能名稱鍵，不引用舊介面專用的鍵，讓這一步的刪除不會影響新介面。
-9. [ ] **測試**：ViewModel 測試（轉檔流程、分割、合併順序、重新命名預覽、設為預設值、密碼列）與架構測試（桌面端不得直接引用 `Processing` 命名空間等）。
-10. [ ] **商店素材**：五種語言的商店說明改寫為 4.0 介面；截圖重拍（深淺色各一套）。
-11. [ ] **文件**：README、ROADMAP、`v4_desktop_ui_layout.md` 狀態改為已實作；本計畫書階段三標為完成。
-12. [ ] **共用頁面預覽元件**：分割、合併、列印（以及之後的拼貼）使用同一套頁面縮圖（高度固定、寬度依頁面形狀）與放大預覽（蓋滿內容區、整頁／符合寬度、縮放、換頁），從分割的實作抽出成共用元件，各動作只決定工具列上的按鈕。
-13. [ ] **列印預覽與選項**：3.x 右鍵列印視窗已有預覽（`PdfPrintPreviewQuery`），4.0 列印卡片目前沒有，屬於退步，必做。版面已定案（2026-11-19，畫布 A3，見 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md)「列印預覽」）：左欄選項、右邊即時預覽。需同時補 Core：每張紙印幾頁、排列順序、頁框、實際大小／自訂 %、黑白、多份時分份（每張多頁的排法與拼貼共用）。
-14. [ ] **合併的縮圖與預覽**：合併順序清單每列加第一頁縮圖，點兩下開放大預覽並可翻頁，讓檔名相似的檔案分得出來；圖片合併、拼接長圖同樣套用。頁面層級的順序調整仍屬之後的「整理頁面」功能。
+9. [x] **測試**：已建立 `tests/Clickra.Desktop.Tests` 並補齊 ViewModel 與架構測試（持續追蹤見 [testing_status.md](../development/testing_status.md)）。
+10. [x] **商店素材**：五種語言商店說明與截圖已隨 4.0.0.0 更新。
+11. [x] **文件**：已對齊 v4.0.2.0（Windows 階段三完成；macOS／Linux 階段三維持進行中）。
+12. [ ] **共用頁面預覽元件**：分割、合併、列印（以及之後的拼貼）使用同一套頁面縮圖（高度固定、寬度依頁面形狀）與放大預覽（蓋滿內容區、整頁／符合寬度、縮放、換頁），從分割的實作抽出成共用元件，各動作只決定工具列上的按鈕（延後至 4.0 之後，見 [ROADMAP.md](../ROADMAP.md#目前待辦順序)）。
+13. [x] **列印預覽與選項**：已完成即時列印預覽與多頁排版（`v3.22.5.0`／[print_preview_plan.md](print_preview_plan.md)，版面見 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md)「列印預覽」）。
+14. [ ] **合併的縮圖與預覽**：合併順序清單每列加第一頁縮圖，點兩下開放大預覽並可翻頁，讓檔名相似的檔案分得出來；圖片合併、拼接長圖同樣套用（延後至 4.0 之後，見 [ROADMAP.md](../ROADMAP.md#目前待辦順序)）。
 
 完成 1～14 後的 `v4.0.0.0` PR 只做：切換啟動器與發佈流程（6 的前兩項若尚未合併）、升版號、CHANGELOG、商店文件。
 
 #### 從 3.21 到 4.0 的順序 (Sequence to 4.0)
 
-> **2026-11-28 起，以 [v4_release_plan.md](v4_release_plan.md) 為準。** 下表與上面清單的排程保留作為紀錄：4.0 的範圍已縮小（合併縮圖、功能圖示、ViewModel 測試、主視窗排隊移到 4.1），舊介面與 `Clickra.exe` 改在 4.0 就移除，右鍵執行由新介面接手，體積目標改為 MSIX 下載大小 50 MB 以下。
+> **2026-11-28 起，Windows 4.0.0.0 上線範圍以 [v4_release_plan.md](archive/v4_release_plan.md) 為準。** 下表與上面清單的排程保留作為紀錄：4.0 的範圍已縮小（合併縮圖、功能圖示、ViewModel 測試、主視窗排隊移到 4.0.1.0+），舊介面與 `Clickra.exe` 改在 4.0 就從安裝包移除並於 4.0.2.0 刪除原始碼，右鍵執行由新介面接手，體積目標改為 MSIX 下載大小 50 MB 以下。
 
 上面的清單依「做什麼」編號；實際依下表的順序做。排序原則：越晚做越貴的先做（多語系）、影響現有 3.x 使用者的修正先做（Office COM、密碼）、有相依的照相依排、退場放最後。每一步各自一個 PR、各自升一個次版號；版號為預估，以實際合併順序為準。
 
@@ -253,8 +255,8 @@ flowchart LR
 | 9 | 3.27 | 體積裁剪（目標見第 5、6 節）；發佈流程先把 `Clickra.Desktop` 打包進正式套件但**不設為預設**，讓 `--desktop` 在正式版也能試用 | 7、6 的第二項 | 8 |
 | 10 | — | Windows 全面實機驗收（五種語言、深淺色、高 DPI、最小視窗）、商店截圖與說明、文件 | 2、10、11 | 1～9 |
 | 11 | **4.0.0.0** | 啟動器改為優先開新介面；CHANGELOG 與商店公告舊介面退場時程 | 6 的第一項、8 的公告 | 10 |
-| 12 | 4.0.x／4.1 | 移除 Fluent、Dashboard、右鍵進度視窗與只屬於它們的語系鍵、設定、封裝、CI 步驟（依 8 的四道檢查） | 8 | 11 後觀察一段時間無回報問題 |
-| 13 | 4.0 之後 | macOS／Linux 桌面套件 | 6 的第三項 | 12 |
+| 12 | **4.0.2.0（已完成）** | 移除 Fluent、Dashboard、右鍵進度視窗與只屬於它們的語系鍵、設定、封裝、CI 步驟（依 8 的檢查；註：早於 [v4_cross_platform_unification.md](v4_cross_platform_unification.md) 第 6 節原訂「三平台通過驗收與打包」條件，因舊介面僅支援 Windows 且 4.0 起安裝檔已不含舊介面） | 8（[remove_legacy_ui_plan.md](remove_legacy_ui_plan.md)） | 11 |
+| 13 | **尚未完成** | macOS／Linux 桌面套件與兩平台右鍵整合 | 6 的第三項 | 12 |
 
 4.0 之後再排（不在上線前清單內）：拼貼（[collage_layout_plan.md](collage_layout_plan.md)）、整理頁面（排序、刪頁、旋轉，另寫計畫）、改用 PDFium 與跨平台圖片處理以回到單一 `net8.0`（見前文〈Core／CLI 平台目標〉）、PDF 極限壓縮後續階段（[pdf_compression_future_roadmap.md](pdf_compression_future_roadmap.md)）。
 

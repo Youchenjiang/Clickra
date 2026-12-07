@@ -23,9 +23,8 @@ docs/architecture/
 │
 ├── spec/                   # 🏛️ Specifications & Reports
 │   ├── clickra_architecture.md                   # Canonical system architecture & module invariants
-│   ├── architecture_backlog.md                   # 10/20 Technical debt & layer violation audit
-│   ├── module_architecture_unification_manifesto.md # Authoritative module standard & pipeline manifesto
-│   └── evaluation_report_20261012.md             # Initial baseline architecture evaluation
+│   ├── architecture_backlog.md                   # Architecture technical debt pointer
+│   └── module_architecture_unification_manifesto.md # Authoritative module standard & pipeline manifesto
 │
 └── diagrams/               # 🗺️ Interactive Maps & Exports
     ├── overview.html                 # All layers (L0 to L4) interactive map
@@ -48,7 +47,7 @@ GitHub 不支援直接渲染 HTML 檔案（只會顯示原始碼），但**可�
 | Layer | Interactive Map (Local) | GitHub Preview (SVG) | Description |
 |---|---|---|---|
 | **Overview** | [`diagrams/overview.html`](diagrams/overview.html) | [🖼️ `clickra_layers.svg`](diagrams/svg/clickra_layers.svg) | All layers (L0 through L4) on one canvas |
-| **L0 Entry Points** | [`diagrams/l0_entry_points.html`](diagrams/l0_entry_points.html) | [🖼️ `l0_entry_points.svg`](diagrams/svg/l0_entry_points.svg) | Shell context menu, CLI, Launcher, Fluent entry points |
+| **L0 Entry Points** | [`diagrams/l0_entry_points.html`](diagrams/l0_entry_points.html) | [🖼️ `l0_entry_points.svg`](diagrams/svg/l0_entry_points.svg) | Shell context menu, Launcher, Desktop, CLI entry points |
 | **L1 Presentation** | [`diagrams/l1_presentation.html`](diagrams/l1_presentation.html) | [🖼️ `l1_presentation.svg`](diagrams/svg/l1_presentation.svg) | Screen renderers and shared Presentation controllers |
 | **L2 Application** | [`diagrams/l2_application.html`](diagrams/l2_application.html) | [🖼️ `l2_application.svg`](diagrams/svg/l2_application.svg) | Application services, 19 conversion use cases |
 | **L3 Infrastructure** | [`diagrams/l3_infrastructure.html`](diagrams/l3_infrastructure.html) | [🖼️ `l3_infrastructure.svg`](diagrams/svg/l3_infrastructure.svg) | Processors, storage, Office engines, external deps |

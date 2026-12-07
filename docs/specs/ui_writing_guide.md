@@ -1,6 +1,6 @@
 # Clickra 介面文字寫法
 
-> 狀態：使用中（2026-11-20 起）
+> 狀態：現行規範（2026-11-20 起）
 > 適用：4.0 桌面版（`Clickra.Desktop`）所有畫面上的文字，以及它們在五種語言的翻譯。新增或修改任何介面文字前先看這份。
 > 來源：2026-11-20 逐條審過 410 條介面文字時和使用者一起定下的規則；對照表見「Clickra 4.0 介面文字對照表」。
 > 相關：功能名稱見 [v4_desktop_ui_layout.md](v4_desktop_ui_layout.md) 4.10；翻譯流程見 [v4_localization_plan.md](v4_localization_plan.md)。

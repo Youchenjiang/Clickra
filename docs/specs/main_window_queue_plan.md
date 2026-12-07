@@ -1,8 +1,9 @@
 # 主視窗處理中還能再加工作（排隊、先做這個、同時處理）
 
 > 狀態：已實作（2026-12-03，`feat/main-window-queue`，畫面採 A 案）。4.0 之後的第一項，以 4.0.1.0 發行。
+> 里程碑：[F1-18] Main Window Concurrent Queue & Prioritization
 > 範圍：`Clickra.Desktop` 主視窗。右鍵精簡視窗不變（每件工作一個行程，本來就能同時進行）。
-> 相關：[v4_release_plan.md](v4_release_plan.md) 第 4 節第 1 項；`OfficeEngineLock`（PR #256）；[context_menu_desktop_plan.md](context_menu_desktop_plan.md)。
+> 相關：[v4_release_plan.md](archive/v4_release_plan.md) 第 4 節第 1 項；`OfficeEngineLock`（PR #256）；[context_menu_desktop_plan.md](context_menu_desktop_plan.md)。
 > 設計圖：`tmp\queue\01_home_running.png`（首頁多一區「進行中」）、`tmp\queue\02_detail_back.png`（細節畫面）。
 
 ## 1. 問題

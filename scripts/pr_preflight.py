@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 from github_https import gh_https_fallback, is_gh_tls_error
-from process_guard import executable, invoke
+from process_guard import executable, invoke, direct_network_env
 from branch_policy import validate_branch_name
 
 ALLOWED_TYPES = "feat|fix|refactor|docs|test|chore|style|perf|security"
@@ -33,7 +33,7 @@ def git(*args):
         return subprocess.run(
             [executable("git"), "-c", "http.sslBackend=openssl", *args],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            check=False, shell=False, timeout=GIT_TIMEOUT,
+            check=False, shell=False, timeout=GIT_TIMEOUT, env=direct_network_env(),
         )
     return res
 
@@ -355,8 +355,15 @@ RELEASE_FILE_PREFIXES = (
 )
 
 
+def _is_release_affecting_file(path):
+    normalized = path.replace("\\", "/")
+    if normalized.startswith("src/") and normalized.lower().endswith(".md"):
+        return False
+    return normalized.startswith(RELEASE_FILE_PREFIXES)
+
+
 def _check_release_impact(changed_files, branch_name, labels):
-    file_hit = any(f.startswith(RELEASE_FILE_PREFIXES) for f in changed_files)
+    file_hit = any(_is_release_affecting_file(f) for f in changed_files)
     branch_hit = branch_name.startswith("hotfix/")
     label_hit = "hotfix" in labels
     reasons = []

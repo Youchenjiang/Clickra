@@ -36,7 +36,6 @@ Use the authorized bump type instead of `patch` when required. The script curren
 
 - `src/Directory.Build.props`
 - `packaging/msix/AppxManifest.xml`
-- `packaging/msix/AppxManifest.Fluent.xml`
 - `src/resources/AppxManifest.xml`
 - `CHANGELOG.md` with a new-version TODO entry
 - all five `docs/store/StoreListing_*.md` version stamps
@@ -61,16 +60,18 @@ At minimum:
 
 ```powershell
 dotnet build src/Clickra.Core/Clickra.Core.csproj -c Release -p:TreatWarningsAsErrors=true
+dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -r win-x64 -p:TreatWarningsAsErrors=true
 dotnet build src/Clickra.CLI/Clickra.csproj -c Release -p:TreatWarningsAsErrors=true
 dotnet build src/ClickraShell/ClickraShell.csproj -c Release -p:TreatWarningsAsErrors=true
-dotnet build src/Clickra.Fluent/Clickra.Fluent.csproj -c Release -p:TreatWarningsAsErrors=true
 dotnet build tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
+dotnet build tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
 dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release --no-build
+dotnet run --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release --no-build
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_msix.ps1
 ```
 
 Run any additional NativeAOT/package/smoke gates required by the active release plan. The current
-`build_msix.ps1` publishes NativeAOT CLI + Shell + Launcher and produces the Main `Clickra.msix`.
+`build_msix.ps1` publishes NativeAOT Desktop + CLI + Shell + Launcher and produces the unified `Clickra.msix`.
 
 ### Step 4: Publish the release-preparation PR
 
