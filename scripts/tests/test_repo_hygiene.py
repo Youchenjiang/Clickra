@@ -8,6 +8,7 @@ Ensures that:
 5. Temporary, build, and scratch artifacts are never tracked by git.
 """
 
+import re
 import subprocess
 import sys
 import unittest
@@ -232,6 +233,33 @@ class RepoHygieneTests(unittest.TestCase):
             [],
             violations,
             f"Banned temporary or binary files tracked by git: {violations}",
+        )
+
+    def test_agents_guideline_anchors_exist(self):
+        """Ensure every .agent/guidelines.md#anchor link in AGENTS.md resolves."""
+        agents_text = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        guidelines_text = (
+            REPO_ROOT / ".agent" / "guidelines.md"
+        ).read_text(encoding="utf-8")
+
+        headings = set()
+        for line in guidelines_text.splitlines():
+            m = re.match(r"^#{1,6}\s+(.+?)\s*$", line)
+            if m:
+                slug = "".join(
+                    "-" if ch == " " else ch
+                    for ch in m.group(1).strip().lower()
+                    if ch == " " or ch in ("-", "_") or ch.isalnum()
+                )
+                headings.add(slug)
+
+        anchors = re.findall(r"\(\.agent/guidelines\.md#([^)]+)\)", agents_text)
+        self.assertTrue(anchors, "Expected at least one guideline anchor in AGENTS.md")
+        missing = [a for a in anchors if a not in headings]
+        self.assertEqual(
+            [],
+            missing,
+            f"Broken .agent/guidelines.md anchors in AGENTS.md: {missing}",
         )
 
 
