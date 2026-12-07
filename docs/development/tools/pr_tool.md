@@ -43,6 +43,19 @@ associated with the current branch. `audit` additionally reads all pages of
 inline review comments, general PR comments and submitted review summaries;
 `--json` includes the complete bodies and thread states. No review is resolved
 by an audit. Read-only queries require GitHub CLI login.
+
+## Sandbox Proxy & TLS Certificate Context (Antigravity)
+
+When running commands inside Antigravity, each shell invocation is injected with
+process-scoped proxy and CA environment variables (`HTTP_PROXY` / `HTTPS_PROXY`,
+`GIT_SSL_CAINFO`, `SSL_CERT_FILE`). On Windows, system `git` uses the
+`schannel` TLS backend, which does not read `GIT_SSL_CAINFO`, so invoking `git`
+or `gh` directly fails with `SEC_E_UNTRUSTED_ROOT` / `x509: certificate signed
+by unknown authority`. Both `scripts/pr_tool.py` and `scripts/gh_guard.py`
+already handle this environment cleanly (PR #264), so always route GitHub and
+push operations through these two tools. Never disable TLS certificate
+verification or import the transient sandbox CA into the system certificate
+store.
 Thread pagination supports PRs with more than 100 review threads. Provider
 checks are shown when they appear in the GitHub check rollup; missing checks
 must not be interpreted as passing.
