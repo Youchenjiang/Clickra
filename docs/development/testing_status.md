@@ -78,7 +78,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `BatchRenameUseCase` | 40% | 規則組合還有缺 |
 | `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
 | `LegacyActiveRecordStore` | 0% | 讀舊版資料格式的相容程式；需要舊格式的範例資料 |
-| `compress-pdf`、含圖片的 `md2word`（非 Windows） | — | 尚未在 macOS／Linux 實測，目前在能力表暫標為不可用；待實測確認後再決定是否開放 |
+| `compress-pdf`、含圖片的 `md2word`（非 Windows） | — | 已於 Linux／macOS CI 實跑真實 fixture 驗證並因依賴 `System.Drawing` 歸為僅支援 Windows（`ui_capability_windows_only`） |
 | 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
 
 ### 3.4 只能實機驗的（不打算自動化）
@@ -90,7 +90,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。
-- macOS／Linux 桌面端：目前僅透過 CI（`unix-desktop-probe`）的建置、NativeAOT 發佈與視窗截圖驗證，無實機操作驗收。
+- macOS／Linux 桌面端：目前僅透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF 動作清單），無實機操作驗收。
 
 ### 3.5 完全沒有量測的
 

@@ -58,7 +58,7 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 
 ## Installation
 
-> **Platform availability**: The desktop UI and right-click context menu integration currently support **Windows only**. **macOS** and **Linux** provide the command-line tool (`Clickra.CLI`).
+> **Platform availability**: **Windows** has the full signed release (Desktop UI + Explorer right-click context menu). **macOS (Apple Silicon)** and **Linux (x64, GNOME)** have **unsigned Desktop UI previews** and the command-line tool (`Clickra.CLI`) on GitHub Releases.
 
 ### Recommended: Microsoft Store (auto-updates)
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
@@ -69,6 +69,25 @@ Install Clickra directly from GitHub Packages with .NET 8+:
 dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json
 ```
 Run `clickra --help` or `clickra --info` to get started.
+
+### Desktop Preview (macOS & Linux — Unsigned)
+Download the preview archive from [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases):
+
+- **macOS (Apple Silicon — `clickra-desktop-osx-arm64.zip`)**:
+  1. Download `clickra-desktop-osx-arm64.zip`, extract `Clickra.app` (double-click in Finder or run `ditto -x -k clickra-desktop-osx-arm64.zip .`), and move `Clickra.app` to `/Applications`.
+  2. Because this preview is not notarized with a paid Apple Developer certificate, macOS blocks the first launch:
+     - Try opening `Clickra.app`; when the warning dialog says macOS cannot verify the developer, dismiss it.
+     - Open **System Settings** → **Privacy & Security** → scroll to **Security** → click **Open Anyway** (available for about an hour after attempting to open the app), then authenticate with your Mac password.
+- **Linux (x64, GNOME — `clickra-desktop-linux-x64.tar.gz`)**:
+  1. Download `clickra-desktop-linux-x64.tar.gz` and extract it:
+     ```bash
+     tar -xzf clickra-desktop-linux-x64.tar.gz
+     ./clickra-desktop-linux-x64/Clickra.Desktop
+     ```
+  2. The archive includes `clickra.desktop` and `clickra.png` if you want to add a launcher entry under `~/.local/share/applications/`.
+- **Preview feature availability**:
+  - **Available**: Merge PDF, Split PDF (numbered pages without thumbnails), Unlock PDF, Translate PDF, Markdown → PDF, Batch Rename, and Word / Excel / PPT → PDF when LibreOffice is installed.
+  - **Disabled (Windows-only)**: Compress PDF, Markdown → Word, PDF → Images, Print PDF, all Image actions, and file manager right-click integration (deferred to a follow-up release).
 
 ### Standalone CLI Binaries (NativeAOT)
 Self-contained console-only executable archives for Linux (`clickra-cli-linux-x64.tar.gz`), macOS (`clickra-cli-osx-arm64.tar.gz`), and Windows (`clickra-cli-win-x64.zip`) are available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases).

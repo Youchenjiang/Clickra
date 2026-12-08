@@ -38,7 +38,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **macOS／Linux 桌面版、安裝包與右鍵整合**（下一個 PR；見下方 `[F1-17]`、[unix_desktop_plan.md](specs/unix_desktop_plan.md) 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+1. **macOS／Linux 桌面端右鍵整合**（預覽打包已於 `feat/unix-desktop-package` 完成，待補兩平台右鍵整合後結案 `[F1-17]`；見下方 `[F1-17]`、[unix_desktop_plan.md](specs/unix_desktop_plan.md) 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -178,13 +178,13 @@
 
     - [x] 刪除舊介面原始碼（4.0.2.0，[remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）
 
-    - [ ] macOS 桌面版與安裝包
+    - [x] macOS 桌面版與安裝包（預覽：`Clickra.app` + `clickra-desktop-osx-arm64.zip`，ad-hoc 簽章）
 
-    - [ ] Linux 桌面版與安裝包
+    - [x] Linux 桌面版與安裝包（預覽：`clickra-desktop-linux-x64.tar.gz`，GNOME）
 
     - [ ] macOS／Linux 的右鍵整合
 
-    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS（HIG Vibrancy、Finder Quick Actions）與 Linux（Adwaita/Breeze、桌面 Actions）待後續實作與打包驗收。（2026-12-07 進度：完成 macOS／Linux 唯讀盤點，並於 `feat/unix-desktop-support` 加入 `ubuntu-latest`／`macos-latest` 的 `net8.0` 試編、NativeAOT 試打包與開窗冒煙驗證。）（2026-12-08 進度：確立第一版預覽範圍，補入 Core 跨平台能力表 `PlatformCapabilityCatalog`、桌面端不支援動作停用與原因顯示、非 Windows 平台防護與首頁五語系平台用語。）
+    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增共用打包腳本（`scripts/package_unix_desktop.sh`）、`release.yml` 資產產出、CI 成品啟動截圖驗證與 `compress-pdf`／`md2word` 實跑檢查，兩平台右鍵整合延至後續 PR。（2026-12-08 進度：於 `feat/unix-desktop-package` 完成 macOS `.app`＋zip、Linux tarball 打包、GitHub Release 上傳、README 安裝與 macOS 系統放行說明，並移除 `PendingVerification` 明確標示 `ui_capability_windows_only`。）
 
 - [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 
