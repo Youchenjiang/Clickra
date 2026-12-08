@@ -24,11 +24,11 @@
 - **3 個需要本機安裝 LibreOffice**：`word2pdf`、`excel2pdf`、`ppt2pdf`（兩平台無 Microsoft Office COM，且設定頁自動下載 MSI 為 Windows 專屬）。
 - **1 個半可用（無縮圖）**：`split-pdf`（核心分割可用，但 `SplitWorkspaceViewModel`／`PdfPageThumbnailQuery` 依賴 `Windows.Data.Pdf` 與 `System.Drawing.Bitmap`）。
 - **2 個待實測**：`compress-pdf`（`PdfStructuralCompressionOptimizer` 影像重取樣引用 `System.Drawing`）、`md2word`（`MarkdownToWordProcessor` 內嵌圖片尺寸量測引用 `System.Drawing`）。
-- **7 個目前做不到**：`pdf2img`（`Windows.Data.Pdf`＋`System.Drawing`＋`Imazen.WebP.win-x64`）、`print-pdf`（`System.Drawing.Printing`／`System.Drawing`），以及圖片類全部 5 個動作（`img2pdf`、`imgmerge`、`imgstitch`、`img-compress`、`img-to-*`，皆卡在 `System.Drawing`＋`WicImageHelper`）。
+- **7 個目前做不到**：`pdf2img`（`Windows.Data.Pdf`＋`System.Drawing`＋`Imazen.WebP.win-x64`）、`print-pdf`（`System.Drawing.Printing`／`System.Drawing`），以及圖片類全部 5 個動作（`img2pdf`、`img-merge`、`img-stitch`、`img-compress`、`img-to-*`，皆卡在 `System.Drawing`＋`WicImageHelper`）。
 
 ## 2. 這個 PR 的目標
 
-macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該平台上做得到的動作；做不到的動作明確標示，不會點了才失敗。並補上兩個平台的右鍵整合。
+macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該平台上做得到的動作；做不到的動作明確標示，不會點了才失敗。macOS／Linux 的右鍵整合延後至後續 PR 實作（第一版預覽先於介面說明「右鍵選單將在之後的版本提供」）。
 
 一個分支、多個原子提交（同一個目標，不拆成多個 PR）。唯一會另案處理的是「把 PDF 引擎換成跨平台的」，因為那會改變 Windows 版的行為與安裝檔大小，是不同的事，見第 6 節。
 
@@ -60,7 +60,7 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 - `release.yml` 加入建置與上傳到 GitHub Release；Store 流程不受影響。
 - README 的安裝段落與「只支援 Windows」那句同步更新。
 
-**第 5 步：右鍵整合**
+**第 5 步：右鍵整合（後續 PR）**
 
 - macOS：Finder 的快速動作（Quick Actions／Services）。
 - Linux：至少支援 GNOME 的檔案管理員（Nautilus）；KDE（Dolphin）視工作量。
