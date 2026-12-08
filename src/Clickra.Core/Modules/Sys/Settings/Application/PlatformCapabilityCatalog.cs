@@ -60,7 +60,8 @@ public static class PlatformCapabilityCatalog
 
     private static readonly Dictionary<string, ActionAvailability> NonWindowsCapabilities = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Fully cross-platform actions (5) + split-pdf (core split works without thumbnails)
+        // Cross-platform actions (6) + split-pdf (core split works without thumbnails)
+        ["compress-pdf"] = ActionAvailability.Available,
         ["merge-pdf"] = ActionAvailability.Available,
         ["decrypt-pdf"] = ActionAvailability.Available,
         ["translate-pdf"] = ActionAvailability.Available,
@@ -73,8 +74,7 @@ public static class PlatformCapabilityCatalog
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Windows-only PDF compression/image-resampling and Markdown-to-Word image sizing (2)
-        ["compress-pdf"] = ActionAvailability.Unavailable,
+        // Windows-only Markdown-to-Word image sizing (1)
         ["md2word"] = ActionAvailability.Unavailable,
 
         // Windows-only PDF rendering, printing, and imaging engines (7 + image variants)

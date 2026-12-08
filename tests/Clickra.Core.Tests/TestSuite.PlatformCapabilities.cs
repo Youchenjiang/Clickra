@@ -28,11 +28,10 @@ internal static class PlatformCapabilityTests
                 $"Windows must support '{cmd}' without a disabled reason.");
         }
 
-        string[] availableUnix = ["merge-pdf", "decrypt-pdf", "translate-pdf", "md2pdf", "batch-rename", "split-pdf"];
+        string[] availableUnix = ["compress-pdf", "merge-pdf", "decrypt-pdf", "translate-pdf", "md2pdf", "batch-rename", "split-pdf"];
         string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
         string[] unavailableUnix =
         [
-            "compress-pdf",
             "md2word",
             "pdf2img",
             "print-pdf",
