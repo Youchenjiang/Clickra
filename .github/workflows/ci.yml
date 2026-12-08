@@ -143,14 +143,31 @@ jobs:
           mkdir -p tmp/unix-cli-probe
           CLI="$PWD/${{ matrix.expected }}"
           cp assets/primary/clickra-icon-primary-64.png tmp/unix-cli-probe/icon.png
+          python3 -c '
+          import struct, zlib
+          from pathlib import Path
+          w, h = 2400, 2400
+          row = b"\x00" + (b"\x20\x60\xc0" * w)
+          raw = row * h
+          def chunk(t, d):
+              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b"")
+          Path("tmp/unix-cli-probe/large.png").write_bytes(png)
+          '
+          printf '# Large Image Probe\n\n![Large](large.png)\n' > tmp/unix-cli-probe/probe-large.md
           printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
           {
-            echo "=== md2pdf (fixture generation) ==="
-            "$CLI" md2pdf tmp/unix-cli-probe/probe.md -o tmp/unix-cli-probe/probe.pdf 2>&1 || echo "md2pdf exit=$?"
+            echo "=== md2pdf (2400x2400 fixture generation) ==="
+            "$CLI" md2pdf tmp/unix-cli-probe/probe-large.md -o tmp/unix-cli-probe/probe.pdf 2>&1 || echo "md2pdf exit=$?"
             echo "=== compress-pdf ==="
             if [ -s tmp/unix-cli-probe/probe.pdf ]; then
+              BEFORE_BYTES=$(wc -c < tmp/unix-cli-probe/probe.pdf | tr -d ' ')
+              echo "compress-pdf input bytes: $BEFORE_BYTES"
               "$CLI" compress-pdf tmp/unix-cli-probe/probe.pdf -o tmp/unix-cli-probe/probe-compressed.pdf 2>&1
               echo "compress-pdf exit=$?"
+              AFTER_BYTES=$(wc -c < tmp/unix-cli-probe/probe-compressed.pdf 2>/dev/null | tr -d ' ' || echo 0)
+              echo "compress-pdf output bytes: $AFTER_BYTES"
             else
               echo "compress-pdf skipped: probe.pdf not generated"
             fi
