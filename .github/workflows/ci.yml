@@ -178,20 +178,25 @@ jobs:
           set -o pipefail
           dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true -warnaserror 2>&1 | tee tmp/unix-probe/build.log
 
-      - name: Probe NativeAOT publish (non-blocking)
-        continue-on-error: true
+      - name: Publish Clickra.Desktop (NativeAOT)
         shell: bash
         run: |
           mkdir -p tmp/unix-probe
           set -o pipefail
           dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
 
-      - name: Probe launch and screenshot on Linux (Xvfb + openbox)
-        if: matrix.os == 'ubuntu-latest'
-        continue-on-error: true
+      - name: Package Unix Desktop preview archive
         shell: bash
         run: |
-          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          bash scripts/package_unix_desktop.sh "${{ matrix.rid }}" "publish/ci/desktop-${{ matrix.rid }}" "tmp/unix-package"
+
+      - name: Probe packaged launch and screenshot on Linux (Xvfb + openbox)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
+          tar -xzf "tmp/unix-package/clickra-desktop-linux-x64.tar.gz" -C tmp/unix-unpacked
+          BIN="$PWD/tmp/unix-unpacked/clickra-desktop-linux-x64/Clickra.Desktop"
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
@@ -204,7 +209,6 @@ jobs:
           openbox &
           WM_PID=$!
           sleep 1
-          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
           launch_and_capture() {
             local data_dir="$1"
             local out_png="$2"
@@ -237,16 +241,16 @@ jobs:
           kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
           exit "$rc"
 
-      - name: Probe launch and screenshot on macOS
+      - name: Probe packaged .app launch and screenshot on macOS
         if: matrix.os == 'macos-latest'
-        continue-on-error: true
         shell: bash
         run: |
-          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
+          ditto -x -k "tmp/unix-package/clickra-desktop-osx-arm64.zip" tmp/unix-unpacked
+          BIN="$PWD/tmp/unix-unpacked/Clickra.app/Contents/MacOS/Clickra.Desktop"
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
-          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
           launch_and_capture() {
             local data_dir="$1"
             local out_png="$2"
@@ -265,15 +269,19 @@ jobs:
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
             osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
             sleep 1
-            local win_bounds
-            win_bounds=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100 { let x = Int((b["X"] as? Double ?? 0).rounded()); let y = Int((b["Y"] as? Double ?? 0).rounded()); print("\(x),\(y),\(Int(width.rounded())),\(Int(height.rounded()))"); break } }' 2>/dev/null || true)
-            if [ -n "$win_bounds" ]; then
-              screencapture -x -R "$win_bounds" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
-            else
-              screencapture -x "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            local win_info
+            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+            local win_id="${win_info%%|*}"
+            local win_owner="${win_info#*|}"
+            echo "Window capture for $out_png: id=$win_id owner=$win_owner" >> tmp/unix-probe/smoke.log
+            if [ -z "$win_id" ]; then
+              echo "ERROR: Could not find visible kCGWindowNumber for pid=$app_pid" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+              return 1
             fi
-            if [ ! -s "tmp/unix-probe/$out_png" ]; then
-              echo "ERROR: screencapture failed to produce $out_png" >> tmp/unix-probe/smoke.log
+            if ! screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
+              echo "ERROR: screencapture -l $win_id failed to produce $out_png" >> tmp/unix-probe/smoke.log
               kill "$app_pid" 2>/dev/null || true
               wait "$app_pid" 2>/dev/null || true
               return 1
