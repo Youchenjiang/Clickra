@@ -53,12 +53,13 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 - 需要 LibreOffice 的動作，沿用現有「還沒有能轉 Office 文件的工具」的引導。
 - 平台用語：「檔案總管」在 macOS 是 Finder、Linux 是檔案管理員；其餘照 `ui_writing_guide.md`，五個語言檔。
 
-**第 4 步：打包與發佈**
+**第 4 步：打包與發佈（本次 PR 範圍）**
 
-- macOS：`.app`（Apple Silicon；Intel 視盤點結果），壓成 `.dmg` 或 `.zip`。
-- Linux：x64 的 tarball；AppImage 視盤點結果。
-- `release.yml` 加入建置與上傳到 GitHub Release；Store 流程不受影響。
-- README 的安裝段落與「只支援 Windows」那句同步更新。
+- 共用腳本：`scripts/package_unix_desktop.sh`（CI 與 `release.yml` 共用）。
+- macOS：`Clickra.app/Contents/{MacOS,Resources,Info.plist}`（Apple Silicon `osx-arm64`，內建 ad-hoc `codesign -s -` 暫不簽章、支援高解析度，版本取自 `src/Directory.Build.props`、圖示 `.icns` 由現有產品圖示產生），以 `ditto` 壓成 `clickra-desktop-osx-arm64.zip`。
+- Linux：x64 tarball（`clickra-desktop-linux-x64.tar.gz`，含執行檔、必要原生函式庫、`.desktop`、圖示、簡短 README；保留執行權限）。
+- 僅 GitHub Release：`.github/workflows/release.yml` 建置並上傳上述兩個壓縮檔，Release 說明標註「macOS／Linux 桌面版為預覽，未簽章」；Store 與 MSIX 流程不受影響。
+- README 的安裝段落同步更新（含 macOS 首次開啟未簽章 App 的系統設定放行步驟與可用／不可用動作列表）。
 
 **第 5 步：右鍵整合（後續 PR）**
 

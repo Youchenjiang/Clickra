@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.1.0.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.1.1.0。
 
 ---
 
@@ -15,8 +15,7 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 修正從其他分頁切回「轉檔」頁面時，「最近處理」清單會即時重新整理。
-- 內部清理已停用的舊版介面程式碼，不影響 Store 桌面版功能。
+- GitHub Releases 新增未簽章的 macOS（Apple Silicon）與 Linux（x64 GNOME）桌面版預覽下載；Windows Store 版本之功能與行為維持不變。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

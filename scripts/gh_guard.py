@@ -15,7 +15,7 @@ from process_guard import invoke
 # Exact read-only command verbs. Unknown options/subcommands fail closed.
 SAFE_COMMANDS = {
     ("pr", "view"), ("pr", "checks"), ("pr", "list"),
-    ("run", "view"), ("run", "list"),
+    ("run", "view"), ("run", "list"), ("run", "download"),
     ("workflow", "list"),
 }
 SAFE_FLAGS = {
@@ -24,6 +24,7 @@ SAFE_FLAGS = {
     ("pr", "list"): {"--repo", "-R", "--json", "--jq", "--template", "--limit", "-L", "--state", "--head", "--base"},
     ("run", "view"): {"--repo", "-R", "--json", "--jq", "--template", "--log", "--log-failed", "--attempt"},
     ("run", "list"): {"--repo", "-R", "--json", "--jq", "--limit", "-L", "--workflow", "--branch", "--event", "--status", "--commit"},
+    ("run", "download"): {"--repo", "-R", "--name", "-n", "--pattern", "-p", "--dir", "-D"},
     ("workflow", "list"): {"--repo", "-R", "--json", "--jq", "--limit", "-L"},
 }
 BOOL_FLAGS = {"--log", "--log-failed"}

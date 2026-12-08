@@ -27,9 +27,18 @@ class GhGuardTests(unittest.TestCase):
 
     def test_safe_read_only_calls(self):
         for args in (["pr", "checks", "177"], ["pr", "view", "177", "--json", "state"],
-                     ["run", "view", "123", "--log-failed"], ["pr", "list", "--state", "open"]):
+                     ["run", "view", "123", "--log-failed"], ["pr", "list", "--state", "open"],
+                     ["run", "download", "12345", "-n", "unix-cli-probe-linux-x64", "-D", "tmp/unix-smoke"],
+                     ["run", "download", "12345", "--pattern", "unix-*", "--dir", "tmp/unix-smoke"]):
             with self.subTest(args=args):
                 self.assertIsNone(validate_gh_args(args))
+
+    def test_run_download_rejects_unsafe_or_incomplete_flags(self):
+        for args in (["run", "download", "12345", "--web"],
+                     ["run", "download", "12345", "-n"],
+                     ["run", "download", "12345", "-D"]):
+            with self.subTest(args=args):
+                self.assertIsNotNone(validate_gh_args(args))
 
     def test_mutations_are_denied(self):
         for args in (["pr", "create"], ["pr", "merge", "177"],

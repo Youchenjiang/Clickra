@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.1.1.0] - 2026-12-08
+
+- **提供 macOS 與 Linux 桌面版預覽下載（未簽章）**：GitHub Releases 新增 macOS（Apple Silicon `Clickra.app` zip）與 Linux（x64 GNOME `.tar.gz`）桌面版預覽封裝與安裝說明，並依實測停用尚未支援的動作（如 `compress-pdf`、`md2word`、PDF 轉圖與列印）且標示原因；Windows 版功能與行為維持不變。
+
 ## [v4.1.0.0] - 2026-12-08
 
 - **跨平台桌面端預覽基礎（macOS／Linux）**：新增平台能力表 `PlatformCapabilityCatalog`，於非 Windows 平台停用不支援的動作並顯示原因、為分割／列印預覽與設定頁補上平台防護，並依作業系統調整首頁檔案管理員用語（Windows 行為維持不變）。

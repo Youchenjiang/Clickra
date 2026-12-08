@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.1.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.1.1.0.
 
 ---
 
@@ -15,8 +15,7 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Recent history on the Convert page now refreshes automatically when switching back from other tabs.
-- Internal cleanup removing retired legacy UI code with no change to Store desktop functionality.
+- Added unsigned macOS (Apple Silicon) and Linux (x64 GNOME) Desktop preview downloads on GitHub Releases, with no changes to Windows Store functionality or behavior.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

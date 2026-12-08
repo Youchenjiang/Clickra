@@ -90,6 +90,62 @@ jobs:
           }
           Write-Host "Expected build output present: $expected"
 
+      - name: Probe compress-pdf with photo-like fixture (Windows)
+        if: matrix.expected == 'publish/ci/cli/Clickra.exe'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tmp\win-cli-probe\compress-dir | Out-Null
+          python -c "
+          import random, struct, zlib
+          from pathlib import Path
+          w, h = 2000, 2000
+          rng = random.Random(42)
+          rows = []
+          for y in range(h):
+              row = bytearray(1 + w * 3)
+              row[0] = 0
+              for x in range(w):
+                  idx = 1 + x * 3
+                  row[idx] = (x * 255 // w + rng.randint(-18, 18)) & 0xff
+                  row[idx + 1] = (y * 255 // h + rng.randint(-18, 18)) & 0xff
+                  row[idx + 2] = (((x + y) * 127 // w) + rng.randint(-18, 18)) & 0xff
+              rows.append(bytes(row))
+          raw = b''.join(rows)
+          def chunk(t, d):
+              return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+          ihdr = struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)
+          png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b'')
+          Path('tmp/win-cli-probe/photo.png').write_bytes(png)
+          "
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Content -Path tmp\win-cli-probe\probe-photo.md -Value "# Photo Probe`n`n![Photo](photo.png)"
+          $cli = "$PWD\publish\ci\cli\Clickra.exe"
+          & $cli md2pdf tmp\win-cli-probe\probe-photo.md *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item tmp\win-cli-probe\probe-photo.pdf tmp\win-cli-probe\compress-dir\probe-photo.pdf
+          $before = (Get-Item tmp\win-cli-probe\compress-dir\probe-photo.pdf).Length
+          "compress-pdf input bytes: $before" | Add-Content tmp\win-cli-probe\cli-probe.log
+          & $cli compress-pdf tmp\win-cli-probe\compress-dir\probe-photo.pdf *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log -Append
+          $compressRc = $LASTEXITCODE
+          "compress-pdf exit=$compressRc" | Add-Content tmp\win-cli-probe\cli-probe.log
+          $outFile = Get-ChildItem tmp\win-cli-probe\compress-dir\*.pdf | Where-Object { $_.Name -ne 'probe-photo.pdf' } | Select-Object -First 1
+          if (-not $outFile) { throw "No compressed PDF produced" }
+          $after = $outFile.Length
+          $pct = [math]::Round((1.0 - ($after / [double]$before)) * 100.0, 2)
+          "compress-pdf output file: $($outFile.Name) bytes: $after valid: True" | Add-Content tmp\win-cli-probe\cli-probe.log
+          "compress-pdf reduction_pct: $pct%" | Add-Content tmp\win-cli-probe\cli-probe.log
+          Get-Content tmp\win-cli-probe\cli-probe.log
+          if ($compressRc -ne 0 -or $after -ge $before) { throw "Windows compress-pdf probe failed (rc=$compressRc, before=$before, after=$after)" }
+
+      - name: Upload Windows CLI compress probe artifact
+        if: matrix.expected == 'publish/ci/cli/Clickra.exe' && always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: win-cli-compress-probe
+          path: tmp/win-cli-probe/cli-probe.log
+          if-no-files-found: warn
+          retention-days: 7
+
   cross-platform:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -136,6 +192,123 @@ jobs:
           fi
           echo "Expected binary exists: ${{ matrix.expected }}"
 
+      - name: Probe compress-pdf and md2word with real fixtures
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          set +e
+          mkdir -p tmp/unix-cli-probe/compress-dir tmp/unix-cli-probe/data
+          export CLICKRA_DATA_DIR="$PWD/tmp/unix-cli-probe/data"
+          CLI="$PWD/${{ matrix.expected }}"
+          cp assets/primary/clickra-icon-primary-64.png tmp/unix-cli-probe/icon.png
+          python3 -c '
+          import random, struct, zlib
+          from pathlib import Path
+          w, h = 2000, 2000
+          rng = random.Random(42)
+          rows = []
+          for y in range(h):
+              row = bytearray(1 + w * 3)
+              row[0] = 0
+              for x in range(w):
+                  idx = 1 + x * 3
+                  row[idx] = (x * 255 // w + rng.randint(-18, 18)) & 0xff
+                  row[idx + 1] = (y * 255 // h + rng.randint(-18, 18)) & 0xff
+                  row[idx + 2] = (((x + y) * 127 // w) + rng.randint(-18, 18)) & 0xff
+              rows.append(bytes(row))
+          raw = b"".join(rows)
+          def chunk(t, d):
+              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+          Path("tmp/unix-cli-probe/photo.png").write_bytes(png)
+          '
+          printf '# Photo Probe\n\n![Photo](photo.png)\n' > tmp/unix-cli-probe/probe-photo.md
+          printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
+          printf '# Plain Text Probe\n\nHello Clickra without images.\n' > tmp/unix-cli-probe/probe-text.md
+          {
+            echo "=== md2pdf (2000x2000 photo-like fixture generation) ==="
+            "$CLI" md2pdf tmp/unix-cli-probe/probe-photo.md 2>&1
+            echo "md2pdf exit=$?"
+            echo "=== compress-pdf ==="
+            if [ -s tmp/unix-cli-probe/probe-photo.pdf ]; then
+              cp tmp/unix-cli-probe/probe-photo.pdf tmp/unix-cli-probe/compress-dir/probe-photo.pdf
+              BEFORE_BYTES=$(wc -c < tmp/unix-cli-probe/compress-dir/probe-photo.pdf | tr -d ' ')
+              echo "compress-pdf input bytes: $BEFORE_BYTES"
+              "$CLI" compress-pdf tmp/unix-cli-probe/compress-dir/probe-photo.pdf 2>&1
+              COMPRESS_RC=$?
+              echo "compress-pdf exit=$COMPRESS_RC"
+              ls -la tmp/unix-cli-probe/compress-dir
+              python3 -c '
+          import sys
+          from pathlib import Path
+          before = int(sys.argv[1])
+          files = [p for p in Path("tmp/unix-cli-probe/compress-dir").glob("*.pdf") if p.name != "probe-photo.pdf"]
+          valid = bool(files) and files[0].read_bytes().startswith(b"%PDF") and files[0].stat().st_size > 100
+          if files:
+              after = files[0].stat().st_size
+              pct = round((1.0 - (after / before)) * 100.0, 2)
+              print("compress-pdf output file:", files[0].name, "bytes:", after, "valid:", valid)
+              print(f"compress-pdf reduction_pct: {pct:.2f}%")
+          else:
+              print("compress-pdf output valid: False (no output pdf created)")
+          sys.exit(0 if valid else 1)
+          ' "$BEFORE_BYTES"
+            else
+              echo "compress-pdf skipped: probe-photo.pdf not generated"
+            fi
+            echo "=== md2word (with image) ==="
+            "$CLI" md2word tmp/unix-cli-probe/probe.md 2>&1
+            echo "md2word exit=$?"
+            python3 -c '
+          import zipfile
+          from pathlib import Path
+          p = Path("tmp/unix-cli-probe/probe.docx")
+          valid = False
+          if p.is_file():
+              try:
+                  with zipfile.ZipFile(p) as z:
+                      names = z.namelist()
+                      valid = "word/document.xml" in names and any(n.startswith("word/media/") for n in names)
+              except Exception as exc:
+                  print("md2word zip check error:", exc)
+          print("md2word output valid:", valid)
+          '
+            echo "=== md2word (plain text, no image) ==="
+            "$CLI" md2word tmp/unix-cli-probe/probe-text.md 2>&1
+            echo "md2word text exit=$?"
+            python3 -c '
+          import zipfile
+          from pathlib import Path
+          p = Path("tmp/unix-cli-probe/probe-text.docx")
+          valid = False
+          if p.is_file():
+              try:
+                  with zipfile.ZipFile(p) as z:
+                      valid = "word/document.xml" in z.namelist()
+              except Exception as exc:
+                  print("md2word text zip check error:", exc)
+          print("md2word text output valid:", valid)
+          '
+            echo "=== Clickra diagnostic logs ==="
+            if ls tmp/unix-cli-probe/data/logs/* >/dev/null 2>&1; then
+              cat tmp/unix-cli-probe/data/logs/*
+            else
+              echo "(no log files found under $CLICKRA_DATA_DIR/logs)"
+            fi
+          } | tee tmp/unix-cli-probe/cli-probe.log
+          grep -q "^compress-pdf exit=0$" tmp/unix-cli-probe/cli-probe.log
+          grep -q "^compress-pdf output file: .* valid: True$" tmp/unix-cli-probe/cli-probe.log
+
+      - name: Upload Unix CLI probe artifact
+        if: matrix.kind == 'publish' && always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unix-cli-probe-${{ matrix.rid }}
+          path: tmp/unix-cli-probe/cli-probe.log
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Pack .NET Tool
         if: matrix.kind == 'pack'
         run: |
@@ -178,20 +351,26 @@ jobs:
           set -o pipefail
           dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true -warnaserror 2>&1 | tee tmp/unix-probe/build.log
 
-      - name: Probe NativeAOT publish (non-blocking)
-        continue-on-error: true
+      - name: Publish Clickra.Desktop (NativeAOT)
         shell: bash
         run: |
           mkdir -p tmp/unix-probe
           set -o pipefail
           dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
 
-      - name: Probe launch and screenshot on Linux (Xvfb + openbox)
-        if: matrix.os == 'ubuntu-latest'
-        continue-on-error: true
+      - name: Package Unix Desktop preview archive
         shell: bash
         run: |
-          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          bash scripts/package_unix_desktop.sh "${{ matrix.rid }}" "publish/ci/desktop-${{ matrix.rid }}" "tmp/unix-package"
+          cp tmp/unix-package/*.contents.txt tmp/unix-probe/ 2>/dev/null || true
+
+      - name: Probe packaged launch and screenshot on Linux (Xvfb + openbox)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
+          tar -xzf "tmp/unix-package/clickra-desktop-linux-x64.tar.gz" -C tmp/unix-unpacked
+          BIN="$PWD/tmp/unix-unpacked/clickra-desktop-linux-x64/Clickra.Desktop"
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
@@ -204,7 +383,6 @@ jobs:
           openbox &
           WM_PID=$!
           sleep 1
-          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
           launch_and_capture() {
             local data_dir="$1"
             local out_png="$2"
@@ -237,16 +415,16 @@ jobs:
           kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
           exit "$rc"
 
-      - name: Probe launch and screenshot on macOS
+      - name: Probe packaged .app launch and screenshot on macOS
         if: matrix.os == 'macos-latest'
-        continue-on-error: true
         shell: bash
         run: |
-          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
+          ditto -x -k "tmp/unix-package/clickra-desktop-osx-arm64.zip" tmp/unix-unpacked
+          BIN="$PWD/tmp/unix-unpacked/Clickra.app/Contents/MacOS/Clickra.Desktop"
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
-          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
           launch_and_capture() {
             local data_dir="$1"
             local out_png="$2"
@@ -265,15 +443,19 @@ jobs:
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
             osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
             sleep 1
-            local win_bounds
-            win_bounds=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100 { let x = Int((b["X"] as? Double ?? 0).rounded()); let y = Int((b["Y"] as? Double ?? 0).rounded()); print("\(x),\(y),\(Int(width.rounded())),\(Int(height.rounded()))"); break } }' 2>/dev/null || true)
-            if [ -n "$win_bounds" ]; then
-              screencapture -x -R "$win_bounds" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
-            else
-              screencapture -x "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            local win_info
+            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+            local win_id="${win_info%%|*}"
+            local win_owner="${win_info#*|}"
+            echo "Window capture for $out_png: id=$win_id owner=$win_owner" >> tmp/unix-probe/smoke.log
+            if [ -z "$win_id" ]; then
+              echo "ERROR: Could not find visible kCGWindowNumber for pid=$app_pid" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+              return 1
             fi
-            if [ ! -s "tmp/unix-probe/$out_png" ]; then
-              echo "ERROR: screencapture failed to produce $out_png" >> tmp/unix-probe/smoke.log
+            if ! screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
+              echo "ERROR: screencapture -l $win_id failed to produce $out_png" >> tmp/unix-probe/smoke.log
               kill "$app_pid" 2>/dev/null || true
               wait "$app_pid" 2>/dev/null || true
               return 1

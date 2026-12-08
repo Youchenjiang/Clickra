@@ -17,7 +17,6 @@ public enum ActionAvailability
 {
     Available,
     RequiresLibreOffice,
-    PendingVerification,
     Unavailable,
 }
 
@@ -35,7 +34,6 @@ public static class PlatformCapabilityCatalog
 {
     public const string ReasonWindowsOnlyKey = "ui_capability_windows_only";
     public const string ReasonRequiresLibreOfficeKey = "ui_capability_requires_libreoffice";
-    public const string ReasonPendingVerificationKey = "ui_capability_pending_verification";
 
     /// <summary>All 18 primary actions displayed in the desktop action catalog.</summary>
     public static IReadOnlyList<string> AllCatalogCommands { get; } =
@@ -62,7 +60,7 @@ public static class PlatformCapabilityCatalog
 
     private static readonly Dictionary<string, ActionAvailability> NonWindowsCapabilities = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Fully cross-platform actions (5) + split-pdf (core split works without thumbnails)
+        // Cross-platform actions (5) + split-pdf (core split works without thumbnails)
         ["merge-pdf"] = ActionAvailability.Available,
         ["decrypt-pdf"] = ActionAvailability.Available,
         ["translate-pdf"] = ActionAvailability.Available,
@@ -75,11 +73,11 @@ public static class PlatformCapabilityCatalog
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Pending verification on non-Windows: marked pending until verified (2)
-        ["compress-pdf"] = ActionAvailability.PendingVerification,
-        ["md2word"] = ActionAvailability.PendingVerification,
+        // Windows-only Markdown-to-Word image sizing (1)
+        ["md2word"] = ActionAvailability.Unavailable,
 
-        // Windows-only PDF rendering, printing, and imaging engines (7 + image variants)
+        // Windows-only PDF rendering, compression, printing, and imaging engines (8 + image variants)
+        ["compress-pdf"] = ActionAvailability.Unavailable,
         ["pdf2img"] = ActionAvailability.Unavailable,
         ["print-pdf"] = ActionAvailability.Unavailable,
         ["img2pdf"] = ActionAvailability.Unavailable,
@@ -115,7 +113,6 @@ public static class PlatformCapabilityCatalog
         {
             ActionAvailability.Available => null,
             ActionAvailability.RequiresLibreOffice => ReasonRequiresLibreOfficeKey,
-            ActionAvailability.PendingVerification => ReasonPendingVerificationKey,
             _ => ReasonWindowsOnlyKey,
         };
 
