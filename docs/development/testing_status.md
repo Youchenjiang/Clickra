@@ -78,7 +78,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `BatchRenameUseCase` | 40% | 規則組合還有缺 |
 | `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
 | `LegacyActiveRecordStore` | 0% | 讀舊版資料格式的相容程式；需要舊格式的範例資料 |
-| `compress-pdf`、含圖片的 `md2word`（非 Windows） | — | 已於 Linux／macOS CI 實跑真實 fixture 驗證並因依賴 `System.Drawing` 歸為僅支援 Windows（`ui_capability_windows_only`） |
+| `md2word`（非 Windows，含圖片） | — | 已於 Ubuntu／macOS CI 實跑含圖片 `.md` 驗證失敗（`exit=1`：`Error: An unexpected problem occurred while processing this file. You can view the log or try again.`／`Error: 處理這個檔案時發生未預期的問題，可以查看日誌或再試一次。`），因依賴 `System.Drawing.Image.FromFile` 歸為僅支援 Windows（`compress-pdf` 已於同輪實跑 2400×2400 圖片 PDF 通過，開放為 `Available`） |
 | 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
 
 ### 3.4 只能實機驗的（不打算自動化）
