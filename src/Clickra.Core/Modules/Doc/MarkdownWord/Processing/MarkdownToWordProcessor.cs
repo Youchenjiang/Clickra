@@ -1,7 +1,6 @@
 using Clickra.Core.Modules.Doc.Shared.Processing;
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -618,11 +617,11 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
 
         private (long Cx, long Cy) GetImageExtent(string path)
         {
-            using System.Drawing.Image image = System.Drawing.Image.FromFile(path);
+            var meta = Clickra.Core.Rendering.BitmapServiceProvider.Current.GetMetadata(path);
             double usablePoints = UsablePageWidthPoints;
-            double widthPoints = Math.Min(usablePoints, image.Width * 72d / Math.Max(image.HorizontalResolution, 96));
-            double scale = widthPoints / Math.Max(1, image.Width * 72d / Math.Max(image.HorizontalResolution, 96));
-            double heightPoints = image.Height * 72d / Math.Max(image.VerticalResolution, 96) * scale;
+            double widthPoints = Math.Min(usablePoints, meta.Width * 72d / Math.Max(meta.HorizontalDpi, 96));
+            double scale = widthPoints / Math.Max(1, meta.Width * 72d / Math.Max(meta.HorizontalDpi, 96));
+            double heightPoints = meta.Height * 72d / Math.Max(meta.VerticalDpi, 96) * scale;
             return ((long)Math.Round(widthPoints * 12700), (long)Math.Round(heightPoints * 12700));
         }
 

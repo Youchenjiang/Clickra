@@ -7,7 +7,7 @@ using PdfSharp.Drawing;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Img.ToPdf.Processing;
-using Clickra.Core.Modules.Img.Shared.Infrastructure;
+using Clickra.Core.Rendering;
 
 public class ImageToPdfProcessor : MultiFileProcessorBase
 {
@@ -91,9 +91,10 @@ public class ImageToPdfProcessor : MultiFileProcessorBase
             }
         }
 
-        using var bmp = WicImageHelper.LoadImageSafely(filePath);
+        var bitmapService = BitmapServiceProvider.Current;
+        using var bmp = bitmapService.LoadFromFile(filePath);
         var ms = new MemoryStream();
-        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+        bitmapService.SaveToStream(bmp, ms, ClickraImageFormat.Png);
         ms.Position = 0;
         var ximg = XImage.FromStream(ms);
         return new XImageHolder(ximg, ms);
