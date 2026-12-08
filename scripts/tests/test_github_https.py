@@ -232,7 +232,7 @@ class GithubHttpsTests(unittest.TestCase):
             opener=fake_opener,
             token="tok",
         )
-        self.assertIs(payloads[0].get("draft"), True)
+        self.assertIs(True, payloads[0].get("draft"))
         self.assertFalse(payloads[1].get("draft", False))
 
     def test_pr_tool_command_falls_back_only_on_tls_error(self):
