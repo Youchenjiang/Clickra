@@ -158,7 +158,6 @@ jobs:
           '
           printf '# Large Image Probe\n\n![Large](large.png)\n' > tmp/unix-cli-probe/probe-large.md
           printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
-          COMPRESS_STATUS=1
           {
             echo "=== md2pdf (2400x2400 fixture generation) ==="
             "$CLI" md2pdf tmp/unix-cli-probe/probe-large.md 2>&1
@@ -183,10 +182,6 @@ jobs:
               print("compress-pdf output valid: False (no output pdf created)")
           sys.exit(0 if valid else 1)
           '
-              VALID_RC=$?
-              if [ "$COMPRESS_RC" -eq 0 ] && [ "$VALID_RC" -eq 0 ]; then
-                COMPRESS_STATUS=0
-              fi
             else
               echo "compress-pdf skipped: probe-large.pdf not generated"
             fi
@@ -208,7 +203,8 @@ jobs:
           print("md2word output valid:", valid)
           '
           } | tee tmp/unix-cli-probe/cli-probe.log
-          exit "$COMPRESS_STATUS"
+          grep -q "^compress-pdf exit=0$" tmp/unix-cli-probe/cli-probe.log
+          grep -q "^compress-pdf output file: .* valid: True$" tmp/unix-cli-probe/cli-probe.log
 
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
