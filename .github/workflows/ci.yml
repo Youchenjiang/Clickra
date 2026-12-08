@@ -158,6 +158,7 @@ jobs:
           '
           printf '# Large Image Probe\n\n![Large](large.png)\n' > tmp/unix-cli-probe/probe-large.md
           printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
+          COMPRESS_STATUS=1
           {
             echo "=== md2pdf (2400x2400 fixture generation) ==="
             "$CLI" md2pdf tmp/unix-cli-probe/probe-large.md 2>&1
@@ -168,17 +169,24 @@ jobs:
               BEFORE_BYTES=$(wc -c < tmp/unix-cli-probe/compress-dir/probe-large.pdf | tr -d ' ')
               echo "compress-pdf input bytes: $BEFORE_BYTES"
               "$CLI" compress-pdf tmp/unix-cli-probe/compress-dir/probe-large.pdf 2>&1
-              echo "compress-pdf exit=$?"
+              COMPRESS_RC=$?
+              echo "compress-pdf exit=$COMPRESS_RC"
               ls -la tmp/unix-cli-probe/compress-dir
               python3 -c '
+          import sys
           from pathlib import Path
           files = [p for p in Path("tmp/unix-cli-probe/compress-dir").glob("*.pdf") if p.name != "probe-large.pdf"]
+          valid = bool(files) and files[0].read_bytes().startswith(b"%PDF") and files[0].stat().st_size > 100
           if files:
-              out = files[0]
-              print("compress-pdf output file:", out.name, "bytes:", out.stat().st_size, "valid:", out.read_bytes().startswith(b"%PDF") and out.stat().st_size > 100)
+              print("compress-pdf output file:", files[0].name, "bytes:", files[0].stat().st_size, "valid:", valid)
           else:
               print("compress-pdf output valid: False (no output pdf created)")
+          sys.exit(0 if valid else 1)
           '
+              VALID_RC=$?
+              if [ "$COMPRESS_RC" -eq 0 ] && [ "$VALID_RC" -eq 0 ]; then
+                COMPRESS_STATUS=0
+              fi
             else
               echo "compress-pdf skipped: probe-large.pdf not generated"
             fi
@@ -200,7 +208,7 @@ jobs:
           print("md2word output valid:", valid)
           '
           } | tee tmp/unix-cli-probe/cli-probe.log
-          exit 0
+          exit "$COMPRESS_STATUS"
 
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
