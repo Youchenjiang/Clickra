@@ -234,7 +234,6 @@
   "ui_action_no_options_for_this_action": "이 작업은 설정할 옵션이 없습니다",
   "ui_action_set_as_default": "기본값으로 설정",
   "ui_action_set_as_default_2": "기본값으로 설정됨",
-  "ui_capability_pending_verification": "이 OS에서 아직 검증되지 않음",
   "ui_capability_requires_libreoffice": "LibreOffice 설치 필요",
   "ui_capability_windows_only": "현재 Windows만 지원",
   "ui_catalog_all_actions": "모든 작업",

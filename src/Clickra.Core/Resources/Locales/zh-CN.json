@@ -234,7 +234,6 @@
   "ui_action_no_options_for_this_action": "这个操作不需要设置",
   "ui_action_set_as_default": "设为默认值",
   "ui_action_set_as_default_2": "已设为默认值",
-  "ui_capability_pending_verification": "尚未在这个系统验证",
   "ui_capability_requires_libreoffice": "需要安装 LibreOffice",
   "ui_capability_windows_only": "目前仅支持 Windows",
   "ui_catalog_all_actions": "所有操作",

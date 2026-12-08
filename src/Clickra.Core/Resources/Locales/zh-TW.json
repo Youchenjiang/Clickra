@@ -234,7 +234,6 @@
   "ui_action_no_options_for_this_action": "這個動作不用設定",
   "ui_action_set_as_default": "設為預設值",
   "ui_action_set_as_default_2": "已設為預設值",
-  "ui_capability_pending_verification": "尚未在這個系統驗證",
   "ui_capability_requires_libreoffice": "需要安裝 LibreOffice",
   "ui_capability_windows_only": "目前只支援 Windows",
   "ui_catalog_all_actions": "所有動作",
