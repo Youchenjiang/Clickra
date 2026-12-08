@@ -458,14 +458,15 @@
                                                 <TextBlock Grid.Column="2" Text="›" FontSize="13" VerticalAlignment="Center" />
                                             </Grid>
                                         </Border>
-                                        <Border Classes="menuItem"><TextBlock Text="{l:T ui_menu_intro_properties}" /></Border>
+                                        <Border Classes="menuItem"><TextBlock Text="{Binding MenuIntroPropertiesText}" /></Border>
                                     </StackPanel>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center" Spacing="4" MaxWidth="420">
-                                    <TextBlock Text="{l:T ui_menu_intro_also_works_in_file_explorer}" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding MenuIntroTitleText}" FontSize="16" FontWeight="SemiBold" />
                                     <TextBlock Classes="secondary" FontSize="14" TextWrapping="Wrap"
-                                               Text="{l:T ui_menu_intro_right_click_a_file_and}" />
+                                               Text="{Binding MenuIntroBodyText}" />
                                     <Button Classes="link" Name="MenuSettingsLink" Content="{l:T ui_menu_intro_choose_what_the_right_click}"
+                                            IsVisible="{Binding IsContextMenuSupported}"
                                             HorizontalAlignment="Left" FontSize="14" />
                                 </StackPanel>
                             </StackPanel>
@@ -513,7 +514,9 @@
                                 <DataTemplate>
                                     <Button Classes="catalogCard" Margin="6" Tag="{Binding}"
                                             Classes.suggested="{Binding IsSuggested}"
-                                            ToolTip.Tip="{Binding ToolTip}"
+                                            IsEnabled="{Binding IsEnabled}"
+                                            Opacity="{Binding CardOpacity}"
+                                            ToolTip.Tip="{Binding CardTip}"
                                             Command="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).SelectAction}"
                                             CommandParameter="{Binding}">
                                         <StackPanel Classes="cardStack" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -523,6 +526,9 @@
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <TextBlock Classes="cardName" Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}"
+                                                       FontSize="11" Classes="secondary" TextWrapping="Wrap"
+                                                       TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="148" />
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>

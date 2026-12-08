@@ -1,6 +1,6 @@
 # macOS 與 Linux 的桌面版
 
-> 狀態：計畫（2026-12-07 起草）。使用者 2026-12-07 決定：這是下一個 PR。
+> 狀態：實作中（2026-12-08 定案）。使用者 2026-12-07 決定：這是下一個 PR。
 > 里程碑：[F1-17] v4.0.0 Unified Cross-Platform Modern GUI
 > 上層計畫：[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md) 階段三尚未完成的部分（排程表第 13 步）。
 > 寫本計畫前已對照 `AGENTS.md`、`.agent/guidelines.md`、`release_guideline.md`。
@@ -19,11 +19,16 @@
 
 桌面介面裡直接用到 Windows 專屬功能的地方不多（約 6 個檔案：`Controls/Motion.cs`、`Views/Dialogs.cs`、`Views/CompactProgressWindow.axaml.cs`、`PrintPreviewViewModel.cs`、`SplitWorkspaceViewModel.cs` 等，涉及 P/Invoke、登錄檔、`System.Drawing`、`explorer.exe`）。
 
-真正的限制在 Core：**PDF 頁面影像靠 Windows 內建的 PDF 引擎**（`Windows.Data.Pdf`），圖片編解碼靠 WIC。沒有它們，下列功能在 macOS、Linux 上無法運作：分割的縮圖、列印預覽的頁面影像、PDF 轉圖片、放大預覽、HEIC。列印本身與 Microsoft Office 轉檔也是 Windows 專屬（另外兩個平台只能用 LibreOffice）。
+真正的限制在 Core：**PDF 頁面影像靠 Windows 內建的 PDF 引擎**（`Windows.Data.Pdf`），圖片編解碼與列印靠 `System.Drawing`／WIC／`Imazen.WebP.win-x64`。2026-12-07 盤點 18 個動作在 macOS／Linux 的狀態：
+- **5 個完全可用**：`merge-pdf`、`decrypt-pdf`、`translate-pdf`、`md2pdf`、`batch-rename`。
+- **3 個需要本機安裝 LibreOffice**：`word2pdf`、`excel2pdf`、`ppt2pdf`（兩平台無 Microsoft Office COM，且設定頁自動下載 MSI 為 Windows 專屬）。
+- **1 個半可用（無縮圖）**：`split-pdf`（核心分割可用，但 `SplitWorkspaceViewModel`／`PdfPageThumbnailQuery` 依賴 `Windows.Data.Pdf` 與 `System.Drawing.Bitmap`）。
+- **2 個待實測**：`compress-pdf`（`PdfStructuralCompressionOptimizer` 影像重取樣引用 `System.Drawing`）、`md2word`（`MarkdownToWordProcessor` 內嵌圖片尺寸量測引用 `System.Drawing`）。
+- **7 個目前做不到**：`pdf2img`（`Windows.Data.Pdf`＋`System.Drawing`＋`Imazen.WebP.win-x64`）、`print-pdf`（`System.Drawing.Printing`／`System.Drawing`），以及圖片類全部 5 個動作（`img2pdf`、`img-merge`、`img-stitch`、`img-compress`、`img-to-*`，皆卡在 `System.Drawing`＋`WicImageHelper`）。
 
 ## 2. 這個 PR 的目標
 
-macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該平台上做得到的動作；做不到的動作明確標示，不會點了才失敗。並補上兩個平台的右鍵整合。
+macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該平台上做得到的動作；做不到的動作明確標示，不會點了才失敗。macOS／Linux 的右鍵整合延後至後續 PR 實作（第一版預覽先於介面說明「右鍵選單將在之後的版本提供」）。
 
 一個分支、多個原子提交（同一個目標，不拆成多個 PR）。唯一會另案處理的是「把 PDF 引擎換成跨平台的」，因為那會改變 Windows 版的行為與安裝檔大小，是不同的事，見第 6 節。
 
@@ -55,7 +60,7 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 - `release.yml` 加入建置與上傳到 GitHub Release；Store 流程不受影響。
 - README 的安裝段落與「只支援 Windows」那句同步更新。
 
-**第 5 步：右鍵整合**
+**第 5 步：右鍵整合（後續 PR）**
 
 - macOS：Finder 的快速動作（Quick Actions／Services）。
 - Linux：至少支援 GNOME 的檔案管理員（Nautilus）；KDE（Dolphin）視工作量。
@@ -72,14 +77,12 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 - CI 在三個平台都跑桌面介面的測試。
 - 合併時更新 [testing_status.md](../development/testing_status.md)：新增「macOS／Linux 只能實機驗的項目」。
 
-## 5. 開始前要使用者決定
+## 5. 已定案決定（2026-12-08）
 
-1. **第一版的功能範圍。** 沒有跨平台的 PDF 引擎，macOS／Linux 上就沒有：分割的縮圖、列印預覽、PDF 轉圖片、列印。可用的是：壓縮、合併、解密、翻譯、Markdown、圖片類（部分）、批次改名、Office 轉檔（需 LibreOffice）、分割（沒有縮圖，只能用「每頁一份」「每 N 頁一份」）。
-   - 甲：先出這個縮減版，做不到的標示清楚。
-   - 乙：先把 PDF 引擎換成跨平台的再出。功能完整，但那是另一個較大的工作，也會動到 Windows 版與 50 MB 的大小上限。
-2. **macOS 的簽章與公證。** 沒有簽章的 App 第一次開啟會被系統擋下，使用者要手動放行。正式簽章需要 Apple 開發者帳號（年費）。先不簽、在 README 寫明放行步驟，還是申請帳號？
-3. **實機驗收用什麼機器。** Antigravity 在 Windows 上，無法實機驗 macOS 與 Linux。使用者手上有沒有 Mac 或 Linux 機器？沒有的話只能靠 CI 上的自動檢查與截圖，可信度較低，要在發佈說明裡寫明是預覽版。
-4. **Linux 要支援哪些桌面環境與封裝格式**（建議：先 GNOME 加 tarball）。
+1. **第一版的功能範圍。** 可啟動、可用不依賴 Windows 的功能（`merge-pdf`、`decrypt-pdf`、`translate-pdf`、`md2pdf`、`batch-rename`、`split-pdf` 無縮圖、以及本機已安裝 LibreOffice 時的 Office 轉 PDF）；其餘動作在清單中停用並顯示原因，發佈時標示為預覽版。圖片功能與 PDF 轉圖的跨平台化不在本 PR，之後另立項目。
+2. **macOS 的簽章與公證。** 暫不簽章，於使用說明寫明首次開啟的系統放行步驟。
+3. **實機驗收方式。** 驗證以 CI 自動檢查與截圖（`unix-desktop-probe`）為準，非 Windows 桌面端標示為預覽版。
+4. **Linux 支援範圍與封裝格式。** 只保證 GNOME 桌面環境，以 tarball 發佈。
 
 ## 6. 不在這個 PR 內
 

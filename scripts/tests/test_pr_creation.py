@@ -148,6 +148,53 @@ class CreateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not tracked in docs/ROADMAP.md"):
                 pr_creation.validate_metadata("user/repo", "agent", "[F9-99] Quantum Portal", None)
 
+    def test_draft_preview_and_authorization_are_not_interchangeable(self):
+        with TemporaryDirectory() as folder:
+            body = self.body_file(folder)
+            kwargs = dict(title="feat(agent): draft test", body_file=str(body),
+                          label="agent", milestone="Plan")
+            with patch.object(pr_creation, "current_branch", return_value="a" * 40), \
+                 patch.object(pr_creation, "validate_metadata"), \
+                 patch.object(pr_creation.subprocess, "run") as runner:
+                ready_preview = pr_creation.create("user/repo", "feature/workflow", **kwargs, draft=False)
+                draft_preview = pr_creation.create("user/repo", "feature/workflow", **kwargs, draft=True)
+                self.assertFalse(ready_preview["draft"])
+                self.assertTrue(draft_preview["draft"])
+                self.assertNotEqual(ready_preview["preview"], draft_preview["preview"])
+                with self.assertRaisesRegex(ValueError, "authorization"):
+                    pr_creation.create("user/repo", "feature/workflow", **kwargs,
+                                       draft=True, execute=True, authorization=ready_preview["preview"])
+                with self.assertRaisesRegex(ValueError, "authorization"):
+                    pr_creation.create("user/repo", "feature/workflow", **kwargs,
+                                       draft=False, execute=True, authorization=draft_preview["preview"])
+                runner.assert_not_called()
+
+    def test_draft_create_passes_draft_to_gh_and_rest_fallback(self):
+        with TemporaryDirectory() as folder:
+            body = self.body_file(folder)
+            kwargs = dict(title="feat(agent): draft test", body_file=str(body),
+                          label="agent", milestone="Plan", draft=True)
+            sha = "a" * 40
+            tls_fail = SimpleNamespace(
+                returncode=1, stdout="",
+                stderr='Post "https://api.github.com/graphql": x509: certificate signed by unknown authority',
+            )
+            with patch.object(pr_creation, "current_branch", return_value=sha), \
+                 patch.object(pr_creation, "validate_metadata"), \
+                 patch.object(pr_creation, "_read", return_value=(
+                     '{"number":124,"headRefOid":"' + sha + '","baseRefName":"main",'
+                     '"url":"https://github.com/user/repo/pull/124"}')), \
+                 patch.object(pr_creation, "_fetch_github_entries", return_value=[{"title": "Plan", "number": 7}]), \
+                 patch.object(pr_creation, "executable", return_value="/bin/gh"), \
+                 patch.object(pr_creation, "create_pr_via_rest", return_value="https://github.com/user/repo/pull/124") as rest_create:
+                approval = pr_creation.create("user/repo", "feature/workflow", **kwargs)["preview"]
+                runner = unittest.mock.Mock(return_value=tls_fail)
+                result = pr_creation.create("user/repo", "feature/workflow", **kwargs,
+                                            execute=True, authorization=approval, runner=runner)
+            self.assertEqual(124, result["number"])
+            self.assertIn("--draft", runner.call_args.args[0])
+            self.assertTrue(rest_create.call_args.kwargs["draft"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,7 +41,7 @@ internal static class Program
             .UsePlatformDetect()
             .LogToTrace();
 
-        if (softwareRendering)
+        if (softwareRendering && OperatingSystem.IsWindows())
         {
             builder = builder.With(new Win32PlatformOptions
             {

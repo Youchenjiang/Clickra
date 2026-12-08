@@ -444,6 +444,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     /// landscape slide keeps enough pixels for its wider tile.</summary>
     private static IImage? Render(string file, int pageNumber, int size, int? decodeHeight)
     {
+        if (!OperatingSystem.IsWindows()) return null;
         try
         {
 #pragma warning disable CA1416 // thumbnails use System.Drawing, available on Windows; elsewhere the tiles stay numbered

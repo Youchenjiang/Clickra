@@ -119,8 +119,12 @@ public sealed class ActionItemViewModel : ViewModelBase
     public Avalonia.Media.IImage? Icon => FeatureIcons.Get(Command);
 
     private bool _isSuggested;
-    public string CardTip => ToolTip;
-    public static bool IsAvailable => true;
+    public string CardTip => HasUnavailableReason ? UnavailableReason : ToolTip;
+    public bool IsEnabled { get; init; } = true;
+    public string UnavailableReason { get; init; } = "";
+    public bool HasUnavailableReason => !string.IsNullOrEmpty(UnavailableReason);
+    public double CardOpacity => IsEnabled ? 1.0 : 0.48;
+    public bool IsAvailable => IsEnabled;
     /// <summary>解密 when some files are protected: first and outlined.</summary>
     public bool IsSuggested { get => _isSuggested; set { _isSuggested = value; OnPropertyChanged(); } }
 
@@ -751,6 +755,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public void SelectAction(ActionItemViewModel action)
     {
+        if (!action.IsEnabled) return;
+
         // 轉換格式 is one card for the five img-to-* commands: select one that fits these files (a PNG
         // cannot be converted to PNG); the options card picks the real target.
         string selectCommand = action.Command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase)
@@ -1251,7 +1257,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         UpdateAvailableActions();
         State = ConvertWorkflowState.ActionCatalog;
         ActionItemViewModel? action = FindAction(task.Command);
-        if (action is null)
+        if (action is null || !action.IsEnabled)
         {
             // The task is already out of 待繼續; put it back rather than lose it silently.
             ReturnToHomeFromDetail();
@@ -1284,7 +1290,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         Execution.Stop();
     }
 
-    public void RefreshRecent() => RefreshRecentHistory();
+    public void RefreshRecent()
+    {
+        RefreshRecentHistory();
+        if (State == ConvertWorkflowState.ActionCatalog && HasFiles)
+            UpdateAvailableActions();
+    }
 
     public void OpenOutputDirectory()
     {
@@ -1569,6 +1580,31 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     }
 
     public bool HasRecentHistory => RecentItems.Count > 0;
+
+    public static bool IsContextMenuSupported =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
+        Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
+
+    public static string MenuIntroPropertiesText =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_properties"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_properties_macos"),
+            _ => Strings.T("ui_menu_intro_properties_linux"),
+        };
+
+    public static string MenuIntroTitleText =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_also_works_in_file_explorer"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_finder_title"),
+            _ => Strings.T("ui_menu_intro_file_manager_title"),
+        };
+
+    public static string MenuIntroBodyText =>
+        IsContextMenuSupported
+            ? Strings.T("ui_menu_intro_right_click_a_file_and")
+            : Strings.T("ui_menu_intro_coming_soon");
 
     private string ResolveOutputDirectory() =>
         ConversionExecutionSession.ResolveOutputDirectory(

@@ -146,6 +146,156 @@ jobs:
           fi
           echo "Clickra .NET tool package verified successfully."
 
+  unix-desktop-probe:
+    name: Desktop Probe (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            os: ubuntu-latest
+            rid: linux-x64
+            screenshot: desktop-linux.png
+          - name: macOS ARM64
+            os: macos-latest
+            rid: osx-arm64
+            screenshot: desktop-macos.png
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build Clickra.Desktop (net8.0)
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe
+          set -o pipefail
+          dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true -warnaserror 2>&1 | tee tmp/unix-probe/build.log
+
+      - name: Probe NativeAOT publish (non-blocking)
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe
+          set -o pipefail
+          dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
+
+      - name: Probe launch and screenshot on Linux (Xvfb + openbox)
+        if: matrix.os == 'ubuntu-latest'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
+          printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox scrot libice6 libsm6 libfontconfig1
+          Xvfb :99 -screen 0 1280x800x24 &
+          XVFB_PID=$!
+          export DISPLAY=:99
+          sleep 2
+          openbox &
+          WM_PID=$!
+          sleep 1
+          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
+          launch_and_capture() {
+            local data_dir="$1"
+            local out_png="$2"
+            local extra_arg="$3"
+            if [ -n "$extra_arg" ]; then
+              CLICKRA_DATA_DIR="$data_dir" "$BIN" "$extra_arg" >> tmp/unix-probe/smoke.log 2>&1 &
+            else
+              CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
+            fi
+            local app_pid=$!
+            sleep 5
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
+              return 1
+            fi
+            ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
+            if ! DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
+              echo "ERROR: scrot failed to produce $out_png" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+              return 1
+            fi
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+          }
+          rc=0
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-zh-tw.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-linux-en.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
+          exit "$rc"
+
+      - name: Probe launch and screenshot on macOS
+        if: matrix.os == 'macos-latest'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
+          printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          BIN="publish/ci/desktop-${{ matrix.rid }}/Clickra.Desktop"
+          launch_and_capture() {
+            local data_dir="$1"
+            local out_png="$2"
+            local extra_arg="$3"
+            if [ -n "$extra_arg" ]; then
+              CLICKRA_DATA_DIR="$data_dir" "$BIN" "$extra_arg" >> tmp/unix-probe/smoke.log 2>&1 &
+            else
+              CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
+            fi
+            local app_pid=$!
+            sleep 5
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
+              return 1
+            fi
+            ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
+            osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
+            sleep 1
+            local win_bounds
+            win_bounds=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100 { let x = Int((b["X"] as? Double ?? 0).rounded()); let y = Int((b["Y"] as? Double ?? 0).rounded()); print("\(x),\(y),\(Int(width.rounded())),\(Int(height.rounded()))"); break } }' 2>/dev/null || true)
+            if [ -n "$win_bounds" ]; then
+              screencapture -x -R "$win_bounds" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            else
+              screencapture -x "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            fi
+            if [ ! -s "tmp/unix-probe/$out_png" ]; then
+              echo "ERROR: screencapture failed to produce $out_png" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+              return 1
+            fi
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+          }
+          rc=0
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-zh-tw.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-macos-en.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          exit "$rc"
+
+      - name: Upload Unix Desktop probe artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unix-desktop-probe-${{ matrix.rid }}
+          path: tmp/unix-probe
+          if-no-files-found: warn
+          retention-days: 7
+
   build:
     # Keep the historical required-check name while making the expensive
     # component builds independent. This job fails closed if any matrix leg fails.

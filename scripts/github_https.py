@@ -377,15 +377,19 @@ def gh_https_fallback(argv, opener=urlopen, token=None):
 
 
 def create_pr_via_rest(repo, *, title, body, head, base="main", label=None,
-                       milestone_number=None, assignee=None, opener=urlopen, token=None):
+                       milestone_number=None, assignee=None, draft=False,
+                       opener=urlopen, token=None):
     """Create a GitHub PR via REST API when gh pr create hits proxy x509 errors."""
     if not REPO_RE.fullmatch(repo):
         raise ValueError(f"invalid repository: {repo}")
     tok = token if token is not None else _github_token()
+    payload = {"title": title, "body": body, "head": head, "base": base}
+    if draft:
+        payload["draft"] = True
     created = json.loads(_request_text(
         f"{API_BASE}/repos/{repo}/pulls",
         method="POST",
-        payload={"title": title, "body": body, "head": head, "base": base},
+        payload=payload,
         opener=opener,
         token=tok,
     ))
