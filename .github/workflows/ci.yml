@@ -136,6 +136,57 @@ jobs:
           fi
           echo "Expected binary exists: ${{ matrix.expected }}"
 
+      - name: Probe compress-pdf and md2word with real fixtures
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-cli-probe
+          CLI="$PWD/${{ matrix.expected }}"
+          cp assets/primary/clickra-icon-primary-64.png tmp/unix-cli-probe/icon.png
+          printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
+          {
+            echo "=== md2pdf (fixture generation) ==="
+            "$CLI" md2pdf tmp/unix-cli-probe/probe.md -o tmp/unix-cli-probe/probe.pdf 2>&1 || echo "md2pdf exit=$?"
+            echo "=== compress-pdf ==="
+            if [ -s tmp/unix-cli-probe/probe.pdf ]; then
+              "$CLI" compress-pdf tmp/unix-cli-probe/probe.pdf -o tmp/unix-cli-probe/probe-compressed.pdf 2>&1
+              echo "compress-pdf exit=$?"
+            else
+              echo "compress-pdf skipped: probe.pdf not generated"
+            fi
+            python3 -c '
+          from pathlib import Path
+          p = Path("tmp/unix-cli-probe/probe-compressed.pdf")
+          print("compress-pdf output valid:", p.is_file() and p.read_bytes().startswith(b"%PDF") and p.stat().st_size > 100)
+          '
+            echo "=== md2word (with image) ==="
+            "$CLI" md2word tmp/unix-cli-probe/probe.md -o tmp/unix-cli-probe/probe.docx 2>&1
+            echo "md2word exit=$?"
+            python3 -c '
+          import zipfile
+          from pathlib import Path
+          p = Path("tmp/unix-cli-probe/probe.docx")
+          valid = False
+          if p.is_file():
+              try:
+                  with zipfile.ZipFile(p) as z:
+                      names = z.namelist()
+                      valid = "word/document.xml" in names and any(n.startswith("word/media/") for n in names)
+              except Exception as exc:
+                  print("md2word zip check error:", exc)
+          print("md2word output valid:", valid)
+          '
+          } | tee tmp/unix-cli-probe/cli-probe.log
+
+      - name: Upload Unix CLI probe artifact
+        if: matrix.kind == 'publish' && always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unix-cli-probe-${{ matrix.rid }}
+          path: tmp/unix-cli-probe/cli-probe.log
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Pack .NET Tool
         if: matrix.kind == 'pack'
         run: |
