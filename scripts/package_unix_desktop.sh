@@ -30,7 +30,8 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 
 case "$RID" in
   osx-arm64)
-    if ! find "$PUBLISH_DIR" -maxdepth 1 -name '*.dylib' -print -quit | grep -q .; then
+    DYLIB_LIST="$(find "$PUBLISH_DIR" -maxdepth 1 -name '*.dylib')"
+    if [ -z "$DYLIB_LIST" ]; then
       echo "ERROR: Missing native .dylib libraries in $PUBLISH_DIR" >&2
       exit 1
     fi
@@ -93,19 +94,23 @@ EOF
     rm -f "$ARCHIVE"
     ditto -c -k --sequesterRsrc --keepParent "$APP_DIR" "$ARCHIVE"
 
-    if ! unzip -l "$ARCHIVE" | grep -q "Clickra.app/Contents/MacOS/Clickra.Desktop"; then
+    ARCHIVE_LIST="$OUT_DIR/clickra-desktop-osx-arm64.contents.txt"
+    unzip -l "$ARCHIVE" > "$ARCHIVE_LIST"
+    if ! grep -q "Clickra.app/Contents/MacOS/Clickra.Desktop" "$ARCHIVE_LIST"; then
       echo "ERROR: Archive missing Clickra.Desktop executable" >&2
       exit 1
     fi
-    if ! unzip -l "$ARCHIVE" | grep -q '\.dylib'; then
+    if ! grep -q '\.dylib' "$ARCHIVE_LIST"; then
       echo "ERROR: Archive missing native .dylib libraries" >&2
       exit 1
     fi
+    ls -lh "$ARCHIVE" >> "$ARCHIVE_LIST"
     echo "Packaged macOS preview archive: $ARCHIVE"
     ;;
 
   linux-x64)
-    if ! find "$PUBLISH_DIR" -maxdepth 1 -name '*.so' -print -quit | grep -q .; then
+    SO_LIST="$(find "$PUBLISH_DIR" -maxdepth 1 -name '*.so')"
+    if [ -z "$SO_LIST" ]; then
       echo "ERROR: Missing native .so libraries in $PUBLISH_DIR" >&2
       exit 1
     fi
@@ -144,14 +149,17 @@ EOF
     rm -f "$ARCHIVE"
     tar -czf "$ARCHIVE" -C "$STAGE_DIR" "$PKG_NAME"
 
-    if ! tar -tzf "$ARCHIVE" | grep -q "^${PKG_NAME}/Clickra.Desktop$"; then
+    ARCHIVE_LIST="$OUT_DIR/${PKG_NAME}.contents.txt"
+    tar -tvzf "$ARCHIVE" > "$ARCHIVE_LIST"
+    if ! grep -q "${PKG_NAME}/Clickra.Desktop$" "$ARCHIVE_LIST"; then
       echo "ERROR: Archive missing Clickra.Desktop executable" >&2
       exit 1
     fi
-    if ! tar -tzf "$ARCHIVE" | grep -q '\.so'; then
+    if ! grep -q '\.so' "$ARCHIVE_LIST"; then
       echo "ERROR: Archive missing native .so libraries" >&2
       exit 1
     fi
+    ls -lh "$ARCHIVE" >> "$ARCHIVE_LIST"
     echo "Packaged Linux preview archive: $ARCHIVE"
     ;;
 
