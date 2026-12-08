@@ -17,6 +17,7 @@ public enum ActionAvailability
 {
     Available,
     RequiresLibreOffice,
+    PendingVerification,
     Unavailable,
 }
 
@@ -34,6 +35,7 @@ public static class PlatformCapabilityCatalog
 {
     public const string ReasonWindowsOnlyKey = "ui_capability_windows_only";
     public const string ReasonRequiresLibreOfficeKey = "ui_capability_requires_libreoffice";
+    public const string ReasonPendingVerificationKey = "ui_capability_pending_verification";
 
     /// <summary>All 18 primary actions displayed in the desktop action catalog.</summary>
     public static IReadOnlyList<string> AllCatalogCommands { get; } =
@@ -73,9 +75,9 @@ public static class PlatformCapabilityCatalog
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Pending verification on non-Windows: marked unavailable until verified (2)
-        ["compress-pdf"] = ActionAvailability.Unavailable,
-        ["md2word"] = ActionAvailability.Unavailable,
+        // Pending verification on non-Windows: marked pending until verified (2)
+        ["compress-pdf"] = ActionAvailability.PendingVerification,
+        ["md2word"] = ActionAvailability.PendingVerification,
 
         // Windows-only PDF rendering, printing, and imaging engines (7 + image variants)
         ["pdf2img"] = ActionAvailability.Unavailable,
@@ -113,6 +115,7 @@ public static class PlatformCapabilityCatalog
         {
             ActionAvailability.Available => null,
             ActionAvailability.RequiresLibreOffice => ReasonRequiresLibreOfficeKey,
+            ActionAvailability.PendingVerification => ReasonPendingVerificationKey,
             _ => ReasonWindowsOnlyKey,
         };
 

@@ -30,10 +30,9 @@ internal static class PlatformCapabilityTests
 
         string[] availableUnix = ["merge-pdf", "decrypt-pdf", "translate-pdf", "md2pdf", "batch-rename", "split-pdf"];
         string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
+        string[] pendingUnix = ["compress-pdf", "md2word"];
         string[] unavailableUnix =
         [
-            "compress-pdf",
-            "md2word",
             "pdf2img",
             "print-pdf",
             "img2pdf",
@@ -62,6 +61,14 @@ internal static class PlatformCapabilityTests
                 Assert(cap.Availability == ActionAvailability.RequiresLibreOffice &&
                        cap.ReasonKey == PlatformCapabilityCatalog.ReasonRequiresLibreOfficeKey,
                     $"{unixPlatform} expected RequiresLibreOffice for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
+            }
+
+            foreach (string cmd in pendingUnix)
+            {
+                var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);
+                Assert(cap.Availability == ActionAvailability.PendingVerification &&
+                       cap.ReasonKey == PlatformCapabilityCatalog.ReasonPendingVerificationKey,
+                    $"{unixPlatform} expected PendingVerification for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
             }
 
             foreach (string cmd in unavailableUnix)
