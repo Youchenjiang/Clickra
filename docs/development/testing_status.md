@@ -78,7 +78,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `BatchRenameUseCase` | 40% | 規則組合還有缺 |
 | `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
 | `LegacyActiveRecordStore` | 0% | 讀舊版資料格式的相容程式；需要舊格式的範例資料 |
-| `md2word`（非 Windows，含圖片） | — | 已於 Ubuntu／macOS CI 實跑含圖片 `.md` 驗證失敗（`exit=1`：`Error: An unexpected problem occurred while processing this file. You can view the log or try again.`／`Error: 處理這個檔案時發生未預期的問題，可以查看日誌或再試一次。`），因依賴 `System.Drawing.Image.FromFile` 歸為僅支援 Windows（`compress-pdf` 已於同輪實跑 2400×2400 圖片 PDF 通過，開放為 `Available`） |
+| `compress-pdf`（非 Windows） | — | 同一份 2000×2000 擬真照片 PDF（10.79 MB）於 Windows CLI 壓縮為 `198,603 bytes`（縮小 `98.25%`）；Ubuntu（`11,309,754 → 11,309,786 bytes`，`-0.00%`）與 macOS（`11,315,834 → 11,315,866 bytes`，`-0.00%`）皆因 `System.Drawing.Common` 拋出 `TypeInitializationException`（`[Warning] Failed to compress image /I0`）而未進行影像重取樣，維持 `Unavailable`（僅支援 Windows） |
+| `md2word`（非 Windows） | — | 含圖片 `.md` 於 Ubuntu／macOS CI 均失敗（`exit=1`），診斷日誌確認例外為 `System.TypeInitializationException`（inner `System.PlatformNotSupportedException: System.Drawing.Common is not supported on non-Windows platforms.`，於 `MarkdownToWordProcessor.DocxWriter.GetImageExtent` → `System.Drawing.Image.FromFile`）；純文字不含圖片 `.md` 於雙平台皆通過（`exit=0`，產生有效 `.docx`）。因依賴 GDI+ 無法於非 Windows 處理含圖片文件，維持 `Unavailable`（僅支援 Windows） |
 | 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
 
 ### 3.4 只能實機驗的（不打算自動化）
