@@ -25,11 +25,11 @@ public static class ConvertActionCatalog
         Func<bool>? isLibreOfficeReady = null)
     {
         DesktopPlatform platform = platformOverride ?? PlatformCapabilityCatalog.GetCurrentPlatform();
-        Lazy<bool> libreOfficeReady = new(() =>
-            isLibreOfficeReady?.Invoke() ?? LibreOfficeSettingsController.GetOfficeReadiness().LibreOfficeReady);
+        Lazy<bool> officeEngineReady = new(() =>
+            isLibreOfficeReady?.Invoke() ?? LibreOfficeSettingsController.GetOfficeReadiness().SelectedEngineReady);
 
         ActionItemViewModel Build(string command, string name, string toolTip, string fullFeatureName, string geometry) =>
-            CreateAction(command, name, toolTip, fullFeatureName, geometry, platform, libreOfficeReady);
+            CreateAction(command, name, toolTip, fullFeatureName, geometry, platform, officeEngineReady);
 
         return
         [

@@ -1257,7 +1257,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         UpdateAvailableActions();
         State = ConvertWorkflowState.ActionCatalog;
         ActionItemViewModel? action = FindAction(task.Command);
-        if (action is null)
+        if (action is null || !action.IsEnabled)
         {
             // The task is already out of 待繼續; put it back rather than lose it silently.
             ReturnToHomeFromDetail();
@@ -1290,7 +1290,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         Execution.Stop();
     }
 
-    public void RefreshRecent() => RefreshRecentHistory();
+    public void RefreshRecent()
+    {
+        RefreshRecentHistory();
+        if (State == ConvertWorkflowState.ActionCatalog && HasFiles)
+            UpdateAvailableActions();
+    }
 
     public void OpenOutputDirectory()
     {

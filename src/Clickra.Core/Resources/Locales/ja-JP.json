@@ -234,6 +234,7 @@
   "ui_action_no_options_for_this_action": "この操作に設定はありません",
   "ui_action_set_as_default": "既定値に設定",
   "ui_action_set_as_default_2": "既定値に設定済み",
+  "ui_capability_pending_verification": "この OS では未検証です",
   "ui_capability_requires_libreoffice": "LibreOffice が必要です",
   "ui_capability_windows_only": "現在は Windows のみ対応",
   "ui_catalog_all_actions": "すべての操作",

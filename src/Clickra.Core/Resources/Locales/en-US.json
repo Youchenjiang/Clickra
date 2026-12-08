@@ -234,6 +234,7 @@
   "ui_action_no_options_for_this_action": "No options for this action",
   "ui_action_set_as_default": "Set as default",
   "ui_action_set_as_default_2": "Saved as default",
+  "ui_capability_pending_verification": "Not verified on this OS yet",
   "ui_capability_requires_libreoffice": "Requires LibreOffice",
   "ui_capability_windows_only": "Windows only for now",
   "ui_catalog_all_actions": "All actions",
