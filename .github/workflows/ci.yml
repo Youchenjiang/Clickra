@@ -216,15 +216,26 @@ jobs:
             fi
             local app_pid=$!
             sleep 5
-            ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1 || echo "Process exited before $out_png" >> tmp/unix-probe/smoke.log
-            DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
+              return 1
+            fi
+            ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
+            if ! DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
+              echo "ERROR: scrot failed to produce $out_png" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+              return 1
+            fi
             kill "$app_pid" 2>/dev/null || true
             wait "$app_pid" 2>/dev/null || true
           }
-          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-zh-tw.png" ""
-          launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-linux-en.png" ""
-          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf"
+          rc=0
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-zh-tw.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-linux-en.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
           kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
+          exit "$rc"
 
       - name: Probe launch and screenshot on macOS
         if: matrix.os == 'macos-latest'
@@ -247,20 +258,34 @@ jobs:
             fi
             local app_pid=$!
             sleep 5
-            ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1 || echo "Process exited before $out_png" >> tmp/unix-probe/smoke.log
-            local win_id
-            win_id=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let id = w[kCGWindowNumber as String] as? Int { print(id); break } }' 2>/dev/null || true)
-            if [ -n "$win_id" ]; then
-              screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
+              return 1
+            fi
+            ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
+            osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
+            sleep 1
+            local win_bounds
+            win_bounds=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100 { let x = Int((b["X"] as? Double ?? 0).rounded()); let y = Int((b["Y"] as? Double ?? 0).rounded()); print("\(x),\(y),\(Int(width.rounded())),\(Int(height.rounded()))"); break } }' 2>/dev/null || true)
+            if [ -n "$win_bounds" ]; then
+              screencapture -x -R "$win_bounds" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
             else
               screencapture -x "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || true
+            fi
+            if [ ! -s "tmp/unix-probe/$out_png" ]; then
+              echo "ERROR: screencapture failed to produce $out_png" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
+              return 1
             fi
             kill "$app_pid" 2>/dev/null || true
             wait "$app_pid" 2>/dev/null || true
           }
-          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-zh-tw.png" ""
-          launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-macos-en.png" ""
-          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf"
+          rc=0
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-zh-tw.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-macos-en.png" "" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          exit "$rc"
 
       - name: Upload Unix Desktop probe artifacts
         if: always()
