@@ -93,8 +93,10 @@ public static class ConvertActionCatalog
             fullFeatureName,
             fileType,
             color,
-            geometry,
-            isEnabled,
-            unavailableReason);
+            geometry)
+        {
+            IsEnabled = isEnabled,
+            UnavailableReason = unavailableReason,
+        };
     }
 }

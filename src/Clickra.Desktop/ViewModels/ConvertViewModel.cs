@@ -120,8 +120,8 @@ public sealed class ActionItemViewModel : ViewModelBase
 
     private bool _isSuggested;
     public string CardTip => HasUnavailableReason ? UnavailableReason : ToolTip;
-    public bool IsEnabled { get; }
-    public string UnavailableReason { get; }
+    public bool IsEnabled { get; init; } = true;
+    public string UnavailableReason { get; init; } = "";
     public bool HasUnavailableReason => !string.IsNullOrEmpty(UnavailableReason);
     public double CardOpacity => IsEnabled ? 1.0 : 0.48;
     public bool IsAvailable => IsEnabled;
@@ -135,9 +135,7 @@ public sealed class ActionItemViewModel : ViewModelBase
         string fullFeatureName,
         string sourceDomain,
         string colorHex,
-        string iconGeometry,
-        bool isEnabled = true,
-        string unavailableReason = "")
+        string iconGeometry)
     {
         Command = command;
         Name = name;
@@ -146,8 +144,6 @@ public sealed class ActionItemViewModel : ViewModelBase
         SourceDomain = sourceDomain;
         ColorHex = colorHex;
         IconGeometry = iconGeometry;
-        IsEnabled = isEnabled;
-        UnavailableReason = unavailableReason;
     }
 }
 
@@ -1580,11 +1576,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public bool HasRecentHistory => RecentItems.Count > 0;
 
-    public bool IsContextMenuSupported =>
+    public static bool IsContextMenuSupported =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
         Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
 
-    public string MenuIntroPropertiesText =>
+    public static string MenuIntroPropertiesText =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
         {
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_properties"),
@@ -1592,7 +1588,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             _ => Strings.T("ui_menu_intro_properties_linux"),
         };
 
-    public string MenuIntroTitleText =>
+    public static string MenuIntroTitleText =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
         {
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_also_works_in_file_explorer"),
@@ -1600,7 +1596,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             _ => Strings.T("ui_menu_intro_file_manager_title"),
         };
 
-    public string MenuIntroBodyText =>
+    public static string MenuIntroBodyText =>
         IsContextMenuSupported
             ? Strings.T("ui_menu_intro_right_click_a_file_and")
             : Strings.T("ui_menu_intro_coming_soon");
