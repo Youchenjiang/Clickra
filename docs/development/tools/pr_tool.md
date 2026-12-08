@@ -69,6 +69,14 @@ loopback proxy and Antigravity signature (`ANTIGRAVITY_LS_VERSION` or
 `%TEMP%\proxy_cert_*.pem`) are detected. Set `CLICKRA_KEEP_PROXY=1` to preserve
 the proxy environment. Never disable TLS certificate verification, never disable
 NuGet audit, and never import the transient CA into the system certificate store.
+
+To download read-only workflow run artifacts through the same proxy-aware guard
+instead of invoking `gh` directly, use `scripts/gh_guard.py`:
+
+```powershell
+python scripts/gh_guard.py run list --branch feat/my-branch --limit 3
+python scripts/gh_guard.py run download <run-id> -n <artifact-name> -D tmp/unix-smoke
+```
 Thread pagination supports PRs with more than 100 review threads. Provider
 checks are shown when they appear in the GitHub check rollup; missing checks
 must not be interpreted as passing.
