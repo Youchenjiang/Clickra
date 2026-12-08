@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$#" -ne 3 ]; then
+if [[ "$#" -ne 3 ]]; then
   echo "Usage: $0 <rid: linux-x64|osx-arm64> <publish_dir> <out_dir>" >&2
   exit 1
 fi
@@ -14,13 +14,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROPS_FILE="$REPO_ROOT/src/Directory.Build.props"
 
-if [ ! -x "$PUBLISH_DIR/Clickra.Desktop" ]; then
+if [[ ! -x "$PUBLISH_DIR/Clickra.Desktop" ]]; then
   echo "ERROR: Missing Clickra.Desktop executable in $PUBLISH_DIR" >&2
   exit 1
 fi
 
 VERSION="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$PROPS_FILE" | head -n 1)"
-if [ -z "$VERSION" ]; then
+if [[ -z "$VERSION" ]]; then
   echo "ERROR: Could not extract <Version> from $PROPS_FILE" >&2
   exit 1
 fi
@@ -31,7 +31,7 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 case "$RID" in
   osx-arm64)
     DYLIB_LIST="$(find "$PUBLISH_DIR" -maxdepth 1 -name '*.dylib')"
-    if [ -z "$DYLIB_LIST" ]; then
+    if [[ -z "$DYLIB_LIST" ]]; then
       echo "ERROR: Missing native .dylib libraries in $PUBLISH_DIR" >&2
       exit 1
     fi
@@ -115,7 +115,7 @@ EOF
 
   linux-x64)
     SO_LIST="$(find "$PUBLISH_DIR" -maxdepth 1 -name '*.so')"
-    if [ -z "$SO_LIST" ]; then
+    if [[ -z "$SO_LIST" ]]; then
       echo "ERROR: Missing native .so libraries in $PUBLISH_DIR" >&2
       exit 1
     fi
