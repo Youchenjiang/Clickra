@@ -43,6 +43,7 @@ case "$RID" in
     mkdir -p "$MACOS_DIR" "$RES_DIR" "$ICONSET_DIR"
 
     cp -R "$PUBLISH_DIR/." "$MACOS_DIR/"
+    find "$MACOS_DIR" \( -iname '*.dbg' -o -iname '*.pdb' -o -iname '*.dsym' \) -exec rm -rf {} +
     chmod +x "$MACOS_DIR/Clickra.Desktop"
 
     ICON_SRC="$REPO_ROOT/assets/primary"
@@ -104,6 +105,10 @@ EOF
       echo "ERROR: Archive missing native .dylib libraries" >&2
       exit 1
     fi
+    if grep -qiE '\.(dbg|pdb|dsym)(/|$)' "$ARCHIVE_LIST"; then
+      echo "ERROR: Archive unexpectedly contains debug symbol files" >&2
+      exit 1
+    fi
     ls -lh "$ARCHIVE" >> "$ARCHIVE_LIST"
     echo "Packaged macOS preview archive: $ARCHIVE"
     ;;
@@ -119,6 +124,7 @@ EOF
     PKG_DIR="$STAGE_DIR/$PKG_NAME"
     mkdir -p "$PKG_DIR"
     cp -a "$PUBLISH_DIR/." "$PKG_DIR/"
+    find "$PKG_DIR" \( -iname '*.dbg' -o -iname '*.pdb' -o -iname '*.dsym' \) -exec rm -rf {} +
     chmod +x "$PKG_DIR/Clickra.Desktop"
     cp "$REPO_ROOT/assets/primary/clickra-icon-primary-256.png" "$PKG_DIR/clickra.png"
 
@@ -157,6 +163,10 @@ EOF
     fi
     if ! grep -q '\.so' "$ARCHIVE_LIST"; then
       echo "ERROR: Archive missing native .so libraries" >&2
+      exit 1
+    fi
+    if grep -qiE '\.(dbg|pdb|dsym)(/|$)' "$ARCHIVE_LIST"; then
+      echo "ERROR: Archive unexpectedly contains debug symbol files" >&2
       exit 1
     fi
     ls -lh "$ARCHIVE" >> "$ARCHIVE_LIST"
