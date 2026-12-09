@@ -90,52 +90,13 @@ jobs:
           }
           Write-Host "Expected build output present: $expected"
 
-      - name: Probe compress-pdf with photo-like fixture (Windows)
+      - name: Verify all 7 doc and image actions (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force tmp\win-cli-probe\compress-dir | Out-Null
-          python -c "
-          import random, struct, zlib
-          from pathlib import Path
-          w, h = 2000, 2000
-          rng = random.Random(42)
-          rows = []
-          for y in range(h):
-              row = bytearray(1 + w * 3)
-              row[0] = 0
-              for x in range(w):
-                  idx = 1 + x * 3
-                  row[idx] = (x * 255 // w + rng.randint(-18, 18)) & 0xff
-                  row[idx + 1] = (y * 255 // h + rng.randint(-18, 18)) & 0xff
-                  row[idx + 2] = (((x + y) * 127 // w) + rng.randint(-18, 18)) & 0xff
-              rows.append(bytes(row))
-          raw = b''.join(rows)
-          def chunk(t, d):
-              return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
-          ihdr = struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)
-          png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b'')
-          Path('tmp/win-cli-probe/photo.png').write_bytes(png)
-          "
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Set-Content -Path tmp\win-cli-probe\probe-photo.md -Value "# Photo Probe`n`n![Photo](photo.png)"
-          $cli = "$PWD\publish\ci\cli\Clickra.exe"
-          & $cli md2pdf tmp\win-cli-probe\probe-photo.md *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item tmp\win-cli-probe\probe-photo.pdf tmp\win-cli-probe\compress-dir\probe-photo.pdf
-          $before = (Get-Item tmp\win-cli-probe\compress-dir\probe-photo.pdf).Length
-          "compress-pdf input bytes: $before" | Add-Content tmp\win-cli-probe\cli-probe.log
-          & $cli compress-pdf tmp\win-cli-probe\compress-dir\probe-photo.pdf *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log -Append
-          $compressRc = $LASTEXITCODE
-          "compress-pdf exit=$compressRc" | Add-Content tmp\win-cli-probe\cli-probe.log
-          $outFile = Get-ChildItem tmp\win-cli-probe\compress-dir\*.pdf | Where-Object { $_.Name -ne 'probe-photo.pdf' } | Select-Object -First 1
-          if (-not $outFile) { throw "No compressed PDF produced" }
-          $after = $outFile.Length
-          $pct = [math]::Round((1.0 - ($after / [double]$before)) * 100.0, 2)
-          "compress-pdf output file: $($outFile.Name) bytes: $after valid: True" | Add-Content tmp\win-cli-probe\cli-probe.log
-          "compress-pdf reduction_pct: $pct%" | Add-Content tmp\win-cli-probe\cli-probe.log
-          Get-Content tmp\win-cli-probe\cli-probe.log
-          if ($compressRc -ne 0 -or $after -ge $before) { throw "Windows compress-pdf probe failed (rc=$compressRc, before=$before, after=$after)" }
+          New-Item -ItemType Directory -Force tmp\win-cli-probe | Out-Null
+          python scripts/verify_cli_parity.py --cli publish/ci/cli/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
+          if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
       - name: Upload Windows CLI compress probe artifact
         if: matrix.expected == 'publish/ci/cli/Clickra.exe' && always()
@@ -192,113 +153,13 @@ jobs:
           fi
           echo "Expected binary exists: ${{ matrix.expected }}"
 
-      - name: Probe compress-pdf and md2word with real fixtures
+      - name: Verify all 7 doc and image actions (Unix)
         if: matrix.kind == 'publish'
         shell: bash
         run: |
-          set +e
-          mkdir -p tmp/unix-cli-probe/compress-dir tmp/unix-cli-probe/data
-          export CLICKRA_DATA_DIR="$PWD/tmp/unix-cli-probe/data"
-          CLI="$PWD/${{ matrix.expected }}"
-          cp assets/primary/clickra-icon-primary-64.png tmp/unix-cli-probe/icon.png
-          python3 -c '
-          import random, struct, zlib
-          from pathlib import Path
-          w, h = 2000, 2000
-          rng = random.Random(42)
-          rows = []
-          for y in range(h):
-              row = bytearray(1 + w * 3)
-              row[0] = 0
-              for x in range(w):
-                  idx = 1 + x * 3
-                  row[idx] = (x * 255 // w + rng.randint(-18, 18)) & 0xff
-                  row[idx + 1] = (y * 255 // h + rng.randint(-18, 18)) & 0xff
-                  row[idx + 2] = (((x + y) * 127 // w) + rng.randint(-18, 18)) & 0xff
-              rows.append(bytes(row))
-          raw = b"".join(rows)
-          def chunk(t, d):
-              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-          ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
-          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
-          Path("tmp/unix-cli-probe/photo.png").write_bytes(png)
-          '
-          printf '# Photo Probe\n\n![Photo](photo.png)\n' > tmp/unix-cli-probe/probe-photo.md
-          printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
-          printf '# Plain Text Probe\n\nHello Clickra without images.\n' > tmp/unix-cli-probe/probe-text.md
-          {
-            echo "=== md2pdf (2000x2000 photo-like fixture generation) ==="
-            "$CLI" md2pdf tmp/unix-cli-probe/probe-photo.md 2>&1
-            echo "md2pdf exit=$?"
-            echo "=== compress-pdf ==="
-            if [ -s tmp/unix-cli-probe/probe-photo.pdf ]; then
-              cp tmp/unix-cli-probe/probe-photo.pdf tmp/unix-cli-probe/compress-dir/probe-photo.pdf
-              BEFORE_BYTES=$(wc -c < tmp/unix-cli-probe/compress-dir/probe-photo.pdf | tr -d ' ')
-              echo "compress-pdf input bytes: $BEFORE_BYTES"
-              "$CLI" compress-pdf tmp/unix-cli-probe/compress-dir/probe-photo.pdf 2>&1
-              COMPRESS_RC=$?
-              echo "compress-pdf exit=$COMPRESS_RC"
-              ls -la tmp/unix-cli-probe/compress-dir
-              python3 -c '
-          import sys
-          from pathlib import Path
-          before = int(sys.argv[1])
-          files = [p for p in Path("tmp/unix-cli-probe/compress-dir").glob("*.pdf") if p.name != "probe-photo.pdf"]
-          valid = bool(files) and files[0].read_bytes().startswith(b"%PDF") and files[0].stat().st_size > 100
-          if files:
-              after = files[0].stat().st_size
-              pct = round((1.0 - (after / before)) * 100.0, 2)
-              print("compress-pdf output file:", files[0].name, "bytes:", after, "valid:", valid)
-              print(f"compress-pdf reduction_pct: {pct:.2f}%")
-          else:
-              print("compress-pdf output valid: False (no output pdf created)")
-          sys.exit(0 if valid else 1)
-          ' "$BEFORE_BYTES"
-            else
-              echo "compress-pdf skipped: probe-photo.pdf not generated"
-            fi
-            echo "=== md2word (with image) ==="
-            "$CLI" md2word tmp/unix-cli-probe/probe.md 2>&1
-            echo "md2word exit=$?"
-            python3 -c '
-          import zipfile
-          from pathlib import Path
-          p = Path("tmp/unix-cli-probe/probe.docx")
-          valid = False
-          if p.is_file():
-              try:
-                  with zipfile.ZipFile(p) as z:
-                      names = z.namelist()
-                      valid = "word/document.xml" in names and any(n.startswith("word/media/") for n in names)
-              except Exception as exc:
-                  print("md2word zip check error:", exc)
-          print("md2word output valid:", valid)
-          '
-            echo "=== md2word (plain text, no image) ==="
-            "$CLI" md2word tmp/unix-cli-probe/probe-text.md 2>&1
-            echo "md2word text exit=$?"
-            python3 -c '
-          import zipfile
-          from pathlib import Path
-          p = Path("tmp/unix-cli-probe/probe-text.docx")
-          valid = False
-          if p.is_file():
-              try:
-                  with zipfile.ZipFile(p) as z:
-                      valid = "word/document.xml" in z.namelist()
-              except Exception as exc:
-                  print("md2word text zip check error:", exc)
-          print("md2word text output valid:", valid)
-          '
-            echo "=== Clickra diagnostic logs ==="
-            if ls tmp/unix-cli-probe/data/logs/* >/dev/null 2>&1; then
-              cat tmp/unix-cli-probe/data/logs/*
-            else
-              echo "(no log files found under $CLICKRA_DATA_DIR/logs)"
-            fi
-          } | tee tmp/unix-cli-probe/cli-probe.log
-          grep -q "^compress-pdf exit=0$" tmp/unix-cli-probe/cli-probe.log
-          grep -q "^compress-pdf output file: .* valid: True$" tmp/unix-cli-probe/cli-probe.log
+          mkdir -p tmp/unix-cli-probe
+          python3 scripts/verify_cli_parity.py --cli "${{ matrix.expected }}" --workdir tmp/unix-cli-probe 2>&1 | tee tmp/unix-cli-probe/cli-probe.log
+          grep -q "^ALL 7 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
 
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()

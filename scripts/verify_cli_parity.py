@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Cross-platform CLI parity verification for compress-pdf, md2word, and image actions."""
+import argparse
+import os
+import random
+import re
+import struct
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
+from pathlib import Path
+
+
+def write_png(path: Path, width: int, height: int, *, rgba: bool = False, noisy: bool = False) -> None:
+    rng = random.Random(42)
+    bpp = 4 if rgba else 3
+    rows = []
+    for y in range(height):
+        row = bytearray(1 + width * bpp)
+        row[0] = 0
+        for x in range(width):
+            idx = 1 + x * bpp
+            if noisy:
+                row[idx] = (x * 255 // width + rng.randint(-18, 18)) & 0xFF
+                row[idx + 1] = (y * 255 // height + rng.randint(-18, 18)) & 0xFF
+                row[idx + 2] = (((x + y) * 127 // width) + rng.randint(-18, 18)) & 0xFF
+            else:
+                row[idx] = (x * 255 // max(1, width)) & 0xFF
+                row[idx + 1] = (y * 255 // max(1, height)) & 0xFF
+                row[idx + 2] = 160
+            if rgba:
+                row[idx + 3] = 0 if y < height // 2 else 255
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6 if rgba else 2, 0, 0, 0)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def parse_png_info(path: Path) -> tuple[int, int, int]:
+    data = path.read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
+        raise AssertionError(f"Invalid PNG: {path}")
+    w, h, _bit_depth, color_type = struct.unpack(">IIBB", data[16:26])
+    return w, h, color_type
+
+
+def parse_jpeg_size(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()
+    if not data.startswith(b"\xff\xd8"):
+        raise AssertionError(f"Invalid JPEG: {path}")
+    i = 2
+    while i < len(data) - 1:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xC0, 0xC1, 0xC2):
+            h, w = struct.unpack(">HH", data[i + 5:i + 9])
+            return w, h
+        if marker in (0xD8, 0xD9, 0x00):
+            i += 2
+            continue
+        seg_len = struct.unpack(">H", data[i + 2:i + 4])[0]
+        i += 2 + seg_len
+    raise AssertionError(f"No SOF marker in JPEG: {path}")
+
+
+def parse_webp_info(path: Path) -> tuple[int, int, bool]:
+    data = path.read_bytes()
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise AssertionError(f"Invalid WebP: {path}")
+    chunk_id = data[12:16]
+    if chunk_id == b"VP8X":
+        flags = data[20]
+        has_alpha = bool(flags & 0x10)
+        w = 1 + int.from_bytes(data[24:27], "little")
+        h = 1 + int.from_bytes(data[27:30], "little")
+        return w, h, has_alpha
+    if chunk_id == b"VP8L":
+        b0, b1, b2, b3 = data[21], data[22], data[23], data[24]
+        bits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+        w = (bits & 0x3FFF) + 1
+        h = ((bits >> 14) & 0x3FFF) + 1
+        has_alpha = bool((bits >> 28) & 1)
+        return w, h, has_alpha
+    if chunk_id == b"VP8 ":
+        w, h = struct.unpack("<HH", data[26:30])
+        return w & 0x3FFF, h & 0x3FFF, False
+    raise AssertionError(f"Unknown WebP chunk {chunk_id!r}: {path}")
+
+
+def count_pdf_pages(path: Path) -> int:
+    data = path.read_bytes()
+    if not data.startswith(b"%PDF"):
+        raise AssertionError(f"Invalid PDF: {path}")
+    return len(re.findall(rb"/Type\s*/Page(?:\s|/|>>)", data))
+
+
+def run_cli(cli: Path, args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run([str(cli), *args], capture_output=True, text=True, env=env, check=False)
+    print(f"$ Clickra {' '.join(args)} -> exit={proc.returncode}")
+    if proc.stdout.strip():
+        print(proc.stdout.strip())
+    if proc.stderr.strip():
+        print(proc.stderr.strip())
+    return proc
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cli", required=True)
+    parser.add_argument("--workdir", required=True)
+    args = parser.parse_args()
+
+    cli = Path(args.cli).resolve()
+    work = Path(args.workdir).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+
+    env = os.environ.copy()
+    data_dir = work / "data"
+    data_dir.mkdir(exist_ok=True)
+    env["CLICKRA_DATA_DIR"] = str(data_dir)
+
+    # 1. compress-pdf (2000x2000 noisy gradient photo)
+    photo_large = work / "photo_large.png"
+    write_png(photo_large, 2000, 2000, noisy=True)
+    (work / "photo_large.md").write_text("# Photo\n\n![Photo](photo_large.png)\n", encoding="utf-8")
+    assert run_cli(cli, ["md2pdf", str(work / "photo_large.md")], env).returncode == 0
+    before_bytes = (work / "photo_large.pdf").stat().st_size
+    assert run_cli(cli, ["compress-pdf", str(work / "photo_large.pdf")], env).returncode == 0
+    compressed_pdf = work / "photo_large_compressed.pdf"
+    after_bytes = compressed_pdf.stat().st_size
+    reduction = (1.0 - after_bytes / before_bytes) * 100.0
+    print(f"compress-pdf: {before_bytes} -> {after_bytes} ({reduction:.2f}%)")
+    assert count_pdf_pages(compressed_pdf) == 1
+    assert reduction >= 90.0, f"Expected >= 90% reduction, got {reduction:.2f}%"
+
+    # 2. md2word (with 200x120 image)
+    small_png = work / "small.png"
+    write_png(small_png, 200, 120, noisy=True)
+    (work / "doc.md").write_text("# Word Probe\n\n![Small](small.png)\n", encoding="utf-8")
+    assert run_cli(cli, ["md2word", str(work / "doc.md")], env).returncode == 0
+    docx = work / "doc.docx"
+    with zipfile.ZipFile(docx) as z:
+        names = z.namelist()
+        assert "word/document.xml" in names
+        assert any(n.startswith("word/media/") for n in names)
+        root = ET.fromstring(z.read("word/document.xml"))
+        extents = [el for el in root.iter() if el.tag.endswith("}extent")]
+        assert extents, "Missing wp:extent in word/document.xml"
+        cx = int(extents[0].attrib["cx"])
+        cy = int(extents[0].attrib["cy"])
+        assert cx > 0 and cy > 0
+        ratio = cx / cy
+        assert abs(ratio - (200.0 / 120.0)) < 0.02, f"Unexpected docx image aspect ratio {ratio}"
+    print(f"md2word: cx={cx}, cy={cy}, ratio={ratio:.3f}")
+
+    # 3. img2pdf + img-merge
+    alpha_png = work / "alpha.png"
+    write_png(alpha_png, 100, 80, rgba=True, noisy=True)
+    assert run_cli(cli, ["img2pdf", str(small_png)], env).returncode == 0
+    assert count_pdf_pages(work / "small.pdf") == 1
+    assert run_cli(cli, ["img-merge", str(small_png), str(alpha_png)], env).returncode == 0
+    assert count_pdf_pages(work / "Merged_Images.pdf") == 2
+
+    # 4. img-stitch (200x120 + 100x80 => 200x200)
+    assert run_cli(cli, ["img-stitch", str(small_png), str(alpha_png)], env).returncode == 0
+    stitched_w, stitched_h, _ = parse_png_info(work / "Stitched_Image.png")
+    assert (stitched_w, stitched_h) == (200, 200), f"Expected 200x200 stitched PNG, got {stitched_w}x{stitched_h}"
+
+    # 5. img-to-jpg, img-to-png, img-to-webp (including alpha preservation)
+    assert run_cli(cli, ["img-to-jpg", str(small_png)], env).returncode == 0
+    assert parse_jpeg_size(work / "small.jpg") == (200, 120)
+
+    assert run_cli(cli, ["img-to-png", str(work / "small.jpg")], env).returncode == 0
+    assert parse_png_info(work / "small.png")[:2] == (200, 120)
+
+    assert run_cli(cli, ["img-to-webp", str(alpha_png)], env).returncode == 0
+    webp_w, webp_h, webp_alpha = parse_webp_info(work / "alpha.webp")
+    assert (webp_w, webp_h) == (100, 80) and webp_alpha, f"Expected 100x80 RGBA WebP, got {(webp_w, webp_h, webp_alpha)}"
+
+    # 6. img-compress (600x400 noisy JPEG -> smaller output)
+    compress_src = work / "compress_src.png"
+    write_png(compress_src, 600, 400, noisy=True)
+    assert run_cli(cli, ["img-to-jpg", str(compress_src)], env).returncode == 0
+    jpg_src = work / "compress_src.jpg"
+    jpg_before = jpg_src.stat().st_size
+    assert run_cli(cli, ["img-compress", str(jpg_src)], env).returncode == 0
+    jpg_out = work / "compress_src_compressed.jpg"
+    jpg_after = jpg_out.stat().st_size
+    assert parse_jpeg_size(jpg_out) == (600, 400)
+    assert jpg_after < jpg_before, f"Expected img-compress to shrink JPEG: {jpg_before} -> {jpg_after}"
+    print(f"img-compress: {jpg_before} -> {jpg_after}")
+
+    print("ALL 7 PARITY CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
