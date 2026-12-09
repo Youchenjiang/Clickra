@@ -70,7 +70,7 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
             {
                 ClickraImageFormat targetFormat = ToClickraImageFormat(_format);
                 using IBitmapImage image = bitmapService.LoadFromFile(filePath);
-                bitmapService.SaveToFile(image, _outputPath!, targetFormat, 90, _language);
+                bitmapService.SaveToFile(image, _outputPath!, targetFormat, quality: 0, _language);
             }
         }
 

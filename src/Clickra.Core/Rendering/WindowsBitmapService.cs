@@ -217,8 +217,11 @@ internal sealed class WindowsBitmapService : IBitmapService
                 WicImageHelper.SaveAsHeic(bmp, outputPath, quality, language);
                 break;
             case ClickraImageFormat.Jpeg:
-                using (var fs = System.IO.File.Create(outputPath))
-                    SaveJpegWithQuality(bmp, fs, quality);
+                if (quality <= 0)
+                    bmp.Save(outputPath, ImageFormat.Jpeg);
+                else
+                    using (var fs = System.IO.File.Create(outputPath))
+                        SaveJpegWithQuality(bmp, fs, quality);
                 break;
             case ClickraImageFormat.Png:
                 bmp.Save(outputPath, ImageFormat.Png);

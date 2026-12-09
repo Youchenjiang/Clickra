@@ -216,8 +216,9 @@ internal sealed class SkiaBitmapService : IBitmapService
             _ => throw new NotSupportedException($"Target image format '{format}' is not supported by SkiaSharp.")
         };
 
+        int effectiveQuality = quality > 0 ? quality : 90;
         using var skImage = SKImage.FromBitmap(bmp);
-        using var data = skImage.Encode(skFormat, quality);
+        using var data = skImage.Encode(skFormat, effectiveQuality);
         if (data is null)
             throw new NotSupportedException($"SkiaSharp cannot encode image as {format}.");
         data.SaveTo(output);
