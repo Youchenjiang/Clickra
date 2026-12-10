@@ -268,8 +268,11 @@ jobs:
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
           cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
-          sudo apt-get update
-          sudo apt-get install -y xvfb openbox scrot libice6 libsm6 libfontconfig1
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y xvfb openbox scrot libice6 libsm6 libfontconfig1 && break
+            echo "apt-get attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
           Xvfb :99 -screen 0 1280x800x24 &
           XVFB_PID=$!
           export DISPLAY=:99
