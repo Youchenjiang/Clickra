@@ -310,6 +310,17 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
           CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
 
+          # Capture Linux Home & Settings with right-click menu enabled
+          CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
+          mkdir -p "$CM_XDG/nautilus/scripts" "$CM_XDG/nemo/actions" "$CM_XDG/kio/servicemenus" "$CM_XDG/Thunar/sendto"
+          printf '#!/usr/bin/env bash\n# clickra-managed-context-menu\nexec "%s" "$@"\n' "$BIN" > "$CM_XDG/nautilus/scripts/Process with Clickra"
+          chmod +x "$CM_XDG/nautilus/scripts/Process with Clickra"
+          printf '# clickra-managed-context-menu\n[Nemo Action]\nName=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/nemo/actions/clickra.nemo_action"
+          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Service\nActions=ProcessWithClickra\n[Desktop Action ProcessWithClickra]\nName=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/kio/servicemenus/clickra.desktop"
+          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Application\nName=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/Thunar/sendto/clickra.desktop"
+          XDG_DATA_HOME="$CM_XDG" launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-home.png" "" || rc=1
+          XDG_DATA_HOME="$CM_XDG" CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-settings.png" "" || rc=1
+
           # Section 5 right-click integration probe (4 Linux file managers + unsupported file)
           {
             echo "=== Linux Right-Click Integration Probe ==="
@@ -422,6 +433,7 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
+          CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings.png" "" || rc=1
 
           # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
           {
@@ -437,6 +449,15 @@ jobs:
             sleep 2
             echo "--- pbs -dump_cache (Clickra matches) ---"
             /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 6 "Clickra\|processFiles" || echo "(no Clickra entry in pbs -dump_cache)"
+
+            echo "--- pbs -dump_cache under zh-Hant-TW AppleLanguages ---"
+            defaults write -g AppleLanguages -array zh-Hant-TW en || true
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
+            /System/Library/CoreServices/pbs -update || true
+            sleep 2
+            /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 8 "com.youchenjiang.clickra\|loc_to_menu_strings\|用 Clickra" || echo "(no zh-Hant-TW match)"
+            defaults delete -g AppleLanguages || true
+            /System/Library/CoreServices/pbs -update || true
 
             capture_clickra_win() {
               local out_png="$1"
