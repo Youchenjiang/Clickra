@@ -157,8 +157,18 @@ static partial class TestSuite
                             $"PdfPig page count mismatch for {name} [{level}]");
 
                         var diff = PdfCompressionBenchmark.CompareVisuals(sample, outPath, null);
-                        Assert.True(diff.MaxChannelDiff == 0,
-                            $"Expected lossless visual identity for {name} [{level}], got maxDiff={diff.MaxChannelDiff}");
+                        bool expectLossless = level == LevelHigh || name == "05_text_only.pdf";
+                        if (expectLossless)
+                        {
+                            Assert.True(diff.MaxChannelDiff == 0,
+                                $"Expected lossless visual identity for {name} [{level}], got maxDiff={diff.MaxChannelDiff}");
+                        }
+                        if (name == "04_charts_screenshots.pdf")
+                        {
+                            var outAudit = PdfCompressionBenchmark.InspectPdf(outPath);
+                            Assert.True(outAudit.Images.All(im => im.Filter.Contains("Flate", StringComparison.OrdinalIgnoreCase)),
+                                $"Expected 04_charts_screenshots [{level}] graphics to stay lossless Flate, never JPEG.");
+                        }
                     }
                 }
 
@@ -173,6 +183,36 @@ static partial class TestSuite
                 byte[] textIn = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only.pdf"));
                 byte[] textOut = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only_high.pdf"));
                 Assert.True(textIn.AsSpan().SequenceEqual(textOut), "Expected byte-for-byte original copy when output >= input.");
+
+                // Items G, C, D, E, F: JPEG scan, photo album, same-size grid, and lossless graphics
+                long scannedOut = new FileInfo(Path.Combine(tempDir, "02_scanned_doc_balanced.pdf")).Length;
+                long scannedIn = new FileInfo(Path.Combine(tempDir, "02_scanned_doc.pdf")).Length;
+                Assert.True(scannedOut < scannedIn * 0.65, $"Expected >35% savings on 02_scanned_doc at balanced, got {scannedIn} -> {scannedOut}");
+
+                long photoOut = new FileInfo(Path.Combine(tempDir, "03_photo_album_balanced.pdf")).Length;
+                long photoIn = new FileInfo(Path.Combine(tempDir, "03_photo_album.pdf")).Length;
+                Assert.True(photoOut < photoIn * 0.30, $"Expected >70% savings on 03_photo_album at balanced, got {photoIn} -> {photoOut}");
+
+                long gridOut = new FileInfo(Path.Combine(tempDir, "07_same_size_grid_balanced.pdf")).Length;
+                long gridIn = new FileInfo(Path.Combine(tempDir, "07_same_size_grid.pdf")).Length;
+                Assert.True(gridOut < gridIn * 0.50, $"Expected >50% savings on 07_same_size_grid at balanced, got {gridIn} -> {gridOut}");
+
+                // Owner-password-restricted PDF must output unlocked file even when output >= input
+                string lockedInput = Path.Combine(tempDir, "owner_locked.pdf");
+                string unlockedOutput = Path.Combine(tempDir, "owner_unlocked.pdf");
+                using (var lockedDoc = new PdfDocument())
+                {
+                    var p = lockedDoc.AddPage();
+                    using (var gfx = XGraphics.FromPdfPage(p))
+                        gfx.DrawRectangle(XBrushes.SteelBlue, 20, 20, 100, 40);
+                    lockedDoc.SecuritySettings.OwnerPassword = "owner-secret";
+                    lockedDoc.SecuritySettings.PermitModifyDocument = false;
+                    lockedDoc.Save(lockedInput);
+                }
+                engine.Compress(lockedInput, unlockedOutput, new Dictionary<string, object> { { LevelKey, LevelHigh } });
+                using var reopened = PdfSharp.Pdf.IO.PdfReader.Open(unlockedOutput, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                Assert.True(reopened.SecurityHandler == null || reopened.SecurityHandler.Elements.Count == 0,
+                    "Expected owner-encrypted PDF output to be unlocked even when output >= input.");
             }
             finally
             {

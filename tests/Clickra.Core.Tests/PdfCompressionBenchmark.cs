@@ -58,7 +58,7 @@ internal static class PdfCompressionBenchmark
     {
         string samplesDir = Path.Combine(outDir, "samples");
         string outputsDir = Path.Combine(outDir, "outputs");
-        string compareDir = Path.Combine(outDir, "compare");
+        string compareDir = outDir;
         Directory.CreateDirectory(samplesDir);
         Directory.CreateDirectory(outputsDir);
         Directory.CreateDirectory(compareDir);
@@ -88,11 +88,20 @@ internal static class PdfCompressionBenchmark
                               $"SMask={audit.SMaskCount} ({audit.SMaskBytes:N0} B), Fonts={audit.FontStreamCount} ({audit.FontStreamBytes:N0} B), " +
                               $"Content={audit.ContentStreamBytes:N0} B, Other={audit.OtherStreamBytes:N0} B");
 
-            foreach (var img in audit.Images)
+            var decisions = new List<ImageProcessDecision>();
+            using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
             {
-                string dpiStr = img.DrawnDpi.HasValue ? $"{img.DrawnDpi.Value:F1}" : "?";
-                report.AppendLine($"    Img #{img.ObjectNumber}: {img.Width}x{img.Height} {img.Filter} {img.ColorSpace} " +
-                                  $"bytes={img.CompressedBytes:N0} smask={img.HasSMask} drawnDpi={dpiStr} baseline={img.BaselineSkipReason}");
+                using var tempDoc = new PdfDocument();
+                for (int p = 0; p < docClone.PageCount; p++)
+                    tempDoc.AddPage(docClone.Pages[p]);
+                var balancedSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
+                PdfImageStreamCodec.OptimizeImages(tempDoc, balancedSettings, decisions);
+            }
+            foreach (var d in decisions)
+            {
+                string dpiStr = d.DrawnDpi.HasValue ? $"{d.DrawnDpi.Value:F1}" : "?";
+                report.AppendLine($"    Img #{d.ObjectNumber}: {d.Width}x{d.Height} {d.Filter} ch={d.Channels} " +
+                                  $"drawnDpi={dpiStr} colors={d.DistinctColors} {d.BeforeBytes:N0}->{d.AfterBytes:N0} action={d.Action}");
             }
 
             foreach (string level in new[] { "small", "balanced", "high" })
@@ -104,15 +113,18 @@ internal static class PdfCompressionBenchmark
                 double pct = audit.FileBytes > 0 ? (audit.FileBytes - outBytes) * 100.0 / audit.FileBytes : 0;
 
                 int parsedPages = VerifyWithPdfPig(outPath);
-                string comparePath = Path.Combine(compareDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}_p1.png");
+                string comparePath = Path.Combine(compareDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}.png");
                 VisualDiffMetrics diff = CompareVisuals(inputPath, outPath, comparePath);
 
                 string imgMetrics = diff.ImageRegionPixels > 0
                     ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
                     : "imgPSNR=N/A, imgSSIM=N/A";
+                string selfNote = (level == "high" && diff.MaxChannelDiff > 0)
+                    ? $" | selfRenderMaxDiff={CompareVisuals(inputPath, inputPath, null).MaxChannelDiff}"
+                    : "";
                 report.AppendLine($"  [{level}] {audit.FileBytes:N0} -> {outBytes:N0} B ({pct:F2}% saved) | " +
                                   $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
-                                  $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%");
+                                  $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%{selfNote}");
             }
         }
 

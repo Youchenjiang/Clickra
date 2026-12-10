@@ -82,6 +82,31 @@ internal static class BitmapServiceContractTests
             service.SaveToStream(resized, stream, ClickraImageFormat.Png);
             Assert(stream.Length > 8, "SaveToStream PNG produced empty stream");
             _ = service.TryCreateIndexedPngBitmap(fromFile, CancellationToken.None);
+
+            // Raw pixel load, color counting, and 1-ch / 3-ch JPEG encoding contracts
+            byte[] grayRaw = new byte[16 * 16];
+            for (int i = 0; i < grayRaw.Length; i++) grayRaw[i] = (byte)(i % 4 * 60);
+            using IBitmapImage grayBmp = service.LoadFromRawPixels(16, 16, 1, grayRaw);
+            Assert(grayBmp.Width == 16 && grayBmp.Height == 16, "Expected 16x16 raw gray bitmap.");
+            Assert(service.CountDistinctColors(grayBmp, 257) == 4, "Expected 4 distinct colors in grayRaw.");
+            byte[] grayRoundtrip = service.EncodeRawPixels(grayBmp, 1);
+            Assert(grayRoundtrip.Length == 256 && grayRoundtrip[1] == grayRaw[1], "Expected 1-channel raw pixel roundtrip.");
+            byte[] grayJpg = service.EncodeJpeg(grayBmp, 1, 80);
+            Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(grayJpg, 1),
+                "Expected 1-channel grayscale JPEG SOF0 component count == 1.");
+
+            byte[] rgbRaw = new byte[16 * 16 * 3];
+            for (int i = 0; i < 256; i++)
+            {
+                rgbRaw[i * 3] = (byte)i;
+                rgbRaw[i * 3 + 1] = (byte)(255 - i);
+                rgbRaw[i * 3 + 2] = (byte)((i * 3) & 0xFF);
+            }
+            using IBitmapImage rgbBmp = service.LoadFromRawPixels(16, 16, 3, rgbRaw);
+            Assert(service.CountDistinctColors(rgbBmp, 257) == 256, "Expected 256 distinct colors.");
+            byte[] rgbJpg = service.EncodeJpeg(rgbBmp, 3, 80);
+            Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(rgbJpg, 3),
+                "Expected 3-channel RGB JPEG SOF0 component count == 3.");
         }
         finally
         {
