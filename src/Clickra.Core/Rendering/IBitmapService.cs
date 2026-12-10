@@ -48,9 +48,9 @@ public interface IBitmapService
     void SplitRgbaAndEncodeJpeg(
         IBitmapImage source,
         int jpegQuality,
+        bool extractAlpha,
         out byte[] jpegBytes,
-        out byte[]? alphaBytes,
-        bool extractAlpha);
+        out byte[]? alphaBytes);
     void SaveToFile(IBitmapImage image, string outputPath, ClickraImageFormat format, int quality = 90, string language = "");
     void SaveToStream(IBitmapImage image, Stream output, ClickraImageFormat format, int quality = 90, string language = "");
 }

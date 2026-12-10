@@ -439,13 +439,13 @@ internal static class PdfStructuralCompressionOptimizer
             using var resizedBmp = bitmapService.ResizeHighQuality(originalBmp, targetW, targetH, preserveDpi: false);
 
             PdfReference? smaskRef = imgDict.Elements.GetReference("/SMask");
-            bool hasSmask = smaskRef != null && smaskRef.Value is PdfDictionary;
+            bool hasSmask = smaskRef?.Value is PdfDictionary;
             bitmapService.SplitRgbaAndEncodeJpeg(
                 resizedBmp,
                 jpegQuality,
+                hasSmask,
                 out byte[] newJpgBytes,
-                out byte[]? alphaBytes,
-                extractAlpha: hasSmask);
+                out byte[]? alphaBytes);
 
             if (newJpgBytes.Length < imgDict.Stream.Value.Length)
             {

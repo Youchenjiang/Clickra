@@ -152,9 +152,9 @@ internal sealed class SkiaBitmapService : IBitmapService
     public void SplitRgbaAndEncodeJpeg(
         IBitmapImage source,
         int jpegQuality,
+        bool extractAlpha,
         out byte[] jpegBytes,
-        out byte[]? alphaBytes,
-        bool extractAlpha)
+        out byte[]? alphaBytes)
     {
         SKBitmap src = Unwrap(source, out _, out _);
         if (!extractAlpha)
@@ -295,6 +295,8 @@ internal sealed class SkiaBitmapService : IBitmapService
             case SKEncodedOrigin.LeftBottom:
                 canvas.Translate(0, targetH);
                 canvas.RotateDegrees(270);
+                break;
+            default:
                 break;
         }
         canvas.DrawBitmap(bitmap, 0, 0);

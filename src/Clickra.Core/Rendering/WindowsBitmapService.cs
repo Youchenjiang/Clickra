@@ -182,9 +182,9 @@ internal sealed class WindowsBitmapService : IBitmapService
     public void SplitRgbaAndEncodeJpeg(
         IBitmapImage source,
         int jpegQuality,
+        bool extractAlpha,
         out byte[] jpegBytes,
-        out byte[]? alphaBytes,
-        bool extractAlpha)
+        out byte[]? alphaBytes)
     {
         Bitmap bmp = Unwrap(source);
         if (!extractAlpha)
