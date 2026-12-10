@@ -1592,6 +1592,21 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public bool HasRecentHistory => RecentItems.Count > 0;
 
+    public static bool IsWindowsContextMenu =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
+        Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
+
+    public static string MenuIntroEntryText =>
+        IsWindowsContextMenu ? "Clickra" : Strings.T("ui_context_menu_entry");
+
+    public static string MenuIntroLinkText =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_choose_what_the_right_click"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_open_settings_macos"),
+            _ => Strings.T("ui_menu_intro_open_settings_linux"),
+        };
+
     public static bool IsContextMenuSupported =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() is
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows or

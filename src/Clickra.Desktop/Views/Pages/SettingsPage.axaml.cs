@@ -164,6 +164,7 @@ public partial class SettingsPage : UserControl
     {
         if (OperatingSystem.IsLinux())
         {
+            MenuRowTitle.Text = Strings.T("ui_settings_menu_show_clickra_linux");
             MenuExpandButton.IsVisible = false;
             MenuChecklist.IsVisible = false;
             bool installed = Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled();
@@ -178,6 +179,9 @@ public partial class SettingsPage : UserControl
 
         if (!OperatingSystem.IsWindows())
         {
+            MenuRowTitle.Text = Strings.T(OperatingSystem.IsMacOS()
+                ? "ui_settings_menu_show_clickra_macos"
+                : "ui_settings_menu_show_clickra_in_the_file");
             MenuEnabledBox.IsVisible = false;
             MenuEnabledBox.IsEnabled = false;
             MenuExpandButton.IsVisible = false;

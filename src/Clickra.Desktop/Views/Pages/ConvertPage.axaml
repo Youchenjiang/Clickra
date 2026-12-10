@@ -454,8 +454,8 @@
                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                 <Image Source="avares://Clickra.Desktop/Assets/clickra-64.png" Width="14" Height="14"
                                                        VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                <TextBlock Grid.Column="1" Text="Clickra" FontSize="13" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="2" Text="›" FontSize="13" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding MenuIntroEntryText}" FontSize="13" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="›" FontSize="13" VerticalAlignment="Center" IsVisible="{Binding IsWindowsContextMenu}" />
                                             </Grid>
                                         </Border>
                                         <Border Classes="menuItem"><TextBlock Text="{Binding MenuIntroPropertiesText}" /></Border>
@@ -465,7 +465,7 @@
                                     <TextBlock Text="{Binding MenuIntroTitleText}" FontSize="16" FontWeight="SemiBold" />
                                     <TextBlock Classes="secondary" FontSize="14" TextWrapping="Wrap"
                                                Text="{Binding MenuIntroBodyText}" />
-                                    <Button Classes="link" Name="MenuSettingsLink" Content="{l:T ui_menu_intro_choose_what_the_right_click}"
+                                    <Button Classes="link" Name="MenuSettingsLink" Content="{Binding MenuIntroLinkText}"
                                             IsVisible="{Binding IsContextMenuSupported}"
                                             HorizontalAlignment="Left" FontSize="14" />
                                 </StackPanel>
