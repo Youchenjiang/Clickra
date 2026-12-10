@@ -10,7 +10,7 @@ static partial class TestSuite
     {
         runner.Run("Linux context menu installs four file manager configs with Clickra marker", () =>
         {
-            string tempHome = Path.Combine(Path.GetTempPath(), $"clickra-linux-cm-{Guid.NewGuid():N}");
+            string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
                 string exePath = "/opt/clickra/Clickra Desktop/Clickra.Desktop";
@@ -39,7 +39,7 @@ static partial class TestSuite
 
         runner.Run("Linux context menu uninstall only deletes Clickra-managed files", () =>
         {
-            string tempHome = Path.Combine(Path.GetTempPath(), $"clickra-linux-cm-{Guid.NewGuid():N}");
+            string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
                 string nautilusDir = Path.Combine(tempHome, "nautilus", "scripts");
@@ -71,7 +71,7 @@ static partial class TestSuite
 
         runner.Run("Linux context menu refreshes executable path when app moves", () =>
         {
-            string tempHome = Path.Combine(Path.GetTempPath(), $"clickra-linux-cm-{Guid.NewGuid():N}");
+            string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
                 string oldExe = "/tmp/old/Clickra.Desktop";

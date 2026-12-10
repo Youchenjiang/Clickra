@@ -23,6 +23,10 @@ internal static partial class MacOsServicesProvider
     private const string AppKitLib = "/System/Library/Frameworks/AppKit.framework/AppKit";
     private const string FoundationLib = "/System/Library/Frameworks/Foundation.framework/Foundation";
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ProcessFilesCallback(IntPtr self, IntPtr cmd, IntPtr pboard, IntPtr userData, IntPtr errorOut);
+
+    private static readonly ProcessFilesCallback ProcessFilesDelegate = OnProcessFiles;
     private static IntPtr _providerInstance;
     private static bool _registered;
 
@@ -86,11 +90,8 @@ internal static partial class MacOsServicesProvider
                     return;
 
                 IntPtr selProcess = sel_registerName("processFiles:userData:error:");
-                unsafe
-                {
-                    delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void> fp = &OnProcessFiles;
-                    class_addMethod(providerCls, selProcess, (IntPtr)fp, "v@:@@^@");
-                }
+                IntPtr fp = Marshal.GetFunctionPointerForDelegate(ProcessFilesDelegate);
+                class_addMethod(providerCls, selProcess, fp, "v@:@@^@");
                 objc_registerClassPair(providerCls);
             }
 
@@ -114,7 +115,6 @@ internal static partial class MacOsServicesProvider
         }
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnProcessFiles(IntPtr self, IntPtr cmd, IntPtr pboard, IntPtr userData, IntPtr errorOut)
     {
         try
@@ -183,34 +183,34 @@ internal static partial class MacOsServicesProvider
             return result;
 
         // 2. Modern pasteboardItems -> public.file-url -> NSURL.path
-        IntPtr items = SendIntPtr(pboard, sel_registerName("pasteboardItems"));
-        if (items != IntPtr.Zero)
-        {
-            nuint count = SendNUInt(items, sel_registerName("count"));
-            IntPtr selObjectAtIndex = sel_registerName("objectAtIndex:");
-            IntPtr selStringForType = sel_registerName("stringForType:");
-            IntPtr fileUrlType = CreateNsString("public.file-url");
-            IntPtr nsUrlCls = objc_getClass("NSURL");
-            IntPtr selUrlWithString = sel_registerName("URLWithString:");
-            IntPtr selPath = sel_registerName("path");
-
-            for (nuint i = 0; i < count; i++)
-            {
-                IntPtr item = SendIntPtr_NUInt(items, selObjectAtIndex, i);
-                IntPtr urlNsStr = SendIntPtr_IntPtr(item, selStringForType, fileUrlType);
-                if (urlNsStr == IntPtr.Zero)
-                    continue;
-                IntPtr nsUrl = SendIntPtr_IntPtr(nsUrlCls, selUrlWithString, urlNsStr);
-                if (nsUrl == IntPtr.Zero)
-                    continue;
-                IntPtr pathNsStr = SendIntPtr(nsUrl, selPath);
-                string? path = ReadNsString(pathNsStr);
-                if (!string.IsNullOrWhiteSpace(path))
-                    result.Add(path);
-            }
-        }
-
+        ExtractFileUrlPaths(pboard, result);
         return result;
+    }
+
+    private static void ExtractFileUrlPaths(IntPtr pboard, List<string> result)
+    {
+        IntPtr items = SendIntPtr(pboard, sel_registerName("pasteboardItems"));
+        if (items == IntPtr.Zero)
+            return;
+
+        nuint count = SendNUInt(items, sel_registerName("count"));
+        IntPtr selObjectAtIndex = sel_registerName("objectAtIndex:");
+        IntPtr selStringForType = sel_registerName("stringForType:");
+        IntPtr fileUrlType = CreateNsString("public.file-url");
+        IntPtr nsUrlCls = objc_getClass("NSURL");
+        IntPtr selUrlWithString = sel_registerName("URLWithString:");
+        IntPtr selPath = sel_registerName("path");
+
+        for (nuint i = 0; i < count; i++)
+        {
+            IntPtr item = SendIntPtr_NUInt(items, selObjectAtIndex, i);
+            IntPtr urlNsStr = SendIntPtr_IntPtr(item, selStringForType, fileUrlType);
+            IntPtr nsUrl = urlNsStr != IntPtr.Zero ? SendIntPtr_IntPtr(nsUrlCls, selUrlWithString, urlNsStr) : IntPtr.Zero;
+            IntPtr pathNsStr = nsUrl != IntPtr.Zero ? SendIntPtr(nsUrl, selPath) : IntPtr.Zero;
+            string? path = ReadNsString(pathNsStr);
+            if (!string.IsNullOrWhiteSpace(path))
+                result.Add(path);
+        }
     }
 
     private static IntPtr CreateNsString(string value)
