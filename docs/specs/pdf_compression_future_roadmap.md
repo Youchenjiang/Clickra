@@ -13,6 +13,7 @@
 
 Clickra 目前已實作了相當實用的「輕量級」PDF 壓縮核心，主要特點如下：
 1. **圖片降樣式 (Downsampling)**：透過 `PdfPig` 獲取圖片的版面大小（Point），計算出實際 DPI，並利用 GDI+ 進行高品質雙立方（Bicubic）縮放，並重寫為有損 JPEG。
+   - **重大現況限制（2026-12-11 查證確認）**：現有 `TryDownsampleImage` 依賴 `PdfPig` 的 `matchedPigImage.TryGetPng()` 取得圖片位元組，而 `PdfPig` 並不支援解碼 `/DCTDecode`（JPEG），對所有 JPEG 圖片都會回傳 `false`。因此**改動前的現有程式從未成功縮放或重壓過任何 `/DCTDecode`（JPEG）圖片**，實際上只有 `/FlateDecode`（無損／PNG 類）大圖有機會走到重壓流程；所有以 JPEG 嵌入的掃描檔與相片 PDF 均被完全跳過。
 2. **圖片智慧跳過**：設定了解析度閾值（少於 30 萬像素）與大小閾值（小於 100 KB）保護機制，避免流程圖、簽名、圖表被壓縮至模糊。
 3. **字型重複刪除**：透過 SHA-256 計算，合併內容完全一致的嵌入字型檔。
 4. **文字流精簡 (Minification)**：去除文字流中的註解（`%` 開頭）及冗餘的空白字元。
