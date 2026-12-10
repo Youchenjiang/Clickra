@@ -15,6 +15,7 @@ from process_guard import invoke
 # Exact read-only command verbs. Unknown options/subcommands fail closed.
 SAFE_COMMANDS = {
     ("pr", "view"), ("pr", "checks"), ("pr", "list"),
+    ("release", "view"), ("release", "download"),
     ("run", "view"), ("run", "list"), ("run", "download"),
     ("workflow", "list"),
 }
@@ -22,11 +23,15 @@ SAFE_FLAGS = {
     ("pr", "view"): {"--json", "--jq", "--template", "--repo", "-R"},
     ("pr", "checks"): {"--repo", "-R", "--json", "--jq", "--limit"},
     ("pr", "list"): {"--repo", "-R", "--json", "--jq", "--template", "--limit", "-L", "--state", "--head", "--base"},
+    ("release", "view"): {"--repo", "-R", "--json", "--jq", "--template"},
+    ("release", "download"): {"--repo", "-R", "--pattern", "-p", "--dir", "-D", "--archive", "-A"},
     ("run", "view"): {"--repo", "-R", "--json", "--jq", "--template", "--log", "--log-failed", "--attempt"},
     ("run", "list"): {"--repo", "-R", "--json", "--jq", "--limit", "-L", "--workflow", "--branch", "--event", "--status", "--commit"},
     ("run", "download"): {"--repo", "-R", "--name", "-n", "--pattern", "-p", "--dir", "-D"},
     ("workflow", "list"): {"--repo", "-R", "--json", "--jq", "--limit", "-L"},
 }
+DOWNLOAD_COMMANDS = {("run", "download"), ("release", "download")}
+DEFAULT_DOWNLOAD_TIMEOUT = 300
 BOOL_FLAGS = {"--log", "--log-failed"}
 POSITIONAL = re.compile(r"^[a-zA-Z0-9_.#/:-]+$")
 THREAD_ID = re.compile(r"^PRRT_[A-Za-z0-9_-]+$")
@@ -176,14 +181,23 @@ def validate_gh_args(args):
     return _validate_gh_tail(args[2:], SAFE_FLAGS[tuple(args[:2])])
 
 
-def _run_cli_guard(gh_args):
+def _run_cli_guard(gh_args, *, timeout=None):
     error = validate_gh_args(gh_args)
     if error:
         print(f"GH GUARD DENIED: {error}", file=sys.stderr)
         return 2
+    if timeout is not None and timeout <= 0:
+        print("GH GUARD DENIED: --timeout must be a positive integer", file=sys.stderr)
+        return 2
     try:
         argv = ["gh", *gh_args]
-        proc = invoke(argv, capture=True)
+        is_download = tuple(gh_args[:2]) in DOWNLOAD_COMMANDS
+        if is_download:
+            effective_timeout = timeout if timeout is not None else DEFAULT_DOWNLOAD_TIMEOUT
+            print(f"Downloading via gh (timeout={effective_timeout}s)...", file=sys.stderr, flush=True)
+            proc = invoke(argv, capture=False, timeout=effective_timeout)
+            return proc.returncode
+        proc = invoke(argv, capture=True, timeout=timeout) if timeout is not None else invoke(argv, capture=True)
         if proc.returncode:
             err = (proc.stderr or proc.stdout or "").strip()
             if is_gh_tls_error(argv, err):
@@ -197,7 +211,7 @@ def _run_cli_guard(gh_args):
         if proc.stdout:
             print(proc.stdout, end="")
         return 0
-    except (OSError, ValueError, RuntimeError) as exc:
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         print(f"GH GUARD ERROR: {exc}", file=sys.stderr)
         return 2
 
@@ -230,8 +244,10 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "resolve-thread":
         return _run_resolve_thread()
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--timeout", type=int, default=None, help="Optional timeout in seconds")
     parser.add_argument("gh_args", nargs=argparse.REMAINDER)
-    return _run_cli_guard(parser.parse_args().gh_args)
+    parsed = parser.parse_args()
+    return _run_cli_guard(parsed.gh_args, timeout=parsed.timeout)
 
 
 if __name__ == "__main__":
