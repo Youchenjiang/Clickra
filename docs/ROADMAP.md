@@ -590,12 +590,12 @@
 |---|---|---|---|---|
 | D4 | ⚪ | `LegacyActiveRecordStore` / `ConversionTaskProgressController` 仍保留舊相容紀錄寫入 | `Core/Storage/LegacyActiveRecordStore.cs`、`Core/Application/ConversionTaskProgressController.cs` | 與 `TaskProgressController.cs` 一併於下次會升版的 `refactor/` 移除或評估保留邊界 |
 | D5 | ⚪ | 多個模組的用例直接呼叫靜態 `SettingsController` 讀全域設定，而非由呼叫端傳入 | `OfficeToPdfUseCaseBase.cs`、`ImageFormatConvertUseCase.cs`、`ImgCompressUseCase.cs`、`TranslatePdfUseCase.cs`、`MarkdownConversionUseCaseBase.cs`、`CompressPdfUseCase.cs`、`DecryptPdfUseCase.cs` | 若重構請求選項傳遞時可順便改由呼叫端注入 |
-| D6 | ⚪ | `LinuxContextMenuService.cs:99`（`csharpsquid:S3267` MINOR）：`foreach` 迴圈可簡化為 LINQ `Where` | `src/Clickra.Core/Modules/Sys/Settings/Application/LinuxContextMenuService.cs` | 2026-12-11 記錄，未處理（Quality Gate 已 `OK`，為免變動已驗碼延後至下個跨平台收尾 PR） |
-| D7 | ⚪ | `MacOsServicesProvider.cs:109`（`csharpsquid:S1192` MINOR）：`'MacOsServices'` 字串重複 4 次 | `src/Clickra.Desktop/Platform/MacOsServicesProvider.cs` | 2026-12-11 記錄，未處理（Quality Gate 已 `OK`，延後至下個 macOS 設定頁調整 PR 一併提取常數） |
-| D8 | ⚪ | `PdfCompressionEngine.cs:137,147`（`csharpsquid:S1192` MINOR ×2）：`'after'`（5 次）與 `'before'`（4 次）參數鍵字面量重複 | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfCompressionEngine.cs` | 2026-12-11 記錄，未處理（為免改動 Windows 已實測通過之程式碼，留待 `[F2-9]` 一併抽常數） |
-| D9 | ⚪ | `TestSuite.PdfCompression.cs:85`（`csharpsquid:S1192` MINOR）：`'zh-TW'` 字串重複 4 次 | `tests/Clickra.Core.Tests/TestSuite.PdfCompression.cs` | 2026-12-11 記錄，未處理（測試程式碼輕微重複，延後至下次編輯該測試檔時清理） |
-| D10 | ⚪ | `ActionOptionsViewModel.cs:358`（`csharpsquid:S2325` MINOR）：`PlatformDisabledImageFormatsText` 可改為 `static` | `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` | 2026-12-11 記錄，未處理（為免改動 Windows 已實測通過之 ViewModel 程式碼，延後至下個 PR） |
-| D11 | ⚪ | `verify_cli_parity.py:20,193,225`（`python:S3776` 複雜度 16/15、`python:S1192` `"small.jpg"`×3 與 `"<HHII"`×9，CRITICAL ×3） | `scripts/verify_cli_parity.py` | 2026-12-11 記錄，未處理（CI 探測腳本，Quality Gate 已 `OK`，留待下個 PR 拆分輔助函式與常數） |
+| D6 | ✅ | `LinuxContextMenuService.cs:99`（`csharpsquid:S3267` MINOR）：`foreach` 迴圈可簡化為 LINQ `Where` | `src/Clickra.Core/Modules/Sys/Settings/Application/LinuxContextMenuService.cs` | 2026-12-11 已處理：將篩選條件併入 `.Where(...)` |
+| D7 | ✅ | `MacOsServicesProvider.cs:109`（`csharpsquid:S1192` MINOR）：`'MacOsServices'` 字串重複 4 次 | `src/Clickra.Desktop/Platform/MacOsServicesProvider.cs` | 2026-12-11 已處理：抽出 `LogCategory` 常數 |
+| D8 | ✅ | `PdfCompressionEngine.cs:137,147`（`csharpsquid:S1192` MINOR ×2）：`'after'`（5 次）與 `'before'`（4 次）參數鍵字面量重複 | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfCompressionEngine.cs` | 2026-12-11 已處理：抽出 `beforeParam`／`afterParam` 區域常數 |
+| D9 | ✅ | `TestSuite.PdfCompression.cs:85`（`csharpsquid:S1192` MINOR）：`'zh-TW'` 字串重複 4 次 | `tests/Clickra.Core.Tests/TestSuite.PdfCompression.cs` | 2026-12-11 已處理：抽出 `zhTwLocale` 區域常數 |
+| D10 | ✅ | `ActionOptionsViewModel.cs:358`（`csharpsquid:S2325` MINOR）：`PlatformDisabledImageFormatsText` 可改為 `static` | `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` | 2026-12-11 已處理：補上 `SuppressMessage("SonarQube", "S2325", ...)`（Avalonia XAML 編譯繫結需使用執行個體屬性） |
+| D11 | ✅ | `verify_cli_parity.py:20,193,225`（`python:S3776` 複雜度 16/15、`python:S1192` `"small.jpg"`×3 與 `"<HHII"`×9，CRITICAL ×3） | `scripts/verify_cli_parity.py` | 2026-12-11 已處理：抽出 `_build_png_row`、常數與 `tiff_entries` 迴圈 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
