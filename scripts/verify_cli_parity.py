@@ -17,27 +17,41 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def _build_png_row(
+    y: int,
+    width: int,
+    height: int,
+    *,
+    rgba: bool,
+    noisy: bool,
+    rng: random.Random,
+) -> bytes:
+    bpp = 4 if rgba else 3
+    row = bytearray(1 + width * bpp)
+    row[0] = 0
+    w_denom = max(1, width)
+    h_denom = max(1, height)
+    for x in range(width):
+        idx = 1 + x * bpp
+        if noisy:
+            row[idx] = (x * 255 // w_denom + rng.randint(-18, 18)) & 0xFF
+            row[idx + 1] = (y * 255 // h_denom + rng.randint(-18, 18)) & 0xFF
+            row[idx + 2] = (((x + y) * 127 // w_denom) + rng.randint(-18, 18)) & 0xFF
+        else:
+            row[idx] = (x * 255 // w_denom) & 0xFF
+            row[idx + 1] = (y * 255 // h_denom) & 0xFF
+            row[idx + 2] = 160
+        if rgba:
+            row[idx + 3] = 0 if y < height // 2 else 255
+    return bytes(row)
+
+
 def write_png(path: Path, width: int, height: int, *, rgba: bool = False, noisy: bool = False) -> None:
     rng = random.Random(42)
-    bpp = 4 if rgba else 3
-    rows = []
-    for y in range(height):
-        row = bytearray(1 + width * bpp)
-        row[0] = 0
-        for x in range(width):
-            idx = 1 + x * bpp
-            if noisy:
-                row[idx] = (x * 255 // width + rng.randint(-18, 18)) & 0xFF
-                row[idx + 1] = (y * 255 // height + rng.randint(-18, 18)) & 0xFF
-                row[idx + 2] = (((x + y) * 127 // width) + rng.randint(-18, 18)) & 0xFF
-            else:
-                row[idx] = (x * 255 // max(1, width)) & 0xFF
-                row[idx + 1] = (y * 255 // max(1, height)) & 0xFF
-                row[idx + 2] = 160
-            if rgba:
-                row[idx + 3] = 0 if y < height // 2 else 255
-        rows.append(bytes(row))
-    raw = b"".join(rows)
+    raw = b"".join(
+        _build_png_row(y, width, height, rgba=rgba, noisy=noisy, rng=rng)
+        for y in range(height)
+    )
 
     def chunk(tag: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
@@ -189,10 +203,12 @@ def main() -> int:
     require((stitched_w, stitched_h) == (200, 200), f"Expected 200x200 stitched PNG, got {stitched_w}x{stitched_h}")
 
     # 5. img-to-jpg, img-to-png, img-to-webp (including alpha preservation)
+    small_jpg_name = "small.jpg"
+    small_jpg = work / small_jpg_name
     require(run_cli(cli, ["img-to-jpg", str(small_png)], env).returncode == 0, "img-to-jpg failed")
-    require(parse_jpeg_size(work / "small.jpg") == (200, 120), "small.jpg dimensions mismatch")
+    require(parse_jpeg_size(small_jpg) == (200, 120), f"{small_jpg_name} dimensions mismatch")
 
-    require(run_cli(cli, ["img-to-png", str(work / "small.jpg")], env).returncode == 0, "img-to-png failed")
+    require(run_cli(cli, ["img-to-png", str(small_jpg)], env).returncode == 0, "img-to-png failed")
     require(parse_png_info(work / "small.png")[:2] == (200, 120), "small.png dimensions mismatch")
 
     require(run_cli(cli, ["img-to-webp", str(alpha_png)], env).returncode == 0, "img-to-webp failed")
@@ -221,23 +237,26 @@ def main() -> int:
     (probe_dir / "in_bmp.bmp").write_bytes(
         b"BM\x3a\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00\x28\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x18\x00\x00\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\x00\x00\x00"
     )
-    tiff_ifd = struct.pack("<H", 9) + b"".join([
-        struct.pack("<HHII", 256, 4, 1, 1),
-        struct.pack("<HHII", 257, 4, 1, 1),
-        struct.pack("<HHII", 258, 3, 3, 122),
-        struct.pack("<HHII", 259, 3, 1, 1),
-        struct.pack("<HHII", 262, 3, 1, 2),
-        struct.pack("<HHII", 273, 4, 1, 128),
-        struct.pack("<HHII", 277, 3, 1, 3),
-        struct.pack("<HHII", 278, 4, 1, 1),
-        struct.pack("<HHII", 279, 4, 1, 3),
-    ]) + struct.pack("<I", 0)
+    tiff_entries = (
+        (256, 4, 1, 1),
+        (257, 4, 1, 1),
+        (258, 3, 3, 122),
+        (259, 3, 1, 1),
+        (262, 3, 1, 2),
+        (273, 4, 1, 128),
+        (277, 3, 1, 3),
+        (278, 4, 1, 1),
+        (279, 4, 1, 3),
+    )
+    tiff_ifd = struct.pack("<H", len(tiff_entries)) + b"".join(
+        struct.pack("<HHII", *entry) for entry in tiff_entries
+    ) + struct.pack("<I", 0)
     tiff_bytes = b"II*\x00" + struct.pack("<I", 8) + tiff_ifd + struct.pack("<HHH", 8, 8, 8) + b"\x10\x80\xe0"
     (probe_dir / "in_tiff.tiff").write_bytes(tiff_bytes)
     (probe_dir / "in_heic.heic").write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic")
 
     decode_targets = [
-        ("JPEG", work / "small.jpg", "img-to-png", ".png"),
+        ("JPEG", small_jpg, "img-to-png", ".png"),
         ("PNG", alpha_png, "img-to-jpg", ".jpg"),
         ("WebP", work / "alpha.webp", "img-to-png", ".png"),
         ("GIF", probe_dir / "in_gif.gif", "img-to-png", ".png"),
