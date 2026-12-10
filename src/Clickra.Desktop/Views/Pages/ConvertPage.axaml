@@ -763,9 +763,10 @@
                                             <ListBoxItem Content="PNG" IsEnabled="{Binding Options.ImageFormatAllowed[0]}" />
                                             <ListBoxItem Content="JPG" IsEnabled="{Binding Options.ImageFormatAllowed[1]}" />
                                             <ListBoxItem Content="WebP" IsEnabled="{Binding Options.ImageFormatAllowed[2]}" />
-                                            <ListBoxItem Content="GIF" IsEnabled="{Binding Options.ImageFormatAllowed[3]}" />
-                                            <ListBoxItem Content="HEIC" IsEnabled="{Binding Options.ImageFormatAllowed[4]}" />
+                                            <ListBoxItem Content="GIF" IsEnabled="{Binding Options.ImageFormatAllowed[3]}" ToolTip.Tip="{Binding Options.ImageFormatDisabledReasons[3]}" />
+                                            <ListBoxItem Content="HEIC" IsEnabled="{Binding Options.ImageFormatAllowed[4]}" ToolTip.Tip="{Binding Options.ImageFormatDisabledReasons[4]}" />
                                         </ListBox>
+                                        <TextBlock Classes="secondary" FontSize="12" IsVisible="{Binding Options.HasPlatformDisabledImageFormats}" Text="{Binding Options.PlatformDisabledImageFormatsText}" />
                                     </StackPanel>
 
                                     <!-- Markdown 轉成 PDF／Word (canvas MarkdownB / MarkdownWordB / MarkdownWordFailB, D2) -->

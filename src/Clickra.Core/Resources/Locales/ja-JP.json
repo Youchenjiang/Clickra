@@ -411,6 +411,7 @@
   "ui_img_compress_standard": "標準",
   "ui_img_format_choose_a_format_first": "先に変換先の形式を選択してください",
   "ui_img_format_convert_to": "変換先",
+  "ui_img_format_windows_only_note": "GIF と HEIC は現在 Windows のみ対応しています",
   "ui_lang_ja": "日本語",
   "ui_lang_ko": "한국어",
   "ui_lang_zh_cn": "简体中文",

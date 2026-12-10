@@ -638,7 +638,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         ".xls" or ".xlsx" => "excel",
         ".ppt" or ".pptx" => "ppt",
         ".md" or ".markdown" => "markdown",
-        ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".heic" or ".bmp" => ImageDomain,
+        ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".bmp" => ImageDomain,
+        ".heic" or ".heif" or ".hif" or ".tiff" or ".tif" =>
+            Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows
+                ? ImageDomain
+                : "file",
         _ => "file",
     };
 

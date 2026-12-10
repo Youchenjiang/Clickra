@@ -411,6 +411,7 @@
   "ui_img_compress_standard": "표준",
   "ui_img_format_choose_a_format_first": "먼저 변환할 형식을 선택하세요",
   "ui_img_format_convert_to": "변환 형식",
+  "ui_img_format_windows_only_note": "GIF와 HEIC는 현재 Windows에서만 지원됩니다",
   "ui_lang_ja": "日本語",
   "ui_lang_ko": "한국어",
   "ui_lang_zh_cn": "简体中文",

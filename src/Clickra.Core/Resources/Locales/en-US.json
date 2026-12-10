@@ -411,6 +411,7 @@
   "ui_img_compress_standard": "Standard",
   "ui_img_format_choose_a_format_first": "Choose a format first",
   "ui_img_format_convert_to": "Convert to",
+  "ui_img_format_windows_only_note": "GIF and HEIC are Windows-only for now",
   "ui_lang_ja": "日本語",
   "ui_lang_ko": "한국어",
   "ui_lang_zh_cn": "简体中文",

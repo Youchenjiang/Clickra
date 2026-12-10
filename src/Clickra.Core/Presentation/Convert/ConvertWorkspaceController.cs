@@ -176,8 +176,13 @@ public sealed class ConvertWorkspaceController
             return new(ConvertWorkspaceValidationKind.TooFewFiles, command, minimumFiles);
 
         string[] extensions = ConvertCommandRegistry.GetAllowedExtensions(command);
+        var platform = Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
         string? invalid = _selectedFiles.FirstOrDefault(file =>
-            !extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase));
+        {
+            string ext = Path.GetExtension(file);
+            return !extensions.Contains(ext, StringComparer.OrdinalIgnoreCase)
+                || !Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.IsInputExtensionSupported(ext, platform);
+        });
         return invalid is null
             ? new(ConvertWorkspaceValidationKind.None, command, minimumFiles)
             : new(ConvertWorkspaceValidationKind.InvalidExtension, command, minimumFiles, invalid);
@@ -187,9 +192,13 @@ public sealed class ConvertWorkspaceController
     {
         if (SelectedCommand is not null && ConversionExecutionController.AcceptsAllFileExtensions(SelectedCommand))
             return [ "*" ];
-        if (SelectedCommand is null)
-            return ConvertCommandRegistry.AllSupportedExtensions;
-        return ConvertCommandRegistry.GetAllowedExtensions(SelectedCommand);
+        var platform = Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
+        string[] raw = SelectedCommand is null
+            ? ConvertCommandRegistry.AllSupportedExtensions
+            : ConvertCommandRegistry.GetAllowedExtensions(SelectedCommand);
+        return platform == Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows
+            ? raw
+            : raw.Where(ext => Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.IsInputExtensionSupported(ext, platform)).ToArray();
     }
 
     public ConvertCommandPresentation? GetSelectedPresentation() =>
