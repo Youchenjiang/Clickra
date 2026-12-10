@@ -269,7 +269,7 @@ jobs:
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
           cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
           for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y xvfb openbox scrot libice6 libsm6 libfontconfig1 && break
+            sudo apt-get update && sudo apt-get install -y xvfb openbox scrot xdotool libice6 libsm6 libfontconfig1 && break
             echo "apt-get attempt $attempt failed, retrying in 5s..."
             sleep 5
           done
@@ -290,14 +290,37 @@ jobs:
               CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
             fi
             local app_pid=$!
-            sleep 5
-            if ! kill -0 "$app_pid" 2>/dev/null; then
-              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
+            local win_ready=0
+            for _ in $(seq 1 25); do
+              if ! kill -0 "$app_pid" 2>/dev/null; then
+                echo "ERROR: Clickra.Desktop exited before window appeared for $out_png" >> tmp/unix-probe/smoke.log
+                return 1
+              fi
+              if DISPLAY=:99 xdotool search --onlyvisible --pid "$app_pid" >/dev/null 2>&1; then
+                win_ready=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$win_ready" -ne 1 ]; then
+              echo "ERROR: Timed out waiting for visible X11 window for $out_png" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
               return 1
             fi
+            sleep 2
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
-            if ! DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
-              echo "ERROR: scrot failed to produce $out_png" >> tmp/unix-probe/smoke.log
+            local captured=0
+            for cap_try in 1 2 3; do
+              if DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 && python3 scripts/check_screenshot.py "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1; then
+                captured=1
+                break
+              fi
+              echo "Retry $cap_try capturing $out_png after sleep..." >> tmp/unix-probe/smoke.log
+              sleep 2
+            done
+            if [ "$captured" -ne 1 ]; then
+              echo "ERROR: scrot/check_screenshot failed for $out_png" >> tmp/unix-probe/smoke.log
               kill "$app_pid" 2>/dev/null || true
               wait "$app_pid" 2>/dev/null || true
               return 1
@@ -311,18 +334,18 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
-          CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
+          CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
 
           # Capture Linux Home & Settings with right-click menu enabled
           CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
           mkdir -p "$CM_XDG/nautilus/scripts" "$CM_XDG/nemo/actions" "$CM_XDG/kio/servicemenus" "$CM_XDG/Thunar/sendto"
-          printf '#!/usr/bin/env bash\n# clickra-managed-context-menu\nexec "%s" "$@"\n' "$BIN" > "$CM_XDG/nautilus/scripts/Process with Clickra"
-          chmod +x "$CM_XDG/nautilus/scripts/Process with Clickra"
-          printf '# clickra-managed-context-menu\n[Nemo Action]\nName=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/nemo/actions/clickra.nemo_action"
-          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Service\nActions=ProcessWithClickra\n[Desktop Action ProcessWithClickra]\nName=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/kio/servicemenus/clickra.desktop"
-          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Application\nName=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/Thunar/sendto/clickra.desktop"
+          printf '#!/usr/bin/env bash\n# clickra-managed-context-menu\nexec "%s" "$@"\n' "$BIN" > "$CM_XDG/nautilus/scripts/用 Clickra 處理"
+          chmod +x "$CM_XDG/nautilus/scripts/用 Clickra 處理"
+          printf '# clickra-managed-context-menu\n[Nemo Action]\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/nemo/actions/clickra.nemo_action"
+          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Service\nActions=ProcessWithClickra\n[Desktop Action ProcessWithClickra]\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/kio/servicemenus/clickra.desktop"
+          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Application\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/Thunar/sendto/clickra.desktop"
           XDG_DATA_HOME="$CM_XDG" launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-home.png" "" || rc=1
-          XDG_DATA_HOME="$CM_XDG" CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-settings.png" "" || rc=1
+          XDG_DATA_HOME="$CM_XDG" CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-settings.png" "" || rc=1
 
           # Section 5 right-click integration probe (4 Linux file managers + unsupported file)
           {
@@ -402,16 +425,21 @@ jobs:
               CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
             fi
             local app_pid=$!
-            sleep 5
-            if ! kill -0 "$app_pid" 2>/dev/null; then
-              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
-              return 1
-            fi
+            local win_info=""
+            for _ in $(seq 1 25); do
+              if ! kill -0 "$app_pid" 2>/dev/null; then
+                echo "ERROR: Clickra.Desktop exited before window appeared for $out_png" >> tmp/unix-probe/smoke.log
+                return 1
+              fi
+              win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+              if [ -n "$win_info" ]; then
+                break
+              fi
+              sleep 1
+            done
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
             osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
             sleep 1
-            local win_info
-            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
             local win_id="${win_info%%|*}"
             local win_owner="${win_info#*|}"
             echo "Window capture for $out_png: id=$win_id owner=$win_owner" >> tmp/unix-probe/smoke.log
@@ -421,8 +449,17 @@ jobs:
               wait "$app_pid" 2>/dev/null || true
               return 1
             fi
-            if ! screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
-              echo "ERROR: screencapture -l $win_id failed to produce $out_png" >> tmp/unix-probe/smoke.log
+            local captured=0
+            for cap_try in 1 2 3; do
+              if screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 && python3 scripts/check_screenshot.py "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1; then
+                captured=1
+                break
+              fi
+              echo "Retry $cap_try capturing $out_png after sleep..." >> tmp/unix-probe/smoke.log
+              sleep 2
+            done
+            if [ "$captured" -ne 1 ]; then
+              echo "ERROR: screencapture/check_screenshot failed for $out_png" >> tmp/unix-probe/smoke.log
               kill "$app_pid" 2>/dev/null || true
               wait "$app_pid" 2>/dev/null || true
               return 1
@@ -437,6 +474,7 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
           CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings.png" "" || rc=1
+          CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings-context-menu.png" "" || rc=1
 
           # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
           {
