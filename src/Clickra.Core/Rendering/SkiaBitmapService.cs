@@ -170,7 +170,7 @@ internal sealed class SkiaBitmapService : IBitmapService
         int h = src.Height;
         alphaBytes = new byte[w * h];
 
-        using var bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
+        SKBitmap bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
         try
         {
             ReadOnlySpan<byte> srcBytes = bgra.GetPixelSpan();
