@@ -94,6 +94,19 @@ static partial class TestSuite
 
             Assert.True(summary.Contains("已經很難再壓縮"), $"Expected unchanged-size explanation, got: {summary}");
         });
+
+        runner.Run("PDF compression reports partial and total image downsample failures honestly", () =>
+        {
+            string partial = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 4_000_000, "zh-TW", failedImages: 2);
+            Assert.True(partial.Contains("2 張圖片沒有壓縮"), $"Expected partial failure count, got: {partial}");
+
+            string failedAll = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, "zh-TW", failedImages: 1);
+            Assert.True(!failedAll.Contains("已經很難再壓縮"), $"Must not claim hardly compressible when images failed, got: {failedAll}");
+            Assert.True(failedAll.Contains("1 張圖片沒有壓縮"), $"Expected failure count in unchanged summary, got: {failedAll}");
+
+            string failedEnOne = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, "en-US", failedImages: 1);
+            Assert.True(failedEnOne.Contains("1 image couldn’t be compressed"), $"Expected singular English failure, got: {failedEnOne}");
+        });
     }
 
     private static void AssertCompressionReducesSize(string input, string output, string level, string failureMessage)

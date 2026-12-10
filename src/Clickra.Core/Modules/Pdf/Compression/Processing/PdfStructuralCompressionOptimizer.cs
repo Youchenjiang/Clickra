@@ -10,6 +10,8 @@ using PdfSharp.Pdf.Filters;
 
 namespace Clickra.Core.Modules.Pdf.Compression.Processing;
 
+internal readonly record struct PdfCompressionOptimizationReport(int CompressedImages, int FailedImages);
+
 internal static class PdfStructuralCompressionOptimizer
 {
         private static readonly string[] FontFileKeys = { "/FontFile", "/FontFile2", "/FontFile3" };
@@ -29,7 +31,7 @@ internal static class PdfStructuralCompressionOptimizer
         private const string KeyHeight = "/Height";
         private const string KeyDecompressAlias = "/DP";
 
-        public static void Optimize(PdfDocument document, PdfCompressionSettings settings, string? inputPath = null)
+        public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionSettings settings, string? inputPath = null)
         {
             if (settings.MinifyContent)
                 MinifyPageContentStreams(document);
@@ -41,13 +43,15 @@ internal static class PdfStructuralCompressionOptimizer
                 RemoveDisposableMetadata(document);
 
             if (settings.TargetDpi > 0 && !string.IsNullOrEmpty(inputPath) && System.IO.File.Exists(inputPath))
-                DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath);
+                return DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath);
+
+            return default;
         }
 
-        public static void Optimize(PdfDocument document, PdfCompressionLevel level, string? inputPath = null)
+        public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionLevel level, string? inputPath = null)
         {
             var settings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", level.ToString().ToLowerInvariant() } });
-            Optimize(document, settings, inputPath);
+            return Optimize(document, settings, inputPath);
         }
 
         private static void MinifyPageContentStreams(PdfDocument document)
@@ -269,17 +273,19 @@ internal static class PdfStructuralCompressionOptimizer
 
         // ─── Image Downsampling ───────────────────────────────────────────────────
 
-        private static void DownsampleAndRecompressImages(PdfDocument document, double targetDpi, int jpegQuality, string inputPath)
+        private static PdfCompressionOptimizationReport DownsampleAndRecompressImages(PdfDocument document, double targetDpi, int jpegQuality, string inputPath)
         {
             if (targetDpi <= 0)
-                return;
+                return default;
 
+            int compressedImages = 0;
+            int failedImages = 0;
             UglyToad.PdfPig.PdfDocument? pigDoc = null;
             try
             {
                 pigDoc = OpenPigDocument(inputPath);
                 if (pigDoc == null)
-                    return;
+                    return default;
 
                 for (int pageIdx = 0; pageIdx < document.Pages.Count; pageIdx++)
                 {
@@ -294,13 +300,15 @@ internal static class PdfStructuralCompressionOptimizer
                     if (pigImages.Count == 0)
                         continue;
 
-                    ProcessPageImages(page, pigImages, targetDpi, jpegQuality);
+                    ProcessPageImages(page, pigImages, targetDpi, jpegQuality, ref compressedImages, ref failedImages);
                 }
             }
             finally
             {
                 pigDoc?.Dispose();
             }
+
+            return new PdfCompressionOptimizationReport(compressedImages, failedImages);
         }
 
         private static UglyToad.PdfPig.PdfDocument? OpenPigDocument(string inputPath)
@@ -334,7 +342,8 @@ internal static class PdfStructuralCompressionOptimizer
         }
 
         private static void ProcessPageImages(PdfPage page,
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality)
+            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality,
+            ref int compressedImages, ref int failedImages)
         {
             PdfDictionary? resources = page.Elements.GetDictionary("/Resources");
             PdfDictionary? xobjects = resources?.Elements.GetDictionary("/XObject");
@@ -347,12 +356,13 @@ internal static class PdfStructuralCompressionOptimizer
                 if (r?.Value is not PdfDictionary imgDict || imgDict.Elements.GetName("/Subtype") != "/Image")
                     continue;
 
-                TryDownsampleImage(imgDict, pigImages, targetDpi, jpegQuality, xName);
+                TryDownsampleImage(imgDict, pigImages, targetDpi, jpegQuality, xName, ref compressedImages, ref failedImages);
             }
         }
 
         private static void TryDownsampleImage(PdfDictionary imgDict,
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality, string xName)
+            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality, string xName,
+            ref int compressedImages, ref int failedImages)
         {
             if (imgDict.Stream == null || imgDict.Stream.Value == null)
                 return;
@@ -379,9 +389,11 @@ internal static class PdfStructuralCompressionOptimizer
             try
             {
                 ApplyDownsample(imgDict, pngBytes!, targetW, targetH, jpegQuality);
+                compressedImages++;
             }
             catch (Exception ex)
             {
+                failedImages++;
                 Console.WriteLine($"[Warning] Failed to compress image {xName}: {ex.Message}");
             }
         }
