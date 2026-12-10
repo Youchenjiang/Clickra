@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.1.2.0] - 2026-12-10
+
+- **新增 macOS 與 Linux 跨平台點陣圖處理核心（SkiaSharp）**：重構 Core 點陣圖處理介面並加入非 Windows 的 `SkiaSharp` 實作，讓 macOS／Linux 端支援 `compress-pdf`、含圖片 `md2word` 與跨平台圖片轉檔／拼接／壓縮；Windows 版功能、輸出與 MSIX 體積維持不變。
+
 ## [v4.1.1.0] - 2026-12-08
 
 - **提供 macOS 與 Linux 桌面版預覽下載（未簽章）**：GitHub Releases 新增 macOS（Apple Silicon `Clickra.app` zip）與 Linux（x64 GNOME `.tar.gz`）桌面版預覽封裝與安裝說明，並依實測停用尚未支援的動作（如 `compress-pdf`、`md2word`、PDF 轉圖與列印）且標示原因；Windows 版功能與行為維持不變。
