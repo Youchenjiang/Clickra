@@ -74,7 +74,7 @@ static partial class TestSuite
             string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
-                string oldExe = "/tmp/old/Clickra.Desktop";
+                string oldExe = "/opt/old/Clickra.Desktop";
                 string newExe = "/opt/new/Clickra.Desktop";
                 LinuxContextMenuService.Install(oldExe, "Process with Clickra", tempHome);
 
