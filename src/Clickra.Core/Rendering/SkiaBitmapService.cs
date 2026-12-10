@@ -265,41 +265,23 @@ internal sealed class SkiaBitmapService : IBitmapService
         int targetW = swapAxes ? bitmap.Height : bitmap.Width;
         int targetH = swapAxes ? bitmap.Width : bitmap.Height;
 
+        Action<SKCanvas>? transform = origin switch
+        {
+            SKEncodedOrigin.TopRight => c => c.Scale(-1, 1, targetW / 2f, 0),
+            SKEncodedOrigin.BottomRight => c => c.RotateDegrees(180, targetW / 2f, targetH / 2f),
+            SKEncodedOrigin.BottomLeft => c => c.Scale(1, -1, 0, targetH / 2f),
+            SKEncodedOrigin.LeftTop => c => { c.Translate(targetW, 0); c.RotateDegrees(90); c.Scale(1, -1); },
+            SKEncodedOrigin.RightTop => c => { c.Translate(targetW, 0); c.RotateDegrees(90); },
+            SKEncodedOrigin.RightBottom => c => { c.Translate(targetW, 0); c.RotateDegrees(90); c.Scale(-1, 1); },
+            SKEncodedOrigin.LeftBottom => c => { c.Translate(0, targetH); c.RotateDegrees(270); },
+            _ => null,
+        };
+        if (transform is null)
+            return bitmap;
+
         var rotated = new SKBitmap(new SKImageInfo(targetW, targetH, bitmap.ColorType, bitmap.AlphaType));
         using var canvas = new SKCanvas(rotated);
-        switch (origin)
-        {
-            case SKEncodedOrigin.TopRight:
-                canvas.Scale(-1, 1, targetW / 2f, 0);
-                break;
-            case SKEncodedOrigin.BottomRight:
-                canvas.RotateDegrees(180, targetW / 2f, targetH / 2f);
-                break;
-            case SKEncodedOrigin.BottomLeft:
-                canvas.Scale(1, -1, 0, targetH / 2f);
-                break;
-            case SKEncodedOrigin.LeftTop:
-                canvas.Translate(targetW, 0);
-                canvas.RotateDegrees(90);
-                canvas.Scale(1, -1);
-                break;
-            case SKEncodedOrigin.RightTop:
-                canvas.Translate(targetW, 0);
-                canvas.RotateDegrees(90);
-                break;
-            case SKEncodedOrigin.RightBottom:
-                canvas.Translate(targetW, 0);
-                canvas.RotateDegrees(90);
-                canvas.Scale(-1, 1);
-                break;
-            case SKEncodedOrigin.LeftBottom:
-                canvas.Translate(0, targetH);
-                canvas.RotateDegrees(270);
-                break;
-            default:
-                rotated.Dispose();
-                return bitmap;
-        }
+        transform(canvas);
         canvas.DrawBitmap(bitmap, 0, 0);
         return rotated;
     }
