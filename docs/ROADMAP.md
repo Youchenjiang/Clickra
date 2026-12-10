@@ -256,7 +256,9 @@
 
 - [ ] **[F2-9] Advanced PDF Deep Compression**：PDF 進階極限壓縮。
 
-    - 規範詳見：[PDF 壓縮未來演進路線圖 (pdf_compression_future_roadmap.md)](specs/pdf_compression_future_roadmap.md)。
+    - 規範詳見：[PDF 壓縮未來演進路線圖 (pdf_compression_future_roadmap.md)](specs/pdf_compression_future_roadmap.md) 與 [PDF 壓縮：讓更多檔案真的變小 (pdf_compression_image_plan.md)](specs/pdf_compression_image_plan.md)。
+
+    - **影像重壓與串流無損精簡階段（進行中，`feat/pdf-image-recompress`）**：先建立代表性樣本集與量測／畫面比對工具，再依序實作無損 Flate 資料流（含 `/SMask`）重壓、重複圖片合併、依實際繪製解析度判定縮小、圖形與照片分開處理、JPEG 重存評估、`/SMask` 跟隨縮放、PDF 資料流直接解碼與壓不動原因提示。
 
     - **階段一：結構可達性垃圾回收 (DFS GC)**：實作 Catalog 物件樹遍歷，徹底清理編輯殘留的孤立無用物件（Orphan Objects）；（2026-11-20 決定：不再剝離字型，壓縮一律保留內嵌字型，見 v3.22.0.0。）
 
