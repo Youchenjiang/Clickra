@@ -6,18 +6,24 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string DefaultLinuxMenuTitle = "Process with Clickra";
+    private const string ZhTwLinuxMenuTitle = "用 Clickra 處理";
+
     public static void RegisterLinuxContextMenuTests(TestRunner runner)
     {
-        runner.Run("Linux context menu installs four file manager configs with Clickra marker", () =>
+        runner.Run("Linux context menu installs four file manager configs with localized names", () =>
         {
             string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
                 string exePath = "/opt/clickra/Clickra Desktop/Clickra.Desktop";
-                LinuxContextMenuService.Install(exePath, "用 Clickra 處理", tempHome);
+                LinuxContextMenuService.Install(exePath, ZhTwLinuxMenuTitle, tempHome);
 
                 Assert.True(LinuxContextMenuService.IsInstalled(tempHome), "Expected IsInstalled to return true after Install.");
-                var targets = LinuxContextMenuService.GetTargetPaths(tempHome);
+                Assert.True(LinuxContextMenuService.GetInstalledNautilusScriptName(tempHome) == ZhTwLinuxMenuTitle,
+                    "Expected Nautilus script name to match localized entry title.");
+
+                var targets = LinuxContextMenuService.GetTargetPaths(tempHome, ZhTwLinuxMenuTitle);
                 Assert.True(targets.Count == 4, $"Expected 4 target paths, got {targets.Count}");
 
                 foreach (string target in targets)
@@ -28,6 +34,14 @@ static partial class TestSuite
                         $"Missing Clickra marker in {target}");
                     Assert.True(content.Contains(exePath, StringComparison.Ordinal),
                         $"Missing executable path in {target}");
+                    if (!target.Contains("nautilus", StringComparison.Ordinal))
+                    {
+                        Assert.True(content.Contains("Name[zh_TW]=用 Clickra 處理", StringComparison.Ordinal)
+                            && content.Contains("Name[en]=Process with Clickra", StringComparison.Ordinal)
+                            && content.Contains("Name[ja]=Clickra で処理", StringComparison.Ordinal)
+                            && content.Contains("Name[ko]=Clickra로 처리", StringComparison.Ordinal),
+                            $"Expected localized Name[xx] entries in {target}");
+                    }
                 }
             }
             finally
@@ -37,7 +51,7 @@ static partial class TestSuite
             }
         });
 
-        runner.Run("Linux context menu uninstall only deletes Clickra-managed files", () =>
+        runner.Run("Linux context menu uninstall deletes any localized Clickra script only", () =>
         {
             string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
@@ -50,10 +64,8 @@ static partial class TestSuite
                 string nemoDir = Path.Combine(tempHome, "nemo", "actions");
                 Directory.CreateDirectory(nemoDir);
                 string foreignNemo = Path.Combine(nemoDir, "clickra.nemo_action");
-                File.WriteAllText(foreignNemo, "[Nemo Action]\nName=Third Party\nExec=other %F\n");
 
-                LinuxContextMenuService.Install("/opt/clickra/Clickra.Desktop", "Process with Clickra", tempHome);
-                // Overwrite nemo file with foreign content lacking marker to verify Uninstall refuses to delete non-Clickra files.
+                LinuxContextMenuService.Install("/opt/clickra/Clickra.Desktop", ZhTwLinuxMenuTitle, tempHome);
                 File.WriteAllText(foreignNemo, "[Nemo Action]\nName=Third Party\nExec=other %F\n");
 
                 int removed = LinuxContextMenuService.Uninstall(tempHome);
@@ -69,22 +81,26 @@ static partial class TestSuite
             }
         });
 
-        runner.Run("Linux context menu refreshes executable path when app moves", () =>
+        runner.Run("Linux context menu refreshes path and renames Nautilus script on language change", () =>
         {
             string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
                 string oldExe = "/opt/old/Clickra.Desktop";
                 string newExe = "/opt/new/Clickra.Desktop";
-                LinuxContextMenuService.Install(oldExe, "Process with Clickra", tempHome);
+                LinuxContextMenuService.Install(oldExe, DefaultLinuxMenuTitle, tempHome);
 
-                bool unchanged = LinuxContextMenuService.RefreshExecutablePathIfInstalled(oldExe, "Process with Clickra", tempHome);
-                Assert.True(!unchanged, "Expected no rewrite when executable path has not changed.");
+                bool unchanged = LinuxContextMenuService.RefreshExecutablePathIfInstalled(oldExe, DefaultLinuxMenuTitle, tempHome);
+                Assert.True(!unchanged, "Expected no rewrite when executable path and language have not changed.");
 
-                bool refreshed = LinuxContextMenuService.RefreshExecutablePathIfInstalled(newExe, "Process with Clickra", tempHome);
-                Assert.True(refreshed, "Expected rewrite when executable path changed.");
+                bool refreshed = LinuxContextMenuService.RefreshExecutablePathIfInstalled(newExe, ZhTwLinuxMenuTitle, tempHome);
+                Assert.True(refreshed, "Expected rewrite when executable path or language changed.");
+                Assert.True(LinuxContextMenuService.GetInstalledNautilusScriptName(tempHome) == ZhTwLinuxMenuTitle,
+                    "Expected Nautilus script to be renamed to new language.");
+                Assert.True(!File.Exists(Path.Combine(tempHome, "nautilus", "scripts", DefaultLinuxMenuTitle)),
+                    "Old English Nautilus script must be removed after rename.");
 
-                foreach (string target in LinuxContextMenuService.GetTargetPaths(tempHome))
+                foreach (string target in LinuxContextMenuService.GetTargetPaths(tempHome, ZhTwLinuxMenuTitle))
                 {
                     string content = File.ReadAllText(target);
                     Assert.True(content.Contains(newExe, StringComparison.Ordinal), $"Expected new path in {target}");

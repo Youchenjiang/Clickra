@@ -7,14 +7,25 @@ namespace Clickra.Core.Modules.Sys.Settings.Application;
 
 /// <summary>
 /// Manages per-user Linux file manager context menu entries for Nautilus, Nemo, KDE Dolphin, and Thunar.
-/// Uses an explicit marker comment so uninstall and path-refresh never touch unrelated user scripts.
+/// Uses an explicit marker comment so uninstall and path/language refresh never touch unrelated user scripts.
 /// </summary>
 public static class LinuxContextMenuService
 {
     public const string ManagedMarker = "# clickra-managed-context-menu";
-    private const string NautilusScriptName = "Process with Clickra";
+    private const string DefaultScriptName = "Process with Clickra";
+    private const string NautilusDirName = "nautilus";
+    private const string ScriptsDirName = "scripts";
     private const string NemoActionName = "clickra.nemo_action";
     private const string DesktopFileName = "clickra.desktop";
+
+    private static readonly (string Locale, string Label)[] DesktopLocalizations =
+    [
+        ("en", "Process with Clickra"),
+        ("zh_TW", "用 Clickra 處理"),
+        ("zh_CN", "用 Clickra 处理"),
+        ("ja", "Clickra で処理"),
+        ("ko", "Clickra로 처리"),
+    ];
 
     public static string ResolveDataHome(string? xdgDataHomeOverride = null)
     {
@@ -29,34 +40,47 @@ public static class LinuxContextMenuService
         return Path.Combine(home, ".local", "share");
     }
 
-    public static IReadOnlyList<string> GetTargetPaths(string? xdgDataHomeOverride = null)
+    public static string GetNautilusScriptFileName(string? entryTitle)
+    {
+        if (string.IsNullOrWhiteSpace(entryTitle))
+            return DefaultScriptName;
+
+        string sanitized = entryTitle.Trim().Replace('/', '_').Replace('\\', '_');
+        return string.IsNullOrWhiteSpace(sanitized) ? DefaultScriptName : sanitized;
+    }
+
+    public static IReadOnlyList<string> GetTargetPaths(string? xdgDataHomeOverride = null, string? entryTitle = null)
     {
         string dataHome = ResolveDataHome(xdgDataHomeOverride);
+        string scriptName = GetNautilusScriptFileName(entryTitle);
         return
         [
-            Path.Combine(dataHome, "nautilus", "scripts", NautilusScriptName),
+            Path.Combine(dataHome, NautilusDirName, ScriptsDirName, scriptName),
             Path.Combine(dataHome, "nemo", "actions", NemoActionName),
             Path.Combine(dataHome, "kio", "servicemenus", DesktopFileName),
             Path.Combine(dataHome, "Thunar", "sendto", DesktopFileName),
         ];
     }
 
+    public static string? GetInstalledNautilusScriptName(string? xdgDataHomeOverride = null)
+    {
+        string dataHome = ResolveDataHome(xdgDataHomeOverride);
+        string nautilusDir = Path.Combine(dataHome, NautilusDirName, ScriptsDirName);
+        if (!Directory.Exists(nautilusDir))
+            return null;
+
+        string? managed = Directory.EnumerateFiles(nautilusDir).FirstOrDefault(IsClickraManagedFile);
+        return managed is null ? null : Path.GetFileName(managed);
+    }
+
     public static bool IsInstalled(string? xdgDataHomeOverride = null)
     {
         string dataHome = ResolveDataHome(xdgDataHomeOverride);
-        if (GetTargetPaths(dataHome).Any(IsClickraManagedFile))
+        if (GetTargetPaths(dataHome).Skip(1).Any(IsClickraManagedFile))
             return true;
 
-        string nautilusDir = Path.Combine(dataHome, "nautilus", "scripts");
-        if (Directory.Exists(nautilusDir))
-        {
-            foreach (string file in Directory.EnumerateFiles(nautilusDir))
-            {
-                if (IsClickraManagedFile(file))
-                    return true;
-            }
-        }
-        return false;
+        string nautilusDir = Path.Combine(dataHome, NautilusDirName, ScriptsDirName);
+        return Directory.Exists(nautilusDir) && Directory.EnumerateFiles(nautilusDir).Any(IsClickraManagedFile);
     }
 
     public static void Install(string executablePath, string entryTitle, string? xdgDataHomeOverride = null)
@@ -65,11 +89,21 @@ public static class LinuxContextMenuService
             throw new ArgumentException("Executable path must not be empty.", nameof(executablePath));
 
         string dataHome = ResolveDataHome(xdgDataHomeOverride);
-        string title = string.IsNullOrWhiteSpace(entryTitle) ? NautilusScriptName : entryTitle.Trim();
+        string title = GetNautilusScriptFileName(entryTitle);
         string quotedExe = QuotePosixShellArg(executablePath);
         string desktopExe = QuoteDesktopExecArg(executablePath);
 
-        string nautilusPath = Path.Combine(dataHome, "nautilus", "scripts", NautilusScriptName);
+        string nautilusDir = Path.Combine(dataHome, NautilusDirName, ScriptsDirName);
+        if (Directory.Exists(nautilusDir))
+        {
+            foreach (string existing in Directory.EnumerateFiles(nautilusDir).Where(IsClickraManagedFile))
+            {
+                if (!string.Equals(Path.GetFileName(existing), title, StringComparison.Ordinal))
+                    System.IO.File.Delete(existing);
+            }
+        }
+
+        string nautilusPath = Path.Combine(nautilusDir, title);
         WriteManagedFile(nautilusPath, BuildNautilusScript(quotedExe));
         TrySetExecutableMode(nautilusPath);
 
@@ -88,25 +122,19 @@ public static class LinuxContextMenuService
         string dataHome = ResolveDataHome(xdgDataHomeOverride);
         int removed = 0;
 
-        foreach (string path in GetTargetPaths(dataHome))
+        foreach (string path in GetTargetPaths(dataHome).Skip(1).Where(IsClickraManagedFile))
         {
-            if (IsClickraManagedFile(path))
-            {
-                System.IO.File.Delete(path);
-                removed++;
-            }
+            System.IO.File.Delete(path);
+            removed++;
         }
 
-        string nautilusDir = Path.Combine(dataHome, "nautilus", "scripts");
+        string nautilusDir = Path.Combine(dataHome, NautilusDirName, ScriptsDirName);
         if (Directory.Exists(nautilusDir))
         {
-            foreach (string file in Directory.EnumerateFiles(nautilusDir))
+            foreach (string file in Directory.EnumerateFiles(nautilusDir).Where(IsClickraManagedFile))
             {
-                if (IsClickraManagedFile(file))
-                {
-                    System.IO.File.Delete(file);
-                    removed++;
-                }
+                System.IO.File.Delete(file);
+                removed++;
             }
         }
 
@@ -122,33 +150,42 @@ public static class LinuxContextMenuService
         if (!IsInstalled(dataHome))
             return false;
 
+        string expectedScriptName = GetNautilusScriptFileName(entryTitle);
         string quotedExe = QuotePosixShellArg(executablePath);
         string desktopExe = QuoteDesktopExecArg(executablePath);
-        bool needsRefresh = false;
 
-        foreach (string path in GetTargetPaths(dataHome))
+        if (NeedsRefresh(dataHome, expectedScriptName, quotedExe, desktopExe))
         {
-            if (!IsClickraManagedFile(path))
-            {
-                needsRefresh = true;
-                break;
-            }
-            string content = System.IO.File.ReadAllText(path);
-            bool matches = path.EndsWith(NautilusScriptName, StringComparison.Ordinal)
-                ? content.Contains(quotedExe, StringComparison.Ordinal)
-                : content.Contains(desktopExe, StringComparison.Ordinal);
-            if (!matches)
-            {
-                needsRefresh = true;
-                break;
-            }
+            Install(executablePath, expectedScriptName, dataHome);
+            return true;
         }
 
-        if (!needsRefresh)
-            return false;
+        return false;
+    }
 
-        Install(executablePath, entryTitle, dataHome);
-        return true;
+    private static bool NeedsRefresh(string dataHome, string expectedScriptName, string quotedExe, string desktopExe)
+    {
+        string nautilusDir = Path.Combine(dataHome, NautilusDirName, ScriptsDirName);
+        if (!Directory.Exists(nautilusDir))
+            return true;
+
+        var managedScripts = Directory.EnumerateFiles(nautilusDir).Where(IsClickraManagedFile).ToList();
+        if (managedScripts.Count != 1 || !string.Equals(Path.GetFileName(managedScripts[0]), expectedScriptName, StringComparison.Ordinal))
+            return true;
+
+        if (!System.IO.File.ReadAllText(managedScripts[0]).Contains(quotedExe, StringComparison.Ordinal))
+            return true;
+
+        foreach (string path in GetTargetPaths(dataHome, expectedScriptName).Skip(1))
+        {
+            if (!IsClickraManagedFile(path))
+                return true;
+            string content = System.IO.File.ReadAllText(path);
+            if (!content.Contains(desktopExe, StringComparison.Ordinal) || !content.Contains("Name[zh_TW]=", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     public static bool IsClickraManagedFile(string path)
@@ -192,6 +229,14 @@ public static class LinuxContextMenuService
         }
     }
 
+    private static string BuildLocalizedNameLines(string defaultTitle)
+    {
+        var lines = new List<string> { $"Name={defaultTitle}" };
+        foreach ((string locale, string label) in DesktopLocalizations)
+            lines.Add($"Name[{locale}]={label}");
+        return string.Join("\n", lines);
+    }
+
     private static string BuildNautilusScript(string quotedExe) =>
         "#!/usr/bin/env bash\n" +
         $"{ManagedMarker}\n" +
@@ -205,7 +250,7 @@ public static class LinuxContextMenuService
     private static string BuildNemoAction(string title, string desktopExe) =>
         $"{ManagedMarker}\n" +
         "[Nemo Action]\n" +
-        $"Name={title}\n" +
+        $"{BuildLocalizedNameLines(title)}\n" +
         $"Exec={desktopExe} %F\n" +
         "Selection=any\n" +
         "Extensions=any;\n";
@@ -217,14 +262,14 @@ public static class LinuxContextMenuService
         "MimeType=application/octet-stream;\n" +
         "Actions=ProcessWithClickra\n\n" +
         "[Desktop Action ProcessWithClickra]\n" +
-        $"Name={title}\n" +
+        $"{BuildLocalizedNameLines(title)}\n" +
         $"Exec={desktopExe} %F\n";
 
     private static string BuildThunarSendTo(string title, string desktopExe) =>
         $"{ManagedMarker}\n" +
         "[Desktop Entry]\n" +
         "Type=Application\n" +
-        $"Name={title}\n" +
+        $"{BuildLocalizedNameLines(title)}\n" +
         $"Exec={desktopExe} %F\n";
 
     private static string QuotePosixShellArg(string path) =>

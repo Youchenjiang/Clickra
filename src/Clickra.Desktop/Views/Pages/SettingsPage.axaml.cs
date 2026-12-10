@@ -72,6 +72,10 @@ public partial class SettingsPage : UserControl
     {
         base.OnAttachedToVisualTree(e);
         SubscribeToViewModel((TopLevel.GetTopLevel(this) as Window)?.DataContext as MainWindowViewModel ?? DataContext as MainWindowViewModel);
+        if (string.Equals(Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE"), "settings-context-menu", StringComparison.OrdinalIgnoreCase))
+        {
+            Dispatcher.UIThread.Post(() => ContextMenuGroup.BringIntoView(), DispatcherPriority.Loaded);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -171,7 +175,9 @@ public partial class SettingsPage : UserControl
             MenuEnabledBox.IsVisible = true;
             MenuEnabledBox.IsEnabled = true;
             MenuEnabledBox.IsChecked = installed;
-            MenuSummary.Text = Strings.T(installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off");
+            MenuSummary.Text = Strings.F(
+                installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off",
+                ("name", Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.GetInstalledNautilusScriptName() ?? Strings.T("ui_context_menu_entry")));
             _menuLoaded = true;
             MenuEnabledBox.IsCheckedChanged += (_, _) => OnLinuxContextMenuToggled();
             return;
@@ -303,7 +309,9 @@ public partial class SettingsPage : UserControl
             // Best effort; reflect actual file state below.
         }
         bool installed = Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled();
-        MenuSummary.Text = Strings.T(installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off");
+        MenuSummary.Text = Strings.F(
+            installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off",
+            ("name", Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.GetInstalledNautilusScriptName() ?? Strings.T("ui_context_menu_entry")));
     }
 
     private static void SetMenuExpanded(Control checklist, bool isEnabled, Control chevron, bool expanded)

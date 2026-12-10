@@ -1635,9 +1635,9 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_right_click_a_file_and"),
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_macos_body"),
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Linux =>
-                Strings.T(Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled()
-                    ? "ui_menu_intro_linux_on"
-                    : "ui_menu_intro_linux_off"),
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled()
+                    ? Strings.F("ui_menu_intro_linux_on", ("name", Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.GetInstalledNautilusScriptName() ?? Strings.T("ui_context_menu_entry")))
+                    : Strings.T("ui_menu_intro_linux_off"),
             _ => Strings.T("ui_menu_intro_coming_soon"),
         };
 

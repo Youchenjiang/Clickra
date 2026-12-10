@@ -165,7 +165,8 @@ public partial class App : Application
         {
             vm.Convert.AddFiles(startup.Files);
         }
-        else if (string.Equals(Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE"), "settings", StringComparison.OrdinalIgnoreCase))
+        else if (Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE") is { } probePage
+            && probePage.StartsWith("settings", StringComparison.OrdinalIgnoreCase))
         {
             vm.CurrentPage = MainPage.Settings;
         }
