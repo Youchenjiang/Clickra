@@ -109,6 +109,28 @@ static partial class TestSuite
             string failedEnOne = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, "en-US", failedImages: 1);
             Assert.True(failedEnOne.Contains("1 image couldn’t be compressed"), $"Expected singular English failure, got: {failedEnOne}");
         });
+
+        runner.Run("PDF compression sample corpus generates valid 7-category PDFs and parses via PdfPig", () =>
+        {
+            string tempDir = Path.Combine(GetTestDataRoot(), $"pdf-corpus-{Guid.NewGuid():N}");
+            try
+            {
+                IReadOnlyList<string> samples = PdfCompressionSampleCorpus.GenerateAll(tempDir);
+                Assert.True(samples.Count == 7, $"Expected 7 corpus samples, got {samples.Count}");
+                foreach (string sample in samples)
+                {
+                    var breakdown = PdfCompressionBenchmark.InspectPdf(sample);
+                    Assert.True(breakdown.PageCount >= 1 && breakdown.FileBytes > 0, $"Invalid sample {sample}");
+                    int pigPages = PdfCompressionBenchmark.VerifyWithPdfPig(sample);
+                    Assert.True(pigPages == breakdown.PageCount, $"PdfPig page count mismatch for {sample}");
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        });
     }
 
     private static void AssertCompressionReducesSize(string input, string output, string level, string failureMessage)

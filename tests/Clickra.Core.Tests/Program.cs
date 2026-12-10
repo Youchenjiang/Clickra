@@ -6,6 +6,15 @@ string testDataDir = Path.Combine(TestSuite.GetTestDataRoot(), $"clickra-test-da
 Directory.CreateDirectory(testDataDir);
 Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", testDataDir);
 
+int benchIdx = Array.IndexOf(args, "--pdf-benchmark");
+if (benchIdx >= 0)
+{
+    string outDir = benchIdx + 1 < args.Length ? args[benchIdx + 1] : Path.Combine(testDataDir, "pdf-bench");
+    int extraIdx = Array.IndexOf(args, "--extra");
+    string? extraPath = extraIdx >= 0 && extraIdx + 1 < args.Length ? args[extraIdx + 1] : null;
+    return PdfCompressionBenchmark.RunCliBenchmark(outDir, extraPath);
+}
+
 // Mirrors tests/PdfRegression/run_translation_tests.py --require-fixtures:
 // when set, fixture-dependent tests that cannot run are reported as failures
 // instead of skips, so a regression gate that expects fixtures fails loudly
