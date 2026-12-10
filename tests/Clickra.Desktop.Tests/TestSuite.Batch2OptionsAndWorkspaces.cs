@@ -106,6 +106,27 @@ static partial class TestSuite
             options.SetImageFormatFromCommand("img-to-webp");
             Assert.Equal("img-to-webp", options.ResolveCommand("img-to-png"));
 
+            // Platform capability override for non-Windows image format restrictions (GIF/HEIC disabled)
+            options.SetImageFormatFromCommand("img-to-gif");
+            options.SetAllowedImageFormats(_ => true, DesktopPlatform.Linux);
+            Assert.True(options.HasPlatformDisabledImageFormats && options.ImageFormatIndex == -1
+                        && !options.ImageFormatAllowed[3] && !options.ImageFormatAllowed[4]
+                        && options.ImageFormatDisabledReasons[3].Length > 0
+                        && options.PlatformDisabledImageFormatsText.Length > 0,
+                "Non-Windows must disable GIF and HEIC with reasons and clear selected GIF index.");
+            options.SetAllowedImageFormats(_ => true, DesktopPlatform.Windows);
+            Assert.True(!options.HasPlatformDisabledImageFormats && options.ImageFormatAllowed[3] && options.ImageFormatAllowed[4],
+                "Windows must allow all output image formats.");
+
+            // ConvertViewModel context-menu intro properties
+            Assert.True(ConvertViewModel.IsContextMenuSupported
+                        && ConvertViewModel.MenuIntroEntryText.Length > 0
+                        && ConvertViewModel.MenuIntroLinkText.Length > 0
+                        && ConvertViewModel.MenuIntroTitleText.Length > 0
+                        && ConvertViewModel.MenuIntroBodyText.Length > 0
+                        && ConvertViewModel.MenuIntroPropertiesText.Length > 0,
+                "ConvertViewModel context-menu intro properties must all resolve non-empty.");
+
             // 7. md2pdf & SaveDefault
             options.Reset("md2pdf");
             options.MarkdownThemeIndex = 1;
