@@ -165,6 +165,10 @@ public partial class App : Application
         {
             vm.Convert.AddFiles(startup.Files);
         }
+        else if (string.Equals(Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE"), "settings", StringComparison.OrdinalIgnoreCase))
+        {
+            vm.CurrentPage = MainPage.Settings;
+        }
 
         desktop.MainWindow = new MainWindow { DataContext = vm };
 

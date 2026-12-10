@@ -266,6 +266,8 @@ jobs:
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
+          cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
           sudo apt-get update
           sudo apt-get install -y xvfb openbox scrot libice6 libsm6 libfontconfig1
           Xvfb :99 -screen 0 1280x800x24 &
@@ -304,8 +306,11 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-zh-tw.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-linux-en.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
+          CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
 
-          # One-time Section 5 right-click integration probe (4 Linux file managers + unsupported file)
+          # Section 5 right-click integration probe (4 Linux file managers + unsupported file)
           {
             echo "=== Linux Right-Click Integration Probe ==="
             PROBE_HOME="$PWD/tmp/unix-probe/linux-cm-home"
@@ -370,6 +375,9 @@ jobs:
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample2.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
+          cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
           launch_and_capture() {
             local data_dir="$1"
             local out_png="$2"
@@ -412,35 +420,49 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-zh-tw.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-macos-en.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
 
-          # One-time Section 5 right-click integration probe (NSServices + pbs)
+          # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
           {
-            echo "=== macOS Right-Click Integration Probe ==="
+            echo "=== macOS NSServices End-to-End Probe ==="
             sw_vers
             mkdir -p "$HOME/Applications"
             rm -rf "$HOME/Applications/Clickra.app"
             cp -R "$PWD/tmp/unix-unpacked/Clickra.app" "$HOME/Applications/Clickra.app"
-            PLIST="$HOME/Applications/Clickra.app/Contents/Info.plist"
-            python3 -c 'import plistlib, sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["NSServices"]=[{"NSMenuItem":{"default":"Process with Clickra"},"NSMessage":"processFiles","NSPortName":"Clickra","NSSendFileTypes":["public.item"]}]; plistlib.dump(d,open(p,"wb"))' "$PLIST"
-            plutil -lint "$PLIST"
-            codesign --force --deep --sign - "$HOME/Applications/Clickra.app"
+            plutil -lint "$HOME/Applications/Clickra.app/Contents/Info.plist"
+            codesign --verify --deep --strict "$HOME/Applications/Clickra.app"
             /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
             /System/Library/CoreServices/pbs -update || true
             sleep 2
-            echo "--- pbs -dump_userdefs (Clickra matches) ---"
-            /System/Library/CoreServices/pbs -dump_userdefs 2>&1 | grep -i -C 5 "Clickra\|processFiles" || echo "(no Clickra entry in pbs -dump_userdefs)"
-            echo "--- open -a Clickra.app with sample.pdf ---"
-            CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" open -W -n -a "$HOME/Applications/Clickra.app" --args "$PWD/tmp/unix-probe/sample.pdf" &
-            open_pid=$!
-            sleep 6
-            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if owner.contains("Clickra") && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, width > 100, let id = w[kCGWindowNumber as String] as? Int { print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
-            echo "Window after open -a: $win_info"
-            win_id="${win_info%%|*}"
-            if [ -n "$win_id" ]; then
-              screencapture -x -l "$win_id" "tmp/unix-probe/context-menu-macos-probe.png" || true
-            fi
-            pkill -f "$HOME/Applications/Clickra.app/Contents/MacOS/Clickra.Desktop" 2>/dev/null || true
-            kill "$open_pid" 2>/dev/null || true
+            echo "--- pbs -dump_cache (Clickra matches) ---"
+            /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 6 "Clickra\|processFiles" || echo "(no Clickra entry in pbs -dump_cache)"
+
+            capture_clickra_win() {
+              local out_png="$1"
+              local win_info
+              win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if owner.contains("Clickra") && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, width > 100, let id = w[kCGWindowNumber as String] as? Int { print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+              echo "Window for $out_png: $win_info"
+              local win_id="${win_info%%|*}"
+              if [ -n "$win_id" ]; then
+                screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" || true
+              fi
+            }
+
+            echo "--- Cold launch via NSPerformService ---"
+            pkill -f "Clickra.Desktop" 2>/dev/null || true
+            sleep 1
+            CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Cold NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample.pdf" || true
+            sleep 5
+            ps aux | grep -i Clickra | grep -v grep || true
+            capture_clickra_win "context-menu-macos-service-cold.png"
+
+            echo "--- Warm call via NSPerformService ---"
+            swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Warm NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample2.pdf" || true
+            sleep 3
+            capture_clickra_win "context-menu-macos-service-warm.png"
+
+            pkill -f "Clickra.Desktop" 2>/dev/null || true
           } >> tmp/unix-probe/context-menu-probe.log 2>&1 || true
 
           exit "$rc"
