@@ -96,10 +96,11 @@ public static class LinuxContextMenuService
         string nautilusDir = Path.Combine(dataHome, NautilusDirName, ScriptsDirName);
         if (Directory.Exists(nautilusDir))
         {
-            foreach (string existing in Directory.EnumerateFiles(nautilusDir).Where(IsClickraManagedFile))
+            foreach (string existing in Directory.EnumerateFiles(nautilusDir)
+                         .Where(existing => IsClickraManagedFile(existing)
+                                            && !string.Equals(Path.GetFileName(existing), title, StringComparison.Ordinal)))
             {
-                if (!string.Equals(Path.GetFileName(existing), title, StringComparison.Ordinal))
-                    System.IO.File.Delete(existing);
+                System.IO.File.Delete(existing);
             }
         }
 
