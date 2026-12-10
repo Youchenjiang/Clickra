@@ -1,9 +1,14 @@
+from contextlib import redirect_stderr
+from io import StringIO
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import json
+import gh_guard
 from gh_guard import validate_gh_args, resolve_thread
 
 
@@ -195,6 +200,39 @@ class GhGuardTests(unittest.TestCase):
                      ["pr", "list", "--limit", ""]):
             with self.subTest(argv=argv):
                 self.assertIsNotNone(validate_gh_args(argv))
+
+    def test_release_read_and_download_commands_allowed(self):
+        for argv in (
+            ["release", "view", "v4.1.2.0", "--json", "assets"],
+            ["release", "download", "v4.1.2.0", "-p", "*.zip", "-D", "tmp/out"],
+            ["run", "download", "12345", "-n", "artifact", "-D", "tmp/out"],
+        ):
+            with self.subTest(argv=argv):
+                self.assertIsNone(validate_gh_args(argv))
+
+    def test_download_uses_extended_timeout_and_streams_progress(self):
+        with patch.object(gh_guard, "invoke", return_value=SimpleNamespace(returncode=0)) as inv, \
+             redirect_stderr(StringIO()) as err:
+            rc = gh_guard._run_cli_guard(["release", "download", "v4.1.2.0", "-D", "tmp/out"])
+        self.assertEqual(0, rc)
+        inv.assert_called_once_with(
+            ["gh", "release", "download", "v4.1.2.0", "-D", "tmp/out"],
+            capture=False,
+            timeout=gh_guard.DEFAULT_DOWNLOAD_TIMEOUT,
+        )
+        self.assertIn("timeout=300s", err.getvalue())
+
+        with patch.object(gh_guard, "invoke", return_value=SimpleNamespace(returncode=0)) as inv2, \
+             redirect_stderr(StringIO()):
+            rc2 = gh_guard._run_cli_guard(["run", "download", "123", "-D", "tmp/out"], timeout=600)
+        self.assertEqual(0, rc2)
+        inv2.assert_called_once_with(
+            ["gh", "run", "download", "123", "-D", "tmp/out"],
+            capture=False,
+            timeout=600,
+        )
+        with redirect_stderr(StringIO()):
+            self.assertEqual(2, gh_guard._run_cli_guard(["run", "download", "123"], timeout=0))
 
 
 if __name__ == "__main__":

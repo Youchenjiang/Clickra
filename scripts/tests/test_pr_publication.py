@@ -83,3 +83,92 @@ class PublicationTests(unittest.TestCase):
                     SimpleNamespace(stdout="main", returncode=0),
                     SimpleNamespace(stdout="a" * 40, returncode=0)]):
                 pr_publication.push(str(body), None)
+
+    def test_sync_main_fast_forwards_and_supports_prune(self):
+        before = "a" * 40
+        after = "b" * 40
+        calls = []
+
+        def fake_invoke(argv):
+            key = tuple(argv[1:])
+            if key == ("remote", "get-url", "origin"):
+                return SimpleNamespace(stdout="https://github.com/Youchenjiang/Clickra.git", returncode=0)
+            if key == ("branch", "--show-current"):
+                return SimpleNamespace(stdout="main", returncode=0)
+            if key == ("status", "--porcelain", "--untracked-files=no"):
+                return SimpleNamespace(stdout="", returncode=0)
+            if key == ("rev-parse", "origin/main"):
+                return SimpleNamespace(stdout=after, returncode=0)
+            if key == ("rev-parse", "HEAD"):
+                sha = after if any("merge" in c for c in calls) else before
+                return SimpleNamespace(stdout=sha, returncode=0)
+            if key == ("merge-base", "--is-ancestor", "HEAD", "origin/main"):
+                return SimpleNamespace(stdout="", returncode=0)
+            raise AssertionError(f"Unexpected invoke: {argv}")
+
+        def fake_runner(argv, **kwargs):
+            calls.append(argv)
+            self.assertFalse(kwargs["shell"])
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch.object(pr_publication, "invoke", side_effect=fake_invoke), \
+             patch.object(pr_publication, "executable", return_value="/bin/git"):
+            result = pr_publication.sync_main(prune=True, runner=fake_runner)
+
+        self.assertEqual(
+            {"branch": "main", "before": before, "after": after,
+             "updated": True, "synced_main": True, "pruned": True},
+            result,
+        )
+        self.assertEqual(["/bin/git", "fetch", "--prune", "origin"], calls[0])
+        self.assertEqual(["/bin/git", "merge", "--ff-only", "origin/main"], calls[1])
+
+    def test_sync_main_rejects_dirty_tracked_or_diverged_worktree(self):
+        for scenario, extra in (
+            ("dirty", {("status", "--porcelain", "--untracked-files=no"): SimpleNamespace(stdout=" M a.txt\n", returncode=0)}),
+            ("diverged", {
+                ("status", "--porcelain", "--untracked-files=no"): SimpleNamespace(stdout="", returncode=0),
+                ("rev-parse", "origin/main"): SimpleNamespace(stdout="b" * 40, returncode=0),
+                ("rev-parse", "HEAD"): SimpleNamespace(stdout="a" * 40, returncode=0),
+                ("merge-base", "--is-ancestor", "HEAD", "origin/main"): SimpleNamespace(stdout="", returncode=1),
+            }),
+        ):
+            def fake_invoke(argv, mapping=extra):
+                key = tuple(argv[1:])
+                if key == ("remote", "get-url", "origin"):
+                    return SimpleNamespace(stdout="https://github.com/Youchenjiang/Clickra.git", returncode=0)
+                if key == ("branch", "--show-current"):
+                    return SimpleNamespace(stdout="main", returncode=0)
+                return mapping[key]
+
+            with self.subTest(scenario=scenario), \
+                 patch.object(pr_publication, "invoke", side_effect=fake_invoke), \
+                 patch.object(pr_publication, "executable", return_value="/bin/git"), \
+                 self.assertRaises(RuntimeError):
+                pr_publication.sync_main(runner=lambda *a, **k: SimpleNamespace(returncode=0, stdout="", stderr=""))
+
+    def test_sync_main_off_main_updates_remote_tracking_ref_only(self):
+        calls = []
+
+        def fake_invoke(argv):
+            key = tuple(argv[1:])
+            if key == ("remote", "get-url", "origin"):
+                return SimpleNamespace(stdout="https://github.com/Youchenjiang/Clickra.git", returncode=0)
+            if key == ("branch", "--show-current"):
+                return SimpleNamespace(stdout="feat/test-branch", returncode=0)
+            if key == ("rev-parse", "origin/main"):
+                return SimpleNamespace(stdout="c" * 40, returncode=0)
+            raise AssertionError(f"Unexpected invoke: {argv}")
+
+        def fake_runner(argv, **kwargs):
+            calls.append(argv)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch.object(pr_publication, "invoke", side_effect=fake_invoke), \
+             patch.object(pr_publication, "executable", return_value="/bin/git"):
+            result = pr_publication.sync_main(runner=fake_runner)
+
+        self.assertFalse(result["synced_main"])
+        self.assertTrue(result["fetched"])
+        self.assertEqual("feat/test-branch", result["branch"])
+        self.assertEqual([["/bin/git", "fetch", "origin"]], calls)
