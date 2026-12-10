@@ -1519,6 +1519,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             return Strings.T("ui_notice_these_files_are_different_types");
         string kind = KindName(unknown);
         bool mixed = unknown.Count < SelectedFiles.Select(f => f.Extension).Distinct().Count();
+        var platform = Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
+        if (platform != Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows
+            && unknown.All(e => !Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.IsInputExtensionSupported(e, platform)))
+        {
+            return Strings.F(mixed ? "ui_notice_some_windows_only" : "ui_notice_all_windows_only", ("kind", kind));
+        }
         return Strings.F(mixed ? "ui_notice_some_unsupported" : "ui_notice_all_unsupported", ("kind", kind));
     }
 
