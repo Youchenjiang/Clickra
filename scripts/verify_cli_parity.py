@@ -7,10 +7,14 @@ import re
 import struct
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from pathlib import Path
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
 
 
 def write_png(path: Path, width: int, height: int, *, rgba: bool = False, noisy: bool = False) -> None:
@@ -103,11 +107,19 @@ def count_pdf_pages(path: Path) -> int:
 
 
 def run_cli(cli: Path, args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    proc = subprocess.run([str(cli), *args], capture_output=True, text=True, env=env, check=False)
+    proc = subprocess.run(
+        [str(cli), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        check=False,
+    )
     print(f"$ Clickra {' '.join(args)} -> exit={proc.returncode}")
-    if proc.stdout.strip():
+    if proc.stdout and proc.stdout.strip():
         print(proc.stdout.strip())
-    if proc.stderr.strip():
+    if proc.stderr and proc.stderr.strip():
         print(proc.stderr.strip())
     return proc
 
@@ -131,118 +143,116 @@ def main() -> int:
     photo_large = work / "photo_large.png"
     write_png(photo_large, 2000, 2000, noisy=True)
     (work / "photo_large.md").write_text("# Photo\n\n![Photo](photo_large.png)\n", encoding="utf-8")
-    assert run_cli(cli, ["md2pdf", str(work / "photo_large.md")], env).returncode == 0
+    require(run_cli(cli, ["md2pdf", str(work / "photo_large.md")], env).returncode == 0, "md2pdf failed")
     before_bytes = (work / "photo_large.pdf").stat().st_size
-    assert run_cli(cli, ["compress-pdf", str(work / "photo_large.pdf")], env).returncode == 0
+    require(run_cli(cli, ["compress-pdf", str(work / "photo_large.pdf")], env).returncode == 0, "compress-pdf failed")
     compressed_pdf = work / "photo_large_compressed.pdf"
     after_bytes = compressed_pdf.stat().st_size
     reduction = (1.0 - after_bytes / before_bytes) * 100.0
     print(f"compress-pdf: {before_bytes} -> {after_bytes} ({reduction:.2f}%)")
-    assert count_pdf_pages(compressed_pdf) == 1
-    assert reduction >= 90.0, f"Expected >= 90% reduction, got {reduction:.2f}%"
+    require(count_pdf_pages(compressed_pdf) == 1, "compressed PDF page count != 1")
+    require(reduction >= 90.0, f"Expected >= 90% reduction, got {reduction:.2f}%")
 
     # 2. md2word (with 200x120 image)
     small_png = work / "small.png"
     write_png(small_png, 200, 120, noisy=True)
     (work / "doc.md").write_text("# Word Probe\n\n![Small](small.png)\n", encoding="utf-8")
-    assert run_cli(cli, ["md2word", str(work / "doc.md")], env).returncode == 0
+    require(run_cli(cli, ["md2word", str(work / "doc.md")], env).returncode == 0, "md2word failed")
     docx = work / "doc.docx"
     with zipfile.ZipFile(docx) as z:
         names = z.namelist()
-        assert "word/document.xml" in names
-        assert any(n.startswith("word/media/") for n in names)
-        root = ET.fromstring(z.read("word/document.xml"))
-        extents = [el for el in root.iter() if el.tag.endswith("}extent")]
-        assert extents, "Missing wp:extent in word/document.xml"
-        cx = int(extents[0].attrib["cx"])
-        cy = int(extents[0].attrib["cy"])
-        assert cx > 0 and cy > 0
+        require("word/document.xml" in names, "Missing word/document.xml")
+        require(any(n.startswith("word/media/") for n in names), "Missing word/media/*")
+        doc_xml = z.read("word/document.xml")
+        match = re.search(rb'wp:extent[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"', doc_xml)
+        require(match is not None, "Missing wp:extent in word/document.xml")
+        cx = int(match.group(1))
+        cy = int(match.group(2))
+        require(cx > 0 and cy > 0, "wp:extent dimensions must be positive")
         ratio = cx / cy
-        assert abs(ratio - (200.0 / 120.0)) < 0.02, f"Unexpected docx image aspect ratio {ratio}"
+        require(abs(ratio - (200.0 / 120.0)) < 0.02, f"Unexpected docx image aspect ratio {ratio}")
     print(f"md2word: cx={cx}, cy={cy}, ratio={ratio:.3f}")
 
     # 3. img2pdf + img-merge
     alpha_png = work / "alpha.png"
     write_png(alpha_png, 100, 80, rgba=True, noisy=True)
-    assert run_cli(cli, ["img2pdf", str(small_png)], env).returncode == 0
-    assert count_pdf_pages(work / "small.pdf") == 1
-    assert run_cli(cli, ["img-merge", str(small_png), str(alpha_png)], env).returncode == 0
-    assert count_pdf_pages(work / "Merged_Images.pdf") == 2
+    require(run_cli(cli, ["img2pdf", str(small_png)], env).returncode == 0, "img2pdf failed")
+    require(count_pdf_pages(work / "small.pdf") == 1, "img2pdf page count != 1")
+    require(run_cli(cli, ["img-merge", str(small_png), str(alpha_png)], env).returncode == 0, "img-merge failed")
+    require(count_pdf_pages(work / "Merged_Images.pdf") == 2, "img-merge page count != 2")
 
     # 4. img-stitch (200x120 + 100x80 => 200x200)
-    assert run_cli(cli, ["img-stitch", str(small_png), str(alpha_png)], env).returncode == 0
+    require(run_cli(cli, ["img-stitch", str(small_png), str(alpha_png)], env).returncode == 0, "img-stitch failed")
     stitched_w, stitched_h, _ = parse_png_info(work / "Stitched_Image.png")
-    assert (stitched_w, stitched_h) == (200, 200), f"Expected 200x200 stitched PNG, got {stitched_w}x{stitched_h}"
+    require((stitched_w, stitched_h) == (200, 200), f"Expected 200x200 stitched PNG, got {stitched_w}x{stitched_h}")
 
     # 5. img-to-jpg, img-to-png, img-to-webp (including alpha preservation)
-    assert run_cli(cli, ["img-to-jpg", str(small_png)], env).returncode == 0
-    assert parse_jpeg_size(work / "small.jpg") == (200, 120)
+    require(run_cli(cli, ["img-to-jpg", str(small_png)], env).returncode == 0, "img-to-jpg failed")
+    require(parse_jpeg_size(work / "small.jpg") == (200, 120), "small.jpg dimensions mismatch")
 
-    assert run_cli(cli, ["img-to-png", str(work / "small.jpg")], env).returncode == 0
-    assert parse_png_info(work / "small.png")[:2] == (200, 120)
+    require(run_cli(cli, ["img-to-png", str(work / "small.jpg")], env).returncode == 0, "img-to-png failed")
+    require(parse_png_info(work / "small.png")[:2] == (200, 120), "small.png dimensions mismatch")
 
-    assert run_cli(cli, ["img-to-webp", str(alpha_png)], env).returncode == 0
+    require(run_cli(cli, ["img-to-webp", str(alpha_png)], env).returncode == 0, "img-to-webp failed")
     webp_w, webp_h, webp_alpha = parse_webp_info(work / "alpha.webp")
-    assert (webp_w, webp_h) == (100, 80) and webp_alpha, f"Expected 100x80 RGBA WebP, got {(webp_w, webp_h, webp_alpha)}"
+    require((webp_w, webp_h) == (100, 80) and webp_alpha, f"Expected 100x80 RGBA WebP, got {(webp_w, webp_h, webp_alpha)}")
 
     # 6. img-compress (600x400 noisy JPEG -> smaller output)
     compress_src = work / "compress_src.png"
     write_png(compress_src, 600, 400, noisy=True)
-    assert run_cli(cli, ["img-to-jpg", str(compress_src)], env).returncode == 0
+    require(run_cli(cli, ["img-to-jpg", str(compress_src)], env).returncode == 0, "img-to-jpg for compress_src failed")
     jpg_src = work / "compress_src.jpg"
     jpg_before = jpg_src.stat().st_size
-    assert run_cli(cli, ["img-compress", str(jpg_src)], env).returncode == 0
+    require(run_cli(cli, ["img-compress", str(jpg_src)], env).returncode == 0, "img-compress failed")
     jpg_out = work / "compress_src_compressed.jpg"
     jpg_after = jpg_out.stat().st_size
-    assert parse_jpeg_size(jpg_out) == (600, 400)
-    assert jpg_after < jpg_before, f"Expected img-compress to shrink JPEG: {jpg_before} -> {jpg_after}"
+    require(parse_jpeg_size(jpg_out) == (600, 400), "compressed JPEG dimensions mismatch")
+    require(jpg_after < jpg_before, f"Expected img-compress to shrink JPEG: {jpg_before} -> {jpg_after}")
     print(f"img-compress: {jpg_before} -> {jpg_after}")
 
     # 7. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"
     probe_dir.mkdir(exist_ok=True)
-    # Minimal valid 1x1 GIF89a and 1x1 BMP and 1x1 uncompressed RGB TIFF
-    (probe_dir / "in.gif").write_bytes(
+    (probe_dir / "in_gif.gif").write_bytes(
         b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\x00\x00\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
     )
-    (probe_dir / "in.bmp").write_bytes(
+    (probe_dir / "in_bmp.bmp").write_bytes(
         b"BM\x3a\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00\x28\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x18\x00\x00\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\x00\x00\x00"
     )
-    # Little-endian 1x1 RGB TIFF: header(8) + IFD(12*9+4=112 -> offset 8, data at 124)
     tiff_ifd = struct.pack("<H", 9) + b"".join([
-        struct.pack("<HHII", 256, 4, 1, 1),      # ImageWidth=1
-        struct.pack("<HHII", 257, 4, 1, 1),      # ImageLength=1
-        struct.pack("<HHII", 258, 3, 3, 122),    # BitsPerSample -> offset 122
-        struct.pack("<HHII", 259, 3, 1, 1),      # Compression=1 (none)
-        struct.pack("<HHII", 262, 3, 1, 2),      # PhotometricInterpretation=2 (RGB)
-        struct.pack("<HHII", 273, 4, 1, 128),    # StripOffsets=128
-        struct.pack("<HHII", 277, 3, 1, 3),      # SamplesPerPixel=3
-        struct.pack("<HHII", 278, 4, 1, 1),      # RowsPerStrip=1
-        struct.pack("<HHII", 279, 4, 1, 3),      # StripByteCounts=3
+        struct.pack("<HHII", 256, 4, 1, 1),
+        struct.pack("<HHII", 257, 4, 1, 1),
+        struct.pack("<HHII", 258, 3, 3, 122),
+        struct.pack("<HHII", 259, 3, 1, 1),
+        struct.pack("<HHII", 262, 3, 1, 2),
+        struct.pack("<HHII", 273, 4, 1, 128),
+        struct.pack("<HHII", 277, 3, 1, 3),
+        struct.pack("<HHII", 278, 4, 1, 1),
+        struct.pack("<HHII", 279, 4, 1, 3),
     ]) + struct.pack("<I", 0)
     tiff_bytes = b"II*\x00" + struct.pack("<I", 8) + tiff_ifd + struct.pack("<HHH", 8, 8, 8) + b"\x10\x80\xe0"
-    (probe_dir / "in.tif").write_bytes(tiff_bytes)
-    (probe_dir / "in.heic").write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic")
+    (probe_dir / "in_tiff.tiff").write_bytes(tiff_bytes)
+    (probe_dir / "in_heic.heic").write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic")
 
     decode_targets = [
-        ("JPEG", work / "small.jpg"),
-        ("PNG", alpha_png),
-        ("WebP", work / "alpha.webp"),
-        ("GIF", probe_dir / "in.gif"),
-        ("BMP", probe_dir / "in.bmp"),
-        ("TIFF", probe_dir / "in.tif"),
-        ("HEIC", probe_dir / "in.heic"),
+        ("JPEG", work / "small.jpg", "img-to-png", ".png"),
+        ("PNG", alpha_png, "img-to-jpg", ".jpg"),
+        ("WebP", work / "alpha.webp", "img-to-png", ".png"),
+        ("GIF", probe_dir / "in_gif.gif", "img-to-png", ".png"),
+        ("BMP", probe_dir / "in_bmp.bmp", "img-to-png", ".png"),
+        ("TIFF", probe_dir / "in_tiff.tiff", "img-to-png", ".png"),
+        ("HEIC", probe_dir / "in_heic.heic", "img-to-png", ".png"),
     ]
     print("=== Input Format Decode Probe ===")
-    for label, src in decode_targets:
-        out_png = probe_dir / f"decoded_{label.lower()}.png"
-        if src.parent != probe_dir:
-            copy_src = probe_dir / f"in_{label.lower()}{src.suffix}"
+    for label, src, cmd, out_ext in decode_targets:
+        copy_src = probe_dir / f"in_{label.lower()}{src.suffix}"
+        if src != copy_src:
             copy_src.write_bytes(src.read_bytes())
-        else:
-            copy_src = src
-        proc = run_cli(cli, ["img-to-png", str(copy_src), "--output", str(out_png)], env)
-        ok = proc.returncode == 0 and out_png.is_file() and out_png.stat().st_size > 0
+        expected_out = copy_src.with_suffix(out_ext)
+        if expected_out.exists():
+            expected_out.unlink()
+        proc = run_cli(cli, [cmd, str(copy_src)], env)
+        ok = proc.returncode == 0 and expected_out.is_file() and expected_out.stat().st_size > 0
         print(f"decode_probe {label}: ok={ok} exit={proc.returncode}")
 
     print("ALL 7 PARITY CHECKS PASSED")
