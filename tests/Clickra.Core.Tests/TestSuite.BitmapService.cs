@@ -56,6 +56,10 @@ internal static class BitmapServiceContractTests
             Assert(alphaChannel is not null && alphaChannel.Length == 32 * 24, "Extracted alpha channel size mismatch");
             Assert(alphaChannel![0] == 0 && alphaChannel[(32 * 24) - 1] == 255, "Alpha channel values were not preserved");
 
+            using var reuseStream = new MemoryStream();
+            service.SaveToStream(alphaImg, reuseStream, ClickraImageFormat.Png);
+            Assert(reuseStream.Length > 8, "Source image must remain usable (not double-disposed) after SplitRgbaAndEncodeJpeg");
+
             service.SplitRgbaAndEncodeJpeg(fromFile, 80, extractAlpha: false, out byte[] opaqueJpg, out byte[]? noAlpha);
             Assert(opaqueJpg.Length > 2 && opaqueJpg[0] == 0xFF && opaqueJpg[1] == 0xD8, "Opaque JPEG must start with SOI marker");
             Assert(noAlpha is null, "Alpha channel must be null when extractAlpha is false");
