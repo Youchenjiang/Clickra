@@ -125,6 +125,8 @@ def run_cli(cli: Path, args: list[str], env: dict[str, str]) -> subprocess.Compl
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser()
     parser.add_argument("--cli", required=True)
     parser.add_argument("--workdir", required=True)
