@@ -15,8 +15,8 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 他のタブから「変換」タブへ戻った際、「最近の処理」一覧が自動的に更新されるよう修正しました。
-- 廃止された旧 UI コードを整理しました（ストア版デスクトップ機能への影響はありません）。
+- PDF 圧縮の結果表示を改善しました：埋め込み画像を再圧縮できなかった場合、「これ以上小さくできません」と誤表示せず、圧縮できなかった画像の枚数を伝えるようになりました。
+- Windows Store 版の変更はこの圧縮メッセージの改善のみで、その他の機能や動作は変わりません（GitHub Releases の macOS / Linux プレビュー版では PDF 圧縮、Markdown → Word、画像処理、右クリック連携も追加されています）。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

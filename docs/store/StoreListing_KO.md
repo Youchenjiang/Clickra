@@ -15,8 +15,8 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 다른 탭에서 변환 페이지로 돌아올 때 최근 처리 목록이 자동으로 새로고침되도록 수정했습니다.
-- 사용 중단된 구버전 UI 코드를 정리했습니다 (Store 데스크톱 기능 변경 없음).
+- PDF 압축 결과 안내를 개선했습니다: 문서 내 이미지를 다시 압축하지 못한 경우 더 이상 줄일 수 없다고 표시하는 대신 압축하지 못한 이미지 수를 명확히 알려줍니다.
+- Windows Store 버전은 이 압축 메시지 개선 외에 모든 기능과 동작이 그대로 유지됩니다(GitHub Releases의 macOS 및 Linux 미리 보기 버전에는 PDF 압축, Markdown → Word, 이미지 도구 및 오른쪽 클릭 통합도 추가되었습니다).
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

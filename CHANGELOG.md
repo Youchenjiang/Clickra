@@ -2,7 +2,8 @@
 
 ## [v4.1.2.0] - 2026-12-10
 
-- **新增 macOS 與 Linux 跨平台點陣圖處理核心（SkiaSharp）**：重構 Core 點陣圖處理介面並加入非 Windows 的 `SkiaSharp` 實作，讓 macOS／Linux 端支援 `compress-pdf`、含圖片 `md2word` 與跨平台圖片轉檔／拼接／壓縮；Windows 版功能、輸出與 MSIX 體積維持不變。
+- **macOS 與 Linux 桌面版補齊 PDF 壓縮、Markdown 轉 Word、圖片處理與右鍵整合（預覽）**：在 macOS 與 Linux 上現在可以直接壓縮 PDF、把含圖片的 Markdown 轉成 Word，以及將圖片轉成 PDF／合併／拼接／壓縮／轉換 PNG、JPG、WebP 格式，並支援從 Finder「服務」或 Linux 檔案管理員右鍵帶入檔案（PDF 轉圖片、列印與輸出 GIF／HEIC 仍僅支援 Windows）。
+- **PDF 壓縮失敗時會誠實回報張數（三平台適用）**：若 PDF 內有圖片無法重新壓縮，完成訊息會說明有幾張圖片沒有壓縮，不再誤顯示「已經很難再壓縮」（Windows 版僅包含此項文字回報修正，其餘功能與行為維持不變）。
 
 ## [v4.1.1.0] - 2026-12-08
 

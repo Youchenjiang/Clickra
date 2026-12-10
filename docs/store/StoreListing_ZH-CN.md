@@ -15,8 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 修复从其他标签页切换回“转换”页面时，“最近处理”列表未自动刷新的问题。
-- 清理已停用的旧版界面代码，不影响 Store 桌面版功能。
+- 改进 PDF 压缩结果提示：若文档内有图片无法重新压缩，会明确告知未压缩的图片张数，不再误显示“已经很难再压缩”。
+- Windows Store 版本除上述压缩提示修正外，其余功能与使用体验保持不变；GitHub Releases 的 macOS 与 Linux 桌面版预览同步补齐 PDF 压缩、Markdown 转 Word、图片处理与右键集成。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

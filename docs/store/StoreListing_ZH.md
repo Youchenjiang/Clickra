@@ -15,7 +15,8 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- GitHub Releases 新增未簽章的 macOS（Apple Silicon）與 Linux（x64 GNOME）桌面版預覽下載；Windows Store 版本之功能與行為維持不變。
+- 改善 PDF 壓縮結果提示：若文件內有圖片無法重新壓縮，會明確告知未壓縮的圖片張數，不再誤顯示「已經很難再壓縮」。
+- Windows Store 版本除上述壓縮訊息修正外，其餘功能與使用體驗維持不變；GitHub Releases 的 macOS 與 Linux 桌面版預覽同步補齊 PDF 壓縮、Markdown 轉 Word、圖片處理與右鍵整合。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
