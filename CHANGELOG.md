@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.1.3.0] - 2026-12-11
+
+- **PDF 壓縮影像與無損串流最佳化（進行中）**：加入無損 Flate／透明遮罩重壓、重複圖片合併與輸出不膨脹防呆。
+
 ## [v4.1.2.0] - 2026-12-10
 
 - **macOS 與 Linux 桌面版補齊 PDF 壓縮、Markdown 轉 Word、圖片處理與右鍵整合（預覽）**：在 macOS 與 Linux 上現在可以直接壓縮 PDF、把含圖片的 Markdown 轉成 Word，以及將圖片轉成 PDF／合併／拼接／壓縮／轉換 PNG、JPG、WebP 格式，並支援從 Finder「服務」或 Linux 檔案管理員右鍵帶入檔案（PDF 轉圖片、列印與輸出 GIF／HEIC 仍僅支援 Windows）。
