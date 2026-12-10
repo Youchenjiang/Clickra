@@ -12,6 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <PublishAot>true</PublishAot>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OptimizationPreference>Size</OptimizationPreference>
     <ApplicationIcon Condition="$([MSBuild]::IsOSPlatform('windows'))">../../obj/icons/app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);CA1416</NoWarn>

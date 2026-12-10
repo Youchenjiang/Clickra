@@ -351,10 +351,51 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     private bool[] _imageFormatAllowed = [true, true, true, true, true];
     /// <summary>Formats the selected files can be converted to (a PNG cannot become PNG); others are disabled.</summary>
     public IReadOnlyList<bool> ImageFormatAllowed => _imageFormatAllowed;
-    public void SetAllowedImageFormats(Func<string, bool> isCompatible)
+    private string[] _imageFormatDisabledReasons = ["", "", "", "", ""];
+    public IReadOnlyList<string> ImageFormatDisabledReasons => _imageFormatDisabledReasons;
+    private bool _hasPlatformDisabledImageFormats;
+    public bool HasPlatformDisabledImageFormats => _hasPlatformDisabledImageFormats;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
+    public string PlatformDisabledImageFormatsText => Strings.T("ui_img_format_windows_only_note");
+
+    public void SetAllowedImageFormats(
+        Func<string, bool> isCompatible,
+        Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform? platformOverride = null)
     {
-        _imageFormatAllowed = ImageFormats.Select(f => isCompatible(ImageFormatPrefix + f.ToLowerInvariant())).ToArray();
-        OnPropertyChanged(nameof(ImageFormatAllowed));
+        var platform = platformOverride ?? Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
+        bool[] allowed = new bool[ImageFormats.Length];
+        string[] reasons = new string[ImageFormats.Length];
+        bool anyPlatformDisabled = false;
+
+        for (int i = 0; i < ImageFormats.Length; i++)
+        {
+            string cmd = ImageFormatPrefix + ImageFormats[i].ToLowerInvariant();
+            var cap = Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCapability(cmd, platform);
+            if (cap.Availability != Clickra.Core.Modules.Sys.Settings.Application.ActionAvailability.Available)
+            {
+                allowed[i] = false;
+                reasons[i] = cap.ReasonKey is not null ? Strings.T(cap.ReasonKey) : string.Empty;
+                anyPlatformDisabled = true;
+            }
+            else
+            {
+                allowed[i] = isCompatible(cmd);
+                reasons[i] = string.Empty;
+            }
+        }
+
+        _imageFormatAllowed = allowed;
+        _imageFormatDisabledReasons = reasons;
+        _hasPlatformDisabledImageFormats = anyPlatformDisabled;
+        if (_imageFormat >= 0 && _imageFormat < _imageFormatAllowed.Length && !_imageFormatAllowed[_imageFormat])
+            _imageFormat = -1;
+        Changed(
+            nameof(ImageFormatAllowed),
+            nameof(ImageFormatDisabledReasons),
+            nameof(HasPlatformDisabledImageFormats),
+            nameof(ImageFormatIndex),
+            nameof(IsReady),
+            nameof(BlockingText));
     }
 
     public int ImageFormatIndex

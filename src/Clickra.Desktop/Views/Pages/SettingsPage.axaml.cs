@@ -72,6 +72,10 @@ public partial class SettingsPage : UserControl
     {
         base.OnAttachedToVisualTree(e);
         SubscribeToViewModel((TopLevel.GetTopLevel(this) as Window)?.DataContext as MainWindowViewModel ?? DataContext as MainWindowViewModel);
+        if (string.Equals(Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE"), "settings-context-menu", StringComparison.OrdinalIgnoreCase))
+        {
+            Dispatcher.UIThread.Post(() => ContextMenuGroup.BringIntoView(), DispatcherPriority.Loaded);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -162,13 +166,35 @@ public partial class SettingsPage : UserControl
 
     private void BuildContextMenuChecklist()
     {
+        if (OperatingSystem.IsLinux())
+        {
+            MenuRowTitle.Text = Strings.T("ui_settings_menu_show_clickra_linux");
+            MenuExpandButton.IsVisible = false;
+            MenuChecklist.IsVisible = false;
+            bool installed = Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled();
+            MenuEnabledBox.IsVisible = true;
+            MenuEnabledBox.IsEnabled = true;
+            MenuEnabledBox.IsChecked = installed;
+            MenuSummary.Text = Strings.F(
+                installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off",
+                ("name", Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.GetInstalledNautilusScriptName() ?? Strings.T("ui_context_menu_entry")));
+            _menuLoaded = true;
+            MenuEnabledBox.IsCheckedChanged += (_, _) => OnLinuxContextMenuToggled();
+            return;
+        }
+
         if (!OperatingSystem.IsWindows())
         {
-            MenuEnabledBox.IsChecked = false;
+            MenuRowTitle.Text = Strings.T(OperatingSystem.IsMacOS()
+                ? "ui_settings_menu_show_clickra_macos"
+                : "ui_settings_menu_show_clickra_in_the_file");
+            MenuEnabledBox.IsVisible = false;
             MenuEnabledBox.IsEnabled = false;
             MenuExpandButton.IsVisible = false;
             MenuChecklist.IsVisible = false;
-            MenuSummary.Text = Strings.T("ui_settings_menu_not_supported_yet");
+            MenuSummary.Text = Strings.T(OperatingSystem.IsMacOS()
+                ? "ui_settings_menu_macos_services"
+                : "ui_settings_menu_not_supported_yet");
             return;
         }
 
@@ -258,6 +284,34 @@ public partial class SettingsPage : UserControl
         {
             // Best effort: the checklist still shows the user's choice.
         }
+    }
+
+    private void OnLinuxContextMenuToggled()
+    {
+        if (!_menuLoaded) return;
+        bool enabled = MenuEnabledBox.IsChecked.GetValueOrDefault();
+        try
+        {
+            if (enabled)
+            {
+                string exePath = Environment.ProcessPath ?? string.Empty;
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.Install(exePath, Strings.T("ui_context_menu_entry"));
+            }
+            else
+            {
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.Uninstall();
+            }
+            Clickra.Core.Storage.ClickraStorage.SaveSetting(Clickra.Core.Storage.ClickraSettings.ContextMenuEnabled,
+                enabled ? Clickra.Core.Storage.ClickraSettings.ValueTrue : Clickra.Core.Storage.ClickraSettings.ValueFalse);
+        }
+        catch
+        {
+            // Best effort; reflect actual file state below.
+        }
+        bool installed = Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled();
+        MenuSummary.Text = Strings.F(
+            installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off",
+            ("name", Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.GetInstalledNautilusScriptName() ?? Strings.T("ui_context_menu_entry")));
     }
 
     private static void SetMenuExpanded(Control checklist, bool isEnabled, Control chevron, bool expanded)

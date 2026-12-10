@@ -638,7 +638,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         ".xls" or ".xlsx" => "excel",
         ".ppt" or ".pptx" => "ppt",
         ".md" or ".markdown" => "markdown",
-        ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".heic" or ".bmp" => ImageDomain,
+        ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".bmp" => ImageDomain,
+        ".heic" or ".heif" or ".hif" or ".tiff" or ".tif" =>
+            Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows
+                ? ImageDomain
+                : "file",
         _ => "file",
     };
 
@@ -1514,6 +1519,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             return Strings.T("ui_notice_these_files_are_different_types");
         string kind = KindName(unknown);
         bool mixed = unknown.Count < SelectedFiles.Select(f => f.Extension).Distinct().Count();
+        var platform = Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
+        if (platform != Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows
+            && unknown.All(e => !Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.IsInputExtensionSupported(e, platform)))
+        {
+            return Strings.F(mixed ? "ui_notice_some_windows_only" : "ui_notice_all_windows_only", ("kind", kind));
+        }
         return Strings.F(mixed ? "ui_notice_some_unsupported" : "ui_notice_all_unsupported", ("kind", kind));
     }
 
@@ -1581,9 +1592,26 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public bool HasRecentHistory => RecentItems.Count > 0;
 
-    public static bool IsContextMenuSupported =>
+    public static bool IsWindowsContextMenu =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
         Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
+
+    public static string MenuIntroEntryText =>
+        IsWindowsContextMenu ? "Clickra" : Strings.T("ui_context_menu_entry");
+
+    public static string MenuIntroLinkText =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_choose_what_the_right_click"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_open_settings_macos"),
+            _ => Strings.T("ui_menu_intro_open_settings_linux"),
+        };
+
+    public static bool IsContextMenuSupported =>
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() is
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows or
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS or
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Linux;
 
     public static string MenuIntroPropertiesText =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
@@ -1602,9 +1630,16 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         };
 
     public static string MenuIntroBodyText =>
-        IsContextMenuSupported
-            ? Strings.T("ui_menu_intro_right_click_a_file_and")
-            : Strings.T("ui_menu_intro_coming_soon");
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_right_click_a_file_and"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_macos_body"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Linux =>
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled()
+                    ? Strings.F("ui_menu_intro_linux_on", ("name", Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.GetInstalledNautilusScriptName() ?? Strings.T("ui_context_menu_entry")))
+                    : Strings.T("ui_menu_intro_linux_off"),
+            _ => Strings.T("ui_menu_intro_coming_soon"),
+        };
 
     private string ResolveOutputDirectory() =>
         ConversionExecutionSession.ResolveOutputDirectory(

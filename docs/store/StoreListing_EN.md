@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.1.1.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.1.2.0.
 
 ---
 
@@ -15,7 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Added unsigned macOS (Apple Silicon) and Linux (x64 GNOME) Desktop preview downloads on GitHub Releases, with no changes to Windows Store functionality or behavior.
+- Improved PDF compression feedback: when embedded images fail to recompress, Clickra now reports how many images could not be compressed instead of claiming the file cannot be compressed further.
+- For the Windows Store edition, only this compression message improvement applies—all other features and behavior remain unchanged (macOS and Linux preview builds on GitHub Releases also add PDF compression, Markdown to Word, image tools, and right-click integration).
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

@@ -78,8 +78,9 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `BatchRenameUseCase` | 40% | 規則組合還有缺 |
 | `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
 | `LegacyActiveRecordStore` | 0% | 讀舊版資料格式的相容程式；需要舊格式的範例資料 |
-| `compress-pdf`（非 Windows） | — | 同一份 2000×2000 擬真照片 PDF（10.79 MB）於 Windows CLI 壓縮為 `198,603 bytes`（縮小 `98.25%`）；Ubuntu（`11,309,754 → 11,309,786 bytes`，`-0.00%`）與 macOS（`11,315,834 → 11,315,866 bytes`，`-0.00%`）皆因 `System.Drawing.Common` 拋出 `TypeInitializationException`（`[Warning] Failed to compress image /I0`）而未進行影像重取樣，維持 `Unavailable`（僅支援 Windows） |
-| `md2word`（非 Windows） | — | 含圖片 `.md` 於 Ubuntu／macOS CI 均失敗（`exit=1`），診斷日誌確認例外為 `System.TypeInitializationException`（inner `System.PlatformNotSupportedException: System.Drawing.Common is not supported on non-Windows platforms.`，於 `MarkdownToWordProcessor.DocxWriter.GetImageExtent` → `System.Drawing.Image.FromFile`）；純文字不含圖片 `.md` 於雙平台皆通過（`exit=0`，產生有效 `.docx`）。因依賴 GDI+ 無法於非 Windows 處理含圖片文件，維持 `Unavailable`（僅支援 Windows） |
+| `compress-pdf`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）執行。同一份 2000×2000 擬真照片 PDF（10.79 MB）於 Windows（`11,316,414 → 198,225 bytes`，`98.25%`）、Ubuntu（`11,309,334 → 265,994 bytes`，`97.65%`）與 macOS（`11,314,934 → 271,564 bytes`，`97.60%`）皆通過 CI 實測，能力表開放為 `Available` |
+| `md2word`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）量測圖片尺寸。含圖片 `.md` 於 Windows、Ubuntu、macOS CI 皆產出 `cx=1905000, cy=1143000, ratio=1.667` 之 `.docx`，能力表開放為 `Available` |
+| 影像動作與格式（非 Windows） | — | `img2pdf`、`img-merge`、`img-stitch`、`img-compress` 與 `img-to-png`/`jpg`/`webp` 已由 SkiaSharp 實作並通過雙平台 CI 實測；輸入支援 JPEG/PNG/WebP/GIF/BMP，TIFF 與 HEIC/HEIF 解碼不支援（選檔階段攔截），輸出 `img-to-gif` 與 `img-to-heic` 維持停用（僅支援 Windows） |
 | 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
 
 ### 3.4 只能實機驗的（不打算自動化）
@@ -91,7 +92,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。
-- macOS／Linux 桌面端：目前僅透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF 動作清單），無實機操作驗收。
+- macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫；**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
 
 ### 3.5 完全沒有量測的
 

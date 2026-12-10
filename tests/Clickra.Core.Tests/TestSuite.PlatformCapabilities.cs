@@ -28,14 +28,16 @@ internal static class PlatformCapabilityTests
                 $"Windows must support '{cmd}' without a disabled reason.");
         }
 
-        string[] availableUnix = ["merge-pdf", "decrypt-pdf", "translate-pdf", "md2pdf", "batch-rename", "split-pdf"];
-        string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
-        string[] unavailableUnix =
+        string[] availableUnix =
         [
-            "compress-pdf",
+            "merge-pdf",
+            "decrypt-pdf",
+            "translate-pdf",
+            "md2pdf",
             "md2word",
-            "pdf2img",
-            "print-pdf",
+            "batch-rename",
+            "split-pdf",
+            "compress-pdf",
             "img2pdf",
             "img-merge",
             "img-stitch",
@@ -43,12 +45,24 @@ internal static class PlatformCapabilityTests
             "img-to-png",
             "img-to-jpg",
             "img-to-webp",
+        ];
+        string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
+        string[] unavailableUnix =
+        [
+            "pdf2img",
+            "print-pdf",
             "img-to-gif",
             "img-to-heic",
         ];
 
         foreach (DesktopPlatform unixPlatform in new[] { DesktopPlatform.MacOS, DesktopPlatform.Linux })
         {
+            Assert(!PlatformCapabilityCatalog.IsInputExtensionSupported(".tiff", unixPlatform),
+                $"{unixPlatform} must reject .tiff input.");
+            Assert(!PlatformCapabilityCatalog.IsInputExtensionSupported(".heic", unixPlatform),
+                $"{unixPlatform} must reject .heic input.");
+            Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(".png", unixPlatform),
+                $"{unixPlatform} must allow .png input.");
             foreach (string cmd in availableUnix)
             {
                 var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);

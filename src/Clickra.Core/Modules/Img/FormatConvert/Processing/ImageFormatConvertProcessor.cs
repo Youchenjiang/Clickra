@@ -8,6 +8,7 @@ using System.Linq;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Img.FormatConvert.Processing;
+using Clickra.Core.Rendering;
 using Clickra.Core.Modules.Img.Shared.Infrastructure;
 
 /// <summary>Converts an image file to a target format (png / jpg / webp / gif / heic).
@@ -50,7 +51,8 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
                 return;
             }
 
-            if (WicImageHelper.IsHeifExtension(sourceExt) && !WicImageHelper.IsHeicDecoderAvailable())
+            IBitmapService bitmapService = BitmapServiceProvider.Current;
+            if (WicImageHelper.IsHeifExtension(sourceExt) && !bitmapService.IsHeicDecoderAvailable())
             {
                 throw new NotSupportedException(Localize("error_heic_decoder_missing", _language));
             }
@@ -61,13 +63,14 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
             }
             else if (string.Equals(_format, CodecWebp, StringComparison.OrdinalIgnoreCase))
             {
-                WicImageHelper.ConvertFileToWebp(filePath, _outputPath!);
+                using IBitmapImage image = bitmapService.LoadFromFile(filePath);
+                bitmapService.SaveToFile(image, _outputPath!, ClickraImageFormat.Webp, 90, _language);
             }
             else
             {
-                ImageFormat imageFormat = ToImageFormat(_format);
-                using var image = WicImageHelper.LoadImageSafely(filePath);
-                image.Save(_outputPath!, imageFormat);
+                ClickraImageFormat targetFormat = ToClickraImageFormat(_format);
+                using IBitmapImage image = bitmapService.LoadFromFile(filePath);
+                bitmapService.SaveToFile(image, _outputPath!, targetFormat, quality: 0, _language);
             }
         }
 
@@ -84,7 +87,9 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
             {
                 throw new NotSupportedException(Localize("error_heic_codec_missing", language));
             }
-            WicImageHelper.ConvertFileToHeic(inputPath, outputPath, 90, language);
+            IBitmapService bitmapService = BitmapServiceProvider.Current;
+            using IBitmapImage image = bitmapService.LoadFromFile(inputPath);
+            bitmapService.SaveToFile(image, outputPath, ClickraImageFormat.Heic, 90, language);
         }
 
         /// <summary>Saves an already-loaded image as HEIC with an explicit encoder quality (1-100).</summary>
@@ -98,11 +103,10 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
         }
 
         /// <summary>Whether the system exposes a HEIF/HEIC encoder (Microsoft HEIF Encoder in WIC/WinRT).</summary>
-        public static bool IsHeicEncodingSupported() => WicImageHelper.IsHeicEncoderAvailable();
+        public static bool IsHeicEncodingSupported() => BitmapServiceProvider.Current.IsHeicEncoderAvailable();
 
-        /// <summary>Whether WebP output is available. The encoder ships with Clickra and
-        /// therefore does not depend on an optional Windows codec package.</summary>
-        public static bool IsWebpEncodingSupported() => WicImageHelper.IsWebpEncoderAvailable();
+        /// <summary>Whether WebP output is available.</summary>
+        public static bool IsWebpEncodingSupported() => BitmapServiceProvider.Current.IsWebpEncoderAvailable();
 
         /// <summary>The codec a target format must encode with ("heic" or "webp"); null for
         /// formats GDI+ encodes out of the box (png/jpg/gif) and unknown formats.</summary>
@@ -130,7 +134,7 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
         public static string? GetMissingCodecForCommand(string command, IEnumerable<string> files)
         {
             // HEIC/HEIF aliases all route through the same Windows decoder.
-            if (!WicImageHelper.IsHeicDecoderAvailable() && files.Any(f => WicImageHelper.IsHeifExtension(Path.GetExtension(f))))
+            if (!BitmapServiceProvider.Current.IsHeicDecoderAvailable() && files.Any(f => WicImageHelper.IsHeifExtension(Path.GetExtension(f))))
             {
                 return CodecHeic;
             }
@@ -143,6 +147,16 @@ using Clickra.Core.Modules.Img.Shared.Infrastructure;
                 _ => null
             };
         }
+
+        public static ClickraImageFormat ToClickraImageFormat(string format) => format.TrimStart('.').ToLowerInvariant() switch
+        {
+            "png" => ClickraImageFormat.Png,
+            "jpg" or "jpeg" => ClickraImageFormat.Jpeg,
+            "webp" => ClickraImageFormat.Webp,
+            "gif" => ClickraImageFormat.Gif,
+            "heic" => ClickraImageFormat.Heic,
+            _ => throw new NotSupportedException($"Unsupported target image format: {format}")
+        };
 
         /// <summary>Maps target formats handled by GDI+ to their encoder; modern formats
         /// such as WebP and HEIC use their dedicated conversion paths instead.</summary>

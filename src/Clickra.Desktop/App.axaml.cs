@@ -39,6 +39,11 @@ public partial class App : Application
             {
                 OpenNormalMainWindow(desktop, startup);
             }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                Clickra.Desktop.Platform.MacOsServicesProvider.Register();
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -160,7 +165,26 @@ public partial class App : Application
         {
             vm.Convert.AddFiles(startup.Files);
         }
+        else if (Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE") is { } probePage
+            && probePage.StartsWith("settings", StringComparison.OrdinalIgnoreCase))
+        {
+            vm.CurrentPage = MainPage.Settings;
+        }
 
         desktop.MainWindow = new MainWindow { DataContext = vm };
+
+        if (OperatingSystem.IsLinux() && Environment.ProcessPath is { Length: > 0 } processPath)
+        {
+            try
+            {
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.RefreshExecutablePathIfInstalled(
+                    processPath,
+                    Clickra.Desktop.L10n.Strings.T("ui_context_menu_entry"));
+            }
+            catch
+            {
+                // Best-effort path refresh on Linux launch.
+            }
+        }
     }
 }

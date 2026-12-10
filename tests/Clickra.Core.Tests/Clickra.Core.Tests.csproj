@@ -7,16 +7,19 @@
     <Nullable>enable</Nullable>
     <UseSharedCompilation>false</UseSharedCompilation>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants>$(DefineConstants);SKIA_BITMAP_TEST</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="TestSuite.VisualSplitter.cs" Condition="!Exists('..\..\src\Clickra.Core\Modules\PdfSplit\Presentation\VisualSplitModel.cs')" />
     <ProjectReference Include="..\..\src\Clickra.Core\Clickra.Core.csproj" />
     <Compile Include="..\..\src\Clickra.CLI\UI\Layout\*.cs" Link="NativeLayout\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Clickra.Core\Rendering\SkiaBitmapService.cs" Link="Rendering\SkiaBitmapService.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
 
 </Project>

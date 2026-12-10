@@ -84,9 +84,39 @@ case "$RID" in
   <true/>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>Process with Clickra</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>processFiles</string>
+      <key>NSPortName</key>
+      <string>Clickra</string>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.item</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>
 EOF
+
+    write_services_strings() {
+      local lproj="$1"
+      local label="$2"
+      mkdir -p "$RES_DIR/${lproj}.lproj"
+      printf '"Process with Clickra" = "%s";\n' "$label" > "$RES_DIR/${lproj}.lproj/ServicesMenu.strings"
+    }
+    write_services_strings "en" "Process with Clickra"
+    write_services_strings "zh_TW" "用 Clickra 處理"
+    write_services_strings "zh_CN" "用 Clickra 处理"
+    write_services_strings "ja" "Clickra で処理"
+    write_services_strings "ko" "Clickra로 처리"
 
     codesign --force --deep --sign - "$APP_DIR"
     codesign --verify --deep --strict "$APP_DIR"

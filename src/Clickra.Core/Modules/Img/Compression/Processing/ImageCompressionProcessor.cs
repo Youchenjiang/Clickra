@@ -1,18 +1,14 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
 using Clickra.Core.Processors;
 using Clickra.Core.Modules.Img.Compression.Application;
 
 namespace Clickra.Core.Modules.Img.Compression.Processing;
-using Clickra.Core.Modules.Img.FormatConvert.Processing;
+using Clickra.Core.Rendering;
 using Clickra.Core.Modules.Img.Shared.Infrastructure;
 
 /// <summary>Compresses an image in its existing format: re-encodes at the saved quality level
@@ -40,7 +36,6 @@ public class ImageCompressionProcessor : MultiFileProcessorBase
     private const string OptionLevel = "level";
     private const string OptionQuality = "quality";
     private const string OptionMaxDimension = "max_dimension";
-    private const string MimeJpeg = "image/jpeg";
 
     private string? _outputPath;
     private int _quality = ImageCompressionOptions.GetQuality(ImageCompressionLevel.Small);
@@ -110,10 +105,11 @@ public class ImageCompressionProcessor : MultiFileProcessorBase
             return;
         }
 
-        using var source = WicImageHelper.LoadImageSafely(filePath);
-        using var resized = ResizeToLongEdge(source, _maxDimension);
+        IBitmapService bitmapService = BitmapServiceProvider.Current;
+        using IBitmapImage source = bitmapService.LoadFromFile(filePath);
+        using IBitmapImage? resized = ResizeToLongEdge(bitmapService, source, _maxDimension);
         bool wasResized = resized is not null;
-        Bitmap imageToSave = resized ?? source;
+        IBitmapImage imageToSave = resized ?? source;
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -133,8 +129,8 @@ public class ImageCompressionProcessor : MultiFileProcessorBase
             return;
         }
 
-        using Bitmap? indexedPng = extension == ".png"
-            ? TryCreateIndexedPaletteBitmap(imageToSave, cancellationToken)
+        using IBitmapImage? indexedPng = extension == ".png"
+            ? bitmapService.TryCreateIndexedPngBitmap(imageToSave, cancellationToken)
             : null;
 
         if (extension == ".png" && indexedPng is null && !wasResized)
@@ -186,33 +182,28 @@ public class ImageCompressionProcessor : MultiFileProcessorBase
     /// <summary>Fails loudly when compression cannot decode or re-encode the source format.</summary>
     private void EnsureCodecAvailable(string filePath)
     {
+        IBitmapService bitmapService = BitmapServiceProvider.Current;
         string extension = Path.GetExtension(filePath).ToLowerInvariant();
         if (WicImageHelper.IsHeifExtension(extension))
         {
-            if (!WicImageHelper.IsHeicDecoderAvailable())
+            if (!bitmapService.IsHeicDecoderAvailable())
                 throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language, "error_heic_decoder_missing"));
-            if (!WicImageHelper.IsHeicEncoderAvailable())
+            if (!bitmapService.IsHeicEncoderAvailable())
                 throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language, "error_heic_codec_missing"));
         }
-        if (extension == ".webp" && !WicImageHelper.IsWebpEncoderAvailable())
+        if (extension == ".webp" && !bitmapService.IsWebpEncoderAvailable())
             throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language, "error_img_compress_unsupported", ("format", "WebP")));
     }
 
     /// <summary>Returns true when GIF/TIFF input contains multiple frames/pages that a single
     /// Bitmap re-encode would silently discard.</summary>
-    private static bool IsMultiFrameImage(string filePath, string extension)
-    {
-        if (extension is not (".gif" or ".tif" or ".tiff")) return false;
-
-        using var image = System.Drawing.Image.FromFile(filePath);
-        Guid dimension = extension == ".gif" ? FrameDimension.Time.Guid : FrameDimension.Page.Guid;
-        return image.GetFrameCount(new FrameDimension(dimension)) > 1;
-    }
+    private static bool IsMultiFrameImage(string filePath, string extension) =>
+        BitmapServiceProvider.Current.IsMultiFrameImage(filePath, extension);
 
     /// <summary>Downscales so the long edge lands exactly on <paramref name="maxDimension"/>,
     /// preserving the aspect ratio. Returns null when no resizing is needed, so the caller can
     /// keep using the decoded source instead of paying for a second bitmap.</summary>
-    private static Bitmap? ResizeToLongEdge(Bitmap source, int maxDimension)
+    private static IBitmapImage? ResizeToLongEdge(IBitmapService bitmapService, IBitmapImage source, int maxDimension)
     {
         if (maxDimension <= 0) return null;
 
@@ -223,204 +214,31 @@ public class ImageCompressionProcessor : MultiFileProcessorBase
         int width = Math.Max(1, (int)Math.Round(source.Width * scale));
         int height = Math.Max(1, (int)Math.Round(source.Height * scale));
 
-        var target = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
-        try
-        {
-            if (source.HorizontalResolution > 0 && source.VerticalResolution > 0)
-                target.SetResolution(source.HorizontalResolution, source.VerticalResolution);
-
-            using var graphics = Graphics.FromImage(target);
-            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            graphics.DrawImage(source, new Rectangle(0, 0, width, height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel);
-            return target;
-        }
-        catch
-        {
-            target.Dispose();
-            throw;
-        }
+        return bitmapService.ResizeHighQuality(source, width, height, preserveDpi: true);
     }
 
     /// <summary>Re-encodes the image into the format its source file already uses, so "compress"
     /// never silently changes the user's file type. Quality applies where the codec supports it
     /// (JPEG/WebP/HEIC); PNG, BMP, GIF and TIFF re-encode losslessly through their own encoder.</summary>
-    private void Save(Bitmap image, string extension, string outputPath)
+    private void Save(IBitmapImage image, string extension, string outputPath)
     {
-        switch (extension)
+        ClickraImageFormat format = extension switch
         {
-            case ".jpg":
-            case ".jpeg":
-                SaveWithQuality(image, MimeJpeg, "jpg", outputPath);
-                break;
-            case ".webp":
-                WicImageHelper.SaveAsWebp(image, outputPath, _quality);
-                break;
-            case ".heic":
-            case ".heif":
-            case ".hif":
-                ImageFormatConvertProcessor.SaveAsHeic(image, outputPath, _quality, _language);
-                break;
-            case ".png":
-                image.Save(outputPath, ImageFormat.Png);
-                break;
-            case ".bmp":
-                image.Save(outputPath, ImageFormat.Bmp);
-                break;
-            case ".gif":
-                image.Save(outputPath, ImageFormat.Gif);
-                break;
-            case ".tif":
-            case ".tiff":
-                // TIFF is a registry-accepted input, so it must compress here too rather than
-                // fail as "unsupported": GDI+ re-encodes it losslessly (LZW).
-                image.Save(outputPath, ImageFormat.Tiff);
-                break;
-            default:
-                throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language,
-                    "error_img_compress_unsupported", ("format", extension.TrimStart('.').ToUpperInvariant())));
-        }
+            ".jpg" or ".jpeg" => ClickraImageFormat.Jpeg,
+            ".webp" => ClickraImageFormat.Webp,
+            ".heic" or ".heif" or ".hif" => ClickraImageFormat.Heic,
+            ".png" => ClickraImageFormat.Png,
+            ".bmp" => ClickraImageFormat.Bmp,
+            ".gif" => ClickraImageFormat.Gif,
+            ".tif" or ".tiff" => ClickraImageFormat.Tiff,
+            _ => throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language,
+                "error_img_compress_unsupported", ("format", extension.TrimStart('.').ToUpperInvariant())))
+        };
+        if (format == ClickraImageFormat.Heic && !BitmapServiceProvider.Current.IsHeicEncoderAvailable())
+            throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language, "error_heic_codec_missing"));
+
+        BitmapServiceProvider.Current.SaveToFile(image, outputPath, format, _quality, _language);
     }
-
-    /// <summary>Saves through the named lossy encoder with the resolved quality.</summary>
-    private void SaveWithQuality(Bitmap image, string mimeType, string formatName, string outputPath)
-    {
-        var encoder = ImageCodecInfo.GetImageEncoders()
-            .FirstOrDefault(c => string.Equals(c.MimeType, mimeType, StringComparison.OrdinalIgnoreCase));
-        if (encoder is null)
-        {
-            // WebP is the one lossy encoder Windows installs separately; JPEG ships with GDI+,
-            // so a missing JPEG encoder is not a "go install something" case.
-            throw new NotSupportedException(ExecutionLocalizationOptions.Text(_language, "error_img_compress_unsupported", ("format", formatName.ToUpperInvariant())));
-        }
-
-        using var parameters = new EncoderParameters(1);
-        parameters.Param[0] = new EncoderParameter(Encoder.Quality, (long)_quality);
-        image.Save(outputPath, encoder, parameters);
-    }
-
-    /// <summary>
-    /// Builds an exact 8-bit indexed copy when the image contains at most 256 ARGB colours.
-    /// Returns null as soon as a 257th colour is seen, so ordinary photos do not pay for a
-    /// full-image palette conversion. The palette is exact: there is no nearest-colour mapping.
-    /// </summary>
-    private static Bitmap? TryCreateIndexedPaletteBitmap(Bitmap source, CancellationToken cancellationToken)
-    {
-        int width = source.Width;
-        int height = source.Height;
-        var rectangle = new Rectangle(0, 0, width, height);
-        BitmapData sourceData = source.LockBits(rectangle, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        try
-        {
-            if (!TryCollectPalette(sourceData, width, height, cancellationToken, out var paletteMap, out var paletteColors))
-                return null;
-
-            var indexed = new Bitmap(width, height, PixelFormat.Format8bppIndexed);
-            try
-            {
-                if (source.HorizontalResolution > 0 && source.VerticalResolution > 0)
-                    indexed.SetResolution(source.HorizontalResolution, source.VerticalResolution);
-
-                ColorPalette palette = indexed.Palette;
-                for (int i = 0; i < paletteColors.Count; i++)
-                    palette.Entries[i] = paletteColors[i];
-                indexed.Palette = palette;
-
-                BitmapData indexedData = indexed.LockBits(rectangle, ImageLockMode.WriteOnly, PixelFormat.Format8bppIndexed);
-                try
-                {
-                    WriteIndexedPixels(sourceData, indexedData, width, height, paletteMap, cancellationToken);
-                }
-                finally
-                {
-                    indexed.UnlockBits(indexedData);
-                }
-
-                return indexed;
-            }
-            catch
-            {
-                indexed.Dispose();
-                throw;
-            }
-        }
-        finally
-        {
-            source.UnlockBits(sourceData);
-        }
-    }
-
-    private static bool TryCollectPalette(
-        BitmapData sourceData,
-        int width,
-        int height,
-        CancellationToken cancellationToken,
-        out Dictionary<int, byte> paletteMap,
-        out List<Color> paletteColors)
-    {
-        int rowBytes = checked(width * 4);
-        var row = new byte[rowBytes];
-        paletteMap = new Dictionary<int, byte>();
-        paletteColors = new List<Color>(256);
-
-        for (int y = 0; y < height; y++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Marshal.Copy(GetRowPointer(sourceData, y, height), row, 0, rowBytes);
-            for (int x = 0; x < width; x++)
-            {
-                int argbValue = ReadArgb(row, x);
-                if (paletteMap.ContainsKey(argbValue))
-                    continue;
-                if (paletteMap.Count == 256)
-                    return false;
-
-                byte index = checked((byte)paletteMap.Count);
-                paletteMap.Add(argbValue, index);
-                paletteColors.Add(Color.FromArgb(argbValue));
-            }
-        }
-
-        return true;
-    }
-
-    private static void WriteIndexedPixels(
-        BitmapData sourceData,
-        BitmapData indexedData,
-        int width,
-        int height,
-        IReadOnlyDictionary<int, byte> paletteMap,
-        CancellationToken cancellationToken)
-    {
-        int rowBytes = checked(width * 4);
-        var row = new byte[rowBytes];
-        int indexedStride = Math.Abs(indexedData.Stride);
-        var indexedRow = new byte[indexedStride];
-
-        for (int y = 0; y < height; y++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Marshal.Copy(GetRowPointer(sourceData, y, height), row, 0, rowBytes);
-            Array.Clear(indexedRow, 0, indexedRow.Length);
-            for (int x = 0; x < width; x++)
-                indexedRow[x] = paletteMap[ReadArgb(row, x)];
-            Marshal.Copy(indexedRow, 0, GetRowPointer(indexedData, y, height), indexedStride);
-        }
-    }
-
-    private static int ReadArgb(byte[] row, int x)
-    {
-        int offset = x * 4;
-        return (row[offset + 3] << 24) |
-               (row[offset + 2] << 16) |
-               (row[offset + 1] << 8) |
-                row[offset];
-    }
-
-    private static IntPtr GetRowPointer(BitmapData data, int y, int height) =>
-        data.Stride >= 0
-            ? IntPtr.Add(data.Scan0, y * data.Stride)
-            : IntPtr.Add(data.Scan0, (height - 1 - y) * -data.Stride);
 
     /// <summary>Copies the source bytes to the normal _compressed output without decoding them.</summary>
     private void PreserveOriginal(

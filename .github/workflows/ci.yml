@@ -90,52 +90,13 @@ jobs:
           }
           Write-Host "Expected build output present: $expected"
 
-      - name: Probe compress-pdf with photo-like fixture (Windows)
+      - name: Verify all 7 doc and image actions (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force tmp\win-cli-probe\compress-dir | Out-Null
-          python -c "
-          import random, struct, zlib
-          from pathlib import Path
-          w, h = 2000, 2000
-          rng = random.Random(42)
-          rows = []
-          for y in range(h):
-              row = bytearray(1 + w * 3)
-              row[0] = 0
-              for x in range(w):
-                  idx = 1 + x * 3
-                  row[idx] = (x * 255 // w + rng.randint(-18, 18)) & 0xff
-                  row[idx + 1] = (y * 255 // h + rng.randint(-18, 18)) & 0xff
-                  row[idx + 2] = (((x + y) * 127 // w) + rng.randint(-18, 18)) & 0xff
-              rows.append(bytes(row))
-          raw = b''.join(rows)
-          def chunk(t, d):
-              return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
-          ihdr = struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)
-          png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b'')
-          Path('tmp/win-cli-probe/photo.png').write_bytes(png)
-          "
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Set-Content -Path tmp\win-cli-probe\probe-photo.md -Value "# Photo Probe`n`n![Photo](photo.png)"
-          $cli = "$PWD\publish\ci\cli\Clickra.exe"
-          & $cli md2pdf tmp\win-cli-probe\probe-photo.md *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item tmp\win-cli-probe\probe-photo.pdf tmp\win-cli-probe\compress-dir\probe-photo.pdf
-          $before = (Get-Item tmp\win-cli-probe\compress-dir\probe-photo.pdf).Length
-          "compress-pdf input bytes: $before" | Add-Content tmp\win-cli-probe\cli-probe.log
-          & $cli compress-pdf tmp\win-cli-probe\compress-dir\probe-photo.pdf *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log -Append
-          $compressRc = $LASTEXITCODE
-          "compress-pdf exit=$compressRc" | Add-Content tmp\win-cli-probe\cli-probe.log
-          $outFile = Get-ChildItem tmp\win-cli-probe\compress-dir\*.pdf | Where-Object { $_.Name -ne 'probe-photo.pdf' } | Select-Object -First 1
-          if (-not $outFile) { throw "No compressed PDF produced" }
-          $after = $outFile.Length
-          $pct = [math]::Round((1.0 - ($after / [double]$before)) * 100.0, 2)
-          "compress-pdf output file: $($outFile.Name) bytes: $after valid: True" | Add-Content tmp\win-cli-probe\cli-probe.log
-          "compress-pdf reduction_pct: $pct%" | Add-Content tmp\win-cli-probe\cli-probe.log
-          Get-Content tmp\win-cli-probe\cli-probe.log
-          if ($compressRc -ne 0 -or $after -ge $before) { throw "Windows compress-pdf probe failed (rc=$compressRc, before=$before, after=$after)" }
+          New-Item -ItemType Directory -Force tmp\win-cli-probe | Out-Null
+          python scripts/verify_cli_parity.py --cli publish/ci/cli/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
+          if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
       - name: Upload Windows CLI compress probe artifact
         if: matrix.expected == 'publish/ci/cli/Clickra.exe' && always()
@@ -183,122 +144,45 @@ jobs:
         run: |
           dotnet publish src/Clickra.CLI/Clickra.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o ${{ matrix.output }} -p:TargetFramework=net8.0 -warnaserror
 
-      - name: Verify expected NativeAOT output
+      - name: Verify expected NativeAOT output and package archive
         if: matrix.kind == 'publish'
+        shell: bash
         run: |
           if [ ! -f "${{ matrix.expected }}" ]; then
             echo "Missing expected binary: ${{ matrix.expected }}"
             exit 1
           fi
           echo "Expected binary exists: ${{ matrix.expected }}"
+          bash scripts/package_unix_cli.sh "${{ matrix.rid }}" "${{ matrix.output }}" tmp/unix-cli-package
+          rm -rf tmp/unix-cli-extracted
+          mkdir -p tmp/unix-cli-extracted
+          tar -xzf "tmp/unix-cli-package/clickra-cli-${{ matrix.rid }}.tar.gz" -C tmp/unix-cli-extracted
+          ls -la tmp/unix-cli-extracted
 
-      - name: Probe compress-pdf and md2word with real fixtures
+      - name: Verify all 7 doc and image actions from extracted CLI archive (Unix)
         if: matrix.kind == 'publish'
         shell: bash
         run: |
-          set +e
-          mkdir -p tmp/unix-cli-probe/compress-dir tmp/unix-cli-probe/data
-          export CLICKRA_DATA_DIR="$PWD/tmp/unix-cli-probe/data"
-          CLI="$PWD/${{ matrix.expected }}"
-          cp assets/primary/clickra-icon-primary-64.png tmp/unix-cli-probe/icon.png
-          python3 -c '
-          import random, struct, zlib
-          from pathlib import Path
-          w, h = 2000, 2000
-          rng = random.Random(42)
-          rows = []
-          for y in range(h):
-              row = bytearray(1 + w * 3)
-              row[0] = 0
-              for x in range(w):
-                  idx = 1 + x * 3
-                  row[idx] = (x * 255 // w + rng.randint(-18, 18)) & 0xff
-                  row[idx + 1] = (y * 255 // h + rng.randint(-18, 18)) & 0xff
-                  row[idx + 2] = (((x + y) * 127 // w) + rng.randint(-18, 18)) & 0xff
-              rows.append(bytes(row))
-          raw = b"".join(rows)
-          def chunk(t, d):
-              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-          ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
-          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
-          Path("tmp/unix-cli-probe/photo.png").write_bytes(png)
-          '
-          printf '# Photo Probe\n\n![Photo](photo.png)\n' > tmp/unix-cli-probe/probe-photo.md
-          printf '# Probe Document\n\n![Icon](icon.png)\n' > tmp/unix-cli-probe/probe.md
-          printf '# Plain Text Probe\n\nHello Clickra without images.\n' > tmp/unix-cli-probe/probe-text.md
+          mkdir -p tmp/unix-cli-probe
           {
-            echo "=== md2pdf (2000x2000 photo-like fixture generation) ==="
-            "$CLI" md2pdf tmp/unix-cli-probe/probe-photo.md 2>&1
-            echo "md2pdf exit=$?"
-            echo "=== compress-pdf ==="
-            if [ -s tmp/unix-cli-probe/probe-photo.pdf ]; then
-              cp tmp/unix-cli-probe/probe-photo.pdf tmp/unix-cli-probe/compress-dir/probe-photo.pdf
-              BEFORE_BYTES=$(wc -c < tmp/unix-cli-probe/compress-dir/probe-photo.pdf | tr -d ' ')
-              echo "compress-pdf input bytes: $BEFORE_BYTES"
-              "$CLI" compress-pdf tmp/unix-cli-probe/compress-dir/probe-photo.pdf 2>&1
-              COMPRESS_RC=$?
-              echo "compress-pdf exit=$COMPRESS_RC"
-              ls -la tmp/unix-cli-probe/compress-dir
-              python3 -c '
-          import sys
-          from pathlib import Path
-          before = int(sys.argv[1])
-          files = [p for p in Path("tmp/unix-cli-probe/compress-dir").glob("*.pdf") if p.name != "probe-photo.pdf"]
-          valid = bool(files) and files[0].read_bytes().startswith(b"%PDF") and files[0].stat().st_size > 100
-          if files:
-              after = files[0].stat().st_size
-              pct = round((1.0 - (after / before)) * 100.0, 2)
-              print("compress-pdf output file:", files[0].name, "bytes:", after, "valid:", valid)
-              print(f"compress-pdf reduction_pct: {pct:.2f}%")
-          else:
-              print("compress-pdf output valid: False (no output pdf created)")
-          sys.exit(0 if valid else 1)
-          ' "$BEFORE_BYTES"
-            else
-              echo "compress-pdf skipped: probe-photo.pdf not generated"
-            fi
-            echo "=== md2word (with image) ==="
-            "$CLI" md2word tmp/unix-cli-probe/probe.md 2>&1
-            echo "md2word exit=$?"
-            python3 -c '
-          import zipfile
-          from pathlib import Path
-          p = Path("tmp/unix-cli-probe/probe.docx")
-          valid = False
-          if p.is_file():
-              try:
-                  with zipfile.ZipFile(p) as z:
-                      names = z.namelist()
-                      valid = "word/document.xml" in names and any(n.startswith("word/media/") for n in names)
-              except Exception as exc:
-                  print("md2word zip check error:", exc)
-          print("md2word output valid:", valid)
-          '
-            echo "=== md2word (plain text, no image) ==="
-            "$CLI" md2word tmp/unix-cli-probe/probe-text.md 2>&1
-            echo "md2word text exit=$?"
-            python3 -c '
-          import zipfile
-          from pathlib import Path
-          p = Path("tmp/unix-cli-probe/probe-text.docx")
-          valid = False
-          if p.is_file():
-              try:
-                  with zipfile.ZipFile(p) as z:
-                      valid = "word/document.xml" in z.namelist()
-              except Exception as exc:
-                  print("md2word text zip check error:", exc)
-          print("md2word text output valid:", valid)
-          '
-            echo "=== Clickra diagnostic logs ==="
-            if ls tmp/unix-cli-probe/data/logs/* >/dev/null 2>&1; then
-              cat tmp/unix-cli-probe/data/logs/*
-            else
-              echo "(no log files found under $CLICKRA_DATA_DIR/logs)"
-            fi
-          } | tee tmp/unix-cli-probe/cli-probe.log
-          grep -q "^compress-pdf exit=0$" tmp/unix-cli-probe/cli-probe.log
-          grep -q "^compress-pdf output file: .* valid: True$" tmp/unix-cli-probe/cli-probe.log
+            echo "Archive: clickra-cli-${{ matrix.rid }}.tar.gz ($(wc -c < "tmp/unix-cli-package/clickra-cli-${{ matrix.rid }}.tar.gz" | tr -d ' ') bytes)"
+            ls -la tmp/unix-cli-extracted
+          } > tmp/unix-cli-probe/cli-probe.log
+          python3 scripts/verify_cli_parity.py --cli tmp/unix-cli-extracted/Clickra --workdir tmp/unix-cli-probe 2>&1 | tee -a tmp/unix-cli-probe/cli-probe.log
+          grep -q "^ALL 7 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
+
+      - name: Verify .NET Global Tool native library resolution on macOS
+        if: matrix.kind == 'publish' && matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o tmp/mac-nupkg -warnaserror
+          rm -rf tmp/mac-tool-bin tmp/mac-tool-probe
+          mkdir -p tmp/mac-tool-bin tmp/mac-tool-probe
+          dotnet tool install --tool-path tmp/mac-tool-bin --add-source tmp/mac-nupkg Clickra
+          cp assets/primary/clickra-icon-primary-64.png tmp/mac-tool-probe/in.png
+          tmp/mac-tool-bin/clickra img-to-jpg tmp/mac-tool-probe/in.png
+          test -s tmp/mac-tool-probe/in.jpg
+          echo "Global Tool img-to-jpg passed on macOS"
 
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
@@ -311,13 +195,21 @@ jobs:
 
       - name: Pack .NET Tool
         if: matrix.kind == 'pack'
+        shell: bash
         run: |
           dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o publish/nupkg -warnaserror
           if ! compgen -G "publish/nupkg/Clickra.*.nupkg" > /dev/null; then
             echo "No Clickra nupkg produced in publish/nupkg"
             exit 1
           fi
-          echo "Clickra .NET tool package verified successfully."
+          ls -lh publish/nupkg/Clickra.*.nupkg
+          rm -rf tmp/linux-tool-bin tmp/linux-tool-probe
+          mkdir -p tmp/linux-tool-bin tmp/linux-tool-probe
+          dotnet tool install --tool-path tmp/linux-tool-bin --add-source publish/nupkg Clickra
+          cp assets/primary/clickra-icon-primary-64.png tmp/linux-tool-probe/in.png
+          tmp/linux-tool-bin/clickra img-to-jpg tmp/linux-tool-probe/in.png
+          test -s tmp/linux-tool-probe/in.jpg
+          echo "Clickra .NET tool package and Linux native resolution verified successfully."
 
   unix-desktop-probe:
     name: Desktop Probe (${{ matrix.name }})
@@ -374,8 +266,13 @@ jobs:
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
-          sudo apt-get update
-          sudo apt-get install -y xvfb openbox scrot libice6 libsm6 libfontconfig1
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
+          cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y xvfb openbox scrot xdotool libice6 libsm6 libfontconfig1 && break
+            echo "apt-get attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
           Xvfb :99 -screen 0 1280x800x24 &
           XVFB_PID=$!
           export DISPLAY=:99
@@ -393,14 +290,37 @@ jobs:
               CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
             fi
             local app_pid=$!
-            sleep 5
-            if ! kill -0 "$app_pid" 2>/dev/null; then
-              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
+            local win_ready=0
+            for _ in $(seq 1 25); do
+              if ! kill -0 "$app_pid" 2>/dev/null; then
+                echo "ERROR: Clickra.Desktop exited before window appeared for $out_png" >> tmp/unix-probe/smoke.log
+                return 1
+              fi
+              if DISPLAY=:99 xdotool search --onlyvisible --pid "$app_pid" >/dev/null 2>&1; then
+                win_ready=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$win_ready" -ne 1 ]; then
+              echo "ERROR: Timed out waiting for visible X11 window for $out_png" >> tmp/unix-probe/smoke.log
+              kill "$app_pid" 2>/dev/null || true
+              wait "$app_pid" 2>/dev/null || true
               return 1
             fi
+            sleep 2
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
-            if ! DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
-              echo "ERROR: scrot failed to produce $out_png" >> tmp/unix-probe/smoke.log
+            local captured=0
+            for cap_try in 1 2 3; do
+              if DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 && python3 scripts/check_screenshot.py "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1; then
+                captured=1
+                break
+              fi
+              echo "Retry $cap_try capturing $out_png after sleep..." >> tmp/unix-probe/smoke.log
+              sleep 2
+            done
+            if [ "$captured" -ne 1 ]; then
+              echo "ERROR: scrot/check_screenshot failed for $out_png" >> tmp/unix-probe/smoke.log
               kill "$app_pid" 2>/dev/null || true
               wait "$app_pid" 2>/dev/null || true
               return 1
@@ -412,6 +332,73 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-zh-tw.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-linux-en.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
+          CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
+
+          # Capture Linux Home & Settings with right-click menu enabled
+          CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
+          mkdir -p "$CM_XDG/nautilus/scripts" "$CM_XDG/nemo/actions" "$CM_XDG/kio/servicemenus" "$CM_XDG/Thunar/sendto"
+          printf '#!/usr/bin/env bash\n# clickra-managed-context-menu\nexec "%s" "$@"\n' "$BIN" > "$CM_XDG/nautilus/scripts/用 Clickra 處理"
+          chmod +x "$CM_XDG/nautilus/scripts/用 Clickra 處理"
+          printf '# clickra-managed-context-menu\n[Nemo Action]\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/nemo/actions/clickra.nemo_action"
+          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Service\nActions=ProcessWithClickra\n[Desktop Action ProcessWithClickra]\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/kio/servicemenus/clickra.desktop"
+          printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Application\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/Thunar/sendto/clickra.desktop"
+          XDG_DATA_HOME="$CM_XDG" launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-home.png" "" || rc=1
+          XDG_DATA_HOME="$CM_XDG" CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-settings.png" "" || rc=1
+
+          # Section 5 right-click integration probe (4 Linux file managers + unsupported file)
+          {
+            echo "=== Linux Right-Click Integration Probe ==="
+            PROBE_HOME="$PWD/tmp/unix-probe/linux-cm-home"
+            mkdir -p "$PROBE_HOME/.local/share/nautilus/scripts" \
+                     "$PROBE_HOME/.local/share/nemo/actions" \
+                     "$PROBE_HOME/.local/share/kio/servicemenus" \
+                     "$PROBE_HOME/.local/share/Thunar/sendto"
+            NAUTILUS_SCRIPT="$PROBE_HOME/.local/share/nautilus/scripts/Process with Clickra"
+            printf '#!/usr/bin/env bash\nset -euo pipefail\nmapfile -t files <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"\nexec "%s" "${files[@]}"\n' "$BIN" > "$NAUTILUS_SCRIPT"
+            chmod +x "$NAUTILUS_SCRIPT"
+
+            NEMO_ACTION="$PROBE_HOME/.local/share/nemo/actions/clickra.nemo_action"
+            printf '[Nemo Action]\nName=Process with Clickra\nExec=%s %%F\nSelection=any\nExtensions=any;\n' "$BIN" > "$NEMO_ACTION"
+
+            KDE_DESKTOP="$PROBE_HOME/.local/share/kio/servicemenus/clickra.desktop"
+            printf '[Desktop Entry]\nType=Service\nMimeType=application/octet-stream;\nActions=ProcessWithClickra\n\n[Desktop Action ProcessWithClickra]\nName=Process with Clickra\nExec=%s %%F\n' "$BIN" > "$KDE_DESKTOP"
+
+            THUNAR_DESKTOP="$PROBE_HOME/.local/share/Thunar/sendto/clickra.desktop"
+            printf '[Desktop Entry]\nType=Application\nName=Process with Clickra\nExec=%s %%F\n' "$BIN" > "$THUNAR_DESKTOP"
+
+            ls -la "$NAUTILUS_SCRIPT" "$NEMO_ACTION" "$KDE_DESKTOP" "$THUNAR_DESKTOP"
+            NAUTILUS_SCRIPT_SELECTED_FILE_PATHS="$PWD/tmp/unix-probe/sample.pdf" CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" "$NAUTILUS_SCRIPT" &
+            cm_pid=$!
+            sleep 5
+            if kill -0 "$cm_pid" 2>/dev/null; then
+              echo "Nautilus script launch: OK (pid=$cm_pid)"
+              DISPLAY=:99 scrot "tmp/unix-probe/context-menu-linux-nautilus.png" || true
+              kill "$cm_pid" 2>/dev/null || true
+              wait "$cm_pid" 2>/dev/null || true
+            else
+              echo "Nautilus script launch: FAILED"
+            fi
+
+            for cfg in "$NEMO_ACTION" "$KDE_DESKTOP" "$THUNAR_DESKTOP"; do
+              exec_cmd=$(grep '^Exec=' "$cfg" | head -n 1 | cut -d= -f2- | sed "s|%F|$PWD/tmp/unix-probe/sample.pdf|g")
+              CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" bash -c "$exec_cmd" &
+              p=$!
+              sleep 4
+              if kill -0 "$p" 2>/dev/null; then
+                echo "Simulated Exec OK for $(basename "$cfg") (pid=$p)"
+                kill "$p" 2>/dev/null || true
+                wait "$p" 2>/dev/null || true
+              else
+                echo "Simulated Exec FAILED for $(basename "$cfg")"
+              fi
+            done
+
+            touch "$PWD/tmp/unix-probe/sample.xyz"
+            launch_and_capture "$PWD/tmp/unix-probe/data-zh" "context-menu-linux-unsupported.png" "$PWD/tmp/unix-probe/sample.xyz" || echo "Unsupported probe capture failed"
+          } >> tmp/unix-probe/context-menu-probe.log 2>&1 || true
+
           kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
           exit "$rc"
 
@@ -425,6 +412,9 @@ jobs:
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample2.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+          python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
+          cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
           launch_and_capture() {
             local data_dir="$1"
             local out_png="$2"
@@ -435,16 +425,21 @@ jobs:
               CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
             fi
             local app_pid=$!
-            sleep 5
-            if ! kill -0 "$app_pid" 2>/dev/null; then
-              echo "ERROR: Clickra.Desktop exited before $out_png" >> tmp/unix-probe/smoke.log
-              return 1
-            fi
+            local win_info=""
+            for _ in $(seq 1 25); do
+              if ! kill -0 "$app_pid" 2>/dev/null; then
+                echo "ERROR: Clickra.Desktop exited before window appeared for $out_png" >> tmp/unix-probe/smoke.log
+                return 1
+              fi
+              win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+              if [ -n "$win_info" ]; then
+                break
+              fi
+              sleep 1
+            done
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
             osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
             sleep 1
-            local win_info
-            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
             local win_id="${win_info%%|*}"
             local win_owner="${win_info#*|}"
             echo "Window capture for $out_png: id=$win_id owner=$win_owner" >> tmp/unix-probe/smoke.log
@@ -454,8 +449,17 @@ jobs:
               wait "$app_pid" 2>/dev/null || true
               return 1
             fi
-            if ! screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 || [ ! -s "tmp/unix-probe/$out_png" ]; then
-              echo "ERROR: screencapture -l $win_id failed to produce $out_png" >> tmp/unix-probe/smoke.log
+            local captured=0
+            for cap_try in 1 2 3; do
+              if screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 && python3 scripts/check_screenshot.py "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1; then
+                captured=1
+                break
+              fi
+              echo "Retry $cap_try capturing $out_png after sleep..." >> tmp/unix-probe/smoke.log
+              sleep 2
+            done
+            if [ "$captured" -ne 1 ]; then
+              echo "ERROR: screencapture/check_screenshot failed for $out_png" >> tmp/unix-probe/smoke.log
               kill "$app_pid" 2>/dev/null || true
               wait "$app_pid" 2>/dev/null || true
               return 1
@@ -467,6 +471,62 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-zh-tw.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-macos-en.png" "" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
+          CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings.png" "" || rc=1
+          CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings-context-menu.png" "" || rc=1
+
+          # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
+          {
+            echo "=== macOS NSServices End-to-End Probe ==="
+            sw_vers
+            mkdir -p "$HOME/Applications"
+            rm -rf "$HOME/Applications/Clickra.app"
+            cp -R "$PWD/tmp/unix-unpacked/Clickra.app" "$HOME/Applications/Clickra.app"
+            plutil -lint "$HOME/Applications/Clickra.app/Contents/Info.plist"
+            codesign --verify --deep --strict "$HOME/Applications/Clickra.app"
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
+            /System/Library/CoreServices/pbs -update || true
+            sleep 2
+            echo "--- pbs -dump_cache (Clickra matches) ---"
+            /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 6 "Clickra\|processFiles" || echo "(no Clickra entry in pbs -dump_cache)"
+
+            echo "--- pbs -dump_cache under zh-Hant-TW AppleLanguages ---"
+            defaults write -g AppleLanguages -array zh-Hant-TW en || true
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
+            /System/Library/CoreServices/pbs -update || true
+            sleep 2
+            /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 8 "com.youchenjiang.clickra\|loc_to_menu_strings\|用 Clickra" || echo "(no zh-Hant-TW match)"
+            defaults delete -g AppleLanguages || true
+            /System/Library/CoreServices/pbs -update || true
+
+            capture_clickra_win() {
+              local out_png="$1"
+              local win_info
+              win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if owner.contains("Clickra") && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, width > 100, let id = w[kCGWindowNumber as String] as? Int { print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+              echo "Window for $out_png: $win_info"
+              local win_id="${win_info%%|*}"
+              if [ -n "$win_id" ]; then
+                screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" || true
+              fi
+            }
+
+            echo "--- Cold launch via NSPerformService ---"
+            pkill -f "Clickra.Desktop" 2>/dev/null || true
+            sleep 1
+            CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Cold NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample.pdf" || true
+            sleep 5
+            ps aux | grep -i Clickra | grep -v grep || true
+            capture_clickra_win "context-menu-macos-service-cold.png"
+
+            echo "--- Warm call via NSPerformService ---"
+            swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Warm NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample2.pdf" || true
+            sleep 3
+            capture_clickra_win "context-menu-macos-service-warm.png"
+
+            pkill -f "Clickra.Desktop" 2>/dev/null || true
+          } >> tmp/unix-probe/context-menu-probe.log 2>&1 || true
+
           exit "$rc"
 
       - name: Upload Unix Desktop probe artifacts

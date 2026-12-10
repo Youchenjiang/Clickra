@@ -10,6 +10,8 @@ using PdfSharp.Pdf.Filters;
 
 namespace Clickra.Core.Modules.Pdf.Compression.Processing;
 
+internal readonly record struct PdfCompressionOptimizationReport(int CompressedImages, int FailedImages);
+
 internal static class PdfStructuralCompressionOptimizer
 {
         private static readonly string[] FontFileKeys = { "/FontFile", "/FontFile2", "/FontFile3" };
@@ -29,7 +31,7 @@ internal static class PdfStructuralCompressionOptimizer
         private const string KeyHeight = "/Height";
         private const string KeyDecompressAlias = "/DP";
 
-        public static void Optimize(PdfDocument document, PdfCompressionSettings settings, string? inputPath = null)
+        public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionSettings settings, string? inputPath = null)
         {
             if (settings.MinifyContent)
                 MinifyPageContentStreams(document);
@@ -41,13 +43,15 @@ internal static class PdfStructuralCompressionOptimizer
                 RemoveDisposableMetadata(document);
 
             if (settings.TargetDpi > 0 && !string.IsNullOrEmpty(inputPath) && System.IO.File.Exists(inputPath))
-                DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath);
+                return DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath);
+
+            return default;
         }
 
-        public static void Optimize(PdfDocument document, PdfCompressionLevel level, string? inputPath = null)
+        public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionLevel level, string? inputPath = null)
         {
             var settings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", level.ToString().ToLowerInvariant() } });
-            Optimize(document, settings, inputPath);
+            return Optimize(document, settings, inputPath);
         }
 
         private static void MinifyPageContentStreams(PdfDocument document)
@@ -269,17 +273,19 @@ internal static class PdfStructuralCompressionOptimizer
 
         // ─── Image Downsampling ───────────────────────────────────────────────────
 
-        private static void DownsampleAndRecompressImages(PdfDocument document, double targetDpi, int jpegQuality, string inputPath)
+        private static PdfCompressionOptimizationReport DownsampleAndRecompressImages(PdfDocument document, double targetDpi, int jpegQuality, string inputPath)
         {
             if (targetDpi <= 0)
-                return;
+                return default;
 
+            int compressedImages = 0;
+            int failedImages = 0;
             UglyToad.PdfPig.PdfDocument? pigDoc = null;
             try
             {
                 pigDoc = OpenPigDocument(inputPath);
                 if (pigDoc == null)
-                    return;
+                    return default;
 
                 for (int pageIdx = 0; pageIdx < document.Pages.Count; pageIdx++)
                 {
@@ -294,13 +300,15 @@ internal static class PdfStructuralCompressionOptimizer
                     if (pigImages.Count == 0)
                         continue;
 
-                    ProcessPageImages(page, pigImages, targetDpi, jpegQuality);
+                    ProcessPageImages(page, pigImages, targetDpi, jpegQuality, ref compressedImages, ref failedImages);
                 }
             }
             finally
             {
                 pigDoc?.Dispose();
             }
+
+            return new PdfCompressionOptimizationReport(compressedImages, failedImages);
         }
 
         private static UglyToad.PdfPig.PdfDocument? OpenPigDocument(string inputPath)
@@ -334,7 +342,8 @@ internal static class PdfStructuralCompressionOptimizer
         }
 
         private static void ProcessPageImages(PdfPage page,
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality)
+            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality,
+            ref int compressedImages, ref int failedImages)
         {
             PdfDictionary? resources = page.Elements.GetDictionary("/Resources");
             PdfDictionary? xobjects = resources?.Elements.GetDictionary("/XObject");
@@ -347,12 +356,13 @@ internal static class PdfStructuralCompressionOptimizer
                 if (r?.Value is not PdfDictionary imgDict || imgDict.Elements.GetName("/Subtype") != "/Image")
                     continue;
 
-                TryDownsampleImage(imgDict, pigImages, targetDpi, jpegQuality, xName);
+                TryDownsampleImage(imgDict, pigImages, targetDpi, jpegQuality, xName, ref compressedImages, ref failedImages);
             }
         }
 
         private static void TryDownsampleImage(PdfDictionary imgDict,
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality, string xName)
+            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality, string xName,
+            ref int compressedImages, ref int failedImages)
         {
             if (imgDict.Stream == null || imgDict.Stream.Value == null)
                 return;
@@ -379,9 +389,11 @@ internal static class PdfStructuralCompressionOptimizer
             try
             {
                 ApplyDownsample(imgDict, pngBytes!, targetW, targetH, jpegQuality);
+                compressedImages++;
             }
             catch (Exception ex)
             {
+                failedImages++;
                 Console.WriteLine($"[Warning] Failed to compress image {xName}: {ex.Message}");
             }
         }
@@ -434,35 +446,18 @@ internal static class PdfStructuralCompressionOptimizer
         private static void ApplyDownsample(PdfDictionary imgDict,
             byte[] pngBytes, int targetW, int targetH, int jpegQuality)
         {
-            using var msInput = new MemoryStream(pngBytes);
-            using var originalBmp = new System.Drawing.Bitmap(msInput);
-            using var resizedBmp = new System.Drawing.Bitmap(targetW, targetH);
-
-            using (var g = System.Drawing.Graphics.FromImage(resizedBmp))
-            {
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-                g.DrawImage(originalBmp, 0, 0, targetW, targetH);
-            }
+            var bitmapService = Clickra.Core.Rendering.BitmapServiceProvider.Current;
+            using var originalBmp = bitmapService.LoadFromBytes(pngBytes);
+            using var resizedBmp = bitmapService.ResizeHighQuality(originalBmp, targetW, targetH, preserveDpi: false);
 
             PdfReference? smaskRef = imgDict.Elements.GetReference("/SMask");
-            if (smaskRef != null && smaskRef.Value is PdfDictionary smaskDict)
-                RewriteImageWithAlpha(imgDict, smaskDict, resizedBmp, targetW, targetH, jpegQuality);
-            else
-                RewriteImageSimple(imgDict, resizedBmp, targetW, targetH, jpegQuality);
-        }
-
-        private static void RewriteImageWithAlpha(PdfDictionary imgDict,
-            PdfDictionary smaskDict, System.Drawing.Bitmap resizedBmp,
-            int targetW, int targetH, int jpegQuality)
-        {
-            SplitArgbChannels(resizedBmp, targetW, targetH, out byte[] rgbBytes, out byte[] alphaBytes);
-
-            using var rgbBmp = BuildRgbBitmap(rgbBytes, targetW, targetH);
-            using var msJpg = new MemoryStream();
-            SaveJpegWithQuality(rgbBmp, msJpg, jpegQuality);
-            byte[] newJpgBytes = msJpg.ToArray();
+            bool hasSmask = smaskRef?.Value is PdfDictionary;
+            bitmapService.SplitRgbaAndEncodeJpeg(
+                resizedBmp,
+                jpegQuality,
+                hasSmask,
+                out byte[] newJpgBytes,
+                out byte[]? alphaBytes);
 
             if (newJpgBytes.Length < imgDict.Stream.Value.Length)
             {
@@ -474,115 +469,22 @@ internal static class PdfStructuralCompressionOptimizer
                 imgDict.Elements.Remove(KeyDecompressAlias);
             }
 
-            var flate = new FlateDecode();
-            byte[] encodedMask = flate.Encode(alphaBytes, PdfFlateEncodeMode.BestCompression);
-            if (encodedMask.Length < smaskDict.Stream.Value.Length)
+            if (hasSmask && alphaBytes is not null && smaskRef!.Value is PdfDictionary smaskDict)
             {
-                smaskDict.Stream.Value = encodedMask;
-                smaskDict.Elements.SetInteger(KeyWidth, targetW);
-                smaskDict.Elements.SetInteger(KeyHeight, targetH);
-                smaskDict.Elements.SetName(KeyFilter, "/FlateDecode");
-                smaskDict.Elements.SetName("/ColorSpace", "/DeviceGray");
-                smaskDict.Elements.SetInteger("/BitsPerComponent", 8);
-                smaskDict.Elements.Remove(KeyDecodeParms);
-                smaskDict.Elements.Remove(KeyDecompressAlias);
-            }
-        }
-
-        private static void RewriteImageSimple(PdfDictionary imgDict,
-            System.Drawing.Bitmap resizedBmp, int targetW, int targetH, int jpegQuality)
-        {
-            using var msJpg = new MemoryStream();
-            SaveJpegWithQuality(resizedBmp, msJpg, jpegQuality);
-            byte[] newJpgBytes = msJpg.ToArray();
-
-            if (newJpgBytes.Length < imgDict.Stream.Value.Length)
-            {
-                imgDict.Stream.Value = newJpgBytes;
-                imgDict.Elements.SetInteger(KeyWidth, targetW);
-                imgDict.Elements.SetInteger(KeyHeight, targetH);
-                imgDict.Elements.SetName(KeyFilter, "/DCTDecode");
-                imgDict.Elements.Remove(KeyDecodeParms);
-                imgDict.Elements.Remove(KeyDecompressAlias);
-            }
-        }
-
-        private static void SplitArgbChannels(System.Drawing.Bitmap bmp, int targetW, int targetH,
-            out byte[] rgbBytes, out byte[] alphaBytes)
-        {
-            rgbBytes = new byte[targetW * targetH * 3];
-            alphaBytes = new byte[targetW * targetH];
-
-            var rect = new System.Drawing.Rectangle(0, 0, targetW, targetH);
-            var bmpData = bmp.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly,
-                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            int bytesCount = bmpData.Stride * targetH;
-            byte[] argbValues = new byte[bytesCount];
-            System.Runtime.InteropServices.Marshal.Copy(bmpData.Scan0, argbValues, 0, bytesCount);
-            bmp.UnlockBits(bmpData);
-
-            int rgbIndex = 0;
-            int alphaIndex = 0;
-            for (int y = 0; y < targetH; y++)
-            {
-                int rowOffset = y * bmpData.Stride;
-                for (int x = 0; x < targetW; x++)
+                var flate = new FlateDecode();
+                byte[] encodedMask = flate.Encode(alphaBytes, PdfFlateEncodeMode.BestCompression);
+                if (encodedMask.Length < smaskDict.Stream.Value.Length)
                 {
-                    int pixelOffset = rowOffset + (x * 4);
-                    rgbBytes[rgbIndex++] = argbValues[pixelOffset + 2]; // R
-                    rgbBytes[rgbIndex++] = argbValues[pixelOffset + 1]; // G
-                    rgbBytes[rgbIndex++] = argbValues[pixelOffset];     // B
-                    alphaBytes[alphaIndex++] = argbValues[pixelOffset + 3];
+                    smaskDict.Stream.Value = encodedMask;
+                    smaskDict.Elements.SetInteger(KeyWidth, targetW);
+                    smaskDict.Elements.SetInteger(KeyHeight, targetH);
+                    smaskDict.Elements.SetName(KeyFilter, "/FlateDecode");
+                    smaskDict.Elements.SetName("/ColorSpace", "/DeviceGray");
+                    smaskDict.Elements.SetInteger("/BitsPerComponent", 8);
+                    smaskDict.Elements.Remove(KeyDecodeParms);
+                    smaskDict.Elements.Remove(KeyDecompressAlias);
                 }
             }
-        }
-
-        private static System.Drawing.Bitmap BuildRgbBitmap(byte[] rgbBytes, int targetW, int targetH)
-        {
-            var rgbBmp = new System.Drawing.Bitmap(targetW, targetH, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
-            var rgbRect = new System.Drawing.Rectangle(0, 0, targetW, targetH);
-            var rgbBmpData = rgbBmp.LockBits(rgbRect, System.Drawing.Imaging.ImageLockMode.WriteOnly,
-                System.Drawing.Imaging.PixelFormat.Format24bppRgb);
-            int rgbStride = rgbBmpData.Stride;
-            byte[] rgbValues = new byte[rgbStride * targetH];
-
-            int srcIndex = 0;
-            for (int y = 0; y < targetH; y++)
-            {
-                int rowOffset = y * rgbStride;
-                for (int x = 0; x < targetW; x++)
-                {
-                    int pixelOffset = rowOffset + (x * 3);
-                    rgbValues[pixelOffset]     = rgbBytes[srcIndex + 2]; // B
-                    rgbValues[pixelOffset + 1] = rgbBytes[srcIndex + 1]; // G
-                    rgbValues[pixelOffset + 2] = rgbBytes[srcIndex];     // R
-                    srcIndex += 3;
-                }
-            }
-
-            System.Runtime.InteropServices.Marshal.Copy(rgbValues, 0, rgbBmpData.Scan0, rgbValues.Length);
-            rgbBmp.UnlockBits(rgbBmpData);
-            return rgbBmp;
-        }
-
-        private static void SaveJpegWithQuality(System.Drawing.Image img, Stream stream, int quality)
-        {
-            var encoder = GetEncoder(System.Drawing.Imaging.ImageFormat.Jpeg);
-            if (encoder == null)
-            {
-                img.Save(stream, System.Drawing.Imaging.ImageFormat.Jpeg);
-                return;
-            }
-            var encoderParameters = new System.Drawing.Imaging.EncoderParameters(1);
-            encoderParameters.Param[0] = new System.Drawing.Imaging.EncoderParameter(
-                System.Drawing.Imaging.Encoder.Quality, quality);
-            img.Save(stream, encoder, encoderParameters);
-        }
-
-        private static System.Drawing.Imaging.ImageCodecInfo? GetEncoder(System.Drawing.Imaging.ImageFormat format)
-        {
-            return System.Drawing.Imaging.ImageCodecInfo.GetImageDecoders()
-                .FirstOrDefault(codec => codec.FormatID == format.Guid);
         }
 
         private readonly record struct FontFileUsage(PdfDictionary Owner, string Key, PdfReference Reference);

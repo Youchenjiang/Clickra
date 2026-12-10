@@ -58,35 +58,42 @@ public static class PlatformCapabilityCatalog
         "batch-rename",
     ];
 
+    private static readonly HashSet<string> NonWindowsUnsupportedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".tif",
+        ".tiff",
+        ".heic",
+        ".heif",
+        ".hif",
+    };
+
     private static readonly Dictionary<string, ActionAvailability> NonWindowsCapabilities = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Cross-platform actions (5) + split-pdf (core split works without thumbnails)
+        // Cross-platform actions (13) + 3 image format outputs (PNG, JPG, WebP)
         ["merge-pdf"] = ActionAvailability.Available,
         ["decrypt-pdf"] = ActionAvailability.Available,
         ["translate-pdf"] = ActionAvailability.Available,
         ["md2pdf"] = ActionAvailability.Available,
+        ["md2word"] = ActionAvailability.Available,
         ["batch-rename"] = ActionAvailability.Available,
         ["split-pdf"] = ActionAvailability.Available,
+        ["compress-pdf"] = ActionAvailability.Available,
+        ["img2pdf"] = ActionAvailability.Available,
+        ["img-merge"] = ActionAvailability.Available,
+        ["img-stitch"] = ActionAvailability.Available,
+        ["img-compress"] = ActionAvailability.Available,
+        ["img-to-png"] = ActionAvailability.Available,
+        ["img-to-jpg"] = ActionAvailability.Available,
+        ["img-to-webp"] = ActionAvailability.Available,
 
         // Office conversions require LibreOffice on macOS/Linux (3)
         ["word2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Windows-only Markdown-to-Word image sizing (1)
-        ["md2word"] = ActionAvailability.Unavailable,
-
-        // Windows-only PDF rendering, compression, printing, and imaging engines (8 + image variants)
-        ["compress-pdf"] = ActionAvailability.Unavailable,
+        // Windows-only PDF rendering, printing, and GIF/HEIC image encoding (2 + 2 image variants)
         ["pdf2img"] = ActionAvailability.Unavailable,
         ["print-pdf"] = ActionAvailability.Unavailable,
-        ["img2pdf"] = ActionAvailability.Unavailable,
-        ["img-merge"] = ActionAvailability.Unavailable,
-        ["img-stitch"] = ActionAvailability.Unavailable,
-        ["img-compress"] = ActionAvailability.Unavailable,
-        ["img-to-png"] = ActionAvailability.Unavailable,
-        ["img-to-jpg"] = ActionAvailability.Unavailable,
-        ["img-to-webp"] = ActionAvailability.Unavailable,
         ["img-to-gif"] = ActionAvailability.Unavailable,
         ["img-to-heic"] = ActionAvailability.Unavailable,
     };
@@ -122,4 +129,13 @@ public static class PlatformCapabilityCatalog
     /// <summary>Returns whether a command is mapped in the non-Windows capability matrix.</summary>
     public static bool IsMapped(string command) =>
         !string.IsNullOrEmpty(command) && NonWindowsCapabilities.ContainsKey(command);
+
+    /// <summary>
+    /// Returns whether <paramref name="extension"/> is supported as an input on <paramref name="platform"/>.
+    /// Non-Windows platforms cannot decode TIFF or HEIC/HEIF via SkiaSharp.
+    /// </summary>
+    public static bool IsInputExtensionSupported(string? extension, DesktopPlatform platform) =>
+        platform == DesktopPlatform.Windows
+        || string.IsNullOrEmpty(extension)
+        || !NonWindowsUnsupportedImageExtensions.Contains(extension);
 }

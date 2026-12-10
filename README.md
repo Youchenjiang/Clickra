@@ -86,8 +86,8 @@ Download the preview archive from [GitHub Releases](https://github.com/Youchenji
      ```
   2. The archive includes `clickra.desktop` and `clickra.png` if you want to add a launcher entry under `~/.local/share/applications/`.
 - **Preview feature availability**:
-  - **Available**: Merge PDF, Split PDF (numbered pages without thumbnails), Unlock PDF, Translate PDF, Markdown → PDF, Batch Rename, and Word / Excel / PPT → PDF when LibreOffice is installed.
-  - **Disabled (Windows-only)**: Compress PDF, Markdown → Word, PDF → Images, Print PDF, all Image actions, and file manager right-click integration (deferred to a follow-up release).
+  - **Available**: Compress PDF, Merge PDF, Split PDF (numbered pages without thumbnails), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP outputs), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
+  - **Disabled (Windows-only)**: PDF → Images, Print PDF, GIF/HEIC image outputs, and TIFF/HEIC/HEIF image inputs.
 
 ### Standalone CLI Binaries (NativeAOT)
 Self-contained console-only executable archives for Linux (`clickra-cli-linux-x64.tar.gz`), macOS (`clickra-cli-osx-arm64.tar.gz`), and Windows (`clickra-cli-win-x64.zip`) are available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases).

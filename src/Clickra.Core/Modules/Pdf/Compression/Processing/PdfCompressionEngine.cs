@@ -75,7 +75,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             cancellationToken.ThrowIfCancellationRequested();
             onProgress?.Invoke(88, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
-            PdfStructuralCompressionOptimizer.Optimize(output, settings, inputPath);
+            PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(output, settings, inputPath);
 
             cancellationToken.ThrowIfCancellationRequested();
             onProgress?.Invoke(93, 100, ExecutionLocalizationOptions.Text(language, "core_progress_saving"));
@@ -86,7 +86,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             long outputBytes = new FileInfo(tempOutput).Length;
             ReplaceOutput(tempOutput, outputPath);
-            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language));
+            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages));
         }
         finally
         {
@@ -125,21 +125,43 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
     public static string FormatCompressionSummary(long inputBytes, long outputBytes) =>
         FormatCompressionSummary(inputBytes, outputBytes, "");
 
-    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language)
+    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language) =>
+        FormatCompressionSummary(inputBytes, outputBytes, language, failedImages: 0);
+
+    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language, int failedImages)
     {
+        const string beforeParam = "before";
+        const string afterParam = "after";
+
         string before = FormatFileSize(inputBytes);
         string after = FormatFileSize(outputBytes);
 
         if (inputBytes <= 0)
-            return ExecutionLocalizationOptions.Text(language, "core_compress_done_size_only", ("after", after));
+            return ExecutionLocalizationOptions.Text(language, "core_compress_done_size_only", (afterParam, after));
 
         long savedBytes = inputBytes - outputBytes;
         if (savedBytes <= 0)
-            return ExecutionLocalizationOptions.Text(language, "core_compress_done_not_smaller", ("before", before), ("after", after));
+        {
+            if (failedImages > 0)
+            {
+                string failKey = failedImages == 1
+                    ? "core_compress_done_with_failures_not_smaller_one"
+                    : "core_compress_done_with_failures_not_smaller";
+                return ExecutionLocalizationOptions.Text(language, failKey, (beforeParam, before), (afterParam, after), ("count", failedImages));
+            }
+            return ExecutionLocalizationOptions.Text(language, "core_compress_done_not_smaller", (beforeParam, before), (afterParam, after));
+        }
 
         // Whole percent; anything that did shrink reads as at least 1%.
         int savedPercent = Math.Max(1, (int)Math.Round(savedBytes * 100.0 / inputBytes, MidpointRounding.AwayFromZero));
-        return ExecutionLocalizationOptions.Text(language, "core_compress_done", ("before", before), ("after", after), ("percent", savedPercent));
+        if (failedImages > 0)
+        {
+            string partialKey = failedImages == 1
+                ? "core_compress_done_with_failures_one"
+                : "core_compress_done_with_failures";
+            return ExecutionLocalizationOptions.Text(language, partialKey, (beforeParam, before), (afterParam, after), ("percent", savedPercent), ("count", failedImages));
+        }
+        return ExecutionLocalizationOptions.Text(language, "core_compress_done", (beforeParam, before), (afterParam, after), ("percent", savedPercent));
     }
 
     private static string FormatFileSize(long bytes)

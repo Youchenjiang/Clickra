@@ -80,9 +80,11 @@ static partial class TestSuite
             Assert.Equal(output, engine.OutputPath);
         }));
 
+        const string zhTwLocale = "zh-TW";
+
         runner.Run("PDF compression formats size reduction summary", () =>
         {
-            string summary = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 5_138_022, "zh-TW");
+            string summary = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 5_138_022, zhTwLocale);
 
             Assert.True(summary.Contains("5.06 MB → 4.9 MB"), $"Expected before and after sizes in summary, got: {summary}");
             Assert.True(summary.Contains("小了 3%"), $"Expected a whole-percent reduction in summary, got: {summary}");
@@ -90,9 +92,22 @@ static partial class TestSuite
 
         runner.Run("PDF compression explains unchanged output size", () =>
         {
-            string summary = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, "zh-TW");
+            string summary = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, zhTwLocale);
 
             Assert.True(summary.Contains("已經很難再壓縮"), $"Expected unchanged-size explanation, got: {summary}");
+        });
+
+        runner.Run("PDF compression reports partial and total image downsample failures honestly", () =>
+        {
+            string partial = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 4_000_000, zhTwLocale, failedImages: 2);
+            Assert.True(partial.Contains("2 張圖片沒有壓縮"), $"Expected partial failure count, got: {partial}");
+
+            string failedAll = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, zhTwLocale, failedImages: 1);
+            Assert.True(!failedAll.Contains("已經很難再壓縮"), $"Must not claim hardly compressible when images failed, got: {failedAll}");
+            Assert.True(failedAll.Contains("1 張圖片沒有壓縮"), $"Expected failure count in unchanged summary, got: {failedAll}");
+
+            string failedEnOne = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, "en-US", failedImages: 1);
+            Assert.True(failedEnOne.Contains("1 image couldn’t be compressed"), $"Expected singular English failure, got: {failedEnOne}");
         });
     }
 

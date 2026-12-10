@@ -1,5 +1,10 @@
 # Changelog
 
+## [v4.1.2.0] - 2026-12-10
+
+- **macOS 與 Linux 桌面版補齊 PDF 壓縮、Markdown 轉 Word、圖片處理與右鍵整合（預覽）**：在 macOS 與 Linux 上現在可以直接壓縮 PDF、把含圖片的 Markdown 轉成 Word，以及將圖片轉成 PDF／合併／拼接／壓縮／轉換 PNG、JPG、WebP 格式，並支援從 Finder「服務」或 Linux 檔案管理員右鍵帶入檔案（PDF 轉圖片、列印與輸出 GIF／HEIC 仍僅支援 Windows）。
+- **PDF 壓縮失敗時會誠實回報張數（三平台適用）**：若 PDF 內有圖片無法重新壓縮，完成訊息會說明有幾張圖片沒有壓縮，不再誤顯示「已經很難再壓縮」（Windows 版僅包含此項文字回報修正，其餘功能與行為維持不變）。
+
 ## [v4.1.1.0] - 2026-12-08
 
 - **提供 macOS 與 Linux 桌面版預覽下載（未簽章）**：GitHub Releases 新增 macOS（Apple Silicon `Clickra.app` zip）與 Linux（x64 GNOME `.tar.gz`）桌面版預覽封裝與安裝說明，並依實測停用尚未支援的動作（如 `compress-pdf`、`md2word`、PDF 轉圖與列印）且標示原因；Windows 版功能與行為維持不變。
