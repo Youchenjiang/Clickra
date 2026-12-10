@@ -48,9 +48,13 @@ internal static class PdfCompressionBenchmark
         double MeanAbsDiff,
         double Rmse,
         double PsnrDb,
-        double ChangedPixelPct);
+        double Ssim,
+        double ChangedPixelPct,
+        int ImageRegionPixels,
+        double ImageRegionPsnrDb,
+        double ImageRegionSsim);
 
-    public static int RunCliBenchmark(string outDir, string? extraPdfPath)
+    public static int RunCliBenchmark(string outDir, string? extraPdfPath, string? extraDir = null)
     {
         string samplesDir = Path.Combine(outDir, "samples");
         string outputsDir = Path.Combine(outDir, "outputs");
@@ -62,6 +66,12 @@ internal static class PdfCompressionBenchmark
         var targets = new List<(string Name, string Path, bool IsExtra)>();
         foreach (string path in PdfCompressionSampleCorpus.GenerateAll(samplesDir))
             targets.Add((Path.GetFileName(path), path, false));
+
+        if (!string.IsNullOrWhiteSpace(extraDir) && Directory.Exists(extraDir))
+        {
+            foreach (string path in Directory.GetFiles(extraDir, "*.pdf").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                targets.Add((Path.GetFileName(path), path, true));
+        }
 
         if (!string.IsNullOrWhiteSpace(extraPdfPath) && File.Exists(extraPdfPath))
             targets.Add((Path.GetFileName(extraPdfPath), extraPdfPath, true));
@@ -97,9 +107,12 @@ internal static class PdfCompressionBenchmark
                 string comparePath = Path.Combine(compareDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}_p1.png");
                 VisualDiffMetrics diff = CompareVisuals(inputPath, outPath, comparePath);
 
+                string imgMetrics = diff.ImageRegionPixels > 0
+                    ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
+                    : "imgPSNR=N/A, imgSSIM=N/A";
                 report.AppendLine($"  [{level}] {audit.FileBytes:N0} -> {outBytes:N0} B ({pct:F2}% saved) | " +
-                                  $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, meanAbs={diff.MeanAbsDiff:F3}, " +
-                                  $"RMSE={diff.Rmse:F3}, PSNR={diff.PsnrDb:F2}dB, changed={diff.ChangedPixelPct:F2}%");
+                                  $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
+                                  $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%");
             }
         }
 
@@ -306,9 +319,8 @@ internal static class PdfCompressionBenchmark
 
     public static VisualDiffMetrics CompareVisuals(string beforePdf, string afterPdf, string? sideBySideOutPath)
     {
-        int pageCount;
-        using (var pig = UglyToad.PdfPig.PdfDocument.Open(beforePdf))
-            pageCount = pig.NumberOfPages;
+        using var pig = UglyToad.PdfPig.PdfDocument.Open(beforePdf);
+        int pageCount = Math.Min(pig.NumberOfPages, 5);
 
         int maxDiff = 0;
         long totalAbs = 0;
@@ -317,6 +329,10 @@ internal static class PdfCompressionBenchmark
         long changedPixels = 0;
         long totalPixels = 0;
         int compared = 0;
+
+        double fullSumX = 0, fullSumY = 0, fullSumX2 = 0, fullSumY2 = 0, fullSumXY = 0;
+        double imgSumSq = 0, imgSumX = 0, imgSumY = 0, imgSumX2 = 0, imgSumY2 = 0, imgSumXY = 0;
+        int imgPixels = 0;
 
         for (int p = 1; p <= pageCount; p++)
         {
@@ -328,6 +344,9 @@ internal static class PdfCompressionBenchmark
             compared++;
             if (p == 1 && !string.IsNullOrEmpty(sideBySideOutPath))
                 SaveSideBySideWithZoom(b1, b2, sideBySideOutPath);
+
+            var pigPage = pig.GetPage(p);
+            bool[] imgMask = BuildImageRegionMask(pigPage, b1.Width, b1.Height);
 
             var rect = new Rectangle(0, 0, b1.Width, b1.Height);
             BitmapData d1 = b1.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
@@ -343,10 +362,12 @@ internal static class PdfCompressionBenchmark
                 for (int y = 0; y < b1.Height; y++)
                 {
                     int row = y * Math.Abs(d1.Stride);
+                    int maskRow = y * b1.Width;
                     for (int x = 0; x < b1.Width; x++)
                     {
                         int off = row + x * 4;
                         bool pxChanged = false;
+                        bool inImg = imgMask[maskRow + x];
                         for (int c = 0; c < 3; c++)
                         {
                             int diff = Math.Abs(buf1[off + c] - buf2[off + c]);
@@ -355,6 +376,17 @@ internal static class PdfCompressionBenchmark
                             totalAbs += diff;
                             sumSq += (double)diff * diff;
                             totalChannels++;
+                            if (inImg) imgSumSq += (double)diff * diff;
+                        }
+                        double luma1 = 0.114 * buf1[off] + 0.587 * buf1[off + 1] + 0.299 * buf1[off + 2];
+                        double luma2 = 0.114 * buf2[off] + 0.587 * buf2[off + 1] + 0.299 * buf2[off + 2];
+                        fullSumX += luma1; fullSumY += luma2;
+                        fullSumX2 += luma1 * luma1; fullSumY2 += luma2 * luma2; fullSumXY += luma1 * luma2;
+                        if (inImg)
+                        {
+                            imgPixels++;
+                            imgSumX += luma1; imgSumY += luma2;
+                            imgSumX2 += luma1 * luma1; imgSumY2 += luma2 * luma2; imgSumXY += luma1 * luma2;
                         }
                         if (pxChanged) changedPixels++;
                         totalPixels++;
@@ -371,8 +403,48 @@ internal static class PdfCompressionBenchmark
         double meanAbs = totalChannels > 0 ? (double)totalAbs / totalChannels : 0;
         double rmse = totalChannels > 0 ? Math.Sqrt(sumSq / totalChannels) : 0;
         double psnr = rmse > 0 ? 20.0 * Math.Log10(255.0 / rmse) : double.PositiveInfinity;
+        double ssim = ComputeSsim(totalPixels, fullSumX, fullSumY, fullSumX2, fullSumY2, fullSumXY);
+        double imgRmse = imgPixels > 0 ? Math.Sqrt(imgSumSq / (imgPixels * 3.0)) : 0;
+        double imgPsnr = imgPixels > 0 ? (imgRmse > 0 ? 20.0 * Math.Log10(255.0 / imgRmse) : double.PositiveInfinity) : 0;
+        double imgSsim = imgPixels > 0 ? ComputeSsim(imgPixels, imgSumX, imgSumY, imgSumX2, imgSumY2, imgSumXY) : 1.0;
         double changedPct = totalPixels > 0 ? changedPixels * 100.0 / totalPixels : 0;
-        return new VisualDiffMetrics(compared, maxDiff, meanAbs, rmse, psnr, changedPct);
+        return new VisualDiffMetrics(compared, maxDiff, meanAbs, rmse, psnr, ssim, changedPct, imgPixels, imgPsnr, imgSsim);
+    }
+
+    private static bool[] BuildImageRegionMask(UglyToad.PdfPig.Content.Page page, int bmpW, int bmpH)
+    {
+        bool[] mask = new bool[bmpW * bmpH];
+        double pW = page.Width > 0 ? page.Width : 595;
+        double pH = page.Height > 0 ? page.Height : 842;
+        foreach (var img in page.GetImages())
+        {
+            int x0 = Math.Clamp((int)Math.Floor(img.BoundingBox.Left / pW * bmpW), 0, bmpW);
+            int x1 = Math.Clamp((int)Math.Ceiling(img.BoundingBox.Right / pW * bmpW), 0, bmpW);
+            int y0 = Math.Clamp((int)Math.Floor((pH - img.BoundingBox.Top) / pH * bmpH), 0, bmpH);
+            int y1 = Math.Clamp((int)Math.Ceiling((pH - img.BoundingBox.Bottom) / pH * bmpH), 0, bmpH);
+            for (int y = y0; y < y1; y++)
+            {
+                int row = y * bmpW;
+                for (int x = x0; x < x1; x++)
+                    mask[row + x] = true;
+            }
+        }
+        return mask;
+    }
+
+    private static double ComputeSsim(long n, double sumX, double sumY, double sumX2, double sumY2, double sumXY)
+    {
+        if (n <= 1) return 1.0;
+        const double c1 = 6.5025;    // (0.01 * 255)^2
+        const double c2 = 58.5225;   // (0.03 * 255)^2
+        double muX = sumX / n;
+        double muY = sumY / n;
+        double varX = Math.Max(0, sumX2 / n - muX * muX);
+        double varY = Math.Max(0, sumY2 / n - muY * muY);
+        double covXY = sumXY / n - muX * muY;
+        double num = (2 * muX * muY + c1) * (2 * covXY + c2);
+        double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
+        return den > 0 ? num / den : 1.0;
     }
 
     private static void SaveSideBySideWithZoom(Bitmap before, Bitmap after, string outPath)

@@ -12,7 +12,9 @@ if (benchIdx >= 0)
     string outDir = benchIdx + 1 < args.Length ? args[benchIdx + 1] : Path.Combine(testDataDir, "pdf-bench");
     int extraIdx = Array.IndexOf(args, "--extra");
     string? extraPath = extraIdx >= 0 && extraIdx + 1 < args.Length ? args[extraIdx + 1] : null;
-    return PdfCompressionBenchmark.RunCliBenchmark(outDir, extraPath);
+    int extraDirIdx = Array.IndexOf(args, "--extra-dir");
+    string? extraDir = extraDirIdx >= 0 && extraDirIdx + 1 < args.Length ? args[extraDirIdx + 1] : null;
+    return PdfCompressionBenchmark.RunCliBenchmark(outDir, extraPath, extraDir);
 }
 
 // Mirrors tests/PdfRegression/run_translation_tests.py --require-fixtures:
