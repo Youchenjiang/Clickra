@@ -85,7 +85,15 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 throw new InvalidOperationException("PDF optimization failed: output PDF file was not created.");
 
             long outputBytes = new FileInfo(tempOutput).Length;
-            ReplaceOutput(tempOutput, outputPath);
+            if (inputBytes > 0 && outputBytes >= inputBytes)
+            {
+                System.IO.File.Copy(inputPath, outputPath, overwrite: true);
+                outputBytes = inputBytes;
+            }
+            else
+            {
+                ReplaceOutput(tempOutput, outputPath);
+            }
             onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages));
         }
         finally

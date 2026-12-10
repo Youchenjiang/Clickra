@@ -42,10 +42,14 @@ internal static class PdfStructuralCompressionOptimizer
             if (settings.RemoveMetadata)
                 RemoveDisposableMetadata(document);
 
-            if (settings.TargetDpi > 0 && !string.IsNullOrEmpty(inputPath) && System.IO.File.Exists(inputPath))
-                return DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath);
+            PdfLosslessStreamOptimizer.DeduplicateImages(document);
 
-            return default;
+            PdfCompressionOptimizationReport report = settings.TargetDpi > 0 && !string.IsNullOrEmpty(inputPath) && System.IO.File.Exists(inputPath)
+                ? DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath)
+                : default;
+
+            PdfLosslessStreamOptimizer.RecompressFlateStreams(document);
+            return report;
         }
 
         public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionLevel level, string? inputPath = null)
