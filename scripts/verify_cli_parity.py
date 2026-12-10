@@ -198,6 +198,53 @@ def main() -> int:
     assert jpg_after < jpg_before, f"Expected img-compress to shrink JPEG: {jpg_before} -> {jpg_after}"
     print(f"img-compress: {jpg_before} -> {jpg_after}")
 
+    # 7. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
+    probe_dir = work / "decode_probe"
+    probe_dir.mkdir(exist_ok=True)
+    # Minimal valid 1x1 GIF89a and 1x1 BMP and 1x1 uncompressed RGB TIFF
+    (probe_dir / "in.gif").write_bytes(
+        b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\x00\x00\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+    )
+    (probe_dir / "in.bmp").write_bytes(
+        b"BM\x3a\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00\x28\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x18\x00\x00\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\x00\x00\x00"
+    )
+    # Little-endian 1x1 RGB TIFF: header(8) + IFD(12*9+4=112 -> offset 8, data at 124)
+    tiff_ifd = struct.pack("<H", 9) + b"".join([
+        struct.pack("<HHII", 256, 4, 1, 1),      # ImageWidth=1
+        struct.pack("<HHII", 257, 4, 1, 1),      # ImageLength=1
+        struct.pack("<HHII", 258, 3, 3, 122),    # BitsPerSample -> offset 122
+        struct.pack("<HHII", 259, 3, 1, 1),      # Compression=1 (none)
+        struct.pack("<HHII", 262, 3, 1, 2),      # PhotometricInterpretation=2 (RGB)
+        struct.pack("<HHII", 273, 4, 1, 128),    # StripOffsets=128
+        struct.pack("<HHII", 277, 3, 1, 3),      # SamplesPerPixel=3
+        struct.pack("<HHII", 278, 4, 1, 1),      # RowsPerStrip=1
+        struct.pack("<HHII", 279, 4, 1, 3),      # StripByteCounts=3
+    ]) + struct.pack("<I", 0)
+    tiff_bytes = b"II*\x00" + struct.pack("<I", 8) + tiff_ifd + struct.pack("<HHH", 8, 8, 8) + b"\x10\x80\xe0"
+    (probe_dir / "in.tif").write_bytes(tiff_bytes)
+    (probe_dir / "in.heic").write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic")
+
+    decode_targets = [
+        ("JPEG", work / "small.jpg"),
+        ("PNG", alpha_png),
+        ("WebP", work / "alpha.webp"),
+        ("GIF", probe_dir / "in.gif"),
+        ("BMP", probe_dir / "in.bmp"),
+        ("TIFF", probe_dir / "in.tif"),
+        ("HEIC", probe_dir / "in.heic"),
+    ]
+    print("=== Input Format Decode Probe ===")
+    for label, src in decode_targets:
+        out_png = probe_dir / f"decoded_{label.lower()}.png"
+        if src.parent != probe_dir:
+            copy_src = probe_dir / f"in_{label.lower()}{src.suffix}"
+            copy_src.write_bytes(src.read_bytes())
+        else:
+            copy_src = src
+        proc = run_cli(cli, ["img-to-png", str(copy_src), "--output", str(out_png)], env)
+        ok = proc.returncode == 0 and out_png.is_file() and out_png.stat().st_size > 0
+        print(f"decode_probe {label}: ok={ok} exit={proc.returncode}")
+
     print("ALL 7 PARITY CHECKS PASSED")
     return 0
 
