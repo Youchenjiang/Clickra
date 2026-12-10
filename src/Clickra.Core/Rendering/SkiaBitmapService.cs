@@ -297,7 +297,8 @@ internal sealed class SkiaBitmapService : IBitmapService
                 canvas.RotateDegrees(270);
                 break;
             default:
-                break;
+                rotated.Dispose();
+                return bitmap;
         }
         canvas.DrawBitmap(bitmap, 0, 0);
         return rotated;
