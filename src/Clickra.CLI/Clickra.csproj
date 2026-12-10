@@ -49,4 +49,14 @@
     <ProjectReference Include="..\Clickra.Core\Clickra.Core.csproj" />
   </ItemGroup>
 
+  <!-- Keep only linux-x64 (and osx from SkiaSharp) in the framework-dependent Global Tool package. -->
+  <Target Name="_TrimUnsupportedLinuxSkiaRids"
+          AfterTargets="ResolvePackageAssets"
+          Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'SkiaSharp.NativeAssets.Linux.NoDependencies' and '%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)' != 'linux-x64'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
