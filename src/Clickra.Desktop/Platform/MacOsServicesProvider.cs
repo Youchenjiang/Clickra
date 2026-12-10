@@ -22,6 +22,7 @@ internal static partial class MacOsServicesProvider
     private const string ObjCLib = "/usr/lib/libobjc.A.dylib";
     private const string AppKitLib = "/System/Library/Frameworks/AppKit.framework/AppKit";
     private const string FoundationLib = "/System/Library/Frameworks/Foundation.framework/Foundation";
+    private const string LogCategory = "MacOsServices";
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void ProcessFilesCallback(IntPtr self, IntPtr cmd, IntPtr pboard, IntPtr userData, IntPtr errorOut);
@@ -106,12 +107,12 @@ internal static partial class MacOsServicesProvider
                 SendVoid_IntPtr(sharedApp, sel_registerName("setServicesProvider:"), _providerInstance);
                 NSUpdateDynamicServices();
                 _registered = true;
-                ClickraLog.Info("MacOsServices", "Registered NSServices provider (processFiles:userData:error:)");
+                ClickraLog.Info(LogCategory, "Registered NSServices provider (processFiles:userData:error:)");
             }
         }
         catch (Exception ex)
         {
-            ClickraLog.Error("MacOsServices", "Failed to register NSServices provider", ex);
+            ClickraLog.Error(LogCategory, "Failed to register NSServices provider", ex);
         }
     }
 
@@ -120,7 +121,7 @@ internal static partial class MacOsServicesProvider
         try
         {
             List<string> paths = ExtractPathsFromPasteboard(pboard);
-            ClickraLog.Info("MacOsServices", $"Received NSServices call with {paths.Count} file(s)");
+            ClickraLog.Info(LogCategory, $"Received NSServices call with {paths.Count} file(s)");
             if (paths.Count == 0)
                 return;
 
@@ -145,7 +146,7 @@ internal static partial class MacOsServicesProvider
         }
         catch (Exception ex)
         {
-            ClickraLog.Error("MacOsServices", "Error handling NSServices pasteboard", ex);
+            ClickraLog.Error(LogCategory, "Error handling NSServices pasteboard", ex);
         }
     }
 

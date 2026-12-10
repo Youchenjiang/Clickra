@@ -355,6 +355,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public IReadOnlyList<string> ImageFormatDisabledReasons => _imageFormatDisabledReasons;
     private bool _hasPlatformDisabledImageFormats;
     public bool HasPlatformDisabledImageFormats => _hasPlatformDisabledImageFormats;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
     public string PlatformDisabledImageFormatsText => Strings.T("ui_img_format_windows_only_note");
 
     public void SetAllowedImageFormats(
