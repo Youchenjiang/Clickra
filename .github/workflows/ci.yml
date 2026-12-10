@@ -144,22 +144,45 @@ jobs:
         run: |
           dotnet publish src/Clickra.CLI/Clickra.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o ${{ matrix.output }} -p:TargetFramework=net8.0 -warnaserror
 
-      - name: Verify expected NativeAOT output
+      - name: Verify expected NativeAOT output and package archive
         if: matrix.kind == 'publish'
+        shell: bash
         run: |
           if [ ! -f "${{ matrix.expected }}" ]; then
             echo "Missing expected binary: ${{ matrix.expected }}"
             exit 1
           fi
           echo "Expected binary exists: ${{ matrix.expected }}"
+          bash scripts/package_unix_cli.sh "${{ matrix.rid }}" "${{ matrix.output }}" tmp/unix-cli-package
+          rm -rf tmp/unix-cli-extracted
+          mkdir -p tmp/unix-cli-extracted
+          tar -xzf "tmp/unix-cli-package/clickra-cli-${{ matrix.rid }}.tar.gz" -C tmp/unix-cli-extracted
+          ls -la tmp/unix-cli-extracted
 
-      - name: Verify all 7 doc and image actions (Unix)
+      - name: Verify all 7 doc and image actions from extracted CLI archive (Unix)
         if: matrix.kind == 'publish'
         shell: bash
         run: |
           mkdir -p tmp/unix-cli-probe
-          python3 scripts/verify_cli_parity.py --cli "${{ matrix.expected }}" --workdir tmp/unix-cli-probe 2>&1 | tee tmp/unix-cli-probe/cli-probe.log
+          {
+            echo "Archive: clickra-cli-${{ matrix.rid }}.tar.gz ($(wc -c < "tmp/unix-cli-package/clickra-cli-${{ matrix.rid }}.tar.gz" | tr -d ' ') bytes)"
+            ls -la tmp/unix-cli-extracted
+          } > tmp/unix-cli-probe/cli-probe.log
+          python3 scripts/verify_cli_parity.py --cli tmp/unix-cli-extracted/Clickra --workdir tmp/unix-cli-probe 2>&1 | tee -a tmp/unix-cli-probe/cli-probe.log
           grep -q "^ALL 7 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
+
+      - name: Verify .NET Global Tool native library resolution on macOS
+        if: matrix.kind == 'publish' && matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o tmp/mac-nupkg -warnaserror
+          rm -rf tmp/mac-tool-bin tmp/mac-tool-probe
+          mkdir -p tmp/mac-tool-bin tmp/mac-tool-probe
+          dotnet tool install --tool-path tmp/mac-tool-bin --add-source tmp/mac-nupkg Clickra
+          cp assets/primary/clickra-icon-primary-64.png tmp/mac-tool-probe/in.png
+          tmp/mac-tool-bin/clickra img-to-jpg tmp/mac-tool-probe/in.png
+          test -s tmp/mac-tool-probe/in.jpg
+          echo "Global Tool img-to-jpg passed on macOS"
 
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
@@ -172,13 +195,21 @@ jobs:
 
       - name: Pack .NET Tool
         if: matrix.kind == 'pack'
+        shell: bash
         run: |
           dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o publish/nupkg -warnaserror
           if ! compgen -G "publish/nupkg/Clickra.*.nupkg" > /dev/null; then
             echo "No Clickra nupkg produced in publish/nupkg"
             exit 1
           fi
-          echo "Clickra .NET tool package verified successfully."
+          ls -lh publish/nupkg/Clickra.*.nupkg
+          rm -rf tmp/linux-tool-bin tmp/linux-tool-probe
+          mkdir -p tmp/linux-tool-bin tmp/linux-tool-probe
+          dotnet tool install --tool-path tmp/linux-tool-bin --add-source publish/nupkg Clickra
+          cp assets/primary/clickra-icon-primary-64.png tmp/linux-tool-probe/in.png
+          tmp/linux-tool-bin/clickra img-to-jpg tmp/linux-tool-probe/in.png
+          test -s tmp/linux-tool-probe/in.jpg
+          echo "Clickra .NET tool package and Linux native resolution verified successfully."
 
   unix-desktop-probe:
     name: Desktop Probe (${{ matrix.name }})
