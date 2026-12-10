@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -77,10 +78,10 @@ internal static class PdfLosslessStreamOptimizer
         if (decoded.Length == 0)
             return;
 
-        byte[] bestBytes = flate.Encode(decoded, PdfFlateEncodeMode.BestCompression);
         int bestPredictor = 0;
         int bestColors = 0;
         int bestWidth = 0;
+        byte[] bestBytes;
 
         if (dict.Elements.GetName(KeySubtype) == "/Image"
             && dict.Elements.GetInteger(KeyBitsPerComponent) == 8)
@@ -91,10 +92,18 @@ internal static class PdfLosslessStreamOptimizer
             if (w > 0 && h > 0 && w <= 32768 && h <= 32768 && colors > 0
                 && (long)w * h * colors == decoded.Length)
             {
-                TryPngPredictors(decoded, w, h, colors, flate, ref bestBytes, ref bestPredictor);
+                bestBytes = EncodeBestFlateWithOptionalPredictor(decoded, w, h, colors, flate, out bestPredictor);
                 bestColors = colors;
                 bestWidth = w;
             }
+            else
+            {
+                bestBytes = CompressZlibBest(decoded);
+            }
+        }
+        else
+        {
+            bestBytes = CompressZlibBest(decoded);
         }
 
         if (bestBytes.Length >= originalEncoded.Length)
@@ -119,13 +128,34 @@ internal static class PdfLosslessStreamOptimizer
         }
     }
 
+    internal static byte[] CompressZlibBest(byte[] raw)
+    {
+        using var ms = new MemoryStream();
+        using (var zlib = new ZLibStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
+            zlib.Write(raw, 0, raw.Length);
+        return ms.ToArray();
+    }
+
+    internal static byte[] EncodeBestFlateWithOptionalPredictor(
+        byte[] raw, int width, int height, int colors, FlateDecode flate, out int bestPredictor)
+    {
+        byte[] bestBytes = CompressZlibBest(raw);
+        bestPredictor = 0;
+        if (width > 0 && height > 0 && width <= 32768 && height <= 32768 && colors > 0
+            && (long)width * height * colors == raw.Length)
+        {
+            TryPngPredictors(raw, width, height, colors, flate, ref bestBytes, ref bestPredictor);
+        }
+        return bestBytes;
+    }
+
     private static void TryPngPredictors(
         byte[] raw, int width, int height, int colors, FlateDecode flate,
         ref byte[] bestBytes, ref int bestPredictor)
     {
         // Predictor 12: PNG Up (fast and effective for alpha masks / smooth gradients)
         byte[] upFiltered = EncodePngUp(raw, width, height, colors);
-        byte[] upCompressed = flate.Encode(upFiltered, PdfFlateEncodeMode.BestCompression);
+        byte[] upCompressed = CompressZlibBest(upFiltered);
         if (upCompressed.Length < bestBytes.Length)
         {
             bestBytes = upCompressed;
@@ -134,7 +164,7 @@ internal static class PdfLosslessStreamOptimizer
 
         // Predictor 15: PNG Optimum (per-row best of None/Sub/Up/Average/Paeth)
         byte[] optFiltered = EncodePngOptimum(raw, width, height, colors);
-        byte[] optCompressed = flate.Encode(optFiltered, PdfFlateEncodeMode.BestCompression);
+        byte[] optCompressed = CompressZlibBest(optFiltered);
         if (optCompressed.Length < bestBytes.Length)
         {
             bestBytes = optCompressed;

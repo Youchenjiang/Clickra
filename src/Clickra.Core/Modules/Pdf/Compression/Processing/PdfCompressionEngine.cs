@@ -59,6 +59,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             onProgress?.Invoke(15, 100, ExecutionLocalizationOptions.Text(language, "core_progress_reading_pdf"));
             using var source = OpenSourceDocument(inputPath);
+            bool sourceEncrypted = source.SecurityHandler != null && source.SecurityHandler.Elements.Count > 0;
             using var output = new PdfDocument();
 
             CopyDocumentInfo(source, output, settings.Level);
@@ -85,7 +86,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 throw new InvalidOperationException("PDF optimization failed: output PDF file was not created.");
 
             long outputBytes = new FileInfo(tempOutput).Length;
-            if (inputBytes > 0 && outputBytes >= inputBytes)
+            if (!sourceEncrypted && inputBytes > 0 && outputBytes >= inputBytes)
             {
                 System.IO.File.Copy(inputPath, outputPath, overwrite: true);
                 outputBytes = inputBytes;
