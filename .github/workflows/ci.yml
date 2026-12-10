@@ -314,42 +314,17 @@ jobs:
                      "$PROBE_HOME/.local/share/kio/servicemenus" \
                      "$PROBE_HOME/.local/share/Thunar/sendto"
             NAUTILUS_SCRIPT="$PROBE_HOME/.local/share/nautilus/scripts/Process with Clickra"
-            cat > "$NAUTILUS_SCRIPT" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-mapfile -t files <<< "\${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"
-exec "$BIN" "\${files[@]}"
-EOF
+            printf '#!/usr/bin/env bash\nset -euo pipefail\nmapfile -t files <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"\nexec "%s" "${files[@]}"\n' "$BIN" > "$NAUTILUS_SCRIPT"
             chmod +x "$NAUTILUS_SCRIPT"
 
             NEMO_ACTION="$PROBE_HOME/.local/share/nemo/actions/clickra.nemo_action"
-            cat > "$NEMO_ACTION" <<EOF
-[Nemo Action]
-Name=Process with Clickra
-Exec=$BIN %F
-Selection=any
-Extensions=any;
-EOF
+            printf '[Nemo Action]\nName=Process with Clickra\nExec=%s %%F\nSelection=any\nExtensions=any;\n' "$BIN" > "$NEMO_ACTION"
 
             KDE_DESKTOP="$PROBE_HOME/.local/share/kio/servicemenus/clickra.desktop"
-            cat > "$KDE_DESKTOP" <<EOF
-[Desktop Entry]
-Type=Service
-MimeType=application/octet-stream;
-Actions=ProcessWithClickra
-
-[Desktop Action ProcessWithClickra]
-Name=Process with Clickra
-Exec=$BIN %F
-EOF
+            printf '[Desktop Entry]\nType=Service\nMimeType=application/octet-stream;\nActions=ProcessWithClickra\n\n[Desktop Action ProcessWithClickra]\nName=Process with Clickra\nExec=%s %%F\n' "$BIN" > "$KDE_DESKTOP"
 
             THUNAR_DESKTOP="$PROBE_HOME/.local/share/Thunar/sendto/clickra.desktop"
-            cat > "$THUNAR_DESKTOP" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Process with Clickra
-Exec=$BIN %F
-EOF
+            printf '[Desktop Entry]\nType=Application\nName=Process with Clickra\nExec=%s %%F\n' "$BIN" > "$THUNAR_DESKTOP"
 
             ls -la "$NAUTILUS_SCRIPT" "$NEMO_ACTION" "$KDE_DESKTOP" "$THUNAR_DESKTOP"
             NAUTILUS_SCRIPT_SELECTED_FILE_PATHS="$PWD/tmp/unix-probe/sample.pdf" CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" "$NAUTILUS_SCRIPT" &
@@ -446,20 +421,7 @@ EOF
             rm -rf "$HOME/Applications/Clickra.app"
             cp -R "$PWD/tmp/unix-unpacked/Clickra.app" "$HOME/Applications/Clickra.app"
             PLIST="$HOME/Applications/Clickra.app/Contents/Info.plist"
-            python3 - "$PLIST" <<'PYEOF'
-import plistlib, sys
-p = sys.argv[1]
-with open(p, "rb") as f:
-    data = plistlib.load(f)
-data["NSServices"] = [{
-    "NSMenuItem": {"default": "Process with Clickra"},
-    "NSMessage": "processFiles",
-    "NSPortName": "Clickra",
-    "NSSendFileTypes": ["public.item"],
-}]
-with open(p, "wb") as f:
-    plistlib.dump(data, f)
-PYEOF
+            python3 -c 'import plistlib, sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["NSServices"]=[{"NSMenuItem":{"default":"Process with Clickra"},"NSMessage":"processFiles","NSPortName":"Clickra","NSSendFileTypes":["public.item"]}]; plistlib.dump(d,open(p,"wb"))' "$PLIST"
             plutil -lint "$PLIST"
             codesign --force --deep --sign - "$HOME/Applications/Clickra.app"
             /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
