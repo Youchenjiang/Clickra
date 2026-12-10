@@ -87,6 +87,7 @@ TestSuite.RegisterBatch4CoreGapsTests(runner);
 TestSuite.RegisterBatch4ExternalToolsTests(runner);
 TestSuite.RegisterPlatformCapabilityTests(runner);
 TestSuite.RegisterBitmapServiceTests(runner);
+TestSuite.RegisterLinuxContextMenuTests(runner);
 
 // Print an explicit summary so CI logs show the actual executed test count
 // instead of only a build-success signal. Skipped counts fixture-dependent

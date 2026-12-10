@@ -1593,8 +1593,10 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public bool HasRecentHistory => RecentItems.Count > 0;
 
     public static bool IsContextMenuSupported =>
-        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() ==
-        Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() is
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows or
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS or
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Linux;
 
     public static string MenuIntroPropertiesText =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
@@ -1613,9 +1615,16 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         };
 
     public static string MenuIntroBodyText =>
-        IsContextMenuSupported
-            ? Strings.T("ui_menu_intro_right_click_a_file_and")
-            : Strings.T("ui_menu_intro_coming_soon");
+        Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows => Strings.T("ui_menu_intro_right_click_a_file_and"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.MacOS => Strings.T("ui_menu_intro_macos_body"),
+            Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Linux =>
+                Strings.T(Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled()
+                    ? "ui_menu_intro_linux_on"
+                    : "ui_menu_intro_linux_off"),
+            _ => Strings.T("ui_menu_intro_coming_soon"),
+        };
 
     private string ResolveOutputDirectory() =>
         ConversionExecutionSession.ResolveOutputDirectory(

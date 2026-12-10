@@ -162,13 +162,29 @@ public partial class SettingsPage : UserControl
 
     private void BuildContextMenuChecklist()
     {
+        if (OperatingSystem.IsLinux())
+        {
+            MenuExpandButton.IsVisible = false;
+            MenuChecklist.IsVisible = false;
+            bool installed = Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled();
+            MenuEnabledBox.IsVisible = true;
+            MenuEnabledBox.IsEnabled = true;
+            MenuEnabledBox.IsChecked = installed;
+            MenuSummary.Text = Strings.T(installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off");
+            _menuLoaded = true;
+            MenuEnabledBox.IsCheckedChanged += (_, _) => OnLinuxContextMenuToggled();
+            return;
+        }
+
         if (!OperatingSystem.IsWindows())
         {
-            MenuEnabledBox.IsChecked = false;
+            MenuEnabledBox.IsVisible = false;
             MenuEnabledBox.IsEnabled = false;
             MenuExpandButton.IsVisible = false;
             MenuChecklist.IsVisible = false;
-            MenuSummary.Text = Strings.T("ui_settings_menu_not_supported_yet");
+            MenuSummary.Text = Strings.T(OperatingSystem.IsMacOS()
+                ? "ui_settings_menu_macos_services"
+                : "ui_settings_menu_not_supported_yet");
             return;
         }
 
@@ -258,6 +274,32 @@ public partial class SettingsPage : UserControl
         {
             // Best effort: the checklist still shows the user's choice.
         }
+    }
+
+    private void OnLinuxContextMenuToggled()
+    {
+        if (!_menuLoaded) return;
+        bool enabled = MenuEnabledBox.IsChecked.GetValueOrDefault();
+        try
+        {
+            if (enabled)
+            {
+                string exePath = Environment.ProcessPath ?? string.Empty;
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.Install(exePath, Strings.T("ui_context_menu_entry"));
+            }
+            else
+            {
+                Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.Uninstall();
+            }
+            Clickra.Core.Storage.ClickraStorage.SaveSetting(Clickra.Core.Storage.ClickraSettings.ContextMenuEnabled,
+                enabled ? Clickra.Core.Storage.ClickraSettings.ValueTrue : Clickra.Core.Storage.ClickraSettings.ValueFalse);
+        }
+        catch
+        {
+            // Best effort; reflect actual file state below.
+        }
+        bool installed = Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.IsInstalled();
+        MenuSummary.Text = Strings.T(installed ? "ui_settings_menu_linux_on" : "ui_settings_menu_off");
     }
 
     private static void SetMenuExpanded(Control checklist, bool isEnabled, Control chevron, bool expanded)
