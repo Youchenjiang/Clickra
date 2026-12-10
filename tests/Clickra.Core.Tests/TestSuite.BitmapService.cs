@@ -51,12 +51,12 @@ internal static class BitmapServiceContractTests
             using IBitmapImage stitched = service.StitchVertical([fromFile, alphaImg]);
             Assert(stitched.Width == 64 && stitched.Height == 72, $"Expected stitched 64x72, got {stitched.Width}x{stitched.Height}");
 
-            service.SplitRgbaAndEncodeJpeg(alphaImg, 80, out byte[] jpgBytes, out byte[]? alphaChannel, extractAlpha: true);
+            service.SplitRgbaAndEncodeJpeg(alphaImg, 80, extractAlpha: true, out byte[] jpgBytes, out byte[]? alphaChannel);
             Assert(jpgBytes.Length > 2 && jpgBytes[0] == 0xFF && jpgBytes[1] == 0xD8, "JPEG output must start with SOI marker");
             Assert(alphaChannel is not null && alphaChannel.Length == 32 * 24, "Extracted alpha channel size mismatch");
             Assert(alphaChannel![0] == 0 && alphaChannel[(32 * 24) - 1] == 255, "Alpha channel values were not preserved");
 
-            service.SplitRgbaAndEncodeJpeg(fromFile, 80, out byte[] opaqueJpg, out byte[]? noAlpha, extractAlpha: false);
+            service.SplitRgbaAndEncodeJpeg(fromFile, 80, extractAlpha: false, out byte[] opaqueJpg, out byte[]? noAlpha);
             Assert(opaqueJpg.Length > 2 && opaqueJpg[0] == 0xFF && opaqueJpg[1] == 0xD8, "Opaque JPEG must start with SOI marker");
             Assert(noAlpha is null, "Alpha channel must be null when extractAlpha is false");
 
