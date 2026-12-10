@@ -572,6 +572,11 @@ internal sealed class WindowsBitmapService : IBitmapService
         }
 
         byte[] gray = EncodeRawPixels(image, 1);
+#if WINDOWS
         return WicGrayscaleJpegEncoder.Encode(image.Width, image.Height, gray);
+#else
+        _ = gray;
+        throw new PlatformNotSupportedException("Windows WIC grayscale JPEG encoding requires the Windows target.");
+#endif
     }
 }
