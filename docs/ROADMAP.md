@@ -38,7 +38,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **macOS／Linux 桌面端功能補齊與右鍵整合**（預覽打包已於 `v4.1.1.0` 完成，接續於 `feat/unix-feature-parity` 補齊 `compress-pdf`、`md2word`、圖片動作跨平台支援與兩平台右鍵整合後結案 `[F1-17]`；見下方 `[F1-17]`、[unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)、[unix_desktop_plan.md](specs/unix_desktop_plan.md) 及 [v4_cross_platform_master_plan.md](specs/v4_cross_platform_master_plan.md#從-321-到-40-的順序-sequence-to-40)）。
+1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` PDF 壓縮效果改進，以及 macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -182,9 +182,9 @@
 
     - [x] Linux 桌面版與安裝包（預覽：`clickra-desktop-linux-x64.tar.gz`，GNOME）
 
-    - [ ] macOS／Linux 的右鍵整合
+    - [x] macOS／Linux 的右鍵整合（預覽：macOS `NSServices`＋`ServicesMenu.strings`；Linux Nautilus／Nemo／KDE／Thunar 設定檔與設定頁開關）
 
-    - 現況：`Clickra.Desktop`（Avalonia 11 NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增共用打包腳本（`scripts/package_unix_desktop.sh`）、`release.yml` 資產產出、CI 成品啟動截圖驗證與 `compress-pdf`／`md2word` 實跑檢查，兩平台右鍵整合延至後續 PR。（2026-12-08 進度：於 `feat/unix-desktop-package` 完成 macOS `.app`＋zip、Linux tarball 打包、GitHub Release 上傳、README 安裝與 macOS 系統放行說明，並移除 `PendingVerification` 明確標示 `ui_capability_windows_only`。）
+    - 現況：`Clickra.Desktop`（Avalonia NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增 `SkiaSharp` 點陣圖後端（開放 `compress-pdf`、`md2word`、PNG/JPG/WebP 圖片動作）、兩平台右鍵整合預覽與壓縮失敗誠實回報。（2026-12-10 進度：於 `feat/unix-feature-parity` 完成 `IBitmapService`＋`SkiaBitmapService`、`PlatformCapabilityCatalog` 更新、TIFF/HEIC 選檔提示、`LinuxContextMenuService`、macOS `NSServices` 實作與 CI 端到端探測。）
 
 - [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 
