@@ -413,4 +413,165 @@ internal sealed class WindowsBitmapService : IBitmapService
         data.Stride >= 0
             ? IntPtr.Add(data.Scan0, y * data.Stride)
             : IntPtr.Add(data.Scan0, (height - 1 - y) * -data.Stride);
+
+    public IBitmapImage LoadFromRawPixels(int width, int height, int channels, byte[] pixels)
+    {
+        if (width <= 0 || height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(width), "Dimensions must be positive.");
+        if (channels is not (1 or 3 or 4))
+            throw new ArgumentOutOfRangeException(nameof(channels), "Supported channel counts are 1, 3, and 4.");
+        int expected = checked(width * height * channels);
+        if (pixels == null || pixels.Length < expected)
+            throw new ArgumentException($"Expected at least {expected} pixel bytes.", nameof(pixels));
+
+        var bmp = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+        var data = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            int stride = Math.Abs(data.Stride);
+            byte[] row = new byte[stride];
+            for (int y = 0; y < height; y++)
+            {
+                int srcRow = y * width * channels;
+                for (int x = 0; x < width; x++)
+                {
+                    int dst = x * 4;
+                    int src = srcRow + x * channels;
+                    if (channels == 1)
+                    {
+                        byte g = pixels[src];
+                        row[dst] = g; row[dst + 1] = g; row[dst + 2] = g; row[dst + 3] = 255;
+                    }
+                    else if (channels == 3)
+                    {
+                        row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = 255;
+                    }
+                    else
+                    {
+                        row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = pixels[src + 3];
+                    }
+                }
+                Marshal.Copy(row, 0, GetRowPointer(data, y, height), stride);
+            }
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+        return new WindowsBitmapImage(bmp);
+    }
+
+    private static Bitmap Ensure32bppArgbBitmap(Bitmap src, out bool disposeOwned)
+    {
+        if (src.PixelFormat == PixelFormat.Format32bppArgb)
+        {
+            disposeOwned = false;
+            return src;
+        }
+        var copy = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(copy))
+            g.DrawImage(src, 0, 0, src.Width, src.Height);
+        disposeOwned = true;
+        return copy;
+    }
+
+    public int CountDistinctColors(IBitmapImage image, int maxToCount = 257)
+    {
+        if (maxToCount <= 0) return 0;
+        Bitmap src = Unwrap(image);
+        Bitmap owned = Ensure32bppArgbBitmap(src, out bool disposeOwned);
+        try
+        {
+            var data = owned.LockBits(new Rectangle(0, 0, owned.Width, owned.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                var seen = new HashSet<int>(Math.Min(maxToCount, 512));
+                int rowBytes = owned.Width * 4;
+                byte[] row = new byte[rowBytes];
+                for (int y = 0; y < owned.Height; y++)
+                {
+                    Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
+                    for (int x = 0; x < owned.Width; x++)
+                    {
+                        int off = x * 4;
+                        int rgb = (row[off + 2] << 16) | (row[off + 1] << 8) | row[off];
+                        if (seen.Add(rgb) && seen.Count >= maxToCount)
+                            return seen.Count;
+                    }
+                }
+                return seen.Count;
+            }
+            finally
+            {
+                owned.UnlockBits(data);
+            }
+        }
+        finally
+        {
+            if (disposeOwned) owned.Dispose();
+        }
+    }
+
+    public byte[] EncodeRawPixels(IBitmapImage image, int channels)
+    {
+        if (channels is not (1 or 3))
+            throw new ArgumentOutOfRangeException(nameof(channels), "Supported output channel counts are 1 and 3.");
+        Bitmap src = Unwrap(image);
+        Bitmap owned = Ensure32bppArgbBitmap(src, out bool disposeOwned);
+        try
+        {
+            var data = owned.LockBits(new Rectangle(0, 0, owned.Width, owned.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                byte[] output = new byte[checked(owned.Width * owned.Height * channels)];
+                int rowBytes = owned.Width * 4;
+                byte[] row = new byte[rowBytes];
+                for (int y = 0; y < owned.Height; y++)
+                {
+                    Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
+                    int dstRow = y * owned.Width * channels;
+                    for (int x = 0; x < owned.Width; x++)
+                    {
+                        int off = x * 4;
+                        if (channels == 1)
+                        {
+                            output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
+                        }
+                        else
+                        {
+                            int dst = dstRow + x * 3;
+                            output[dst] = row[off + 2];
+                            output[dst + 1] = row[off + 1];
+                            output[dst + 2] = row[off];
+                        }
+                    }
+                }
+                return output;
+            }
+            finally
+            {
+                owned.UnlockBits(data);
+            }
+        }
+        finally
+        {
+            if (disposeOwned) owned.Dispose();
+        }
+    }
+
+    public byte[] EncodeJpeg(IBitmapImage image, int channels, int quality)
+    {
+        if (channels is not (1 or 3))
+            throw new ArgumentOutOfRangeException(nameof(channels), "Supported JPEG channel counts are 1 and 3.");
+        int q = Math.Clamp(quality, 1, 100);
+        if (channels == 3)
+        {
+            using var ms = new MemoryStream();
+            SaveToStream(image, ms, ClickraImageFormat.Jpeg, q);
+            return ms.ToArray();
+        }
+
+        byte[] gray = EncodeRawPixels(image, 1);
+        return WicGrayscaleJpegEncoder.Encode(image.Width, image.Height, gray);
+    }
 }

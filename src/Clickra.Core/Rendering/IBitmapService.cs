@@ -42,6 +42,10 @@ public interface IBitmapService
     bool IsWebpEncoderAvailable();
     IBitmapImage LoadFromFile(string filePath);
     IBitmapImage LoadFromBytes(byte[] encodedBytes);
+    IBitmapImage LoadFromRawPixels(int width, int height, int channels, byte[] pixels);
+    int CountDistinctColors(IBitmapImage image, int maxToCount = 257);
+    byte[] EncodeRawPixels(IBitmapImage image, int channels);
+    byte[] EncodeJpeg(IBitmapImage image, int channels, int quality);
     IBitmapImage ResizeHighQuality(IBitmapImage source, int width, int height, bool preserveDpi = true);
     IBitmapImage? TryCreateIndexedPngBitmap(IBitmapImage source, CancellationToken cancellationToken);
     IBitmapImage StitchVertical(IReadOnlyList<IBitmapImage> images);
