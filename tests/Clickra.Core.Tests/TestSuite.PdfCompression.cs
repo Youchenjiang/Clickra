@@ -131,6 +131,55 @@ static partial class TestSuite
                     Directory.Delete(tempDir, recursive: true);
             }
         });
+
+        runner.Run("PDF compression items A, B, and I shrink Flate/SMask/duplicates losslessly and never bloat", () =>
+        {
+            string tempDir = Path.Combine(GetTestDataRoot(), $"pdf-abi-{Guid.NewGuid():N}");
+            try
+            {
+                IReadOnlyList<string> samples = PdfCompressionSampleCorpus.GenerateAll(tempDir);
+                var engine = new NativePdfCompressionEngine();
+
+                foreach (string sample in samples)
+                {
+                    string name = Path.GetFileName(sample);
+                    long inBytes = new FileInfo(sample).Length;
+
+                    foreach (string level in new[] { LevelSmall, LevelBalanced, LevelHigh })
+                    {
+                        string outPath = Path.Combine(tempDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}.pdf");
+                        engine.Compress(sample, outPath, new Dictionary<string, object> { { LevelKey, level } });
+                        long outBytes = new FileInfo(outPath).Length;
+
+                        Assert.True(outBytes <= inBytes, $"Output bloated for {name} [{level}]: {inBytes} -> {outBytes}");
+                        int expectedPages = PdfCompressionBenchmark.InspectPdf(sample).PageCount;
+                        Assert.True(PdfCompressionBenchmark.VerifyWithPdfPig(outPath) == expectedPages,
+                            $"PdfPig page count mismatch for {name} [{level}]");
+
+                        var diff = PdfCompressionBenchmark.CompareVisuals(sample, outPath, null);
+                        Assert.True(diff.MaxChannelDiff == 0,
+                            $"Expected lossless visual identity for {name} [{level}], got maxDiff={diff.MaxChannelDiff}");
+                    }
+                }
+
+                long posterOut = new FileInfo(Path.Combine(tempDir, "01_poster_alpha_high.pdf")).Length;
+                long posterIn = new FileInfo(Path.Combine(tempDir, "01_poster_alpha.pdf")).Length;
+                Assert.True(posterOut < posterIn * 0.85, $"Expected >15% Flate+SMask lossless savings on 01_poster_alpha, got {posterIn} -> {posterOut}");
+
+                long logoOut = new FileInfo(Path.Combine(tempDir, "06_repeated_logo_high.pdf")).Length;
+                long logoIn = new FileInfo(Path.Combine(tempDir, "06_repeated_logo.pdf")).Length;
+                Assert.True(logoOut < logoIn * 0.30, $"Expected >70% dedup savings on 06_repeated_logo, got {logoIn} -> {logoOut}");
+
+                byte[] textIn = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only.pdf"));
+                byte[] textOut = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only_high.pdf"));
+                Assert.True(textIn.AsSpan().SequenceEqual(textOut), "Expected byte-for-byte original copy when output >= input.");
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        });
     }
 
     private static void AssertCompressionReducesSize(string input, string output, string level, string failureMessage)
