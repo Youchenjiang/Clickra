@@ -215,33 +215,7 @@ internal static class PdfCompressionBenchmark
         var contentRefs = new HashSet<PdfObjectID>();
         var mainImageRefs = new HashSet<PdfObjectID>();
 
-        foreach (PdfPage page in doc.Pages)
-        {
-            for (int i = 0; i < page.Contents.Elements.Count; i++)
-            {
-                if (page.Contents.Elements[i] is PdfReference r && r.Value is PdfDictionary)
-                    contentRefs.Add(r.ObjectID);
-            }
-        }
-
-        // Collect SMask and Font references across all objects.
-        foreach (PdfObject obj in doc.Internals.GetAllObjects())
-        {
-            if (obj is not PdfDictionary dict)
-                continue;
-            if (dict.Elements.GetString("/Subtype") == "/Image")
-            {
-                if (dict.Elements["/SMask"] is PdfReference smRef)
-                    smaskRefs.Add(smRef.ObjectID);
-                else if (dict.Elements.GetObject("/SMask") is PdfDictionary smDict)
-                    smaskRefs.Add(PdfInternals.GetObjectID(smDict));
-            }
-            foreach (string fk in new[] { "/FontFile", "/FontFile2", "/FontFile3" })
-            {
-                if (dict.Elements[fk] is PdfReference fRef)
-                    fontRefs.Add(fRef.ObjectID);
-            }
-        }
+        CollectReferencedObjectIds(doc, smaskRefs, fontRefs, contentRefs);
 
         var pigDrawnDpis = CollectPigDrawnDpis(pdfPath);
 
@@ -316,6 +290,40 @@ internal static class PdfCompressionBenchmark
             contentBytes,
             otherBytes,
             images);
+    }
+
+    private static void CollectReferencedObjectIds(
+        PdfDocument doc,
+        HashSet<PdfObjectID> smaskRefs,
+        HashSet<PdfObjectID> fontRefs,
+        HashSet<PdfObjectID> contentRefs)
+    {
+        foreach (PdfPage page in doc.Pages)
+        {
+            for (int i = 0; i < page.Contents.Elements.Count; i++)
+            {
+                if (page.Contents.Elements[i] is PdfReference r && r.Value is PdfDictionary)
+                    contentRefs.Add(r.ObjectID);
+            }
+        }
+
+        foreach (PdfObject obj in doc.Internals.GetAllObjects())
+        {
+            if (obj is not PdfDictionary dict)
+                continue;
+            if (dict.Elements.GetString("/Subtype") == "/Image")
+            {
+                if (dict.Elements["/SMask"] is PdfReference smRef)
+                    smaskRefs.Add(smRef.ObjectID);
+                else if (dict.Elements.GetObject("/SMask") is PdfDictionary smDict)
+                    smaskRefs.Add(PdfInternals.GetObjectID(smDict));
+            }
+            foreach (string fk in new[] { "/FontFile", "/FontFile2", "/FontFile3" })
+            {
+                if (dict.Elements[fk] is PdfReference fRef)
+                    fontRefs.Add(fRef.ObjectID);
+            }
+        }
     }
 
     private static Dictionary<(int W, int H), double?> CollectPigDrawnDpis(string pdfPath)
@@ -539,7 +547,7 @@ internal static class PdfCompressionBenchmark
             {
                 var topPts = PickTwoDistinctCropCenters(diffCandidates, b1.Width, b1.Height);
                 double pImgRmse = pageImgPixels > 0 ? Math.Sqrt(pageImgSse / (pageImgPixels * 3.0)) : 0;
-                double pImgPsnr = pageImgPixels > 0 ? (pImgRmse > 0 ? 20.0 * Math.Log10(255.0 / pImgRmse) : double.PositiveInfinity) : 0;
+                double pImgPsnr = ComputeImagePsnr(pageImgPixels, pImgRmse);
                 double pImgSsim = pageImgPixels > 0 ? ComputeSsim(pageImgPixels, pImgX, pImgY, pImgX2, pImgY2, pImgXY) : 1.0;
                 pageDiffs.Add((p, new Bitmap(b1), new Bitmap(b2), imgMask, pageMaxDiff, pageSse, pageImgSse, pageImgPixels, pImgPsnr, pImgSsim, topPts));
             }
@@ -571,7 +579,7 @@ internal static class PdfCompressionBenchmark
         double psnr = rmse > 0 ? 20.0 * Math.Log10(255.0 / rmse) : double.PositiveInfinity;
         double ssim = ComputeSsim(totalPixels, fullSumX, fullSumY, fullSumX2, fullSumY2, fullSumXY);
         double imgRmse = imgPixels > 0 ? Math.Sqrt(imgSumSq / (imgPixels * 3.0)) : 0;
-        double imgPsnr = imgPixels > 0 ? (imgRmse > 0 ? 20.0 * Math.Log10(255.0 / imgRmse) : double.PositiveInfinity) : 0;
+        double imgPsnr = ComputeImagePsnr(imgPixels, imgRmse);
         double imgSsim = imgPixels > 0 ? ComputeSsim(imgPixels, imgSumX, imgSumY, imgSumX2, imgSumY2, imgSumXY) : 1.0;
         double changedPct = totalPixels > 0 ? changedPixels * 100.0 / totalPixels : 0;
         return new VisualDiffMetrics(compared, maxDiff, meanAbs, rmse, psnr, ssim, changedPct, imgPixels, imgPsnr, imgSsim);
@@ -596,6 +604,13 @@ internal static class PdfCompressionBenchmark
             }
         }
         return mask;
+    }
+
+    private static double ComputeImagePsnr(long pixels, double rmse)
+    {
+        if (pixels <= 0)
+            return 0;
+        return rmse > 0 ? 20.0 * Math.Log10(255.0 / rmse) : double.PositiveInfinity;
     }
 
     private static double ComputeSsim(long n, double sumX, double sumY, double sumX2, double sumY2, double sumXY)

@@ -156,12 +156,13 @@ internal static class PdfCompressionSampleCorpus
     private static void CreateTextOnly(string path)
     {
         using var doc = new PdfDocument();
+        var sb = new StringBuilder();
         for (int p = 0; p < 2; p++)
         {
             var page = doc.AddPage();
             page.Width = XUnit.FromPoint(595);
             page.Height = XUnit.FromPoint(842);
-            var sb = new StringBuilder();
+            sb.Clear();
             for (int row = 0; row < 40; row++)
             {
                 double y = 780 - row * 18;
