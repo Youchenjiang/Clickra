@@ -95,6 +95,41 @@ internal static class BitmapServiceContractTests
             Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(grayJpg, 1),
                 "Expected 1-channel grayscale JPEG SOF0 component count == 1.");
 
+            // Edge-case dimensions for 1-channel grayscale JPEG (1x1, odd widths, large) and failure-path checks
+            foreach (var (gw, gh) in new[] { (1, 1), (17, 13), (101, 63), (2048, 1024) })
+            {
+                byte[] edgePixels = new byte[gw * gh];
+                for (int i = 0; i < edgePixels.Length; i++)
+                    edgePixels[i] = (byte)((i * 29) & 0xFF);
+                using IBitmapImage edgeBmp = service.LoadFromRawPixels(gw, gh, 1, edgePixels);
+                byte[] edgeJpg = service.EncodeJpeg(edgeBmp, 1, 80);
+                Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(edgeJpg, 1),
+                    $"Expected 1-channel grayscale JPEG for {gw}x{gh}.");
+                using IBitmapImage decodedEdge = service.LoadFromBytes(edgeJpg);
+                Assert(decodedEdge.Width == gw && decodedEdge.Height == gh,
+                    $"Decoded grayscale JPEG dimensions mismatch for {gw}x{gh}: got {decodedEdge.Width}x{decodedEdge.Height}.");
+            }
+
+            bool threwOnBadChannel = false;
+            try { _ = service.EncodeJpeg(grayBmp, 4, 80); }
+            catch (ArgumentOutOfRangeException) { threwOnBadChannel = true; }
+            Assert(threwOnBadChannel, "EncodeJpeg must reject unsupported channel count 4.");
+
+            bool threwOnBadRaw = false;
+            try { using var _ = service.LoadFromRawPixels(0, 10, 1, Array.Empty<byte>()); }
+            catch (ArgumentOutOfRangeException) { threwOnBadRaw = true; }
+            Assert(threwOnBadRaw, "LoadFromRawPixels must reject zero width.");
+
+#if !WINDOWS
+            if (ReferenceEquals(service, WindowsBitmapService.Instance))
+            {
+                bool threwNotSupported = false;
+                try { _ = service.EncodeJpeg(grayBmp, 1, 80); }
+                catch (PlatformNotSupportedException) { threwNotSupported = true; }
+                Assert(threwNotSupported, "WindowsBitmapService on non-WINDOWS target must throw PlatformNotSupportedException for 1-ch JPEG.");
+            }
+#endif
+
             byte[] rgbRaw = new byte[16 * 16 * 3];
             for (int i = 0; i < 256; i++)
             {

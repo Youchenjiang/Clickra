@@ -155,6 +155,7 @@ static partial class TestSuite
                         int expectedPages = PdfCompressionBenchmark.InspectPdf(sample).PageCount;
                         Assert.True(PdfCompressionBenchmark.VerifyWithPdfPig(outPath) == expectedPages,
                             $"PdfPig page count mismatch for {name} [{level}]");
+                        PdfCompressionBenchmark.VerifyAllStreamsDecode(outPath);
 
                         var diff = PdfCompressionBenchmark.CompareVisuals(sample, outPath, null);
                         bool expectLossless = level == LevelHigh || name == "05_text_only.pdf";
@@ -213,6 +214,106 @@ static partial class TestSuite
                 using var reopened = PdfSharp.Pdf.IO.PdfReader.Open(unlockedOutput, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
                 Assert.True(reopened.SecurityHandler == null || reopened.SecurityHandler.Elements.Count == 0,
                     "Expected owner-encrypted PDF output to be unlocked even when output >= input.");
+
+                // HighQuality must preserve existing /DecodeParms (/Predictor 15) without corrupting stream
+                string predInput = Path.Combine(tempDir, "predictor_preserved.pdf");
+                string predOutput = Path.Combine(tempDir, "predictor_preserved_high.pdf");
+                byte[] expectedRawPixels = new byte[64 * 64 * 3];
+                for (int i = 0; i < expectedRawPixels.Length; i++)
+                    expectedRawPixels[i] = (byte)((i * 17) & 0xFF);
+                using (var predDoc = new PdfDocument())
+                {
+                    var page = predDoc.AddPage();
+                    byte[] predEncoded = new byte[64 * (64 * 3 + 1)];
+                    for (int y = 0; y < 64; y++)
+                    {
+                        predEncoded[y * (64 * 3 + 1)] = 0; // None filter with Predictor 15 tag
+                        Buffer.BlockCopy(expectedRawPixels, y * 64 * 3, predEncoded, y * (64 * 3 + 1) + 1, 64 * 3);
+                    }
+                    byte[] compressedPred = Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(predEncoded);
+                    var imgDict = new PdfSharp.Pdf.PdfDictionary(predDoc);
+                    imgDict.Elements.SetName("/Type", "/XObject");
+                    imgDict.Elements.SetName("/Subtype", "/Image");
+                    imgDict.Elements.SetInteger("/Width", 64);
+                    imgDict.Elements.SetInteger("/Height", 64);
+                    imgDict.Elements.SetName("/ColorSpace", "/DeviceRGB");
+                    imgDict.Elements.SetInteger("/BitsPerComponent", 8);
+                    imgDict.Elements.SetName("/Filter", "/FlateDecode");
+                    var dp = new PdfSharp.Pdf.PdfDictionary(predDoc);
+                    dp.Elements.SetInteger("/Predictor", 15);
+                    dp.Elements.SetInteger("/Colors", 3);
+                    dp.Elements.SetInteger("/BitsPerComponent", 8);
+                    dp.Elements.SetInteger("/Columns", 64);
+                    imgDict.Elements["/DecodeParms"] = dp;
+                    imgDict.CreateStream(compressedPred);
+                    predDoc.Internals.AddObject(imgDict);
+                    var res = new PdfSharp.Pdf.PdfDictionary(predDoc);
+                    var xobjs = new PdfSharp.Pdf.PdfDictionary(predDoc);
+                    xobjs.Elements.SetReference("/Im1", imgDict);
+                    res.Elements["/XObject"] = xobjs;
+                    page.Elements["/Resources"] = res;
+                    var cs = new PdfSharp.Pdf.PdfDictionary(predDoc);
+                    cs.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 64 0 0 64 0 0 cm /Im1 Do Q\n"));
+                    predDoc.Internals.AddObject(cs);
+                    page.Elements.SetReference("/Contents", cs);
+                    predDoc.Save(predInput);
+                }
+                engine.Compress(predInput, predOutput, new Dictionary<string, object> { { LevelKey, LevelHigh } });
+                PdfCompressionBenchmark.VerifyAllStreamsDecode(predOutput);
+                Assert.True(PdfCompressionBenchmark.CompareVisuals(predInput, predOutput, null).MaxChannelDiff == 0,
+                    "Expected HighQuality to preserve /DecodeParms predictor stream with zero visual diff.");
+
+                // Extreme DPI (> 2400) stays untouched; 1016 DPI clamps to >= 128px / max 4x downscale
+                string extremeInput = Path.Combine(tempDir, "extreme_dpi.pdf");
+                string extremeOutput = Path.Combine(tempDir, "extreme_dpi_balanced.pdf");
+                using (var extDoc = new PdfDocument())
+                {
+                    var page = extDoc.AddPage();
+                    byte[] raw400 = new byte[400 * 400 * 3];
+                    for (int i = 0; i < raw400.Length; i++) raw400[i] = (byte)((i * 13) & 0xFF);
+                    var imBadge = new PdfSharp.Pdf.PdfDictionary(extDoc);
+                    imBadge.Elements.SetName("/Type", "/XObject");
+                    imBadge.Elements.SetName("/Subtype", "/Image");
+                    imBadge.Elements.SetInteger("/Width", 400);
+                    imBadge.Elements.SetInteger("/Height", 400);
+                    imBadge.Elements.SetName("/ColorSpace", "/DeviceRGB");
+                    imBadge.Elements.SetInteger("/BitsPerComponent", 8);
+                    imBadge.Elements.SetName("/Filter", "/FlateDecode");
+                    imBadge.CreateStream(Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(raw400));
+                    extDoc.Internals.AddObject(imBadge);
+
+                    byte[] rawLogo = new byte[1200 * 400 * 3];
+                    for (int i = 0; i < rawLogo.Length; i++) rawLogo[i] = (byte)((i * 7) & 0xFF);
+                    var imLogo = new PdfSharp.Pdf.PdfDictionary(extDoc);
+                    imLogo.Elements.SetName("/Type", "/XObject");
+                    imLogo.Elements.SetName("/Subtype", "/Image");
+                    imLogo.Elements.SetInteger("/Width", 1200);
+                    imLogo.Elements.SetInteger("/Height", 400);
+                    imLogo.Elements.SetName("/ColorSpace", "/DeviceRGB");
+                    imLogo.Elements.SetInteger("/BitsPerComponent", 8);
+                    imLogo.Elements.SetName("/Filter", "/FlateDecode");
+                    imLogo.CreateStream(Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(rawLogo));
+                    extDoc.Internals.AddObject(imLogo);
+
+                    var res = new PdfSharp.Pdf.PdfDictionary(extDoc);
+                    var xobjs = new PdfSharp.Pdf.PdfDictionary(extDoc);
+                    xobjs.Elements.SetReference("/ImBadge", imBadge);
+                    xobjs.Elements.SetReference("/ImLogo", imLogo);
+                    res.Elements["/XObject"] = xobjs;
+                    page.Elements["/Resources"] = res;
+                    // ImBadge: 400px at 28.34pt -> 1016 DPI (clamped to >=128px); ImLogo: 1200px at 24pt -> 3600 DPI (>2400, kept)
+                    var cs = new PdfSharp.Pdf.PdfDictionary(extDoc);
+                    cs.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 28.34 0 0 28.34 10 10 cm /ImBadge Do Q\nq 24 0 0 8 50 10 cm /ImLogo Do Q\n"));
+                    extDoc.Internals.AddObject(cs);
+                    page.Elements.SetReference("/Contents", cs);
+                    extDoc.Save(extremeInput);
+                }
+                engine.Compress(extremeInput, extremeOutput, new Dictionary<string, object> { { LevelKey, LevelBalanced } });
+                var extremeAudit = PdfCompressionBenchmark.InspectPdf(extremeOutput);
+                var outBadge = extremeAudit.Images.First(i => i.Width < 400 || (i.Width == 400 && i.Height == 400));
+                var outLogo = extremeAudit.Images.First(i => i.Width == 1200 && i.Height == 400);
+                Assert.True(outBadge.Width >= 128 && outBadge.Height >= 128, $"Expected >=128px floor on 1016 DPI image, got {outBadge.Width}x{outBadge.Height}");
+                Assert.True(outLogo.Width == 1200 && outLogo.Height == 400, "Expected >2400 DPI image to remain untouched.");
             }
             finally
             {
