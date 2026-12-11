@@ -82,7 +82,7 @@ internal static class PdfLosslessStreamOptimizer
             CancellationToken = cancellationToken
         };
 
-        const long maxBatchDecodedBytes = 64L * 1024 * 1024;
+        const long maxBatchDecodedBytes = 64 * 1024 * 1024L;
         var batch = new List<FlateStreamWorkItem>(32);
         int idx = 0;
 

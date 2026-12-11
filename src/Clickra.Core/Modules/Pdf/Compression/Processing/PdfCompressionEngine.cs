@@ -83,24 +83,12 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 onProgress?.Invoke(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_page", ("current", i + 1), ("total", pageCount)));
             }
 
-            int maxImageCompleted = 0;
-            int maxLosslessCompleted = 0;
-
-            static bool TryAdvanceMax(ref int target, int value)
-            {
-                while (true)
-                {
-                    int current = Volatile.Read(ref target);
-                    if (value <= current)
-                        return false;
-                    if (Interlocked.CompareExchange(ref target, value, current) == current)
-                        return true;
-                }
-            }
+            var imageProgress = new MonotonicProgressCounter();
+            var losslessProgress = new MonotonicProgressCounter();
 
             void ReportImageProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0 || !TryAdvanceMax(ref maxImageCompleted, completed))
+                if (onProgress == null || total <= 0 || !imageProgress.TryAdvance(completed))
                     return;
 
                 int progress = 20 + (int)(completed * 65.0 / total);
@@ -109,7 +97,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             void ReportLosslessProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0 || !TryAdvanceMax(ref maxLosslessCompleted, completed))
+                if (onProgress == null || total <= 0 || !losslessProgress.TryAdvance(completed))
                     return;
 
                 int progress = 85 + (int)(completed * 10.0 / total);
@@ -264,6 +252,23 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase))
         {
             throw new PdfEncryptedException("PdfEncrypted", inputPath, innerException: ex);
+        }
+    }
+
+    private sealed class MonotonicProgressCounter
+    {
+        private int _max;
+
+        public bool TryAdvance(int value)
+        {
+            while (true)
+            {
+                int current = Volatile.Read(ref _max);
+                if (value <= current)
+                    return false;
+                if (Interlocked.CompareExchange(ref _max, value, current) == current)
+                    return true;
+            }
         }
     }
 }

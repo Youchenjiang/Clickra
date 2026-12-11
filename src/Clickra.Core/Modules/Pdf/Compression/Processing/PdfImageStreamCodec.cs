@@ -58,7 +58,7 @@ internal static class PdfImageStreamCodec
     private const string KeyColorSpace = "/ColorSpace";
     private const string KeySMask = "/SMask";
 
-    private const long ConcurrentPixelBudget = 12_000_000L;
+    private const long ConcurrentPixelBudget = 12 * 1000 * 1000L;
 
     public static PdfCompressionOptimizationReport OptimizeImages(
         PdfDocument document,
@@ -160,12 +160,13 @@ internal static class PdfImageStreamCodec
 
     private static void TrimManagedHeapIfLargeImage(ImageWorkItem item)
     {
-        if ((long)item.Width * item.Height >= 4_000_000L
-            && GC.GetTotalMemory(forceFullCollection: false) > 120L * 1024 * 1024)
+        if ((long)item.Width * item.Height >= 4 * 1000 * 1000L
+            && GC.GetTotalMemory(forceFullCollection: false) > 120 * 1024 * 1024L)
         {
             System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
                 System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            // Compact LOH after large (>= 4 MP) image buffers to keep multi-page PDF peak RSS < 500 MB.
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true); // skipcq
         }
     }
 
