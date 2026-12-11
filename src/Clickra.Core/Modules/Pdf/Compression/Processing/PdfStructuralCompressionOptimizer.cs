@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
@@ -42,22 +43,44 @@ internal static class PdfStructuralCompressionOptimizer
         private const string KeyHeight = "/Height";
         private const string KeyDecompressAlias = "/DP";
 
-        public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionSettings settings, string? inputPath = null)
+        public static PdfCompressionOptimizationReport Optimize(
+            PdfDocument document,
+            PdfCompressionSettings settings,
+            string? inputPath = null,
+            Action<int, int>? onImageProgress = null,
+            Action<int, int>? onLosslessProgress = null,
+            CancellationToken cancellationToken = default,
+            int maxDegreeOfParallelism = 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (settings.MinifyContent)
-                MinifyPageContentStreams(document);
+                MinifyPageContentStreams(document, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (settings.DeduplicateFonts)
-                DeduplicateEmbeddedFontStreams(document);
+                DeduplicateEmbeddedFontStreams(document, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (settings.RemoveMetadata)
                 RemoveDisposableMetadata(document);
 
+            cancellationToken.ThrowIfCancellationRequested();
             PdfLosslessStreamOptimizer.DeduplicateImages(document);
 
-            PdfCompressionOptimizationReport report = PdfImageStreamCodec.OptimizeImages(document, settings);
+            cancellationToken.ThrowIfCancellationRequested();
+            PdfCompressionOptimizationReport report = PdfImageStreamCodec.OptimizeImages(
+                document,
+                settings,
+                onProgress: onImageProgress,
+                cancellationToken: cancellationToken,
+                maxDegreeOfParallelism: maxDegreeOfParallelism);
 
-            PdfLosslessStreamOptimizer.RecompressFlateStreams(document);
+            cancellationToken.ThrowIfCancellationRequested();
+            PdfLosslessStreamOptimizer.RecompressFlateStreams(
+                document,
+                cancellationToken,
+                onLosslessProgress,
+                maxDegreeOfParallelism);
             return report;
         }
 
@@ -67,12 +90,16 @@ internal static class PdfStructuralCompressionOptimizer
             return Optimize(document, settings, inputPath);
         }
 
-        private static void MinifyPageContentStreams(PdfDocument document)
+        private static void MinifyPageContentStreams(PdfDocument document, CancellationToken cancellationToken)
         {
             foreach (PdfPage page in document.Pages)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 foreach (PdfDictionary content in GetPageContentStreams(page))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     TryMinifyContentStream(content);
+                }
             }
         }
 
@@ -111,31 +138,34 @@ internal static class PdfStructuralCompressionOptimizer
             }
         }
 
-        private static void DeduplicateEmbeddedFontStreams(PdfDocument document)
+        private static void DeduplicateEmbeddedFontStreams(PdfDocument document, CancellationToken cancellationToken)
         {
             var usages = CollectFontFileUsages(document);
             if (usages.Count < 2)
                 return;
 
-            var duplicateReferences = BuildCanonicalFontMap(usages);
+            cancellationToken.ThrowIfCancellationRequested();
+            var duplicateReferences = BuildCanonicalFontMap(usages, cancellationToken);
             if (duplicateReferences.Count == 0)
                 return;
 
             Dictionary<PdfReference, int> referenceCounts = CountReferences(document);
             foreach (PdfReference duplicateReference in duplicateReferences)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!referenceCounts.ContainsKey(duplicateReference) && duplicateReference.Value != null)
                     document.Internals.RemoveObject(duplicateReference.Value);
             }
         }
 
-        private static HashSet<PdfReference> BuildCanonicalFontMap(List<FontFileUsage> usages)
+        private static HashSet<PdfReference> BuildCanonicalFontMap(List<FontFileUsage> usages, CancellationToken cancellationToken)
         {
             var canonicalByHash = new Dictionary<string, PdfReference>(StringComparer.Ordinal);
             var duplicateReferences = new HashSet<PdfReference>();
 
             foreach (FontFileUsage usage in usages)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (usage.Reference.Value is not PdfDictionary fontFile || fontFile.Stream == null)
                     continue;
 

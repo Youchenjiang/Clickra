@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Clickra.Core.Rendering;
@@ -17,8 +18,16 @@ internal static class ManagedPixelResizer
 
     private readonly record struct AxisSpan(int Start, int End, int InvScaleQ20);
 
-    public static byte[] ResizeArea(byte[] src, int srcW, int srcH, int dstW, int dstH, int channels)
+    public static byte[] ResizeArea(
+        byte[] src,
+        int srcW,
+        int srcH,
+        int dstW,
+        int dstH,
+        int channels,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0)
             throw new ArgumentOutOfRangeException(nameof(dstW), "Image dimensions must be positive.");
         if (channels is not (1 or 3))
@@ -37,13 +46,20 @@ internal static class ManagedPixelResizer
         int stripCount = (dstH + StripRows - 1) / StripRows;
         if (stripCount > 1 && dstW * dstH >= 65_536)
         {
-            Parallel.For(0, stripCount, s =>
-                ProcessStrip(src, dst, srcW, dstW, dstH, channels, xSpans, xWeights, maxXSpan, ySpans, yWeights, maxYSpan, s * StripRows));
+            var options = new ParallelOptions { CancellationToken = cancellationToken };
+            Parallel.For(0, stripCount, options, s =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ProcessStrip(src, dst, srcW, dstW, dstH, channels, xSpans, xWeights, maxXSpan, ySpans, yWeights, maxYSpan, s * StripRows);
+            });
         }
         else
         {
             for (int s = 0; s < stripCount; s++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 ProcessStrip(src, dst, srcW, dstW, dstH, channels, xSpans, xWeights, maxXSpan, ySpans, yWeights, maxYSpan, s * StripRows);
+            }
         }
 
         return dst;

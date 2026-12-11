@@ -58,6 +58,7 @@
   "core_compress_done_with_failures_not_smaller": "Couldn’t shrink PDF ({count} images couldn’t be compressed): {before} → {after}",
   "core_compress_done_with_failures_not_smaller_one": "Couldn’t shrink PDF ({count} image couldn’t be compressed): {before} → {after}",
   "core_compress_done_with_failures_one": "Compressed: {before} → {after}, {percent}% smaller ({count} image couldn’t be compressed)",
+  "core_compress_progress_image": "Optimizing image {current} of {total}…",
   "core_compress_progress_page": "Compressing page {current} of {total}…",
   "core_compress_progress_tidying": "Tidying up the file…",
   "core_decrypt_done": "Password or usage restrictions removed",

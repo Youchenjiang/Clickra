@@ -29,6 +29,15 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         Dictionary<string, object>? options,
         Action<int, int, string>? onProgress = null,
         CancellationToken cancellationToken = default)
+        => Compress(inputPath, outputPath, options, onProgress, cancellationToken, maxDegreeOfParallelism: 0);
+
+    internal void Compress(
+        string inputPath,
+        string outputPath,
+        Dictionary<string, object>? options,
+        Action<int, int, string>? onProgress,
+        CancellationToken cancellationToken,
+        int maxDegreeOfParallelism)
     {
         if (!System.IO.File.Exists(inputPath))
             throw new FileNotFoundException("Input PDF file was not found.", inputPath);
@@ -57,7 +66,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
             var settings = PdfCompressionSettings.Parse(options);
             string language = ExecutionLocalizationOptions.ReadLanguage(options);
 
-            onProgress?.Invoke(15, 100, ExecutionLocalizationOptions.Text(language, "core_progress_reading_pdf"));
+            onProgress?.Invoke(10, 100, ExecutionLocalizationOptions.Text(language, "core_progress_reading_pdf"));
             using var source = OpenSourceDocument(inputPath);
             bool sourceEncrypted = source.SecurityHandler != null && source.SecurityHandler.Elements.Count > 0;
             using var output = new PdfDocument();
@@ -70,16 +79,58 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 cancellationToken.ThrowIfCancellationRequested();
                 output.AddPage(source.Pages[i]);
 
-                int progress = 20 + (int)((i + 1) * 65.0 / pageCount);
+                int progress = 12 + (int)((i + 1) * 8.0 / pageCount);
                 onProgress?.Invoke(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_page", ("current", i + 1), ("total", pageCount)));
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            onProgress?.Invoke(88, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
-            PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(output, settings, inputPath);
+            object progressLock = new();
+            int maxImageCompleted = 0;
+            int maxLosslessCompleted = 0;
+
+            void ReportImageProgress(int completed, int total)
+            {
+                if (onProgress == null || total <= 0)
+                    return;
+
+                lock (progressLock)
+                {
+                    if (completed <= maxImageCompleted)
+                        return;
+                    maxImageCompleted = completed;
+                }
+
+                int progress = 20 + (int)(completed * 65.0 / total);
+                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+            }
+
+            void ReportLosslessProgress(int completed, int total)
+            {
+                if (onProgress == null || total <= 0)
+                    return;
+
+                lock (progressLock)
+                {
+                    if (completed <= maxLosslessCompleted)
+                        return;
+                    maxLosslessCompleted = completed;
+                }
+
+                int progress = 85 + (int)(completed * 10.0 / total);
+                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
-            onProgress?.Invoke(93, 100, ExecutionLocalizationOptions.Text(language, "core_progress_saving"));
+            PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(
+                output,
+                settings,
+                inputPath,
+                ReportImageProgress,
+                ReportLosslessProgress,
+                cancellationToken,
+                maxDegreeOfParallelism);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            onProgress?.Invoke(95, 100, ExecutionLocalizationOptions.Text(language, "core_progress_saving"));
             output.Save(tempOutput);
 
             if (!System.IO.File.Exists(tempOutput) || new FileInfo(tempOutput).Length <= 0)

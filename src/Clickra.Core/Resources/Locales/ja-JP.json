@@ -58,6 +58,7 @@
   "core_compress_done_with_failures_not_smaller": "小さくなりませんでした（{count} 枚の画像を圧縮できませんでした）：{before} → {after}",
   "core_compress_done_with_failures_not_smaller_one": "小さくなりませんでした（{count} 枚の画像を圧縮できませんでした）：{before} → {after}",
   "core_compress_done_with_failures_one": "圧縮完了：{before} → {after}、{percent}% 削減（{count} 枚の画像を圧縮できませんでした）",
+  "core_compress_progress_image": "{current}/{total} 枚目の画像を最適化しています…",
   "core_compress_progress_page": "{current}/{total} ページ目を圧縮しています…",
   "core_compress_progress_tidying": "ファイルの内容を整理しています…",
   "core_decrypt_done": "パスワードまたは使用制限を解除しました",

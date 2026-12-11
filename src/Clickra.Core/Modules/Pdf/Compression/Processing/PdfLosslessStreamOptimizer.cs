@@ -5,6 +5,8 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
 using PdfSharp.Pdf.Filters;
@@ -28,11 +30,30 @@ internal static class PdfLosslessStreamOptimizer
     private const string KeyColorSpace = "/ColorSpace";
     private const string KeySMask = "/SMask";
 
-    public static void RecompressFlateStreams(PdfDocument document)
+    private sealed class FlateStreamWorkItem
     {
-        var flate = new FlateDecode();
+        public required PdfDictionary Dict { get; init; }
+        public required byte[] OriginalEncoded { get; init; }
+        public required bool HasDecodeParms { get; init; }
+        public required byte[] Decoded { get; init; }
+        public required int Width { get; init; }
+        public required int Height { get; init; }
+        public required int Colors { get; init; }
+        public byte[]? BestBytes { get; set; }
+        public int BestPredictor { get; set; }
+    }
+
+    public static void RecompressFlateStreams(
+        PdfDocument document,
+        CancellationToken cancellationToken = default,
+        Action<int, int>? onProgress = null,
+        int maxDegreeOfParallelism = 0)
+    {
+        var candidates = new List<PdfDictionary>();
         foreach (PdfObject obj in document.Internals.GetAllObjects())
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (obj is not PdfDictionary dict || dict.Stream?.Value == null)
                 continue;
 
@@ -43,7 +64,82 @@ internal static class PdfLosslessStreamOptimizer
             if (!IsRecompressibleFilter(dict))
                 continue;
 
-            TryRecompressSingleStream(document, dict, flate);
+            candidates.Add(dict);
+        }
+
+        if (candidates.Count == 0)
+            return;
+
+        int total = candidates.Count;
+        int completedCount = 0;
+        int dop = maxDegreeOfParallelism > 0
+            ? maxDegreeOfParallelism
+            : Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+
+        var parallelOptions = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = dop,
+            CancellationToken = cancellationToken
+        };
+
+        const long maxBatchDecodedBytes = 64L * 1024 * 1024;
+        var batch = new List<FlateStreamWorkItem>(32);
+        int idx = 0;
+
+        while (idx < total)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            batch.Clear();
+            long batchDecodedBytes = 0;
+
+            while (idx < total)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FlateStreamWorkItem? item = TryPrepareWorkItem(document, candidates[idx++]);
+                if (item != null)
+                {
+                    batch.Add(item);
+                    batchDecodedBytes += item.Decoded.Length;
+                    if (batchDecodedBytes >= maxBatchDecodedBytes)
+                        break;
+                }
+                else
+                {
+                    int done = Interlocked.Increment(ref completedCount);
+                    onProgress?.Invoke(done, total);
+                }
+            }
+
+            if (batch.Count == 0)
+                continue;
+
+            Parallel.For(0, batch.Count, parallelOptions, i =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FlateStreamWorkItem item = batch[i];
+                int bestPredictor = 0;
+                byte[] bestBytes = item.HasDecodeParms || item.Width <= 0
+                    ? CompressZlibBest(item.Decoded, cancellationToken)
+                    : EncodeBestFlateWithOptionalPredictor(
+                        item.Decoded, item.Width, item.Height, item.Colors, null, out bestPredictor, cancellationToken);
+
+                if (bestBytes.Length < item.OriginalEncoded.Length)
+                {
+                    item.BestBytes = bestBytes;
+                    item.BestPredictor = bestPredictor;
+                }
+
+                int completed = Interlocked.Increment(ref completedCount);
+                onProgress?.Invoke(completed, total);
+            });
+
+            for (int i = 0; i < batch.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FlateStreamWorkItem item = batch[i];
+                if (item.BestBytes != null)
+                    ApplyRecompressedStream(document, item);
+            }
         }
     }
 
@@ -61,76 +157,75 @@ internal static class PdfLosslessStreamOptimizer
         return false;
     }
 
-    private static void TryRecompressSingleStream(PdfDocument document, PdfDictionary dict, FlateDecode flate)
+    private static FlateStreamWorkItem? TryPrepareWorkItem(PdfDocument document, PdfDictionary dict)
     {
-        byte[] originalEncoded = dict.Stream.Value;
+        byte[] originalEncoded = dict.Stream!.Value;
         if (originalEncoded.Length == 0)
-            return;
+            return null;
 
         bool hasDecodeParms = dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias);
-        byte[] decoded = Array.Empty<byte>();
+        byte[] decoded;
         try
         {
             decoded = hasDecodeParms ? DecompressZlibRaw(originalEncoded) : dict.Stream.UnfilteredValue;
         }
         catch
         {
-            return;
+            return null;
         }
 
         if (decoded.Length == 0)
-            return;
+            return null;
 
-        int bestPredictor = 0;
-        int bestColors = 0;
-        int bestWidth = 0;
-        byte[] bestBytes;
+        int width = 0;
+        int height = 0;
+        int colors = 0;
 
-        if (hasDecodeParms)
-        {
-            // Keep existing /DecodeParms (/Predictor) and predictor-encoded bytes intact; only recompress zlib at best level.
-            bestBytes = CompressZlibBest(decoded);
-        }
-        else if (dict.Elements.GetName(KeySubtype) == "/Image"
+        if (!hasDecodeParms
+            && dict.Elements.GetName(KeySubtype) == "/Image"
             && dict.Elements.GetInteger(KeyBitsPerComponent) == 8)
         {
             int w = dict.Elements.GetInteger(KeyWidth);
             int h = dict.Elements.GetInteger(KeyHeight);
-            int colors = ResolveColorChannelCount(document, dict.Elements[KeyColorSpace]);
-            if (w > 0 && h > 0 && w <= 32768 && h <= 32768 && colors > 0
-                && (long)w * h * colors == decoded.Length)
+            int c = ResolveColorChannelCount(document, dict.Elements[KeyColorSpace]);
+            if (w > 0 && h > 0 && w <= 32768 && h <= 32768 && c > 0
+                && (long)w * h * c == decoded.Length)
             {
-                bestBytes = EncodeBestFlateWithOptionalPredictor(decoded, w, h, colors, flate, out bestPredictor);
-                bestColors = colors;
-                bestWidth = w;
-            }
-            else
-            {
-                bestBytes = CompressZlibBest(decoded);
+                width = w;
+                height = h;
+                colors = c;
             }
         }
-        else
+
+        return new FlateStreamWorkItem
         {
-            bestBytes = CompressZlibBest(decoded);
-        }
+            Dict = dict,
+            OriginalEncoded = originalEncoded,
+            HasDecodeParms = hasDecodeParms,
+            Decoded = decoded,
+            Width = width,
+            Height = height,
+            Colors = colors
+        };
+    }
 
-        if (bestBytes.Length >= originalEncoded.Length)
-            return;
-
-        dict.Stream.Value = bestBytes;
+    private static void ApplyRecompressedStream(PdfDocument document, FlateStreamWorkItem item)
+    {
+        PdfDictionary dict = item.Dict;
+        dict.Stream!.Value = item.BestBytes!;
         dict.Elements.SetName(KeyFilter, "/FlateDecode");
-        if (hasDecodeParms)
+        if (item.HasDecodeParms)
             return;
 
         dict.Elements.Remove(KeyDecompressAlias);
 
-        if (bestPredictor > 0)
+        if (item.BestPredictor > 0)
         {
             var decodeParms = new PdfDictionary(document);
-            decodeParms.Elements.SetInteger("/Predictor", bestPredictor);
-            decodeParms.Elements.SetInteger("/Colors", bestColors);
+            decodeParms.Elements.SetInteger("/Predictor", item.BestPredictor);
+            decodeParms.Elements.SetInteger("/Colors", item.Colors);
             decodeParms.Elements.SetInteger(KeyBitsPerComponent, 8);
-            decodeParms.Elements.SetInteger("/Columns", bestWidth);
+            decodeParms.Elements.SetInteger("/Columns", item.Width);
             dict.Elements[KeyDecodeParms] = decodeParms;
         }
         else
@@ -139,12 +234,52 @@ internal static class PdfLosslessStreamOptimizer
         }
     }
 
-    internal static byte[] CompressZlibBest(byte[] raw)
+    internal static byte[] CompressZlibBest(byte[] raw, CancellationToken cancellationToken = default)
     {
         using var ms = new MemoryStream();
         using (var zlib = new ZLibStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
-            zlib.Write(raw, 0, raw.Length);
+        {
+            const int chunkSize = 262_144;
+            for (int offset = 0; offset < raw.Length; offset += chunkSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = Math.Min(chunkSize, raw.Length - offset);
+                zlib.Write(raw, offset, count);
+            }
+        }
         return ms.ToArray();
+    }
+
+    private static long CompressZlibFastestLength(byte[] raw, CancellationToken cancellationToken = default)
+    {
+        using var counter = new ByteCountingStream();
+        using (var zlib = new ZLibStream(counter, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            const int chunkSize = 262_144;
+            for (int offset = 0; offset < raw.Length; offset += chunkSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = Math.Min(chunkSize, raw.Length - offset);
+                zlib.Write(raw, offset, count);
+            }
+        }
+        return counter.Length;
+    }
+
+    private sealed class ByteCountingStream : Stream
+    {
+        private long _length;
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => _length;
+        public override long Position { get => _length; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => _length += count;
+        public override void Write(ReadOnlySpan<byte> buffer) => _length += buffer.Length;
     }
 
     private static byte[] DecompressZlibRaw(byte[] encoded)
@@ -157,47 +292,62 @@ internal static class PdfLosslessStreamOptimizer
     }
 
     internal static byte[] EncodeBestFlateWithOptionalPredictor(
-        byte[] raw, int width, int height, int colors, FlateDecode flate, out int bestPredictor)
+        byte[] raw, int width, int height, int colors, FlateDecode? flate, out int bestPredictor,
+        CancellationToken cancellationToken = default)
     {
-        byte[] bestBytes = CompressZlibBest(raw);
-        bestPredictor = 0;
+        cancellationToken.ThrowIfCancellationRequested();
         if (width > 0 && height > 0 && width <= 32768 && height <= 32768 && colors > 0
             && (long)width * height * colors == raw.Length)
         {
-            TryPngPredictors(raw, width, height, colors, flate, ref bestBytes, ref bestPredictor);
+            return TryPngPredictors(raw, width, height, colors, out bestPredictor, cancellationToken);
         }
-        return bestBytes;
+
+        bestPredictor = 0;
+        return CompressZlibBest(raw);
     }
 
-    private static void TryPngPredictors(
-        byte[] raw, int width, int height, int colors, FlateDecode flate,
-        ref byte[] bestBytes, ref int bestPredictor)
+    private static byte[] TryPngPredictors(
+        byte[] raw, int width, int height, int colors,
+        out int bestPredictor, CancellationToken cancellationToken)
     {
-        // Predictor 12: PNG Up (fast and effective for alpha masks / smooth gradients)
-        byte[] upFiltered = EncodePngUp(raw, width, height, colors);
-        byte[] upCompressed = CompressZlibBest(upFiltered);
-        if (upCompressed.Length < bestBytes.Length)
+        // Two-stage predictor selection: rank raw / PNG Up (12) / PNG Optimum (15) with Fastest zlib,
+        // then run SmallestSize zlib only once on the winning representation.
+        long bestEst = CompressZlibFastestLength(raw, cancellationToken);
+        bestPredictor = 0;
+        byte[] winningBuffer = raw;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] upFiltered = EncodePngUp(raw, width, height, colors, cancellationToken);
+        long upEst = CompressZlibFastestLength(upFiltered, cancellationToken);
+        if (upEst < bestEst)
         {
-            bestBytes = upCompressed;
+            bestEst = upEst;
             bestPredictor = 12;
+            winningBuffer = upFiltered;
         }
 
-        // Predictor 15: PNG Optimum (per-row best of None/Sub/Up/Average/Paeth)
-        byte[] optFiltered = EncodePngOptimum(raw, width, height, colors);
-        byte[] optCompressed = CompressZlibBest(optFiltered);
-        if (optCompressed.Length < bestBytes.Length)
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] optFiltered = EncodePngOptimum(raw, width, height, colors, cancellationToken);
+        long optEst = CompressZlibFastestLength(optFiltered, cancellationToken);
+        if (optEst < bestEst)
         {
-            bestBytes = optCompressed;
             bestPredictor = 15;
+            winningBuffer = optFiltered;
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return CompressZlibBest(winningBuffer, cancellationToken);
     }
 
-    private static byte[] EncodePngUp(byte[] raw, int width, int height, int bpp)
+    private static byte[] EncodePngUp(byte[] raw, int width, int height, int bpp, CancellationToken cancellationToken)
     {
         int stride = width * bpp;
         byte[] output = new byte[height * (stride + 1)];
         for (int y = 0; y < height; y++)
         {
+            if ((y & 31) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             int srcRow = y * stride;
             int prevRow = (y - 1) * stride;
             int dstRow = y * (stride + 1);
@@ -211,7 +361,7 @@ internal static class PdfLosslessStreamOptimizer
         return output;
     }
 
-    private static byte[] EncodePngOptimum(byte[] raw, int width, int height, int bpp)
+    private static byte[] EncodePngOptimum(byte[] raw, int width, int height, int bpp, CancellationToken cancellationToken)
     {
         int stride = width * bpp;
         byte[] output = new byte[height * (stride + 1)];
@@ -220,6 +370,9 @@ internal static class PdfLosslessStreamOptimizer
 
         for (int y = 0; y < height; y++)
         {
+            if ((y & 15) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             int srcRow = y * stride;
             int prevRow = (y - 1) * stride;
             int dstRow = y * (stride + 1);

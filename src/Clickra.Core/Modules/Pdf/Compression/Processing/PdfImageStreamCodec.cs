@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Rendering;
@@ -57,16 +58,22 @@ internal static class PdfImageStreamCodec
     private const string KeyColorSpace = "/ColorSpace";
     private const string KeySMask = "/SMask";
 
+    private const long ConcurrentPixelBudget = 12_000_000L;
+
     public static PdfCompressionOptimizationReport OptimizeImages(
         PdfDocument document,
         PdfCompressionSettings settings,
         IList<ImageProcessDecision>? decisions = null,
         int graphicsColorThreshold = DefaultGraphicsColorThreshold,
-        bool allowDownsampleGraphics = true)
+        bool allowDownsampleGraphics = true,
+        Action<int, int>? onProgress = null,
+        CancellationToken cancellationToken = default,
+        int maxDegreeOfParallelism = 0)
     {
         if (settings.Level == PdfCompressionLevel.HighQuality || settings.TargetDpi <= 0)
             return default;
 
+        cancellationToken.ThrowIfCancellationRequested();
         Dictionary<PdfObjectID, PdfDrawnImageAnalyzer.DrawnSize> drawnSizes = PdfDrawnImageAnalyzer.MeasureDrawnSizes(document);
         Dictionary<PdfObjectID, int> smaskRefCounts = CountSMaskReferences(document);
         HashSet<PdfObjectID> smaskIds = CollectSMaskObjectIds(document);
@@ -78,6 +85,7 @@ internal static class PdfImageStreamCodec
 
         foreach (PdfObject obj in document.Internals.GetAllObjects().ToList())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (obj is not PdfDictionary imgDict || imgDict.Elements.GetName(KeySubtype) != "/Image" || imgDict.Stream?.Value == null)
                 continue;
 
@@ -102,25 +110,43 @@ internal static class PdfImageStreamCodec
 
         IBitmapService bitmapService = BitmapServiceProvider.Current;
         var results = new ImageWorkResult[workItems.Count];
-        if (workItems.Count >= 4)
+        int effectiveParallel = ResolveImageParallelism(workItems, maxDegreeOfParallelism);
+        int completed = 0;
+
+        if (workItems.Count >= 4 && effectiveParallel > 1)
         {
             var parallelOptions = new ParallelOptions
             {
-                MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 4),
+                MaxDegreeOfParallelism = effectiveParallel,
+                CancellationToken = cancellationToken,
             };
             Parallel.For(0, workItems.Count, parallelOptions, i =>
-                results[i] = ProcessImageWorkItem(workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics));
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                results[i] = ProcessImageWorkItem(
+                    workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics, cancellationToken);
+                int done = Interlocked.Increment(ref completed);
+                onProgress?.Invoke(done, workItems.Count);
+                TrimManagedHeapIfLargeImage(workItems[i]);
+            });
         }
         else
         {
             for (int i = 0; i < workItems.Count; i++)
-                results[i] = ProcessImageWorkItem(workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics);
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                results[i] = ProcessImageWorkItem(
+                    workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics, cancellationToken);
+                onProgress?.Invoke(i + 1, workItems.Count);
+                TrimManagedHeapIfLargeImage(workItems[i]);
+            }
         }
 
         int compressed = 0;
         int failed = 0;
         for (int i = 0; i < workItems.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ApplyImageWorkResult(
                 document, workItems[i], results[i], smaskRefCounts, decisions,
                 ref compressed, ref failed, ref unsupportedSkipped, ref alreadySmallSkipped);
@@ -130,6 +156,36 @@ internal static class PdfImageStreamCodec
             compressed, totalImages, unsupportedSkipped, alreadySmallSkipped);
 
         return new PdfCompressionOptimizationReport(compressed, failed, noSavingsReason);
+    }
+
+    private static void TrimManagedHeapIfLargeImage(ImageWorkItem item)
+    {
+        if ((long)item.Width * item.Height >= 4_000_000L
+            && GC.GetTotalMemory(forceFullCollection: false) > 120L * 1024 * 1024)
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
+                System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        }
+    }
+
+    private static int ResolveImageParallelism(List<ImageWorkItem> workItems, int requested)
+    {
+        if (requested > 0)
+            return requested;
+        if (workItems.Count == 0)
+            return 1;
+
+        long maxPixels = 1;
+        foreach (ImageWorkItem item in workItems)
+        {
+            long px = (long)item.Width * item.Height;
+            if (px > maxPixels)
+                maxPixels = px;
+        }
+
+        int maxCap = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+        return Math.Clamp((int)(ConcurrentPixelBudget / maxPixels), 1, maxCap);
     }
 
     private static HashSet<PdfObjectID> CollectSMaskObjectIds(PdfDocument document)
@@ -300,35 +356,50 @@ internal static class PdfImageStreamCodec
         PdfCompressionSettings settings,
         IBitmapService bitmapService,
         int graphicsColorThreshold,
-        bool allowDownsampleGraphics)
+        bool allowDownsampleGraphics,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using IBitmapImage bmp = item.IsJpeg
+            cancellationToken.ThrowIfCancellationRequested();
+            IBitmapImage? bmp = item.IsJpeg
                 ? bitmapService.LoadFromBytes(item.PayloadBytes)
                 : bitmapService.LoadFromRawPixels(item.Width, item.Height, item.Channels, item.PayloadBytes);
 
-            int effectiveColorThreshold = item.Channels == 1 ? Math.Min(graphicsColorThreshold, 32) : graphicsColorThreshold;
-            BitmapColorProfile profile = bitmapService.AnalyzeColorProfile(bmp, effectiveColorThreshold + 1);
-            bool isGraphics = profile.DistinctColors <= effectiveColorThreshold || profile.Top16Coverage >= DefaultScreenshotTop16Threshold;
-            string category = isGraphics ? "graphics" : "photo";
-            bool shouldDownsample = item.EffDpi > settings.TargetDpi * DefaultDpiBufferMultiplier;
-
-            if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
+            try
             {
-                ImageWorkResult? dsResult = TryDownsampleWorkItem(item, bmp, profile, isGraphics, category, settings, bitmapService);
-                if (dsResult != null)
-                    return dsResult;
+                cancellationToken.ThrowIfCancellationRequested();
+                int effectiveColorThreshold = item.Channels == 1 ? Math.Min(graphicsColorThreshold, 32) : graphicsColorThreshold;
+                BitmapColorProfile profile = bitmapService.AnalyzeColorProfile(bmp, effectiveColorThreshold + 1);
+                bool isGraphics = profile.DistinctColors <= effectiveColorThreshold || profile.Top16Coverage >= DefaultScreenshotTop16Threshold;
+                string category = isGraphics ? "graphics" : "photo";
+                bool shouldDownsample = item.EffDpi > settings.TargetDpi * DefaultDpiBufferMultiplier;
+
+                if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
+                {
+                    ImageWorkResult? dsResult = TryDownsampleWorkItem(
+                        item, ref bmp, profile, isGraphics, category, settings, bitmapService, cancellationToken);
+                    if (dsResult != null)
+                        return dsResult;
+                }
+
+                if (bmp != null && item.IsJpeg && !isGraphics)
+                    return RecompressJpegWorkItem(item, bmp, profile, category, settings, bitmapService, cancellationToken);
+
+                return new ImageWorkResult(
+                    WorkOutcomeKind.AlreadySmall,
+                    new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                        profile.DistinctColors, isGraphics ? "kept:graphics_lossless" : "skipped:within_target_dpi",
+                        item.BeforeBytes, item.BeforeBytes, profile.Top16Coverage, category, item.Width, item.Height, item.FilterDesc));
             }
-
-            if (item.IsJpeg && !isGraphics)
-                return RecompressJpegWorkItem(item, bmp, profile, category, settings, bitmapService);
-
-            return new ImageWorkResult(
-                WorkOutcomeKind.AlreadySmall,
-                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
-                    profile.DistinctColors, isGraphics ? "kept:graphics_lossless" : "skipped:within_target_dpi",
-                    item.BeforeBytes, item.BeforeBytes, profile.Top16Coverage, category, item.Width, item.Height, item.FilterDesc));
+            finally
+            {
+                bmp?.Dispose();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (PlatformNotSupportedException)
         {
@@ -360,25 +431,34 @@ internal static class PdfImageStreamCodec
 
     private static ImageWorkResult? TryDownsampleWorkItem(
         ImageWorkItem item,
-        IBitmapImage bmp,
+        ref IBitmapImage? bmp,
         BitmapColorProfile profile,
         bool isGraphics,
         string category,
         PdfCompressionSettings settings,
-        IBitmapService bitmapService)
+        IBitmapService bitmapService,
+        CancellationToken cancellationToken)
     {
         var (targetW, targetH) = ComputeDownsampleTarget(item.Width, item.Height, item.EffDpi, settings.TargetDpi);
-        if (targetW >= item.Width || targetH >= item.Height)
+        if (targetW >= item.Width || targetH >= item.Height || bmp == null)
             return null;
 
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] srcPixels = bitmapService.EncodeRawPixels(bmp, item.Channels);
-        byte[] dstPixels = ManagedPixelResizer.ResizeArea(srcPixels, item.Width, item.Height, targetW, targetH, item.Channels);
+        if (!item.IsJpeg || isGraphics)
+        {
+            // Release full-resolution native bitmap immediately before resizing and encoding.
+            bmp.Dispose();
+            bmp = null;
+        }
+
+        byte[] dstPixels = ManagedPixelResizer.ResizeArea(srcPixels, item.Width, item.Height, targetW, targetH, item.Channels, cancellationToken);
         using IBitmapImage resized = bitmapService.LoadFromRawPixels(targetW, targetH, item.Channels, dstPixels);
 
         if (TryEncodeRecompressed(resized, targetW, targetH, item.Channels, useJpeg: !isGraphics, settings.JpegQuality,
-                minSavingsRatio: 0.0, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace))
+                minSavingsRatio: 0.0, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace, cancellationToken))
         {
-            EncodedStreamPayload? smaskPayload = item.SMask != null ? TryResizeSMask(item.SMask, targetW, targetH) : null;
+            EncodedStreamPayload? smaskPayload = item.SMask != null ? TryResizeSMask(item.SMask, targetW, targetH, cancellationToken) : null;
             return new ImageWorkResult(
                 WorkOutcomeKind.Compressed,
                 new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
@@ -409,10 +489,11 @@ internal static class PdfImageStreamCodec
         BitmapColorProfile profile,
         string category,
         PdfCompressionSettings settings,
-        IBitmapService bitmapService)
+        IBitmapService bitmapService,
+        CancellationToken cancellationToken)
     {
         if (TryEncodeRecompressed(bmp, item.Width, item.Height, item.Channels, useJpeg: true, settings.JpegQuality,
-                DefaultJpegRecompressMinSavingsRatio, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace))
+                DefaultJpegRecompressMinSavingsRatio, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace, cancellationToken))
         {
             return new ImageWorkResult(
                 WorkOutcomeKind.Compressed,
@@ -431,12 +512,12 @@ internal static class PdfImageStreamCodec
                 $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
     }
 
-    private static EncodedStreamPayload? TryResizeSMask(SMaskWorkInput smask, int targetW, int targetH)
+    private static EncodedStreamPayload? TryResizeSMask(SMaskWorkInput smask, int targetW, int targetH, CancellationToken cancellationToken)
     {
-        byte[] resizedRaw = ManagedPixelResizer.ResizeArea(smask.RawPixels, smask.Width, smask.Height, targetW, targetH, channels: 1);
+        byte[] resizedRaw = ManagedPixelResizer.ResizeArea(smask.RawPixels, smask.Width, smask.Height, targetW, targetH, channels: 1, cancellationToken);
         var flate = new FlateDecode();
         byte[] encodedMask = PdfLosslessStreamOptimizer.EncodeBestFlateWithOptionalPredictor(
-            resizedRaw, targetW, targetH, 1, flate, out int predictor);
+            resizedRaw, targetW, targetH, 1, flate, out int predictor, cancellationToken);
 
         if (encodedMask.Length >= smask.BeforeBytes)
             return null;
@@ -556,14 +637,16 @@ internal static class PdfImageStreamCodec
         long originalLen,
         IBitmapService bitmapService,
         out EncodedStreamPayload payload,
-        out QualityFloorTrace trace)
+        out QualityFloorTrace trace,
+        CancellationToken cancellationToken)
     {
         payload = default;
         trace = default;
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (useJpeg)
         {
-            byte[] jpgBytes = EncodeJpegWithQualityFloor(bitmapService, image, channels, jpegQuality, out trace);
+            byte[] jpgBytes = EncodeJpegWithQualityFloor(bitmapService, image, channels, jpegQuality, out trace, cancellationToken);
             if (jpgBytes.Length > 0 && jpgBytes.Length < originalLen
                 && (minSavingsRatio <= 0 || (originalLen - jpgBytes.Length) >= originalLen * minSavingsRatio))
             {
@@ -574,10 +657,11 @@ internal static class PdfImageStreamCodec
                 return false;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] raw = bitmapService.EncodeRawPixels(image, channels);
         var flate = new FlateDecode();
         byte[] encoded = PdfLosslessStreamOptimizer.EncodeBestFlateWithOptionalPredictor(
-            raw, targetW, targetH, channels, flate, out int predictor);
+            raw, targetW, targetH, channels, flate, out int predictor, cancellationToken);
         if (encoded.Length >= originalLen)
             return false;
         if (minSavingsRatio > 0 && (originalLen - encoded.Length) < originalLen * minSavingsRatio)
@@ -592,11 +676,14 @@ internal static class PdfImageStreamCodec
         IBitmapImage image,
         int channels,
         int jpegQuality,
-        out QualityFloorTrace trace)
+        out QualityFloorTrace trace,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] refPixels = bitmapService.EncodeRawPixels(image, channels);
         byte[] jpgBytes = bitmapService.EncodeJpeg(image, channels, jpegQuality);
-        if (MeetsQualityFloor(bitmapService, jpgBytes, refPixels, channels, out double psnr, out double ssim))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (MeetsQualityFloor(bitmapService, jpgBytes, refPixels, channels, out double psnr, out double ssim, cancellationToken))
         {
             trace = new QualityFloorTrace(jpegQuality, psnr, ssim, true, "none");
             return jpgBytes;
@@ -605,8 +692,10 @@ internal static class PdfImageStreamCodec
         int fallbackQuality = Math.Max(jpegQuality, 92);
         if (fallbackQuality > jpegQuality)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             byte[] conservative = bitmapService.EncodeJpeg(image, channels, fallbackQuality);
-            if (MeetsQualityFloor(bitmapService, conservative, refPixels, channels, out double fbPsnr, out double fbSsim))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (MeetsQualityFloor(bitmapService, conservative, refPixels, channels, out double fbPsnr, out double fbSsim, cancellationToken))
             {
                 trace = new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, true, $"fallback_q{fallbackQuality}(initial_q{jpegQuality}:{psnr:F2}dB/{ssim:F4})");
                 return conservative;
@@ -624,10 +713,12 @@ internal static class PdfImageStreamCodec
         byte[] refPixels,
         int channels,
         out double psnr,
-        out double ssim)
+        out double ssim,
+        CancellationToken cancellationToken = default)
     {
         psnr = 0;
         ssim = 0;
+        cancellationToken.ThrowIfCancellationRequested();
         using IBitmapImage decoded = bitmapService.LoadFromBytes(jpgBytes);
         byte[] testPixels = bitmapService.EncodeRawPixels(decoded, channels);
         if (testPixels.Length != refPixels.Length || refPixels.Length == 0)
@@ -636,6 +727,8 @@ internal static class PdfImageStreamCodec
         long sumSq = 0, sumX = 0, sumY = 0, sumX2 = 0, sumY2 = 0, sumXY = 0;
         for (int i = 0; i < refPixels.Length; i++)
         {
+            if ((i & 65535) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             long x = refPixels[i];
             long y = testPixels[i];
             long d = x - y;

@@ -58,6 +58,7 @@
   "core_compress_done_with_failures_not_smaller": "没有变小，有 {count} 张图片没有压缩：{before} → {after}",
   "core_compress_done_with_failures_not_smaller_one": "没有变小，有 {count} 张图片没有压缩：{before} → {after}",
   "core_compress_done_with_failures_one": "压缩完成：{before} → {after}，小了 {percent}%（有 {count} 张图片没有压缩）",
+  "core_compress_progress_image": "正在优化第 {current}/{total} 张图片…",
   "core_compress_progress_page": "正在压缩第 {current}/{total} 页…",
   "core_compress_progress_tidying": "正在整理文件内容…",
   "core_decrypt_done": "已移除密码或使用限制",
