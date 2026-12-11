@@ -4,6 +4,7 @@ using Clickra.Core.Processors;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
+using PdfSharp.Pdf.IO;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -655,6 +656,159 @@ static partial class TestSuite
         });
 
         runner.Run("PDF compression slider surfaces expose exactly three presets", TestPdfCompressionSliderSurfaces);
+        runner.Run("PDF compression cancels cleanly mid-image optimization without leaving partial output or temp dirs", TestPdfCompressionMidRunCancellation);
+        runner.Run("PDF compression reports continuous progress updates during image optimization", TestPdfCompressionContinuousImageProgress);
+        runner.Run("PDF compression output streams are deterministic across repeated runs and parallelism", TestPdfCompressionDeterminism);
+    }
+
+    private static void TestPdfCompressionMidRunCancellation()
+    {
+        RunWithTempFiles((input, output) =>
+        {
+            CreateMultiImagePdf(input, imageCount: 6, width: 600, height: 600);
+            string tempRoot = Path.Combine(Path.GetTempPath(), "ClickraPdfCompression");
+            string[] beforeDirs = Directory.Exists(tempRoot) ? Directory.GetDirectories(tempRoot) : Array.Empty<string>();
+
+            var engine = new NativePdfCompressionEngine();
+            var options = new Dictionary<string, object> { { LevelKey, LevelBalanced }, { "language", "en-US" } };
+            using var cts = new CancellationTokenSource();
+
+            Assert.Throws<OperationCanceledException>(() =>
+                engine.Compress(input, output, options, (p, _, _) =>
+                {
+                    if (p > 20 && p < 85)
+                        cts.Cancel();
+                }, cts.Token));
+
+            Assert.True(!File.Exists(output), "Canceled compression must not leave a partial output PDF.");
+            string[] afterDirs = Directory.Exists(tempRoot) ? Directory.GetDirectories(tempRoot) : Array.Empty<string>();
+            Assert.Equal(beforeDirs.Length, afterDirs.Length);
+        });
+    }
+
+    private static void TestPdfCompressionContinuousImageProgress()
+    {
+        RunWithTempFiles((input, output) =>
+        {
+            CreateMultiImagePdf(input, imageCount: 6, width: 600, height: 600);
+            var engine = new NativePdfCompressionEngine();
+            var options = new Dictionary<string, object> { { LevelKey, LevelBalanced }, { "language", "en-US" } };
+            var updates = new List<(int Progress, string Message)>();
+
+            engine.Compress(input, output, options, (p, _, msg) => updates.Add((p, msg)));
+
+            int[] imageStageProgress = updates
+                .Where(u => u.Progress > 20 && u.Progress < 85)
+                .Select(u => u.Progress)
+                .Distinct()
+                .ToArray();
+            Assert.True(imageStageProgress.Length >= 3,
+                $"Expected multiple distinct progress updates during image optimization, got {imageStageProgress.Length}.");
+
+            for (int i = 1; i < updates.Count; i++)
+            {
+                Assert.True(updates[i].Progress >= updates[i - 1].Progress,
+                    $"Expected monotonic progress, but {updates[i].Progress} < {updates[i - 1].Progress}.");
+            }
+            Assert.Equal(100, updates[^1].Progress);
+        });
+    }
+
+    private static void TestPdfCompressionDeterminism()
+    {
+        RunWithTempFiles((input, outputA) =>
+        {
+            string outputB = Path.Combine(Path.GetTempPath(), $"clickra-compress-det-b-{Guid.NewGuid():N}.pdf");
+            string outputSingle = Path.Combine(Path.GetTempPath(), $"clickra-compress-det-1-{Guid.NewGuid():N}.pdf");
+            try
+            {
+                CreateMultiImagePdf(input, imageCount: 6, width: 500, height: 500);
+                var engine = new NativePdfCompressionEngine();
+                var options = new Dictionary<string, object> { { LevelKey, LevelBalanced } };
+
+                engine.Compress(input, outputA, options, onProgress: null, CancellationToken.None, maxDegreeOfParallelism: 0);
+                engine.Compress(input, outputB, options, onProgress: null, CancellationToken.None, maxDegreeOfParallelism: 0);
+                engine.Compress(input, outputSingle, options, onProgress: null, CancellationToken.None, maxDegreeOfParallelism: 1);
+
+                List<(string Type, string Subtype, byte[] Bytes)> streamsA = ExtractAllPdfStreams(outputA);
+                List<(string Type, string Subtype, byte[] Bytes)> streamsB = ExtractAllPdfStreams(outputB);
+                List<(string Type, string Subtype, byte[] Bytes)> streamsSingle = ExtractAllPdfStreams(outputSingle);
+
+                Assert.Equal(streamsA.Count, streamsB.Count);
+                Assert.Equal(streamsA.Count, streamsSingle.Count);
+
+                for (int i = 0; i < streamsA.Count; i++)
+                {
+                    Assert.True(streamsA[i].Bytes.SequenceEqual(streamsB[i].Bytes),
+                        $"Repeated parallel run stream #{i} ({streamsA[i].Type}/{streamsA[i].Subtype}) differed ({streamsA[i].Bytes.Length} vs {streamsB[i].Bytes.Length} bytes).");
+                    Assert.True(streamsA[i].Bytes.SequenceEqual(streamsSingle[i].Bytes),
+                        $"Parallel vs single-thread stream #{i} ({streamsA[i].Type}/{streamsA[i].Subtype}) differed ({streamsA[i].Bytes.Length} vs {streamsSingle[i].Bytes.Length} bytes).");
+                }
+            }
+            finally
+            {
+                TryDelete(outputB);
+                TryDelete(outputSingle);
+            }
+        });
+    }
+
+    private static List<(string Type, string Subtype, byte[] Bytes)> ExtractAllPdfStreams(string pdfPath)
+    {
+        using var doc = PdfReader.Open(pdfPath, PdfDocumentOpenMode.Import);
+        var streams = new List<(string, string, byte[])>();
+        foreach (PdfObject obj in doc.Internals.GetAllObjects())
+        {
+            if (obj is PdfDictionary dict && dict.Stream?.Value != null)
+            {
+                string type = dict.Elements.GetName("/Type");
+                if (type == "/XRef" || type == "/ObjStm" || type == "/Metadata")
+                    continue;
+                streams.Add((type, dict.Elements.GetName("/Subtype"), dict.Stream.Value));
+            }
+        }
+        return streams;
+    }
+
+    private static void CreateMultiImagePdf(string path, int imageCount, int width, int height)
+    {
+        using var document = new PdfDocument();
+        int stride = width * 3;
+        for (int idx = 0; idx < imageCount; idx++)
+        {
+            var page = document.AddPage();
+            page.Width = XUnit.FromPoint(300);
+            page.Height = XUnit.FromPoint(300);
+
+            byte[] rgb = new byte[stride * height];
+            for (int y = 0; y < height; y++)
+            {
+                int row = y * stride;
+                for (int x = 0; x < width; x++)
+                {
+                    int offset = row + x * 3;
+                    rgb[offset] = (byte)((x * 3 + idx * 37) & 0xFF);
+                    rgb[offset + 1] = (byte)((y * 5 + idx * 53) & 0xFF);
+                    rgb[offset + 2] = (byte)(((x + y) * 2 + idx * 71) & 0xFF);
+                }
+            }
+
+            var img = new PdfDictionary(document);
+            img.Elements.SetName("/Type", "/XObject");
+            img.Elements.SetName("/Subtype", "/Image");
+            img.Elements.SetInteger("/Width", width);
+            img.Elements.SetInteger("/Height", height);
+            img.Elements.SetInteger("/BitsPerComponent", 8);
+            img.Elements.SetName("/ColorSpace", "/DeviceRGB");
+            img.CreateStream(rgb);
+            document.Internals.AddObject(img);
+
+            var xobjects = new PdfDictionary(document);
+            xobjects.Elements.SetReference("/Im0", img);
+            page.Resources.Elements["/XObject"] = xobjects;
+            SetPageContent(page, Encoding.ASCII.GetBytes("q 60 0 0 60 10 10 cm /Im0 Do Q"));
+        }
+        document.Save(path);
     }
 
     private static void TestPdfCompressionSliderSurfaces()

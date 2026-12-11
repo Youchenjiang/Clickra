@@ -483,10 +483,10 @@ internal static class PdfCompressionBenchmark
                     }
                 }
             }
-            else if (filter is "/DCTDecode" or "/DCT")
+            else if (filter is "/DCTDecode" or "/DCT"
+                && (encoded.Length < 4 || encoded[0] != 0xFF || encoded[1] != 0xD8 || encoded[^2] != 0xFF || encoded[^1] != 0xD9))
             {
-                if (encoded.Length < 4 || encoded[0] != 0xFF || encoded[1] != 0xD8 || encoded[^2] != 0xFF || encoded[^1] != 0xD9)
-                    throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(obj).ObjectNumber} JPEG stream lacks valid SOI/EOI markers.");
+                throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(obj).ObjectNumber} JPEG stream lacks valid SOI/EOI markers.");
             }
         }
     }
