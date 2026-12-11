@@ -90,7 +90,7 @@ internal static class PdfStructuralCompressionOptimizer
             if (!PdfContentStreamMinifier.TryMinify(decodedBytes, out byte[] minifiedBytes))
                 return;
 
-            byte[] encodedBytes = flate.Encode(minifiedBytes, PdfFlateEncodeMode.BestCompression);
+            byte[] encodedBytes = PdfLosslessStreamOptimizer.CompressZlibBest(minifiedBytes);
             if (encodedBytes.Length + 16 >= originalBytes.Length)
                 return;
 
