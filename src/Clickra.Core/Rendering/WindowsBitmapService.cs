@@ -281,23 +281,30 @@ internal sealed class WindowsBitmapService : IBitmapService
         var rect = new Rectangle(0, 0, targetW, targetH);
         BitmapData bmpData = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         int bytesCount = bmpData.Stride * targetH;
-        byte[] argbValues = new byte[bytesCount];
-        Marshal.Copy(bmpData.Scan0, argbValues, 0, bytesCount);
-        bmp.UnlockBits(bmpData);
-
-        int rgbIndex = 0;
-        int alphaIndex = 0;
-        for (int y = 0; y < targetH; y++)
+        byte[] argbValues = System.Buffers.ArrayPool<byte>.Shared.Rent(bytesCount);
+        try
         {
-            int rowOffset = y * bmpData.Stride;
-            for (int x = 0; x < targetW; x++)
+            Marshal.Copy(bmpData.Scan0, argbValues, 0, bytesCount);
+            bmp.UnlockBits(bmpData);
+
+            int rgbIndex = 0;
+            int alphaIndex = 0;
+            for (int y = 0; y < targetH; y++)
             {
-                int pixelOffset = rowOffset + (x * 4);
-                rgbBytes[rgbIndex++] = argbValues[pixelOffset + 2];
-                rgbBytes[rgbIndex++] = argbValues[pixelOffset + 1];
-                rgbBytes[rgbIndex++] = argbValues[pixelOffset];
-                alphaBytes[alphaIndex++] = argbValues[pixelOffset + 3];
+                int rowOffset = y * bmpData.Stride;
+                for (int x = 0; x < targetW; x++)
+                {
+                    int pixelOffset = rowOffset + (x * 4);
+                    rgbBytes[rgbIndex++] = argbValues[pixelOffset + 2];
+                    rgbBytes[rgbIndex++] = argbValues[pixelOffset + 1];
+                    rgbBytes[rgbIndex++] = argbValues[pixelOffset];
+                    alphaBytes[alphaIndex++] = argbValues[pixelOffset + 3];
+                }
             }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(argbValues);
         }
     }
 
@@ -307,24 +314,31 @@ internal sealed class WindowsBitmapService : IBitmapService
         var rgbRect = new Rectangle(0, 0, targetW, targetH);
         BitmapData rgbBmpData = rgbBmp.LockBits(rgbRect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
         int rgbStride = rgbBmpData.Stride;
-        byte[] rgbValues = new byte[rgbStride * targetH];
-
-        int srcIndex = 0;
-        for (int y = 0; y < targetH; y++)
+        int totalBytes = rgbStride * targetH;
+        byte[] rgbValues = System.Buffers.ArrayPool<byte>.Shared.Rent(totalBytes);
+        try
         {
-            int rowOffset = y * rgbStride;
-            for (int x = 0; x < targetW; x++)
+            int srcIndex = 0;
+            for (int y = 0; y < targetH; y++)
             {
-                int pixelOffset = rowOffset + (x * 3);
-                rgbValues[pixelOffset] = rgbBytes[srcIndex + 2];
-                rgbValues[pixelOffset + 1] = rgbBytes[srcIndex + 1];
-                rgbValues[pixelOffset + 2] = rgbBytes[srcIndex];
-                srcIndex += 3;
+                int rowOffset = y * rgbStride;
+                for (int x = 0; x < targetW; x++)
+                {
+                    int pixelOffset = rowOffset + (x * 3);
+                    rgbValues[pixelOffset] = rgbBytes[srcIndex + 2];
+                    rgbValues[pixelOffset + 1] = rgbBytes[srcIndex + 1];
+                    rgbValues[pixelOffset + 2] = rgbBytes[srcIndex];
+                    srcIndex += 3;
+                }
             }
-        }
 
-        Marshal.Copy(rgbValues, 0, rgbBmpData.Scan0, rgbValues.Length);
-        rgbBmp.UnlockBits(rgbBmpData);
+            Marshal.Copy(rgbValues, 0, rgbBmpData.Scan0, totalBytes);
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(rgbValues);
+            rgbBmp.UnlockBits(rgbBmpData);
+        }
         return rgbBmp;
     }
 

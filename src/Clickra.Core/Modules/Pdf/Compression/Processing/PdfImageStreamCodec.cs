@@ -58,8 +58,6 @@ internal static class PdfImageStreamCodec
     private const string KeyColorSpace = "/ColorSpace";
     private const string KeySMask = "/SMask";
 
-    private const long ConcurrentPixelBudget = 12 * 1000 * 1000L;
-
     public static PdfCompressionOptimizationReport OptimizeImages(
         PdfDocument document,
         PdfCompressionSettings settings,
@@ -161,16 +159,19 @@ internal static class PdfImageStreamCodec
     private static void TrimManagedHeapIfLargeImage(ImageWorkItem item)
     {
         if ((long)item.Width * item.Height >= 4 * 1000 * 1000L
-            && GC.GetTotalMemory(forceFullCollection: false) > 120 * 1024 * 1024L)
+            && GC.GetTotalMemory(forceFullCollection: false) > 256 * 1024 * 1024L)
         {
             System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
                 System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-            // Compact LOH after large (>= 4 MP) image buffers to keep multi-page PDF peak RSS < 500 MB.
-            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true); // skipcq
+            // Compact LOH after large (>= 4 MP) image buffers to prevent unbounded Gen2/LOH growth (~1.2 GB -> <500 MB).
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true); // skipcq: CS-P1001
         }
     }
 
-    private static int ResolveImageParallelism(List<ImageWorkItem> workItems, int requested)
+    private static int ResolveImageParallelism(
+        List<ImageWorkItem> workItems,
+        int requested,
+        long? availableMemoryBytes = null)
     {
         if (requested > 0)
             return requested;
@@ -185,8 +186,34 @@ internal static class PdfImageStreamCodec
                 maxPixels = px;
         }
 
-        int maxCap = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
-        return Math.Clamp((int)(ConcurrentPixelBudget / maxPixels), 1, maxCap);
+        return ResolveImageParallelismForMaxPixels(maxPixels, requested, availableMemoryBytes);
+    }
+
+    internal static int ResolveImageParallelismForMaxPixels(
+        long maxPixels,
+        int requested = 0,
+        long? availableMemoryBytes = null)
+    {
+        if (requested > 0)
+            return requested;
+
+        long available = availableMemoryBytes ?? GetAvailablePhysicalMemoryBytes();
+        // Budget at most 1/8 of available physical memory across concurrent image workers
+        // (~24 bytes per source pixel for input, resized, and encoding buffers), clamped to [1, 4].
+        long budgetBytes = Math.Max(0L, available / 8);
+        long perWorkerBytes = Math.Max(1L, maxPixels * 24L);
+        int byMemory = (int)(budgetBytes / perWorkerBytes);
+        int maxCap = Math.Min(4, Math.Max(1, Environment.ProcessorCount));
+        return Math.Clamp(byMemory, 1, maxCap);
+    }
+
+    private static long GetAvailablePhysicalMemoryBytes()
+    {
+        GCMemoryInfo info = GC.GetGCMemoryInfo();
+        long total = info.TotalAvailableMemoryBytes;
+        long load = info.MemoryLoadBytes;
+        long available = total > load && load > 0 ? total - load : total;
+        return available > 0 ? available : 512 * 1024 * 1024L;
     }
 
     private static HashSet<PdfObjectID> CollectSMaskObjectIds(PdfDocument document)

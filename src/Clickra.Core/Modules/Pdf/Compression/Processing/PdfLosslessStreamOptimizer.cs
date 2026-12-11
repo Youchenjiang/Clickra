@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -235,31 +236,34 @@ internal static class PdfLosslessStreamOptimizer
     }
 
     internal static byte[] CompressZlibBest(byte[] raw, CancellationToken cancellationToken = default)
+        => CompressZlibBest(raw, raw.Length, cancellationToken);
+
+    private static byte[] CompressZlibBest(byte[] raw, int length, CancellationToken cancellationToken)
     {
         using var ms = new MemoryStream();
         using (var zlib = new ZLibStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
         {
             const int chunkSize = 262_144;
-            for (int offset = 0; offset < raw.Length; offset += chunkSize)
+            for (int offset = 0; offset < length; offset += chunkSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                int count = Math.Min(chunkSize, raw.Length - offset);
+                int count = Math.Min(chunkSize, length - offset);
                 zlib.Write(raw, offset, count);
             }
         }
         return ms.ToArray();
     }
 
-    private static long CompressZlibFastestLength(byte[] raw, CancellationToken cancellationToken = default)
+    private static long CompressZlibFastestLength(byte[] raw, int length, CancellationToken cancellationToken = default)
     {
         using var counter = new ByteCountingStream();
         using (var zlib = new ZLibStream(counter, CompressionLevel.Fastest, leaveOpen: true))
         {
             const int chunkSize = 262_144;
-            for (int offset = 0; offset < raw.Length; offset += chunkSize)
+            for (int offset = 0; offset < length; offset += chunkSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                int count = Math.Min(chunkSize, raw.Length - offset);
+                int count = Math.Min(chunkSize, length - offset);
                 zlib.Write(raw, offset, count);
             }
         }
@@ -312,37 +316,64 @@ internal static class PdfLosslessStreamOptimizer
     {
         // Two-stage predictor selection: rank raw / PNG Up (12) / PNG Optimum (15) with Fastest zlib,
         // then run SmallestSize zlib only once on the winning representation.
-        long bestEst = CompressZlibFastestLength(raw, cancellationToken);
+        long bestEst = CompressZlibFastestLength(raw, raw.Length, cancellationToken);
         bestPredictor = 0;
         byte[] winningBuffer = raw;
+        int winningLen = raw.Length;
 
-        cancellationToken.ThrowIfCancellationRequested();
-        byte[] upFiltered = EncodePngUp(raw, width, height, colors, cancellationToken);
-        long upEst = CompressZlibFastestLength(upFiltered, cancellationToken);
-        if (upEst < bestEst)
+        int filteredLen = height * ((width * colors) + 1);
+        byte[]? upFiltered = null;
+        byte[]? optFiltered = null;
+        try
         {
-            bestEst = upEst;
-            bestPredictor = 12;
-            winningBuffer = upFiltered;
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            upFiltered = ArrayPool<byte>.Shared.Rent(filteredLen);
+            EncodePngUp(raw, width, height, colors, upFiltered, cancellationToken);
+            long upEst = CompressZlibFastestLength(upFiltered, filteredLen, cancellationToken);
+            if (upEst < bestEst)
+            {
+                bestEst = upEst;
+                bestPredictor = 12;
+                winningBuffer = upFiltered;
+                winningLen = filteredLen;
+            }
+            else
+            {
+                ArrayPool<byte>.Shared.Return(upFiltered);
+                upFiltered = null;
+            }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        byte[] optFiltered = EncodePngOptimum(raw, width, height, colors, cancellationToken);
-        long optEst = CompressZlibFastestLength(optFiltered, cancellationToken);
-        if (optEst < bestEst)
+            cancellationToken.ThrowIfCancellationRequested();
+            optFiltered = ArrayPool<byte>.Shared.Rent(filteredLen);
+            EncodePngOptimum(raw, width, height, colors, optFiltered, cancellationToken);
+            long optEst = CompressZlibFastestLength(optFiltered, filteredLen, cancellationToken);
+            if (optEst < bestEst)
+            {
+                bestPredictor = 15;
+                winningBuffer = optFiltered;
+                winningLen = filteredLen;
+            }
+            else
+            {
+                ArrayPool<byte>.Shared.Return(optFiltered);
+                optFiltered = null;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return CompressZlibBest(winningBuffer, winningLen, cancellationToken);
+        }
+        finally
         {
-            bestPredictor = 15;
-            winningBuffer = optFiltered;
+            if (upFiltered != null)
+                ArrayPool<byte>.Shared.Return(upFiltered);
+            if (optFiltered != null)
+                ArrayPool<byte>.Shared.Return(optFiltered);
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return CompressZlibBest(winningBuffer, cancellationToken);
     }
 
-    private static byte[] EncodePngUp(byte[] raw, int width, int height, int bpp, CancellationToken cancellationToken)
+    private static void EncodePngUp(byte[] raw, int width, int height, int bpp, byte[] output, CancellationToken cancellationToken)
     {
         int stride = width * bpp;
-        byte[] output = new byte[height * (stride + 1)];
         for (int y = 0; y < height; y++)
         {
             if ((y & 31) == 0)
@@ -358,43 +389,47 @@ internal static class PdfLosslessStreamOptimizer
                 output[dstRow + 1 + x] = (byte)(raw[srcRow + x] - up);
             }
         }
-        return output;
     }
 
-    private static byte[] EncodePngOptimum(byte[] raw, int width, int height, int bpp, CancellationToken cancellationToken)
+    private static void EncodePngOptimum(byte[] raw, int width, int height, int bpp, byte[] output, CancellationToken cancellationToken)
     {
         int stride = width * bpp;
-        byte[] output = new byte[height * (stride + 1)];
-        byte[] candidate = new byte[stride];
-        byte[] bestRow = new byte[stride];
-
-        for (int y = 0; y < height; y++)
+        byte[] candidate = ArrayPool<byte>.Shared.Rent(stride);
+        byte[] bestRow = ArrayPool<byte>.Shared.Rent(stride);
+        try
         {
-            if ((y & 15) == 0)
-                cancellationToken.ThrowIfCancellationRequested();
-
-            int srcRow = y * stride;
-            int prevRow = (y - 1) * stride;
-            int dstRow = y * (stride + 1);
-
-            byte bestType = 0;
-            int bestScore = int.MaxValue;
-
-            for (byte filterType = 0; filterType <= 4; filterType++)
+            for (int y = 0; y < height; y++)
             {
-                int score = ApplyRowFilter(raw, srcRow, prevRow, y, stride, bpp, filterType, candidate);
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    bestType = filterType;
-                    Buffer.BlockCopy(candidate, 0, bestRow, 0, stride);
-                }
-            }
+                if ((y & 15) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
 
-            output[dstRow] = bestType;
-            Buffer.BlockCopy(bestRow, 0, output, dstRow + 1, stride);
+                int srcRow = y * stride;
+                int prevRow = (y - 1) * stride;
+                int dstRow = y * (stride + 1);
+
+                byte bestType = 0;
+                int bestScore = int.MaxValue;
+
+                for (byte filterType = 0; filterType <= 4; filterType++)
+                {
+                    int score = ApplyRowFilter(raw, srcRow, prevRow, y, stride, bpp, filterType, candidate);
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestType = filterType;
+                        Buffer.BlockCopy(candidate, 0, bestRow, 0, stride);
+                    }
+                }
+
+                output[dstRow] = bestType;
+                Buffer.BlockCopy(bestRow, 0, output, dstRow + 1, stride);
+            }
         }
-        return output;
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(candidate);
+            ArrayPool<byte>.Shared.Return(bestRow);
+        }
     }
 
     private static int ApplyRowFilter(

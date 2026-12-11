@@ -659,6 +659,7 @@ static partial class TestSuite
         runner.Run("PDF compression cancels cleanly mid-image optimization without leaving partial output or temp dirs", TestPdfCompressionMidRunCancellation);
         runner.Run("PDF compression reports continuous progress updates during image optimization", TestPdfCompressionContinuousImageProgress);
         runner.Run("PDF compression output streams are deterministic across repeated runs and parallelism", TestPdfCompressionDeterminism);
+        runner.Run("PDF compression scales parallelism from injected available memory", TestPdfCompressionMemoryBasedParallelism);
     }
 
     private static void TestPdfCompressionMidRunCancellation()
@@ -751,6 +752,32 @@ static partial class TestSuite
                 TryDelete(outputSingle);
             }
         });
+    }
+
+    private static void TestPdfCompressionMemoryBasedParallelism()
+    {
+        const long a4Pixels = 2480L * 3508L;
+        int cpuCap = Math.Min(4, Math.Max(1, Environment.ProcessorCount));
+
+        int highMem = PdfImageStreamCodec.ResolveImageParallelismForMaxPixels(
+            a4Pixels, availableMemoryBytes: 64L * 1024 * 1024 * 1024);
+        Assert.Equal(cpuCap, highMem);
+
+        int mediumMem = PdfImageStreamCodec.ResolveImageParallelismForMaxPixels(
+            a4Pixels, availableMemoryBytes: 4L * 1024 * 1024 * 1024);
+        Assert.Equal(Math.Min(2, cpuCap), mediumMem);
+
+        int lowMem = PdfImageStreamCodec.ResolveImageParallelismForMaxPixels(
+            a4Pixels, availableMemoryBytes: 256L * 1024 * 1024);
+        Assert.Equal(1, lowMem);
+
+        int zeroMem = PdfImageStreamCodec.ResolveImageParallelismForMaxPixels(
+            a4Pixels, availableMemoryBytes: 0L);
+        Assert.Equal(1, zeroMem);
+
+        int explicitOverride = PdfImageStreamCodec.ResolveImageParallelismForMaxPixels(
+            a4Pixels, requested: 2, availableMemoryBytes: 64L * 1024 * 1024);
+        Assert.Equal(2, explicitOverride);
     }
 
     private static List<(string Type, string Subtype, byte[] Bytes)> ExtractAllPdfStreams(string pdfPath)
