@@ -49,6 +49,9 @@ internal static class PdfLosslessStreamOptimizer
 
     private static bool IsRecompressibleFilter(PdfDictionary dict)
     {
+        if (dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias))
+            return false;
+
         PdfItem? filter = dict.Elements[KeyFilter];
         if (filter == null)
             return dict.Elements.GetName(KeySubtype) == "/Image";

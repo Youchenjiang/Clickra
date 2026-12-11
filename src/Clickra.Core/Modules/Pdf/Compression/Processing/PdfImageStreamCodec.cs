@@ -31,6 +31,9 @@ internal static class PdfImageStreamCodec
     internal const double DefaultDpiBufferMultiplier = 1.25;
     internal const int DefaultGraphicsColorThreshold = 256;
     internal const double DefaultJpegRecompressMinSavingsRatio = 0.10;
+    internal const double MaxReasonableDpi = 2400.0;
+    internal const int MinDownsampledDimension = 128;
+    internal const double MaxDownscaleFactor = 4.0;
 
     private const string KeySubtype = "/Subtype";
     private const string KeyFilter = "/Filter";
@@ -46,7 +49,8 @@ internal static class PdfImageStreamCodec
         PdfDocument document,
         PdfCompressionSettings settings,
         IList<ImageProcessDecision>? decisions = null,
-        int graphicsColorThreshold = DefaultGraphicsColorThreshold)
+        int graphicsColorThreshold = DefaultGraphicsColorThreshold,
+        bool allowDownsampleGraphics = true)
     {
         if (settings.Level == PdfCompressionLevel.HighQuality || settings.TargetDpi <= 0)
             return default;
@@ -81,7 +85,7 @@ internal static class PdfImageStreamCodec
 
             ProcessSingleImage(
                 document, imgDict, oid, settings, drawnSizes, smaskRefCounts,
-                bitmapService, graphicsColorThreshold, decisions, ref compressed, ref failed);
+                bitmapService, graphicsColorThreshold, allowDownsampleGraphics, decisions, ref compressed, ref failed);
         }
 
         return new PdfCompressionOptimizationReport(compressed, failed);
@@ -96,6 +100,7 @@ internal static class PdfImageStreamCodec
         Dictionary<PdfObjectID, int> smaskRefCounts,
         IBitmapService bitmapService,
         int graphicsColorThreshold,
+        bool allowDownsampleGraphics,
         IList<ImageProcessDecision>? decisions,
         ref int compressed,
         ref int failed)
@@ -120,6 +125,11 @@ internal static class PdfImageStreamCodec
         double dpiX = (w / drawn.WidthPt) * 72.0;
         double dpiY = (h / drawn.HeightPt) * 72.0;
         double effDpi = Math.Max(dpiX, dpiY);
+        if (double.IsNaN(effDpi) || double.IsInfinity(effDpi) || effDpi > MaxReasonableDpi)
+        {
+            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, 0, effDpi, 0, "skipped:unreasonable_dpi", beforeBytes, beforeBytes));
+            return;
+        }
 
         if (!TryDecodeImage(document, imgDict, w, h, bitmapService, out IBitmapImage? bmp, out int channels, out bool isJpeg, out string decodeSkip))
         {
@@ -131,13 +141,17 @@ internal static class PdfImageStreamCodec
         {
             using (bmp!)
             {
-                int distinctColors = bitmapService.CountDistinctColors(bmp!, graphicsColorThreshold + 1);
-                bool isGraphics = distinctColors <= graphicsColorThreshold;
+                int effectiveColorThreshold = channels == 1 ? Math.Min(graphicsColorThreshold, 32) : graphicsColorThreshold;
+                int distinctColors = bitmapService.CountDistinctColors(bmp!, effectiveColorThreshold + 1);
+                bool isGraphics = distinctColors <= effectiveColorThreshold;
                 bool shouldDownsample = effDpi > settings.TargetDpi * DefaultDpiBufferMultiplier;
 
-                if (shouldDownsample)
+                if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
                 {
-                    double scale = settings.TargetDpi / effDpi;
+                    double minScaleByFactor = 1.0 / MaxDownscaleFactor;
+                    int minSide = Math.Min(w, h);
+                    double minScaleByDim = minSide > MinDownsampledDimension ? (double)MinDownsampledDimension / minSide : 1.0;
+                    double scale = Math.Max(settings.TargetDpi / effDpi, Math.Max(minScaleByFactor, minScaleByDim));
                     int targetW = Math.Max(1, (int)Math.Round(w * scale));
                     int targetH = Math.Max(1, (int)Math.Round(h * scale));
                     if (targetW < w && targetH < h)

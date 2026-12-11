@@ -64,6 +64,12 @@ internal static class WicGrayscaleJpegEncoder
 
     public static byte[] Encode(int width, int height, byte[] grayPixels)
     {
+        if (width <= 0 || height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(width), "Image dimensions must be positive.");
+        int expected = checked(width * height);
+        if (grayPixels == null || grayPixels.Length < expected)
+            throw new ArgumentException($"Expected at least {expected} grayscale pixel bytes.", nameof(grayPixels));
+
         IntPtr factory = IntPtr.Zero;
         IntPtr stream = IntPtr.Zero;
         IntPtr encoder = IntPtr.Zero;
