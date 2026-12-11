@@ -315,6 +315,8 @@ internal static class PdfLosslessStreamOptimizer
                         return iccDict.Elements.GetInteger("/N");
                     break;
                 }
+                default:
+                    break;
             }
         }
         return 0;
@@ -396,22 +398,21 @@ internal static class PdfLosslessStreamOptimizer
         var seen = new HashSet<PdfObjectID>();
         foreach (PdfPage page in document.Pages)
         {
-            if (page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject") is PdfDictionary pageXObj)
+            if (page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject") is PdfDictionary pageXObj
+                && seen.Add(PdfInternals.GetObjectID(pageXObj)))
             {
-                if (seen.Add(PdfInternals.GetObjectID(pageXObj)))
-                    yield return pageXObj;
+                yield return pageXObj;
             }
         }
 
         foreach (PdfObject obj in document.Internals.GetAllObjects())
         {
-            if (obj is PdfDictionary dict && dict.Elements.GetName(KeySubtype) == "/Form")
+            if (obj is PdfDictionary dict
+                && dict.Elements.GetName(KeySubtype) == "/Form"
+                && dict.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject") is PdfDictionary formXObj
+                && seen.Add(PdfInternals.GetObjectID(formXObj)))
             {
-                if (dict.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject") is PdfDictionary formXObj)
-                {
-                    if (seen.Add(PdfInternals.GetObjectID(formXObj)))
-                        yield return formXObj;
-                }
+                yield return formXObj;
             }
         }
     }

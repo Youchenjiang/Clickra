@@ -63,10 +63,11 @@ internal static class PdfImageStreamCodec
         var smaskIds = new HashSet<PdfObjectID>();
         foreach (PdfObject obj in document.Internals.GetAllObjects())
         {
-            if (obj is PdfDictionary d && d.Elements.GetName(KeySubtype) == "/Image")
+            if (obj is PdfDictionary d
+                && d.Elements.GetName(KeySubtype) == "/Image"
+                && d.Elements[KeySMask] is PdfReference smRef)
             {
-                if (d.Elements[KeySMask] is PdfReference smRef)
-                    smaskIds.Add(smRef.ObjectID);
+                smaskIds.Add(smRef.ObjectID);
             }
         }
 
@@ -371,7 +372,7 @@ internal static class PdfImageStreamCodec
         if (smW <= 0 || smH <= 0)
             return;
 
-        byte[] rawMask;
+        byte[] rawMask = Array.Empty<byte>();
         try
         {
             rawMask = smDict.Stream.UnfilteredValue;
@@ -492,7 +493,7 @@ internal static class PdfImageStreamCodec
 
         if (filter is null or "/FlateDecode" or "/Fl")
         {
-            byte[] raw;
+            byte[] raw = Array.Empty<byte>();
             try
             {
                 raw = imgDict.Stream!.UnfilteredValue;
@@ -562,8 +563,12 @@ internal static class PdfImageStreamCodec
         return true;
     }
 
-    private static double GetReal(PdfItem? item, double fallback) =>
-        item is PdfReal r ? r.Value : (item is PdfInteger i ? i.Value : fallback);
+    private static double GetReal(PdfItem? item, double fallback) => item switch
+    {
+        PdfReal r => r.Value,
+        PdfInteger i => i.Value,
+        _ => fallback,
+    };
 
     internal static bool IsSupportedJpegStream(byte[] data, int expectedChannels)
     {

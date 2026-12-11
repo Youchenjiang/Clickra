@@ -134,7 +134,7 @@ internal static class PdfDrawnImageAnalyzer
 
             if (IsOperator(token))
             {
-                HandleOperator(token, operands, ref ctm, stack, xobjects, activeForms, result, depth);
+                HandleOperator(token, operands, stack, xobjects, activeForms, result, depth, ref ctm);
                 operands.Clear();
             }
             else
@@ -149,12 +149,12 @@ internal static class PdfDrawnImageAnalyzer
     private static void HandleOperator(
         string op,
         List<string> operands,
-        ref Matrix2D ctm,
         Stack<Matrix2D> stack,
         PdfDictionary? xobjects,
         HashSet<PdfObjectID> activeForms,
         Dictionary<PdfObjectID, DrawnSize> result,
-        int depth)
+        int depth,
+        ref Matrix2D ctm)
     {
         switch (op)
         {
@@ -196,10 +196,9 @@ internal static class PdfDrawnImageAnalyzer
                     if (wPt > 0 && hPt > 0)
                     {
                         PdfObjectID oid = xRef.ObjectID;
-                        if (result.TryGetValue(oid, out DrawnSize prev))
-                            result[oid] = new DrawnSize(Math.Max(prev.WidthPt, wPt), Math.Max(prev.HeightPt, hPt));
-                        else
-                            result[oid] = new DrawnSize(wPt, hPt);
+                        result[oid] = result.TryGetValue(oid, out DrawnSize prev)
+                            ? new DrawnSize(Math.Max(prev.WidthPt, wPt), Math.Max(prev.HeightPt, hPt))
+                            : new DrawnSize(wPt, hPt);
                     }
                 }
                 else if (subtype == "/Form" && xDict.Stream != null && activeForms.Add(xRef.ObjectID))
@@ -220,6 +219,8 @@ internal static class PdfDrawnImageAnalyzer
                 }
                 break;
             }
+            default:
+                break;
         }
     }
 
