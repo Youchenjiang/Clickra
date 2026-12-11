@@ -132,9 +132,21 @@ internal static class PdfCompressionBenchmark
                 string imgMetrics = diff.ImageRegionPixels > 0
                     ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
                     : "imgPSNR=N/A, imgSSIM=N/A";
-                string selfNote = (level == "high" && diff.MaxChannelDiff > 0)
-                    ? $" | selfRenderMaxDiff={CompareVisuals(inputPath, inputPath, null).MaxChannelDiff}"
-                    : "";
+                string selfNote = "";
+                if (level == "high")
+                {
+                    string saveOnlyPath = Path.Combine(outputsDir, $"{Path.GetFileNameWithoutExtension(name)}_save_only.pdf");
+                    using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
+                    {
+                        using var saveOnlyDoc = new PdfDocument();
+                        for (int p = 0; p < docClone.PageCount; p++)
+                            saveOnlyDoc.AddPage(docClone.Pages[p]);
+                        saveOnlyDoc.Save(saveOnlyPath);
+                    }
+                    int vsSaveOnly = CompareVisuals(saveOnlyPath, outPath, null).MaxChannelDiff;
+                    int selfRender = diff.MaxChannelDiff > 0 ? CompareVisuals(inputPath, inputPath, null).MaxChannelDiff : 0;
+                    selfNote = $" | saveOnlyMaxDiff={vsSaveOnly}" + (diff.MaxChannelDiff > 0 ? $" | selfRenderMaxDiff={selfRender}" : "");
+                }
                 report.AppendLine($"  [{level}] {audit.FileBytes:N0} -> {outBytes:N0} B ({pct:F2}% saved) | " +
                                   $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
                                   $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%{selfNote}");

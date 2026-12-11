@@ -386,8 +386,8 @@ static partial class TestSuite
                     1024, 1024, "en-US", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.ImagesAlreadySmall);
                 string unsupportedReason = NativePdfCompressionEngine.FormatCompressionSummary(
                     1024, 1024, "zh-TW", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.UnsupportedImageFormats);
-                Assert.True(textReason.Contains("文字與向量", StringComparison.Ordinal), $"Unexpected text reason: {textReason}");
-                Assert.True(smallReason.Contains("already compact", StringComparison.Ordinal), $"Unexpected small reason: {smallReason}");
+                Assert.True(textReason.Contains("文字和線條圖", StringComparison.Ordinal), $"Unexpected text reason: {textReason}");
+                Assert.True(smallReason.Contains("already small", StringComparison.Ordinal), $"Unexpected small reason: {smallReason}");
                 Assert.True(unsupportedReason.Contains("無法壓縮的圖片格式", StringComparison.Ordinal), $"Unexpected unsupported reason: {unsupportedReason}");
             }
             finally
