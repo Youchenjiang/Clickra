@@ -38,7 +38,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` PDF 壓縮效果改進、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證，以及下個 PR 待辦：macOS 設定頁右鍵說明文字窄視窗換行與「macOS 無法由程式切換」改為面向使用者的說法；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
+1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -256,7 +256,9 @@
 
 - [ ] **[F2-9] Advanced PDF Deep Compression**：PDF 進階極限壓縮。
 
-    - 規範詳見：[PDF 壓縮未來演進路線圖 (pdf_compression_future_roadmap.md)](specs/pdf_compression_future_roadmap.md)。
+    - 規範詳見：[PDF 壓縮未來演進路線圖 (pdf_compression_future_roadmap.md)](specs/pdf_compression_future_roadmap.md) 與 [PDF 壓縮：讓更多檔案真的變小 (pdf_compression_image_plan.md)](specs/pdf_compression_image_plan.md)。
+
+    - **影像重壓與串流無損精簡階段（已完成，待合併 `feat/pdf-image-recompress`）**：已建立 7 份生成＋6 份公開真實樣本集與量測／多頁圖片區域對照工具，並完成：`.NET ZLibStream` 無損 Flate／`/SMask`／`/DecodeParms` 重壓（修正 `v3.10.0.0` 起 `/SMask` 截斷損毀問題）、重複圖片／`/SMask` 合併、CTM 實際繪製 DPI 判定（`1.25×` 緩衝、單邊 `4×` 上限與 `128 px` 下限）、圖形／反鋸齒截圖（top-16 `>= 70%`）與照片分流、JPEG 重存評估（`10%` 門檻＋`SSIM >= 0.985`／`PSNR >= 30 dB` 畫質下限）、`/SMask` 跟隨縮放、PDF 資料流直接解碼（含 1 通道灰階 JPEG）、輸出不膨脹原樣保留與壓不動原因提示。
 
     - **階段一：結構可達性垃圾回收 (DFS GC)**：實作 Catalog 物件樹遍歷，徹底清理編輯殘留的孤立無用物件（Orphan Objects）；（2026-11-20 決定：不再剝離字型，壓縮一律保留內嵌字型，見 v3.22.0.0。）
 
@@ -596,6 +598,9 @@
 | D9 | ✅ | `TestSuite.PdfCompression.cs:85`（`csharpsquid:S1192` MINOR）：`'zh-TW'` 字串重複 4 次 | `tests/Clickra.Core.Tests/TestSuite.PdfCompression.cs` | 2026-12-11 已處理：抽出 `zhTwLocale` 區域常數 |
 | D10 | ✅ | `ActionOptionsViewModel.cs:358`（`csharpsquid:S2325` MINOR）：`PlatformDisabledImageFormatsText` 可改為 `static` | `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` | 2026-12-11 已處理：補上 `SuppressMessage("SonarQube", "S2325", ...)`（Avalonia XAML 編譯繫結需使用執行個體屬性） |
 | D11 | ✅ | `verify_cli_parity.py:20,193,225`（`python:S3776` 複雜度 16/15、`python:S1192` `"small.jpg"`×3 與 `"<HHII"`×9，CRITICAL ×3） | `scripts/verify_cli_parity.py` | 2026-12-11 已處理：抽出 `_build_png_row`、常數與 `tiff_entries` 迴圈 |
+| D12 | ⚪ | `PdfImageStreamCodec.IsSupportedJpegStream` 圈複雜度 35、`ProcessSingleImage` 圈複雜度 26（DeepSource C#） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-11 暫不硬拆：PR #279 優先確保三平台壓縮行為一致與畫質下限正確，待後續壓縮改進 PR 一併拆分 JPEG marker 解析與決策子流程 |
+| D13 | ⚪ | `PdfCompressionBenchmark.InspectPdf` 圈複雜度 28 與複雜三元運算（DeepSource C# / SonarQube `S3776`） | `tests/Clickra.Core.Tests/PdfCompressionBenchmark.cs` | 2026-12-11 暫不硬拆：屬測試基準與報告輸出工具，待測試架構整併時拆分 |
+| D14 | ⚪ | `PdfCompressionSampleCorpus` 重複建立 `StringBuilder` 與 `S3776` 複雜度 21（DeepSource C# / SonarQube） | `tests/Clickra.Core.Tests/PdfCompressionSampleCorpus.cs` | 2026-12-11 暫不硬拆：屬七類測試樣本產生器，待測試架構整併時重構 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 

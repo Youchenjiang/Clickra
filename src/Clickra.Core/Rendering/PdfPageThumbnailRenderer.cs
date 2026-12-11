@@ -88,7 +88,8 @@ public static class PdfPageThumbnailRenderer
 #if WINDOWS
         try
         {
-            var file = Windows.Storage.StorageFile.GetFileFromPathAsync(filePath).AsTask().GetAwaiter().GetResult();
+            string fullPath = Path.GetFullPath(filePath);
+            var file = Windows.Storage.StorageFile.GetFileFromPathAsync(fullPath).AsTask().GetAwaiter().GetResult();
             var doc = string.IsNullOrEmpty(password)
                 ? Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file).AsTask().GetAwaiter().GetResult()
                 : Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file, password).AsTask().GetAwaiter().GetResult();

@@ -31,6 +31,7 @@ Welcome to the technical design specifications and RFC directory. This folder co
 | **[feature_icon_recognition_plan.md](feature_icon_recognition_plan.md)** | Feature icons (context menu + Desktop) | 計畫中 | Improve 16 px and dark-background icon distinguishability across all actions. |
 | **[collage_layout_plan.md](collage_layout_plan.md)** | Collage onto a sized canvas | 計畫中 | Lay out mixed images and PDF pages onto a sized canvas. |
 | **[pdf_compression_future_roadmap.md](pdf_compression_future_roadmap.md)** | `[F2-9]` Extreme Compression | 計畫中 | Four-phase compression strategy: DFS GC, ObjStm, JBIG2, and font subset merging. |
+| **[pdf_compression_image_plan.md](pdf_compression_image_plan.md)** | `[F2-9]` PDF Image & Stream Recompression | 計畫中 | Lossless Flate/SMask recompression, image deduplication, drawn-DPI sizing, graphics vs photos, and stream decoding. |
 
 ### 已實作（Implemented）
 

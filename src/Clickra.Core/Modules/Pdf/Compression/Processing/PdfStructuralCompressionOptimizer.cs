@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
@@ -10,7 +11,18 @@ using PdfSharp.Pdf.Filters;
 
 namespace Clickra.Core.Modules.Pdf.Compression.Processing;
 
-internal readonly record struct PdfCompressionOptimizationReport(int CompressedImages, int FailedImages);
+internal enum PdfCompressionNoSavingsReason
+{
+    None,
+    MainlyTextOrVectors,
+    ImagesAlreadySmall,
+    UnsupportedImageFormats
+}
+
+internal readonly record struct PdfCompressionOptimizationReport(
+    int CompressedImages,
+    int FailedImages,
+    PdfCompressionNoSavingsReason NoSavingsReason = PdfCompressionNoSavingsReason.None);
 
 internal static class PdfStructuralCompressionOptimizer
 {
@@ -31,21 +43,45 @@ internal static class PdfStructuralCompressionOptimizer
         private const string KeyHeight = "/Height";
         private const string KeyDecompressAlias = "/DP";
 
-        public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionSettings settings, string? inputPath = null)
+        public static PdfCompressionOptimizationReport Optimize(
+            PdfDocument document,
+            PdfCompressionSettings settings,
+            string? inputPath = null,
+            Action<int, int>? onImageProgress = null,
+            Action<int, int>? onLosslessProgress = null,
+            CancellationToken cancellationToken = default,
+            int maxDegreeOfParallelism = 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (settings.MinifyContent)
-                MinifyPageContentStreams(document);
+                MinifyPageContentStreams(document, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (settings.DeduplicateFonts)
-                DeduplicateEmbeddedFontStreams(document);
+                DeduplicateEmbeddedFontStreams(document, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (settings.RemoveMetadata)
                 RemoveDisposableMetadata(document);
 
-            if (settings.TargetDpi > 0 && !string.IsNullOrEmpty(inputPath) && System.IO.File.Exists(inputPath))
-                return DownsampleAndRecompressImages(document, settings.TargetDpi, settings.JpegQuality, inputPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            PdfLosslessStreamOptimizer.DeduplicateImages(document);
 
-            return default;
+            cancellationToken.ThrowIfCancellationRequested();
+            PdfCompressionOptimizationReport report = PdfImageStreamCodec.OptimizeImages(
+                document,
+                settings,
+                onProgress: onImageProgress,
+                cancellationToken: cancellationToken,
+                maxDegreeOfParallelism: maxDegreeOfParallelism);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            PdfLosslessStreamOptimizer.RecompressFlateStreams(
+                document,
+                cancellationToken,
+                onLosslessProgress,
+                maxDegreeOfParallelism);
+            return report;
         }
 
         public static PdfCompressionOptimizationReport Optimize(PdfDocument document, PdfCompressionLevel level, string? inputPath = null)
@@ -54,17 +90,20 @@ internal static class PdfStructuralCompressionOptimizer
             return Optimize(document, settings, inputPath);
         }
 
-        private static void MinifyPageContentStreams(PdfDocument document)
+        private static void MinifyPageContentStreams(PdfDocument document, CancellationToken cancellationToken)
         {
-            var flate = new FlateDecode();
             foreach (PdfPage page in document.Pages)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 foreach (PdfDictionary content in GetPageContentStreams(page))
-                    TryMinifyContentStream(content, flate);
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    TryMinifyContentStream(content);
+                }
             }
         }
 
-        private static void TryMinifyContentStream(PdfDictionary content, FlateDecode flate)
+        private static void TryMinifyContentStream(PdfDictionary content)
         {
             if (content.Stream == null || !CanRewriteStream(content))
                 return;
@@ -77,7 +116,7 @@ internal static class PdfStructuralCompressionOptimizer
             if (!PdfContentStreamMinifier.TryMinify(decodedBytes, out byte[] minifiedBytes))
                 return;
 
-            byte[] encodedBytes = flate.Encode(minifiedBytes, PdfFlateEncodeMode.BestCompression);
+            byte[] encodedBytes = PdfLosslessStreamOptimizer.CompressZlibBest(minifiedBytes);
             if (encodedBytes.Length + 16 >= originalBytes.Length)
                 return;
 
@@ -99,31 +138,34 @@ internal static class PdfStructuralCompressionOptimizer
             }
         }
 
-        private static void DeduplicateEmbeddedFontStreams(PdfDocument document)
+        private static void DeduplicateEmbeddedFontStreams(PdfDocument document, CancellationToken cancellationToken)
         {
             var usages = CollectFontFileUsages(document);
             if (usages.Count < 2)
                 return;
 
-            var duplicateReferences = BuildCanonicalFontMap(usages);
+            cancellationToken.ThrowIfCancellationRequested();
+            var duplicateReferences = BuildCanonicalFontMap(usages, cancellationToken);
             if (duplicateReferences.Count == 0)
                 return;
 
             Dictionary<PdfReference, int> referenceCounts = CountReferences(document);
             foreach (PdfReference duplicateReference in duplicateReferences)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!referenceCounts.ContainsKey(duplicateReference) && duplicateReference.Value != null)
                     document.Internals.RemoveObject(duplicateReference.Value);
             }
         }
 
-        private static HashSet<PdfReference> BuildCanonicalFontMap(List<FontFileUsage> usages)
+        private static HashSet<PdfReference> BuildCanonicalFontMap(List<FontFileUsage> usages, CancellationToken cancellationToken)
         {
             var canonicalByHash = new Dictionary<string, PdfReference>(StringComparer.Ordinal);
             var duplicateReferences = new HashSet<PdfReference>();
 
             foreach (FontFileUsage usage in usages)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (usage.Reference.Value is not PdfDictionary fontFile || fontFile.Stream == null)
                     continue;
 
@@ -269,222 +311,6 @@ internal static class PdfStructuralCompressionOptimizer
             }
 
             yield return "__unsupported__";
-        }
-
-        // ─── Image Downsampling ───────────────────────────────────────────────────
-
-        private static PdfCompressionOptimizationReport DownsampleAndRecompressImages(PdfDocument document, double targetDpi, int jpegQuality, string inputPath)
-        {
-            if (targetDpi <= 0)
-                return default;
-
-            int compressedImages = 0;
-            int failedImages = 0;
-            UglyToad.PdfPig.PdfDocument? pigDoc = null;
-            try
-            {
-                pigDoc = OpenPigDocument(inputPath);
-                if (pigDoc == null)
-                    return default;
-
-                for (int pageIdx = 0; pageIdx < document.Pages.Count; pageIdx++)
-                {
-                    PdfPage page = document.Pages[pageIdx];
-                    int pigPageNum = pageIdx + 1;
-                    if (pigPageNum > pigDoc.NumberOfPages)
-                        continue;
-
-                    if (!TryGetPigPageImages(pigDoc, pigPageNum, out var pigImages))
-                        continue;
-
-                    if (pigImages.Count == 0)
-                        continue;
-
-                    ProcessPageImages(page, pigImages, targetDpi, jpegQuality, ref compressedImages, ref failedImages);
-                }
-            }
-            finally
-            {
-                pigDoc?.Dispose();
-            }
-
-            return new PdfCompressionOptimizationReport(compressedImages, failedImages);
-        }
-
-        private static UglyToad.PdfPig.PdfDocument? OpenPigDocument(string inputPath)
-        {
-            try
-            {
-                return UglyToad.PdfPig.PdfDocument.Open(inputPath);
-            }
-            catch
-            {
-                // Cannot open with PdfPig; skip image downsampling
-                return null;
-            }
-        }
-
-        private static bool TryGetPigPageImages(UglyToad.PdfPig.PdfDocument pigDoc, int pigPageNum,
-            out List<UglyToad.PdfPig.Content.IPdfImage> pigImages)
-        {
-            try
-            {
-                var pigPage = pigDoc.GetPage(pigPageNum);
-                pigImages = pigPage.GetImages().ToList();
-                return true;
-            }
-            catch
-            {
-                // Page may be corrupt or use unsupported features; skip
-                pigImages = new List<UglyToad.PdfPig.Content.IPdfImage>();
-                return false;
-            }
-        }
-
-        private static void ProcessPageImages(PdfPage page,
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality,
-            ref int compressedImages, ref int failedImages)
-        {
-            PdfDictionary? resources = page.Elements.GetDictionary("/Resources");
-            PdfDictionary? xobjects = resources?.Elements.GetDictionary("/XObject");
-            if (xobjects == null)
-                return;
-
-            foreach (string xName in xobjects.Elements.KeyNames.Select(n => n.Value))
-            {
-                PdfReference? r = xobjects.Elements.GetReference(xName);
-                if (r?.Value is not PdfDictionary imgDict || imgDict.Elements.GetName("/Subtype") != "/Image")
-                    continue;
-
-                TryDownsampleImage(imgDict, pigImages, targetDpi, jpegQuality, xName, ref compressedImages, ref failedImages);
-            }
-        }
-
-        private static void TryDownsampleImage(PdfDictionary imgDict,
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, double targetDpi, int jpegQuality, string xName,
-            ref int compressedImages, ref int failedImages)
-        {
-            if (imgDict.Stream == null || imgDict.Stream.Value == null)
-                return;
-
-            int w = imgDict.Elements.GetInteger(KeyWidth);
-            int h = imgDict.Elements.GetInteger(KeyHeight);
-            if (w <= 0 || h <= 0)
-                return;
-
-            // Skip low-resolution or already-small images to preserve legibility
-            if ((long)w * h < 300000 || imgDict.Stream.Value.Length < 100 * 1024)
-                return;
-
-            var matchedPigImage = FindMatchingPigImage(pigImages, w, h);
-            if (matchedPigImage == null)
-                return;
-
-            if (!ComputeDownsampleTarget(matchedPigImage, w, h, targetDpi, out int targetW, out int targetH))
-                return;
-
-            if (!matchedPigImage.TryGetPng(out byte[]? pngBytes))
-                return;
-
-            try
-            {
-                ApplyDownsample(imgDict, pngBytes!, targetW, targetH, jpegQuality);
-                compressedImages++;
-            }
-            catch (Exception ex)
-            {
-                failedImages++;
-                Console.WriteLine($"[Warning] Failed to compress image {xName}: {ex.Message}");
-            }
-        }
-
-        private static UglyToad.PdfPig.Content.IPdfImage? FindMatchingPigImage(
-            List<UglyToad.PdfPig.Content.IPdfImage> pigImages, int w, int h)
-        {
-            // Exact match candidates
-            var exactMatches = pigImages.Where(p => p.WidthInSamples == w && p.HeightInSamples == h).ToList();
-            if (exactMatches.Count == 1)
-                return exactMatches[0];
-            if (exactMatches.Count > 1)
-                return null; // Ambiguous: skip to prevent image corruption/swapping
-
-            // Near match candidates (±2 px tolerance for sub-pixel rounding)
-            var nearMatches = pigImages.Where(p =>
-                Math.Abs(p.WidthInSamples - w) <= 2 && Math.Abs(p.HeightInSamples - h) <= 2).ToList();
-            if (nearMatches.Count == 1)
-                return nearMatches[0];
-
-            return null; // Ambiguous or not found
-        }
-
-        private static bool ComputeDownsampleTarget(
-            UglyToad.PdfPig.Content.IPdfImage pigImage, int w, int h, double targetDpi,
-            out int targetW, out int targetH)
-        {
-            targetW = 0;
-            targetH = 0;
-
-            double wPt = pigImage.BoundingBox.Width;
-            double hPt = pigImage.BoundingBox.Height;
-            if (wPt <= 0 || hPt <= 0)
-                return false;
-
-            double dpiX = (w / wPt) * 72.0;
-            double dpiY = (h / hPt) * 72.0;
-            double effDpi = Math.Max(dpiX, dpiY);
-
-            if (effDpi <= targetDpi)
-                return false;
-
-            double scale = targetDpi / effDpi;
-            targetW = (int)Math.Max(1, Math.Round(w * scale));
-            targetH = (int)Math.Max(1, Math.Round(h * scale));
-
-            return targetW < w && targetH < h;
-        }
-
-        private static void ApplyDownsample(PdfDictionary imgDict,
-            byte[] pngBytes, int targetW, int targetH, int jpegQuality)
-        {
-            var bitmapService = Clickra.Core.Rendering.BitmapServiceProvider.Current;
-            using var originalBmp = bitmapService.LoadFromBytes(pngBytes);
-            using var resizedBmp = bitmapService.ResizeHighQuality(originalBmp, targetW, targetH, preserveDpi: false);
-
-            PdfReference? smaskRef = imgDict.Elements.GetReference("/SMask");
-            bool hasSmask = smaskRef?.Value is PdfDictionary;
-            bitmapService.SplitRgbaAndEncodeJpeg(
-                resizedBmp,
-                jpegQuality,
-                hasSmask,
-                out byte[] newJpgBytes,
-                out byte[]? alphaBytes);
-
-            if (newJpgBytes.Length < imgDict.Stream.Value.Length)
-            {
-                imgDict.Stream.Value = newJpgBytes;
-                imgDict.Elements.SetInteger(KeyWidth, targetW);
-                imgDict.Elements.SetInteger(KeyHeight, targetH);
-                imgDict.Elements.SetName(KeyFilter, "/DCTDecode");
-                imgDict.Elements.Remove(KeyDecodeParms);
-                imgDict.Elements.Remove(KeyDecompressAlias);
-            }
-
-            if (hasSmask && alphaBytes is not null && smaskRef!.Value is PdfDictionary smaskDict)
-            {
-                var flate = new FlateDecode();
-                byte[] encodedMask = flate.Encode(alphaBytes, PdfFlateEncodeMode.BestCompression);
-                if (encodedMask.Length < smaskDict.Stream.Value.Length)
-                {
-                    smaskDict.Stream.Value = encodedMask;
-                    smaskDict.Elements.SetInteger(KeyWidth, targetW);
-                    smaskDict.Elements.SetInteger(KeyHeight, targetH);
-                    smaskDict.Elements.SetName(KeyFilter, "/FlateDecode");
-                    smaskDict.Elements.SetName("/ColorSpace", "/DeviceGray");
-                    smaskDict.Elements.SetInteger("/BitsPerComponent", 8);
-                    smaskDict.Elements.Remove(KeyDecodeParms);
-                    smaskDict.Elements.Remove(KeyDecompressAlias);
-                }
-            }
         }
 
         private readonly record struct FontFileUsage(PdfDictionary Owner, string Key, PdfReference Reference);

@@ -98,12 +98,21 @@ jobs:
           python scripts/verify_cli_parity.py --cli publish/ci/cli/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
           if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
+      - name: Run 7-sample PDF compression benchmark (Windows)
+        if: matrix.expected == 'publish/ci/cli/Clickra.exe'
+        shell: pwsh
+        run: |
+          dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/win-cli-probe/bench
+          if ($LASTEXITCODE -ne 0) { throw "Windows PDF benchmark failed with exit code $LASTEXITCODE" }
+
       - name: Upload Windows CLI compress probe artifact
         if: matrix.expected == 'publish/ci/cli/Clickra.exe' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: win-cli-compress-probe
-          path: tmp/win-cli-probe/cli-probe.log
+          path: |
+            tmp/win-cli-probe/cli-probe.log
+            tmp/win-cli-probe/bench/baseline_report.txt
           if-no-files-found: warn
           retention-days: 7
 
@@ -184,12 +193,20 @@ jobs:
           test -s tmp/mac-tool-probe/in.jpg
           echo "Global Tool img-to-jpg passed on macOS"
 
+      - name: Run 7-sample PDF compression benchmark (Unix)
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/unix-cli-probe/bench
+
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: unix-cli-probe-${{ matrix.rid }}
-          path: tmp/unix-cli-probe/cli-probe.log
+          path: |
+            tmp/unix-cli-probe/cli-probe.log
+            tmp/unix-cli-probe/bench/baseline_report.txt
           if-no-files-found: warn
           retention-days: 7
 
@@ -556,6 +573,34 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Download Windows PDF benchmark artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: win-cli-compress-probe
+          path: tmp/parity/win
+
+      - name: Download Linux PDF benchmark artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: unix-cli-probe-linux-x64
+          path: tmp/parity/linux
+
+      - name: Download macOS PDF benchmark artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: unix-cli-probe-osx-arm64
+          path: tmp/parity/macos
+
+      - name: Check 3-OS PDF benchmark parity
+        shell: pwsh
+        run: |
+          python scripts/check_pdf_benchmark_parity.py `
+            --win tmp/parity/win/bench/baseline_report.txt `
+            --linux tmp/parity/linux/bench/baseline_report.txt `
+            --macos tmp/parity/macos/bench/baseline_report.txt `
+            --max-gap-pp 5.0
+          if ($LASTEXITCODE -ne 0) { throw "Cross-platform PDF benchmark parity check failed with exit code $LASTEXITCODE" }
+
       - name: Verify product icon assets
         shell: powershell
         run: ./scripts/verify_icon_assets.ps1
@@ -590,6 +635,54 @@ jobs:
             throw "Publisher CN mismatch detected:`n$($failures -join "`n")"
           }
           Write-Host "All manifests use publisher: $expected"
+
+  real-pdf-benchmark:
+    name: Real PDF Benchmark (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Fetch and verify public PDF samples
+        id: fetch
+        shell: bash
+        run: |
+          if python scripts/fetch_pdf_public_samples.py --dir tmp/pdf-public-samples; then
+            echo "fetched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "[SKIP] Could not download or verify public PDF samples (network/rate-limit); skipping real-sample benchmark."
+            echo "fetched=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run PdfBenchmark on real public samples
+        if: steps.fetch.outputs.fetched == 'true'
+        shell: bash
+        run: |
+          dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/real-bench --extra-dir tmp/pdf-public-samples
+
+      - name: Upload real PDF benchmark artifact
+        if: steps.fetch.outputs.fetched == 'true' && always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: real-pdf-benchmark-${{ matrix.os }}
+          path: tmp/real-bench/baseline_report.txt
+          if-no-files-found: warn
+          retention-days: 7
 
   deterministic-tests:
     name: Deterministic tests (no fixtures)
@@ -636,6 +729,13 @@ jobs:
       - name: Run tests and measure coverage
         shell: pwsh
         run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
+
+      - name: Run 7-sample PDF compression benchmark (Windows)
+        shell: pwsh
+        run: |
+          dotnet run --no-build --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -- --pdf-benchmark tmp/win-bench
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content tmp/win-bench/baseline_report.txt
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

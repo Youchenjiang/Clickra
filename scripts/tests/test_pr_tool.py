@@ -340,6 +340,15 @@ class PrToolTests(unittest.TestCase):
         number = pr_tool.pr_number(None, "Youchenjiang/Clickra", "12345", fake)
         self.assertEqual(203, number)
 
+    def test_sync_subcommand_delegates_with_prune(self):
+        payload = {"branch": "main", "before": "a" * 40, "after": "b" * 40,
+                   "updated": True, "synced_main": True, "pruned": True}
+        with patch.object(pr_tool, "guarded_sync", return_value=payload) as sync_mock, \
+             redirect_stdout(StringIO()) as output:
+            self.assertEqual(0, pr_tool.main(["sync", "--prune"]))
+        sync_mock.assert_called_once_with(prune=True)
+        self.assertEqual(payload, json.loads(output.getvalue()))
+
 
 if __name__ == "__main__":
     unittest.main()

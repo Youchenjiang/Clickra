@@ -29,6 +29,15 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         Dictionary<string, object>? options,
         Action<int, int, string>? onProgress = null,
         CancellationToken cancellationToken = default)
+        => Compress(inputPath, outputPath, options, onProgress, maxDegreeOfParallelism: 0, cancellationToken);
+
+    internal void Compress(
+        string inputPath,
+        string outputPath,
+        Dictionary<string, object>? options,
+        Action<int, int, string>? onProgress,
+        int maxDegreeOfParallelism,
+        CancellationToken cancellationToken = default)
     {
         if (!System.IO.File.Exists(inputPath))
             throw new FileNotFoundException("Input PDF file was not found.", inputPath);
@@ -57,8 +66,9 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
             var settings = PdfCompressionSettings.Parse(options);
             string language = ExecutionLocalizationOptions.ReadLanguage(options);
 
-            onProgress?.Invoke(15, 100, ExecutionLocalizationOptions.Text(language, "core_progress_reading_pdf"));
+            onProgress?.Invoke(10, 100, ExecutionLocalizationOptions.Text(language, "core_progress_reading_pdf"));
             using var source = OpenSourceDocument(inputPath);
+            bool sourceEncrypted = source.SecurityHandler != null && source.SecurityHandler.Elements.Count > 0;
             using var output = new PdfDocument();
 
             CopyDocumentInfo(source, output, settings.Level);
@@ -69,24 +79,59 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 cancellationToken.ThrowIfCancellationRequested();
                 output.AddPage(source.Pages[i]);
 
-                int progress = 20 + (int)((i + 1) * 65.0 / pageCount);
+                int progress = 12 + (int)((i + 1) * 8.0 / pageCount);
                 onProgress?.Invoke(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_page", ("current", i + 1), ("total", pageCount)));
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            onProgress?.Invoke(88, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
-            PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(output, settings, inputPath);
+            var imageProgress = new MonotonicProgressCounter();
+            var losslessProgress = new MonotonicProgressCounter();
+
+            void ReportImageProgress(int completed, int total)
+            {
+                if (onProgress == null || total <= 0 || !imageProgress.TryAdvance(completed))
+                    return;
+
+                int progress = 20 + (int)(completed * 65.0 / total);
+                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+            }
+
+            void ReportLosslessProgress(int completed, int total)
+            {
+                if (onProgress == null || total <= 0 || !losslessProgress.TryAdvance(completed))
+                    return;
+
+                int progress = 85 + (int)(completed * 10.0 / total);
+                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
-            onProgress?.Invoke(93, 100, ExecutionLocalizationOptions.Text(language, "core_progress_saving"));
+            PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(
+                output,
+                settings,
+                inputPath,
+                ReportImageProgress,
+                ReportLosslessProgress,
+                cancellationToken,
+                maxDegreeOfParallelism);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            onProgress?.Invoke(95, 100, ExecutionLocalizationOptions.Text(language, "core_progress_saving"));
             output.Save(tempOutput);
 
             if (!System.IO.File.Exists(tempOutput) || new FileInfo(tempOutput).Length <= 0)
                 throw new InvalidOperationException("PDF optimization failed: output PDF file was not created.");
 
             long outputBytes = new FileInfo(tempOutput).Length;
-            ReplaceOutput(tempOutput, outputPath);
-            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages));
+            if (!sourceEncrypted && inputBytes > 0 && outputBytes >= inputBytes)
+            {
+                System.IO.File.Copy(inputPath, outputPath, overwrite: true);
+                outputBytes = inputBytes;
+            }
+            else
+            {
+                ReplaceOutput(tempOutput, outputPath);
+            }
+            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages, report.NoSavingsReason));
         }
         finally
         {
@@ -128,7 +173,15 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
     public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language) =>
         FormatCompressionSummary(inputBytes, outputBytes, language, failedImages: 0);
 
-    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language, int failedImages)
+    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language, int failedImages) =>
+        FormatCompressionSummary(inputBytes, outputBytes, language, failedImages, PdfCompressionNoSavingsReason.None);
+
+    internal static string FormatCompressionSummary(
+        long inputBytes,
+        long outputBytes,
+        string language,
+        int failedImages,
+        PdfCompressionNoSavingsReason noSavingsReason)
     {
         const string beforeParam = "before";
         const string afterParam = "after";
@@ -149,7 +202,14 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                     : "core_compress_done_with_failures_not_smaller";
                 return ExecutionLocalizationOptions.Text(language, failKey, (beforeParam, before), (afterParam, after), ("count", failedImages));
             }
-            return ExecutionLocalizationOptions.Text(language, "core_compress_done_not_smaller", (beforeParam, before), (afterParam, after));
+            string reasonKey = noSavingsReason switch
+            {
+                PdfCompressionNoSavingsReason.MainlyTextOrVectors => "core_compress_done_not_smaller_text",
+                PdfCompressionNoSavingsReason.ImagesAlreadySmall => "core_compress_done_not_smaller_images_small",
+                PdfCompressionNoSavingsReason.UnsupportedImageFormats => "core_compress_done_not_smaller_unsupported",
+                _ => "core_compress_done_not_smaller"
+            };
+            return ExecutionLocalizationOptions.Text(language, reasonKey, (beforeParam, before), (afterParam, after));
         }
 
         // Whole percent; anything that did shrink reads as at least 1%.
@@ -192,6 +252,23 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         catch (PdfReaderException ex) when (ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase))
         {
             throw new PdfEncryptedException("PdfEncrypted", inputPath, innerException: ex);
+        }
+    }
+
+    private sealed class MonotonicProgressCounter
+    {
+        private int _max;
+
+        public bool TryAdvance(int value)
+        {
+            while (true)
+            {
+                int current = Volatile.Read(ref _max);
+                if (value <= current)
+                    return false;
+                if (Interlocked.CompareExchange(ref _max, value, current) == current)
+                    return true;
+            }
         }
     }
 }

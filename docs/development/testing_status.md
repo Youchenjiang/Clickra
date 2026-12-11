@@ -40,6 +40,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 選項對應到執行參數：壓縮、圖片壓縮、PDF 轉圖片、翻譯、解密、圖片轉格式、Markdown、分割、批次改名。
 - 分割、批次改名、合併排序、列印預覽的工作區（74%～89%）。
 - 跨平台動作能力表（`PlatformCapabilityCatalog`）：18 個動作在 Windows／macOS／Linux 的可用性與停用原因鍵（以參數注入平台測試，不依賴執行環境）。
+- PDF 壓縮品質與回歸（`TestSuite.PdfCompression`、`PdfCompressionBenchmark`）：涵蓋 7 份合成樣本＋6 份公開真實樣本，驗證輸出不膨脹、PdfPig 逐頁解析、`ZLibStream` 全串流完整解碼（含 `/SMask`、內容串流、字型串流與 `/DecodeParms` `/Predictor` 原樣保留；已全面移除 PDFsharp `FlateDecode.Encode` `BestCompression`——該編碼自 `v3.6.0.0` 起於內容串流產生缺少結尾檢查碼的不完整 zlib，雖多數閱讀器仍能容錯顯示但嚴格 `zlib` 解壓會失敗，自 `v3.10.0.0` 起於 `/SMask` 則會導致 `Windows.Data.Pdf` 與 `PyMuPDF` 均繪出黑塊與雜訊）、CTM 繪製 DPI 計算與 `4×`/`128 px` 保護、反鋸齒截圖 top-16 `>= 70%` 無損分流、1 通道灰階 JPEG（含 `WicGrayscaleJpegEncoder` `1×1`/奇數寬/大圖與 NativeAOT CLI 實測）、`high` 相對 `save_only` 零像素差異、未加密/加密輸出解鎖與壓不動原因五語訊息。
 - 右鍵精簡視窗的主要狀態切換與四種選項畫面的「取消＝不執行、不寫歷史」。
 
 ## 3. 還缺的（依風險排序）

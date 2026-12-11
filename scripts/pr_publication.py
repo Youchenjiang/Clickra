@@ -75,3 +75,62 @@ def push(body_file, authorization, *, execute=False, runner=subprocess.run):
     if remote_head(branch) != sha:
         raise RuntimeError("push outcome unconfirmed: remote SHA mismatch")
     return {"pushed": expected}
+
+
+def sync_main(*, prune=False, runner=subprocess.run):
+    """Fetch origin and fast-forward local main without altering git config or stashing."""
+    remote = invoke(["git", "remote", "get-url", "origin"]).stdout.strip()
+    if not re.fullmatch(r"(?:https://github\.com/|git@github\.com:)[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?", remote):
+        raise ValueError("unexpected origin URL")
+
+    branch = invoke(["git", "branch", "--show-current"]).stdout.strip()
+    if branch == "main":
+        status = invoke(["git", "status", "--porcelain", "--untracked-files=no"])
+        if status.returncode or status.stdout.strip():
+            raise RuntimeError("worktree has uncommitted tracked or staged changes; refusing to stash or reset")
+
+    git_exe = executable("git")
+    net_env = direct_network_env()
+    fetch_argv = [git_exe, "fetch"]
+    if prune:
+        fetch_argv.append("--prune")
+    fetch_argv.append("origin")
+    fetch_res = runner(fetch_argv, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", check=False, shell=False, timeout=60, env=net_env)
+    if fetch_res.returncode:
+        err = (fetch_res.stderr or fetch_res.stdout or "").strip()
+        raise RuntimeError(f"git fetch origin failed ({fetch_res.returncode}): {err}")
+
+    base_ref = "origin/main"
+    origin_main = invoke(["git", "rev-parse", base_ref]).stdout.strip()
+    if branch != "main":
+        current = branch or "DETACHED"
+        return {
+            "branch": current,
+            "fetched": True,
+            "synced_main": False,
+            "origin_main": origin_main,
+            "pruned": bool(prune),
+            "note": f"Not on 'main' (currently on '{current}'); updated {base_ref} only without switching branches.",
+        }
+
+    before = invoke(["git", "rev-parse", "HEAD"]).stdout.strip()
+    ancestor = invoke(["git", "merge-base", "--is-ancestor", "HEAD", base_ref])
+    if ancestor.returncode:
+        raise RuntimeError(f"local main has diverged from {base_ref} and cannot fast-forward (merge or rebase required; refusing to reset)")
+
+    merge_res = runner([git_exe, "merge", "--ff-only", base_ref], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", check=False, shell=False, timeout=30, env=net_env)
+    if merge_res.returncode:
+        err = (merge_res.stderr or merge_res.stdout or "").strip()
+        raise RuntimeError(f"git merge --ff-only {base_ref} failed ({merge_res.returncode}): {err}")
+
+    after = invoke(["git", "rev-parse", "HEAD"]).stdout.strip()
+    return {
+        "branch": "main",
+        "before": before,
+        "after": after,
+        "updated": before != after,
+        "synced_main": True,
+        "pruned": bool(prune),
+    }

@@ -13,7 +13,7 @@ The complete, authoritative rules are in [.agent/guidelines.md](.agent/guideline
 - A capability requirement must never be converted into a named external provider decision without explicit user provider selection.
 - Before each external write, state the exact authorized operation and the single operation to execute. If the user objects or withdraws authorization, stop immediately without cleanup.
 - **Local Verification Prior to Push**: Before asking for authorization to push any branch (`pr_tool.py push`) or create a PR, always offer to build and reinstall locally (`scripts/build_msix.ps1` → `scripts/reinstall_msix.ps1 -Launch`) when applicable.
-- Default PR tooling: `python scripts/pr_tool.py` (`prepare`, `push`, `create`, `verify`, `diagnose`, `resolve`, `body`). See [.agent/guidelines.md](.agent/guidelines.md#1-git-完整性) and [docs/development/tools/pr_tool.md](docs/development/tools/pr_tool.md).
+- Default PR tooling: `python scripts/pr_tool.py` (`prepare`, `sync`, `push`, `create`, `verify`, `diagnose`, `resolve`, `body`). See [.agent/guidelines.md](.agent/guidelines.md#1-git-完整性) and [docs/development/tools/pr_tool.md](docs/development/tools/pr_tool.md).
 
 ## PR Lifecycle & Review Thread Red Lines
 

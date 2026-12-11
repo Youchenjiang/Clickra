@@ -32,6 +32,8 @@ python scripts/pr_tool.py body 177 --output 'C:\path\to\recovered-pr-body.md'
 python scripts/pr_tool.py ready --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py prepare --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py prepare --initial --body-file 'C:\path\to\pr-body.md'
+python scripts/pr_tool.py sync
+python scripts/pr_tool.py sync --prune
 python scripts/pr_tool.py push --body-file 'C:\path\to\pr-body.md'
 python scripts/pr_tool.py create --title 'feat(agent): improve PR workflow' --body-file 'C:\path\to\pr-body.md' --label agent --milestone 'Plan'
 python scripts/pr_tool.py create --draft --title 'feat(agent): probe workflow' --body-file 'C:\path\to\pr-body.md' --label agent --milestone 'Plan'
@@ -70,13 +72,17 @@ loopback proxy and Antigravity signature (`ANTIGRAVITY_LS_VERSION` or
 the proxy environment. Never disable TLS certificate verification, never disable
 NuGet audit, and never import the transient CA into the system certificate store.
 
-To download read-only workflow run artifacts through the same proxy-aware guard
-instead of invoking `gh` directly, use `scripts/gh_guard.py`:
+To download read-only workflow run artifacts or GitHub Release assets through the same proxy-aware guard
+instead of invoking `gh` directly, use `scripts/gh_guard.py` (downloads default to a 300s timeout and stream progress, overridable via `--timeout <seconds>`):
 
 ```powershell
 python scripts/gh_guard.py run list --branch feat/my-branch --limit 3
 python scripts/gh_guard.py run download <run-id> -n <artifact-name> -D tmp/unix-smoke
+python scripts/gh_guard.py release view v4.1.2.0 --json assets
+python scripts/gh_guard.py --timeout 600 release download v4.1.2.0 -p "*.zip" -D tmp/release
 ```
+
+Use `python scripts/pr_tool.py sync` (with optional `--prune`) to fetch `origin` and fast-forward local `main` to `origin/main` through `process_guard.direct_network_env()` without disabling TLS, trusting proxy CAs, stashing, resetting, or switching branches. When on `main`, any uncommitted tracked or staged changes or diverged history are rejected; untracked files are allowed unless `merge --ff-only` conflicts. When on another branch, `sync` updates `origin/main` only and leaves the current branch untouched.
 Thread pagination supports PRs with more than 100 review threads. Provider
 checks are shown when they appear in the GitHub check rollup; missing checks
 must not be interpreted as passing.

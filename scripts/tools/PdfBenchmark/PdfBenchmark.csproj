@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Clickra.Core\Clickra.Core.csproj" />
+    <Compile Include="..\..\..\tests\Clickra.Core.Tests\PdfCompressionSampleCorpus.cs" Link="PdfCompressionSampleCorpus.cs" />
+  </ItemGroup>
+
+</Project>

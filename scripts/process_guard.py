@@ -22,11 +22,13 @@ GIT_READ_OPERATIONS = {
     ("ls-remote", "--heads", "origin", "main"),
     ("ls-remote", "--tags", "origin"),
     ("merge-base", "--is-ancestor", MAIN_REF, "HEAD"),
+    ("merge-base", "--is-ancestor", "HEAD", MAIN_REF),
     ("log", "--format=%B%x00", f"{MAIN_REF}..HEAD"),
     ("diff", "--quiet", MAIN_REF, "HEAD"),
     ("diff", "--name-only", f"{MAIN_REF}...HEAD"),
     ("diff", "-z", "--name-only", "--no-renames", f"{MAIN_REF}...HEAD"),
     ("status", "--porcelain"),
+    ("status", "--porcelain", "--untracked-files=no"),
     ("tag", "-l"),
 }
 GH_READ_VERBS = {("pr", "view"), ("pr", "checks"), ("pr", "list"),

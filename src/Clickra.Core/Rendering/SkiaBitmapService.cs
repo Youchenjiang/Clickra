@@ -104,7 +104,9 @@ internal sealed class SkiaBitmapService : IBitmapService
     {
         SKBitmap src = Unwrap(source, out double hDpi, out double vDpi);
         var targetInfo = new SKImageInfo(width, height, SKColorType.Bgra8888, src.AlphaType);
-        var sampling = new SKSamplingOptions(SKCubicResampler.CatmullRom);
+        var sampling = width < src.Width || height < src.Height
+            ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+            : new SKSamplingOptions(SKCubicResampler.Mitchell);
         SKBitmap resized = src.Resize(targetInfo, sampling)
             ?? throw new InvalidOperationException("Failed to resize bitmap with SkiaSharp.");
 
@@ -284,6 +286,162 @@ internal sealed class SkiaBitmapService : IBitmapService
         transform(canvas);
         canvas.DrawBitmap(bitmap, 0, 0);
         return rotated;
+    }
+
+    public IBitmapImage LoadFromRawPixels(int width, int height, int channels, byte[] pixels)
+    {
+        if (width <= 0 || height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(width), "Dimensions must be positive.");
+        if (channels is not (1 or 3 or 4))
+            throw new ArgumentOutOfRangeException(nameof(channels), "Supported channel counts are 1, 3, and 4.");
+        int expected = checked(width * height * channels);
+        if (pixels == null || pixels.Length < expected)
+            throw new ArgumentException($"Expected at least {expected} pixel bytes.", nameof(pixels));
+
+        var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+        IntPtr dstPtr = bitmap.GetPixels();
+        int rowBytes = width * 4;
+        byte[] row = new byte[rowBytes];
+        for (int y = 0; y < height; y++)
+        {
+            int srcRow = y * width * channels;
+            for (int x = 0; x < width; x++)
+            {
+                int dst = x * 4;
+                int src = srcRow + x * channels;
+                if (channels == 1)
+                {
+                    byte g = pixels[src];
+                    row[dst] = g; row[dst + 1] = g; row[dst + 2] = g; row[dst + 3] = 255;
+                }
+                else if (channels == 3)
+                {
+                    row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = 255;
+                }
+                else
+                {
+                    row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = pixels[src + 3];
+                }
+            }
+            System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(dstPtr, y * bitmap.RowBytes), rowBytes);
+        }
+        return new SkiaBitmapImage(bitmap);
+    }
+
+    public BitmapColorProfile AnalyzeColorProfile(IBitmapImage image, int maxDistinctToCount = 257)
+    {
+        if (maxDistinctToCount <= 0) return new BitmapColorProfile(0, 0.0);
+        SKBitmap src = Unwrap(image, out _, out _);
+        SKBitmap bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
+        try
+        {
+            var counts = new Dictionary<int, int>(Math.Min(maxDistinctToCount, 512));
+            IntPtr ptr = bgra.GetPixels();
+            int rowBytes = bgra.Width * 4;
+            byte[] row = new byte[rowBytes];
+            for (int y = 0; y < bgra.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(ptr, y * bgra.RowBytes), row, 0, rowBytes);
+                BitmapColorAnalyzer.AccumulateBgraRow(row, bgra.Width, counts);
+            }
+            return BitmapColorAnalyzer.BuildProfile(counts, (long)bgra.Width * bgra.Height, maxDistinctToCount);
+        }
+        finally
+        {
+            if (ownsBgra) bgra.Dispose();
+        }
+    }
+
+    public int CountDistinctColors(IBitmapImage image, int maxToCount = 257)
+    {
+        if (maxToCount <= 0) return 0;
+        SKBitmap src = Unwrap(image, out _, out _);
+        SKBitmap bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
+        try
+        {
+            var seen = new HashSet<int>(Math.Min(maxToCount, 512));
+            IntPtr ptr = bgra.GetPixels();
+            int rowBytes = bgra.Width * 4;
+            byte[] row = new byte[rowBytes];
+            for (int y = 0; y < bgra.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(ptr, y * bgra.RowBytes), row, 0, rowBytes);
+                for (int x = 0; x < bgra.Width; x++)
+                {
+                    int off = x * 4;
+                    int rgb = (row[off + 2] << 16) | (row[off + 1] << 8) | row[off];
+                    if (seen.Add(rgb) && seen.Count >= maxToCount)
+                        return seen.Count;
+                }
+            }
+            return seen.Count;
+        }
+        finally
+        {
+            if (ownsBgra) bgra.Dispose();
+        }
+    }
+
+    public byte[] EncodeRawPixels(IBitmapImage image, int channels)
+    {
+        if (channels is not (1 or 3))
+            throw new ArgumentOutOfRangeException(nameof(channels), "Supported output channel counts are 1 and 3.");
+        SKBitmap src = Unwrap(image, out _, out _);
+        SKBitmap bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
+        try
+        {
+            byte[] output = new byte[checked(bgra.Width * bgra.Height * channels)];
+            IntPtr ptr = bgra.GetPixels();
+            int rowBytes = bgra.Width * 4;
+            byte[] row = new byte[rowBytes];
+            for (int y = 0; y < bgra.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(ptr, y * bgra.RowBytes), row, 0, rowBytes);
+                int dstRow = y * bgra.Width * channels;
+                for (int x = 0; x < bgra.Width; x++)
+                {
+                    int off = x * 4;
+                    if (channels == 1)
+                    {
+                        output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
+                    }
+                    else
+                    {
+                        int dst = dstRow + x * 3;
+                        output[dst] = row[off + 2];
+                        output[dst + 1] = row[off + 1];
+                        output[dst + 2] = row[off];
+                    }
+                }
+            }
+            return output;
+        }
+        finally
+        {
+            if (ownsBgra) bgra.Dispose();
+        }
+    }
+
+    public byte[] EncodeJpeg(IBitmapImage image, int channels, int quality)
+    {
+        if (channels is not (1 or 3))
+            throw new ArgumentOutOfRangeException(nameof(channels), "Supported JPEG channel counts are 1 and 3.");
+        int q = Math.Clamp(quality, 1, 100);
+        if (channels == 3)
+        {
+            using var ms = new MemoryStream();
+            SaveToStream(image, ms, ClickraImageFormat.Jpeg, q);
+            return ms.ToArray();
+        }
+
+        byte[] gray = EncodeRawPixels(image, 1);
+        using var grayBmp = new SKBitmap(new SKImageInfo(image.Width, image.Height, SKColorType.Gray8, SKAlphaType.Opaque));
+        IntPtr dstPtr = grayBmp.GetPixels();
+        for (int y = 0; y < image.Height; y++)
+            System.Runtime.InteropServices.Marshal.Copy(gray, y * image.Width, IntPtr.Add(dstPtr, y * grayBmp.RowBytes), image.Width);
+        using SKData encoded = grayBmp.Encode(SKEncodedImageFormat.Jpeg, q)
+            ?? throw new InvalidOperationException("Failed to encode grayscale JPEG.");
+        return encoded.ToArray();
     }
 }
 #endif

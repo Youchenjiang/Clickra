@@ -23,7 +23,7 @@ from process_guard import invoke
 from pr_audit import inventory, paged
 from sonar_audit import inventory as sonar_inventory
 from sonar_audit import quality_metrics
-from pr_publication import push as guarded_push, remote_head
+from pr_publication import push as guarded_push, remote_head, sync_main as guarded_sync
 from pr_creation import create as guarded_create
 from pr_verification import summarize
 from pr_reports import fetch_report
@@ -480,6 +480,10 @@ def _execute_action(args, run):
         return _ready(args.body_file)
     if args.action == "prepare":
         return _prepare(args.body_file, args.initial)
+    if args.action == "sync":
+        result = guarded_sync(prune=args.prune)
+        print(json.dumps(result, indent=2))
+        return 0
     repo, branch = context(run)
     if args.action == "create":
         result = guarded_create(repo, branch, title=args.title, body_file=args.body_file,
@@ -597,6 +601,8 @@ def main(argv=None, run=command):
     prepare.add_argument("--initial", action="store_true",
                          help="Before a PR exists, validate the full draft metadata only")
     sub.add_parser("publish", help="Explain separately authorized publication steps")
+    syncer = sub.add_parser("sync", help="Fetch origin and fast-forward local main to origin/main")
+    syncer.add_argument("--prune", action="store_true", help="Prune deleted remote-tracking refs")
     push = sub.add_parser("push", help="Preview or perform one explicitly authorized, hook-verified branch push")
     push.add_argument("--body-file", required=True)
     push.add_argument("--authorize", help="Exact branch:40-character-SHA from preview")
