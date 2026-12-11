@@ -38,7 +38,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` PDF 壓縮效果改進、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證，以及下個 PR 待辦：macOS 設定頁右鍵說明文字窄視窗換行與「macOS 無法由程式切換」改為面向使用者的說法；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
+1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -258,7 +258,7 @@
 
     - 規範詳見：[PDF 壓縮未來演進路線圖 (pdf_compression_future_roadmap.md)](specs/pdf_compression_future_roadmap.md) 與 [PDF 壓縮：讓更多檔案真的變小 (pdf_compression_image_plan.md)](specs/pdf_compression_image_plan.md)。
 
-    - **影像重壓與串流無損精簡階段（進行中，`feat/pdf-image-recompress`）**：先建立代表性樣本集與量測／畫面比對工具，再依序實作無損 Flate 資料流（含 `/SMask`）重壓、重複圖片合併、依實際繪製解析度判定縮小、圖形與照片分開處理、JPEG 重存評估、`/SMask` 跟隨縮放、PDF 資料流直接解碼與壓不動原因提示。
+    - **影像重壓與串流無損精簡階段（已完成，待合併 `feat/pdf-image-recompress`）**：已建立 7 份生成＋6 份公開真實樣本集與量測／多頁圖片區域對照工具，並完成：`.NET ZLibStream` 無損 Flate／`/SMask`／`/DecodeParms` 重壓（修正 `v3.10.0.0` 起 `/SMask` 截斷損毀問題）、重複圖片／`/SMask` 合併、CTM 實際繪製 DPI 判定（`1.25×` 緩衝、單邊 `4×` 上限與 `128 px` 下限）、圖形／反鋸齒截圖（top-16 `>= 70%`）與照片分流、JPEG 重存評估（`10%` 門檻＋`SSIM >= 0.985`／`PSNR >= 30 dB` 畫質下限）、`/SMask` 跟隨縮放、PDF 資料流直接解碼（含 1 通道灰階 JPEG）、輸出不膨脹原樣保留與壓不動原因提示。
 
     - **階段一：結構可達性垃圾回收 (DFS GC)**：實作 Catalog 物件樹遍歷，徹底清理編輯殘留的孤立無用物件（Orphan Objects）；（2026-11-20 決定：不再剝離字型，壓縮一律保留內嵌字型，見 v3.22.0.0。）
 

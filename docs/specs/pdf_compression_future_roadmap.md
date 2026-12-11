@@ -9,14 +9,13 @@
 > [!IMPORTANT]
 > **2026-11-20 決定**：產品不再移除內嵌字型（`UnembedLargeFonts` 不再由任何壓縮程度或選項觸發，「小檔案」也不例外），也不提供選項。理由：PDF 在每台電腦長得一樣，正是因為字型包在檔案裡；拿掉字型會讓沒有該字型的電腦顯示不同字形甚至缺字。要讓檔案更小，改走本文件中**不影響外觀**的方法，優先序：圖可達性垃圾回收、物件壓縮流、字型子集合併、Flate 影像無損重壓；下方 2.3 的「安全字型剝離」不再實作。「精簡內容串流」維持一律開啟、不出現在介面上。
 
-## 1. Clickra 目前實作現狀評估
+## 1. Clickra 目前實作現狀評估（2026-12-11 更新）
 
-Clickra 目前已實作了相當實用的「輕量級」PDF 壓縮核心，主要特點如下：
-1. **圖片降樣式 (Downsampling)**：透過 `PdfPig` 獲取圖片的版面大小（Point），計算出實際 DPI，並利用 GDI+ 進行高品質雙立方（Bicubic）縮放，並重寫為有損 JPEG。
-   - **重大現況限制（2026-12-11 查證確認）**：現有 `TryDownsampleImage` 依賴 `PdfPig` 的 `matchedPigImage.TryGetPng()` 取得圖片位元組，而 `PdfPig` 並不支援解碼 `/DCTDecode`（JPEG），對所有 JPEG 圖片都會回傳 `false`。因此**改動前的現有程式從未成功縮放或重壓過任何 `/DCTDecode`（JPEG）圖片**，實際上只有 `/FlateDecode`（無損／PNG 類）大圖有機會走到重壓流程；所有以 JPEG 嵌入的掃描檔與相片 PDF 均被完全跳過。
-2. **圖片智慧跳過**：設定了解析度閾值（少於 30 萬像素）與大小閾值（小於 100 KB）保護機制，避免流程圖、簽名、圖表被壓縮至模糊。
-3. **字型重複刪除**：透過 SHA-256 計算，合併內容完全一致的嵌入字型檔。
-4. **文字流精簡 (Minification)**：去除文字流中的註解（`%` 開頭）及冗餘的空白字元。
+Clickra 現已具備跨平台（Windows WIC/GDI+ 與 macOS/Linux Skia）的原生 PDF 壓縮核心（`PdfImageStreamCodec`、`PdfDrawnImageAnalyzer`、`PdfLosslessStreamOptimizer`）：
+1. **直接解碼與精準 CTM 降樣式**：直接讀取 PDF 圖片資料流（8-bit 灰階與 RGB，支援 `/FlateDecode`、`/DCTDecode` JPEG 與未壓縮串流），並由內容串流 CTM（含巢狀 Form XObject）計算實際繪製 DPI（`1.25×` 緩衝、單邊最多縮 `4×`、短邊不低於 `128 px`）。
+2. **圖形／截圖與照片分流**：RGB `<= 256` 色、灰階 `<= 32` 階或前 16 色涵蓋 `>= 70%` 畫面者判定為圖形／截圖，維持無損 Flate（`small`/`balanced` 依 DPI 縮小、`high` 不縮小）；照片與掃描頁走有損 JPEG（含單通道 `/DeviceGray` JPEG 與 `/SMask` 同步無損縮放），並以圖片區域 `PSNR >= 30 dB` 且 `SSIM >= 0.985` 把關畫質、JPEG 重存最低節省 `10%`。
+3. **無損串流重壓與去重**：對所有 Flate 資料流（含 `/SMask` 與既有 `/DecodeParms` `/Predictor` 串流）以 `.NET ZLibStream` 最高等級無損重壓，修正舊版 PDFsharp `FlateDecode.Encode` 產出截斷 zlib 串流導致 `/SMask` 損毀的問題；並以內容＋字典鍵雜湊合併重複圖片／`/SMask`／內嵌字型，輸出未變小時直接原樣輸出（未加密來源）。
+4. **後續主要缺口**：結構可達性垃圾回收（DFS GC）、物件壓縮流（`ObjStm` / `XRef`）、1-bit JBIG2／Zopfli 與字型子集合併仍待下方第一～三階段實作；CMYK／Indexed／JPEG2000／特別色目前依安全原則保持原樣。
 
 > [!NOTE]
 > 這些技術在處理「包含大量大圖的掃描檔或簡報」時效果顯著，且 AOT 啟動速度在 10 毫秒內，非常適合右鍵選單的一鍵即完成。然而，相較於 Adobe Acrobat 的「最佳化 PDF」或 Ghostscript，我們在 **PDF 規格支援度** 與 **深度無損精簡** 上仍有很大的升級空間。
