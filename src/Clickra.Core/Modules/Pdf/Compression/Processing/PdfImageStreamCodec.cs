@@ -19,7 +19,16 @@ internal readonly record struct ImageProcessDecision(
     int DistinctColors,
     string Action,
     long BeforeBytes,
-    long AfterBytes);
+    long AfterBytes,
+    double Top16Coverage = 0,
+    string Category = "",
+    int TargetWidth = 0,
+    int TargetHeight = 0,
+    string EncodingInfo = "",
+    double? FloorPsnrDb = null,
+    double? FloorSsim = null,
+    bool? FloorPassed = null,
+    string? FallbackNote = null);
 
 /// <summary>
 /// Direct PDF image stream decoder and recompressor (Items G, C, D, E, F).
@@ -170,6 +179,7 @@ internal static class PdfImageStreamCodec
                 BitmapColorProfile profile = bitmapService.AnalyzeColorProfile(bmp!, effectiveColorThreshold + 1);
                 int distinctColors = profile.DistinctColors;
                 bool isGraphics = distinctColors <= effectiveColorThreshold || profile.Top16Coverage >= DefaultScreenshotTop16Threshold;
+                string category = isGraphics ? "graphics" : "photo";
                 bool shouldDownsample = effDpi > settings.TargetDpi * DefaultDpiBufferMultiplier;
 
                 if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
@@ -182,14 +192,29 @@ internal static class PdfImageStreamCodec
                     int targetH = Math.Max(1, (int)Math.Round(h * scale));
                     if (targetW < w && targetH < h)
                     {
-                        using IBitmapImage resized = bitmapService.ResizeHighQuality(bmp!, targetW, targetH, preserveDpi: false);
-                        bool adopted = TryWriteReencodedStream(document, imgDict, resized, targetW, targetH, channels, useJpeg: !isGraphics, settings.JpegQuality, minSavingsRatio: 0.0, bitmapService, out long afterBytes);
+                        byte[] srcPixels = bitmapService.EncodeRawPixels(bmp!, channels);
+                        byte[] dstPixels = ManagedPixelResizer.ResizeArea(srcPixels, w, h, targetW, targetH, channels);
+                        using IBitmapImage resized = bitmapService.LoadFromRawPixels(targetW, targetH, channels, dstPixels);
+                        bool adopted = TryWriteReencodedStream(document, imgDict, resized, targetW, targetH, channels, useJpeg: !isGraphics, settings.JpegQuality, minSavingsRatio: 0.0, bitmapService, out long afterBytes, out QualityFloorTrace trace);
                         if (adopted)
                         {
-                            ResizeSMaskIfPresent(document, imgDict, targetW, targetH, smaskRefCounts, bitmapService);
+                            ResizeSMaskIfPresent(document, imgDict, targetW, targetH, smaskRefCounts);
                             compressed++;
                             decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                                isGraphics ? $"downsampled_lossless:{targetW}x{targetH}" : $"downsampled_jpeg:{targetW}x{targetH}", beforeBytes, afterBytes));
+                                isGraphics ? $"downsampled_lossless:{targetW}x{targetH}" : $"downsampled_jpeg:{targetW}x{targetH}",
+                                beforeBytes, afterBytes, profile.Top16Coverage, category, targetW, targetH,
+                                isGraphics ? "FlateDecode" : $"DCTDecode(q={trace.AppliedQuality})",
+                                trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
+                            return;
+                        }
+                        if (!isGraphics && trace.FallbackNote == "aborted_quality_floor")
+                        {
+                            alreadySmallSkipped++;
+                            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
+                                "skipped:quality_floor_failed", beforeBytes, beforeBytes,
+                                profile.Top16Coverage, category, targetW, targetH,
+                                $"DCTDecode(q={settings.JpegQuality})",
+                                trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
                             return;
                         }
                     }
@@ -199,21 +224,26 @@ internal static class PdfImageStreamCodec
                 if (isJpeg && !isGraphics)
                 {
                     bool adopted = TryWriteReencodedStream(document, imgDict, bmp!, w, h, channels, useJpeg: true, settings.JpegQuality,
-                        minSavingsRatio: DefaultJpegRecompressMinSavingsRatio, bitmapService, out long afterBytes);
+                        minSavingsRatio: DefaultJpegRecompressMinSavingsRatio, bitmapService, out long afterBytes, out QualityFloorTrace trace);
                     if (adopted)
                     {
                         compressed++;
-                        decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors, "recompressed_jpeg", beforeBytes, afterBytes));
+                        decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
+                            "recompressed_jpeg", beforeBytes, afterBytes, profile.Top16Coverage, category, w, h,
+                            $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
                         return;
                     }
                     alreadySmallSkipped++;
-                    decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors, "skipped:jpeg_savings_below_threshold", beforeBytes, beforeBytes));
+                    decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
+                        "skipped:jpeg_savings_below_threshold", beforeBytes, beforeBytes, profile.Top16Coverage, category, w, h,
+                        $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
                     return;
                 }
 
                 alreadySmallSkipped++;
                 decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                    isGraphics ? "kept:graphics_lossless" : "skipped:within_target_dpi", beforeBytes, beforeBytes));
+                    isGraphics ? "kept:graphics_lossless" : "skipped:within_target_dpi", beforeBytes, beforeBytes,
+                    profile.Top16Coverage, category, w, h, filterDesc));
             }
         }
         catch (PlatformNotSupportedException)
@@ -229,6 +259,13 @@ internal static class PdfImageStreamCodec
         }
     }
 
+    private readonly record struct QualityFloorTrace(
+        int AppliedQuality,
+        double PsnrDb,
+        double Ssim,
+        bool Passed,
+        string FallbackNote);
+
     private static bool TryWriteReencodedStream(
         PdfDocument document,
         PdfDictionary imgDict,
@@ -240,14 +277,16 @@ internal static class PdfImageStreamCodec
         int jpegQuality,
         double minSavingsRatio,
         IBitmapService bitmapService,
-        out long afterBytes)
+        out long afterBytes,
+        out QualityFloorTrace trace)
     {
         long originalLen = imgDict.Stream!.Value.Length;
         afterBytes = originalLen;
+        trace = default;
 
         if (useJpeg)
         {
-            byte[] jpgBytes = EncodeJpegWithQualityFloor(bitmapService, image, channels, jpegQuality);
+            byte[] jpgBytes = EncodeJpegWithQualityFloor(bitmapService, image, channels, jpegQuality, out trace);
             if (jpgBytes.Length > 0 && jpgBytes.Length < originalLen
                 && (minSavingsRatio <= 0 || (originalLen - jpgBytes.Length) >= originalLen * minSavingsRatio))
             {
@@ -296,25 +335,47 @@ internal static class PdfImageStreamCodec
         return true;
     }
 
-    private static byte[] EncodeJpegWithQualityFloor(IBitmapService bitmapService, IBitmapImage image, int channels, int jpegQuality)
+    private static byte[] EncodeJpegWithQualityFloor(
+        IBitmapService bitmapService,
+        IBitmapImage image,
+        int channels,
+        int jpegQuality,
+        out QualityFloorTrace trace)
     {
         byte[] refPixels = bitmapService.EncodeRawPixels(image, channels);
         byte[] jpgBytes = bitmapService.EncodeJpeg(image, channels, jpegQuality);
-        if (MeetsQualityFloor(bitmapService, jpgBytes, refPixels, channels))
+        if (MeetsQualityFloor(bitmapService, jpgBytes, refPixels, channels, out double psnr, out double ssim))
+        {
+            trace = new QualityFloorTrace(jpegQuality, psnr, ssim, true, "none");
             return jpgBytes;
+        }
 
         int fallbackQuality = Math.Max(jpegQuality, 92);
         if (fallbackQuality > jpegQuality)
         {
             byte[] conservative = bitmapService.EncodeJpeg(image, channels, fallbackQuality);
-            if (MeetsQualityFloor(bitmapService, conservative, refPixels, channels))
+            if (MeetsQualityFloor(bitmapService, conservative, refPixels, channels, out double fbPsnr, out double fbSsim))
+            {
+                trace = new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, true, $"fallback_q{fallbackQuality}(initial_q{jpegQuality}:{psnr:F2}dB/{ssim:F4})");
                 return conservative;
+            }
+            trace = new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, false, "aborted_quality_floor");
+            return Array.Empty<byte>();
         }
+        trace = new QualityFloorTrace(jpegQuality, psnr, ssim, false, "aborted_quality_floor");
         return Array.Empty<byte>();
     }
 
-    private static bool MeetsQualityFloor(IBitmapService bitmapService, byte[] jpgBytes, byte[] refPixels, int channels)
+    private static bool MeetsQualityFloor(
+        IBitmapService bitmapService,
+        byte[] jpgBytes,
+        byte[] refPixels,
+        int channels,
+        out double psnr,
+        out double ssim)
     {
+        psnr = 0;
+        ssim = 0;
         using IBitmapImage decoded = bitmapService.LoadFromBytes(jpgBytes);
         byte[] testPixels = bitmapService.EncodeRawPixels(decoded, channels);
         if (testPixels.Length != refPixels.Length || refPixels.Length == 0)
@@ -332,10 +393,7 @@ internal static class PdfImageStreamCodec
         }
 
         double mse = sumSq / refPixels.Length;
-        double psnr = mse > 0 ? 10.0 * Math.Log10((255.0 * 255.0) / mse) : double.PositiveInfinity;
-        if (psnr < MinImagePsnrDb)
-            return false;
-
+        psnr = mse > 0 ? 10.0 * Math.Log10((255.0 * 255.0) / mse) : double.PositiveInfinity;
         double n = refPixels.Length;
         double muX = sumX / n, muY = sumY / n;
         double varX = Math.Max(0, sumX2 / n - muX * muX);
@@ -344,8 +402,8 @@ internal static class PdfImageStreamCodec
         const double c1 = 6.5025;
         const double c2 = 58.5225;
         double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
-        double ssim = den > 0 ? ((2 * muX * muY + c1) * (2 * covXY + c2)) / den : 1.0;
-        return ssim >= MinImageSsim;
+        ssim = den > 0 ? ((2 * muX * muY + c1) * (2 * covXY + c2)) / den : 1.0;
+        return psnr >= MinImagePsnrDb && ssim >= MinImageSsim;
     }
 
     private static void ResizeSMaskIfPresent(
@@ -353,8 +411,7 @@ internal static class PdfImageStreamCodec
         PdfDictionary imgDict,
         int targetW,
         int targetH,
-        Dictionary<PdfObjectID, int> smaskRefCounts,
-        IBitmapService bitmapService)
+        Dictionary<PdfObjectID, int> smaskRefCounts)
     {
         if (imgDict.Elements[KeySMask] is not PdfReference smRef || smRef.Value is not PdfDictionary smDict)
             return;
@@ -385,9 +442,7 @@ internal static class PdfImageStreamCodec
         if (rawMask.Length != smW * smH)
             return;
 
-        using IBitmapImage maskBmp = bitmapService.LoadFromRawPixels(smW, smH, 1, rawMask);
-        using IBitmapImage resizedMask = bitmapService.ResizeHighQuality(maskBmp, targetW, targetH, preserveDpi: false);
-        byte[] resizedRaw = bitmapService.EncodeRawPixels(resizedMask, 1);
+        byte[] resizedRaw = ManagedPixelResizer.ResizeArea(rawMask, smW, smH, targetW, targetH, channels: 1);
 
         var flate = new FlateDecode();
         byte[] encodedMask = PdfLosslessStreamOptimizer.EncodeBestFlateWithOptionalPredictor(

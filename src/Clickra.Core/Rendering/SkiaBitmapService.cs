@@ -104,7 +104,9 @@ internal sealed class SkiaBitmapService : IBitmapService
     {
         SKBitmap src = Unwrap(source, out double hDpi, out double vDpi);
         var targetInfo = new SKImageInfo(width, height, SKColorType.Bgra8888, src.AlphaType);
-        var sampling = new SKSamplingOptions(SKCubicResampler.CatmullRom);
+        var sampling = width < src.Width || height < src.Height
+            ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+            : new SKSamplingOptions(SKCubicResampler.Mitchell);
         SKBitmap resized = src.Resize(targetInfo, sampling)
             ?? throw new InvalidOperationException("Failed to resize bitmap with SkiaSharp.");
 
