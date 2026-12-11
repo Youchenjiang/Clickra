@@ -957,10 +957,12 @@ jobs:
           set -e
           {
             echo "=== Enable FileDevice in cups-files.conf ==="
-            if ! sudo grep -q "^FileDevice Yes" /private/etc/cups/cups-files.conf 2>/dev/null; then
-              echo "FileDevice Yes" | sudo tee -a /private/etc/cups/cups-files.conf >/dev/null
+            if [ -f /private/etc/cups/cups-files.conf ]; then
+              sudo sed -i '' '/^FileDevice/d' /private/etc/cups/cups-files.conf
             fi
-            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || true
+            echo "FileDevice Yes" | sudo tee -a /private/etc/cups/cups-files.conf >/dev/null
+            sudo launchctl enable system/org.cups.cupsd 2>/dev/null || true
+            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || sudo cupsd
             sleep 2
             PPD_PATH=$(find /System/Library/Frameworks/ApplicationServices.framework -name "*.ppd*" 2>/dev/null | head -n 1)
             echo "Using PPD: ${PPD_PATH:-raw}"
