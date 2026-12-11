@@ -49,12 +49,11 @@ internal static class PdfLosslessStreamOptimizer
 
     private static bool IsRecompressibleFilter(PdfDictionary dict)
     {
-        if (dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias))
-            return false;
-
         PdfItem? filter = dict.Elements[KeyFilter];
         if (filter == null)
-            return dict.Elements.GetName(KeySubtype) == "/Image";
+            return !dict.Elements.ContainsKey(KeyDecodeParms)
+                && !dict.Elements.ContainsKey(KeyDecompressAlias)
+                && dict.Elements.GetName(KeySubtype) == "/Image";
 
         if (filter is PdfName name)
             return name.Value == "/FlateDecode" || name.Value == "/Fl";
@@ -68,10 +67,11 @@ internal static class PdfLosslessStreamOptimizer
         if (originalEncoded.Length == 0)
             return;
 
-        byte[] decoded;
+        bool hasDecodeParms = dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias);
+        byte[] decoded = Array.Empty<byte>();
         try
         {
-            decoded = dict.Stream.UnfilteredValue;
+            decoded = hasDecodeParms ? DecompressZlibRaw(originalEncoded) : dict.Stream.UnfilteredValue;
         }
         catch
         {
@@ -86,7 +86,12 @@ internal static class PdfLosslessStreamOptimizer
         int bestWidth = 0;
         byte[] bestBytes;
 
-        if (dict.Elements.GetName(KeySubtype) == "/Image"
+        if (hasDecodeParms)
+        {
+            // Keep existing /DecodeParms (/Predictor) and predictor-encoded bytes intact; only recompress zlib at best level.
+            bestBytes = CompressZlibBest(decoded);
+        }
+        else if (dict.Elements.GetName(KeySubtype) == "/Image"
             && dict.Elements.GetInteger(KeyBitsPerComponent) == 8)
         {
             int w = dict.Elements.GetInteger(KeyWidth);
@@ -114,6 +119,9 @@ internal static class PdfLosslessStreamOptimizer
 
         dict.Stream.Value = bestBytes;
         dict.Elements.SetName(KeyFilter, "/FlateDecode");
+        if (hasDecodeParms)
+            return;
+
         dict.Elements.Remove(KeyDecompressAlias);
 
         if (bestPredictor > 0)
@@ -137,6 +145,15 @@ internal static class PdfLosslessStreamOptimizer
         using (var zlib = new ZLibStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
             zlib.Write(raw, 0, raw.Length);
         return ms.ToArray();
+    }
+
+    private static byte[] DecompressZlibRaw(byte[] encoded)
+    {
+        using var input = new MemoryStream(encoded);
+        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        zlib.CopyTo(output);
+        return output.ToArray();
     }
 
     internal static byte[] EncodeBestFlateWithOptionalPredictor(

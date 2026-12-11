@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 
 namespace Clickra.Core.Rendering;
@@ -33,6 +34,40 @@ public interface IBitmapImage : IDisposable
 /// Minimal bitmap abstraction covering the raster operations used by
 /// compress-pdf, md2word, img2pdf, img-merge, img-stitch, img-compress, and img-to-*.
 /// </summary>
+public readonly record struct BitmapColorProfile(int DistinctColors, double Top16Coverage);
+
+internal static class BitmapColorAnalyzer
+{
+    public static void AccumulateBgraRow(byte[] row, int width, Dictionary<int, int> counts, int dictCap = 16384)
+    {
+        for (int x = 0; x < width; x++)
+        {
+            int off = x * 4;
+            int rgb = (row[off + 2] << 16) | (row[off + 1] << 8) | row[off];
+            if (counts.TryGetValue(rgb, out int existing))
+            {
+                counts[rgb] = existing + 1;
+            }
+            else if (counts.Count < dictCap)
+            {
+                counts[rgb] = 1;
+            }
+        }
+    }
+
+    public static BitmapColorProfile BuildProfile(Dictionary<int, int> counts, long totalPixels, int maxDistinctToCount)
+    {
+        if (totalPixels <= 0 || counts.Count == 0)
+            return new BitmapColorProfile(0, 0.0);
+
+        long top16 = 0;
+        foreach (int c in counts.Values.OrderByDescending(static v => v).Take(16))
+            top16 += c;
+        int distinct = Math.Min(counts.Count, maxDistinctToCount);
+        return new BitmapColorProfile(distinct, (double)top16 / totalPixels);
+    }
+}
+
 public interface IBitmapService
 {
     BitmapMetadata GetMetadata(string filePath);
@@ -44,6 +79,7 @@ public interface IBitmapService
     IBitmapImage LoadFromBytes(byte[] encodedBytes);
     IBitmapImage LoadFromRawPixels(int width, int height, int channels, byte[] pixels);
     int CountDistinctColors(IBitmapImage image, int maxToCount = 257);
+    BitmapColorProfile AnalyzeColorProfile(IBitmapImage image, int maxDistinctToCount = 257);
     byte[] EncodeRawPixels(IBitmapImage image, int channels);
     byte[] EncodeJpeg(IBitmapImage image, int channels, int quality);
     IBitmapImage ResizeHighQuality(IBitmapImage source, int width, int height, bool preserveDpi = true);

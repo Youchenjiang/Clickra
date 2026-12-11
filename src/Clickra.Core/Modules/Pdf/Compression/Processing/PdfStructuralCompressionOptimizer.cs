@@ -10,7 +10,18 @@ using PdfSharp.Pdf.Filters;
 
 namespace Clickra.Core.Modules.Pdf.Compression.Processing;
 
-internal readonly record struct PdfCompressionOptimizationReport(int CompressedImages, int FailedImages);
+internal enum PdfCompressionNoSavingsReason
+{
+    None,
+    MainlyTextOrVectors,
+    ImagesAlreadySmall,
+    UnsupportedImageFormats
+}
+
+internal readonly record struct PdfCompressionOptimizationReport(
+    int CompressedImages,
+    int FailedImages,
+    PdfCompressionNoSavingsReason NoSavingsReason = PdfCompressionNoSavingsReason.None);
 
 internal static class PdfStructuralCompressionOptimizer
 {

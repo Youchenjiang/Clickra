@@ -475,6 +475,37 @@ internal sealed class WindowsBitmapService : IBitmapService
         return copy;
     }
 
+    public BitmapColorProfile AnalyzeColorProfile(IBitmapImage image, int maxDistinctToCount = 257)
+    {
+        if (maxDistinctToCount <= 0) return new BitmapColorProfile(0, 0.0);
+        Bitmap src = Unwrap(image);
+        Bitmap owned = Ensure32bppArgbBitmap(src, out bool disposeOwned);
+        try
+        {
+            var data = owned.LockBits(new Rectangle(0, 0, owned.Width, owned.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                var counts = new Dictionary<int, int>(Math.Min(maxDistinctToCount, 512));
+                int rowBytes = owned.Width * 4;
+                byte[] row = new byte[rowBytes];
+                for (int y = 0; y < owned.Height; y++)
+                {
+                    Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
+                    BitmapColorAnalyzer.AccumulateBgraRow(row, owned.Width, counts);
+                }
+                return BitmapColorAnalyzer.BuildProfile(counts, (long)owned.Width * owned.Height, maxDistinctToCount);
+            }
+            finally
+            {
+                owned.UnlockBits(data);
+            }
+        }
+        finally
+        {
+            if (disposeOwned) owned.Dispose();
+        }
+    }
+
     public int CountDistinctColors(IBitmapImage image, int maxToCount = 257)
     {
         if (maxToCount <= 0) return 0;

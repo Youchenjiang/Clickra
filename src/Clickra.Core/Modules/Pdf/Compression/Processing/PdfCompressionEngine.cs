@@ -95,7 +95,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
             {
                 ReplaceOutput(tempOutput, outputPath);
             }
-            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages));
+            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages, report.NoSavingsReason));
         }
         finally
         {
@@ -137,7 +137,15 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
     public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language) =>
         FormatCompressionSummary(inputBytes, outputBytes, language, failedImages: 0);
 
-    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language, int failedImages)
+    public static string FormatCompressionSummary(long inputBytes, long outputBytes, string language, int failedImages) =>
+        FormatCompressionSummary(inputBytes, outputBytes, language, failedImages, PdfCompressionNoSavingsReason.None);
+
+    internal static string FormatCompressionSummary(
+        long inputBytes,
+        long outputBytes,
+        string language,
+        int failedImages,
+        PdfCompressionNoSavingsReason noSavingsReason)
     {
         const string beforeParam = "before";
         const string afterParam = "after";
@@ -158,7 +166,14 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                     : "core_compress_done_with_failures_not_smaller";
                 return ExecutionLocalizationOptions.Text(language, failKey, (beforeParam, before), (afterParam, after), ("count", failedImages));
             }
-            return ExecutionLocalizationOptions.Text(language, "core_compress_done_not_smaller", (beforeParam, before), (afterParam, after));
+            string reasonKey = noSavingsReason switch
+            {
+                PdfCompressionNoSavingsReason.MainlyTextOrVectors => "core_compress_done_not_smaller_text",
+                PdfCompressionNoSavingsReason.ImagesAlreadySmall => "core_compress_done_not_smaller_images_small",
+                PdfCompressionNoSavingsReason.UnsupportedImageFormats => "core_compress_done_not_smaller_unsupported",
+                _ => "core_compress_done_not_smaller"
+            };
+            return ExecutionLocalizationOptions.Text(language, reasonKey, (beforeParam, before), (afterParam, after));
         }
 
         // Whole percent; anything that did shrink reads as at least 1%.

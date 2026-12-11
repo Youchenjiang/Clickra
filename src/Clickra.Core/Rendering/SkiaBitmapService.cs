@@ -326,6 +326,30 @@ internal sealed class SkiaBitmapService : IBitmapService
         return new SkiaBitmapImage(bitmap);
     }
 
+    public BitmapColorProfile AnalyzeColorProfile(IBitmapImage image, int maxDistinctToCount = 257)
+    {
+        if (maxDistinctToCount <= 0) return new BitmapColorProfile(0, 0.0);
+        SKBitmap src = Unwrap(image, out _, out _);
+        SKBitmap bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
+        try
+        {
+            var counts = new Dictionary<int, int>(Math.Min(maxDistinctToCount, 512));
+            IntPtr ptr = bgra.GetPixels();
+            int rowBytes = bgra.Width * 4;
+            byte[] row = new byte[rowBytes];
+            for (int y = 0; y < bgra.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(ptr, y * bgra.RowBytes), row, 0, rowBytes);
+                BitmapColorAnalyzer.AccumulateBgraRow(row, bgra.Width, counts);
+            }
+            return BitmapColorAnalyzer.BuildProfile(counts, (long)bgra.Width * bgra.Height, maxDistinctToCount);
+        }
+        finally
+        {
+            if (ownsBgra) bgra.Dispose();
+        }
+    }
+
     public int CountDistinctColors(IBitmapImage image, int maxToCount = 257)
     {
         if (maxToCount <= 0) return 0;
