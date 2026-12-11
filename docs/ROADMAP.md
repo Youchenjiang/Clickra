@@ -598,6 +598,9 @@
 | D9 | ✅ | `TestSuite.PdfCompression.cs:85`（`csharpsquid:S1192` MINOR）：`'zh-TW'` 字串重複 4 次 | `tests/Clickra.Core.Tests/TestSuite.PdfCompression.cs` | 2026-12-11 已處理：抽出 `zhTwLocale` 區域常數 |
 | D10 | ✅ | `ActionOptionsViewModel.cs:358`（`csharpsquid:S2325` MINOR）：`PlatformDisabledImageFormatsText` 可改為 `static` | `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` | 2026-12-11 已處理：補上 `SuppressMessage("SonarQube", "S2325", ...)`（Avalonia XAML 編譯繫結需使用執行個體屬性） |
 | D11 | ✅ | `verify_cli_parity.py:20,193,225`（`python:S3776` 複雜度 16/15、`python:S1192` `"small.jpg"`×3 與 `"<HHII"`×9，CRITICAL ×3） | `scripts/verify_cli_parity.py` | 2026-12-11 已處理：抽出 `_build_png_row`、常數與 `tiff_entries` 迴圈 |
+| D12 | ⚪ | `PdfImageStreamCodec.IsSupportedJpegStream` 圈複雜度 35、`ProcessSingleImage` 圈複雜度 26（DeepSource C#） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-11 暫不硬拆：PR #279 優先確保三平台壓縮行為一致與畫質下限正確，待後續壓縮改進 PR 一併拆分 JPEG marker 解析與決策子流程 |
+| D13 | ⚪ | `PdfCompressionBenchmark.InspectPdf` 圈複雜度 28 與複雜三元運算（DeepSource C# / SonarQube `S3776`） | `tests/Clickra.Core.Tests/PdfCompressionBenchmark.cs` | 2026-12-11 暫不硬拆：屬測試基準與報告輸出工具，待測試架構整併時拆分 |
+| D14 | ⚪ | `PdfCompressionSampleCorpus` 重複建立 `StringBuilder` 與 `S3776` 複雜度 21（DeepSource C# / SonarQube） | `tests/Clickra.Core.Tests/PdfCompressionSampleCorpus.cs` | 2026-12-11 暫不硬拆：屬七類測試樣本產生器，待測試架構整併時重構 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
