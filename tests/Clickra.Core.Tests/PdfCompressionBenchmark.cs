@@ -58,11 +58,33 @@ internal static class PdfCompressionBenchmark
     {
         string samplesDir = Path.Combine(outDir, "samples");
         string outputsDir = Path.Combine(outDir, "outputs");
-        string compareDir = outDir;
         Directory.CreateDirectory(samplesDir);
         Directory.CreateDirectory(outputsDir);
-        Directory.CreateDirectory(compareDir);
+        Directory.CreateDirectory(outDir);
 
+        List<(string Name, string Path, bool IsExtra)> targets = CollectBenchmarkTargets(samplesDir, extraPdfPath, extraDir);
+        var report = new StringBuilder();
+        var index = new StringBuilder();
+        report.AppendLine("=== PDF Compression Baseline Benchmark ===");
+        index.AppendLine("CompareImage | Sample | Level | Page | PageMaxDiff | ImgPSNR | ImgSSIM | ImageDecisions");
+
+        foreach (var (name, inputPath, isExtra) in targets)
+            BenchmarkSingleTarget(name, inputPath, isExtra, outputsDir, outDir, report, index);
+
+        string reportText = report.ToString();
+        string reportFile = Path.Combine(outDir, "baseline_report.txt");
+        string indexFile = Path.Combine(outDir, "index.txt");
+        File.WriteAllText(reportFile, reportText, Encoding.UTF8);
+        File.WriteAllText(indexFile, index.ToString(), Encoding.UTF8);
+        Console.WriteLine(reportText);
+        Console.WriteLine($"Report written to: {reportFile}");
+        Console.WriteLine($"Index written to: {indexFile}");
+        return 0;
+    }
+
+    private static List<(string Name, string Path, bool IsExtra)> CollectBenchmarkTargets(
+        string samplesDir, string? extraPdfPath, string? extraDir)
+    {
         var targets = new List<(string Name, string Path, bool IsExtra)>();
         foreach (string path in PdfCompressionSampleCorpus.GenerateAll(samplesDir))
             targets.Add((Path.GetFileName(path), path, false));
@@ -76,120 +98,138 @@ internal static class PdfCompressionBenchmark
         if (!string.IsNullOrWhiteSpace(extraPdfPath) && File.Exists(extraPdfPath))
             targets.Add((Path.GetFileName(extraPdfPath), extraPdfPath, true));
 
-        var report = new StringBuilder();
-        var index = new StringBuilder();
-        report.AppendLine("=== PDF Compression Baseline Benchmark ===");
-        index.AppendLine("CompareImage | Sample | Level | Page | PageMaxDiff | ImgPSNR | ImgSSIM | ImageDecisions");
+        return targets;
+    }
 
-        foreach (var (name, inputPath, isExtra) in targets)
+    private static void BenchmarkSingleTarget(
+        string name,
+        string inputPath,
+        bool isExtra,
+        string outputsDir,
+        string compareDir,
+        StringBuilder report,
+        StringBuilder index)
+    {
+        StreamBreakdown audit = InspectPdf(inputPath);
+        report.AppendLine();
+        report.AppendLine($"[{name}]{(isExtra ? " (EXTRA)" : "")} pages={audit.PageCount} size={audit.FileBytes:N0} B");
+        report.AppendLine($"  Streams: mainImages={audit.MainImageCount} (Flate={audit.MainImageFlateBytes:N0} B, JPEG={audit.MainImageJpegBytes:N0} B, Other={audit.MainImageOtherBytes:N0} B), " +
+                          $"SMask={audit.SMaskCount} ({audit.SMaskBytes:N0} B), Fonts={audit.FontStreamCount} ({audit.FontStreamBytes:N0} B), " +
+                          $"Content={audit.ContentStreamBytes:N0} B, Other={audit.OtherStreamBytes:N0} B");
+
+        List<ImageProcessDecision> decisions = CollectBalancedDecisions(inputPath, report);
+        foreach (string level in new[] { "small", "balanced", "high" })
+            BenchmarkCompressionLevel(name, inputPath, level, audit.FileBytes, outputsDir, compareDir, decisions, report, index);
+
+        if (name is "04_charts_screenshots.pdf" or "real_01_presentation.pdf" or "real_04_screenshots.pdf" or "real_05_paper_arxiv.pdf")
+            BenchmarkNoResizeGraphics(name, inputPath, audit.FileBytes, outputsDir, compareDir, report);
+    }
+
+    private static List<ImageProcessDecision> CollectBalancedDecisions(string inputPath, StringBuilder report)
+    {
+        var decisions = new List<ImageProcessDecision>();
+        using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
         {
-            StreamBreakdown audit = InspectPdf(inputPath);
-            report.AppendLine();
-            report.AppendLine($"[{name}]{(isExtra ? " (EXTRA)" : "")} pages={audit.PageCount} size={audit.FileBytes:N0} B");
-            report.AppendLine($"  Streams: mainImages={audit.MainImageCount} (Flate={audit.MainImageFlateBytes:N0} B, JPEG={audit.MainImageJpegBytes:N0} B, Other={audit.MainImageOtherBytes:N0} B), " +
-                              $"SMask={audit.SMaskCount} ({audit.SMaskBytes:N0} B), Fonts={audit.FontStreamCount} ({audit.FontStreamBytes:N0} B), " +
-                              $"Content={audit.ContentStreamBytes:N0} B, Other={audit.OtherStreamBytes:N0} B");
+            using var tempDoc = new PdfDocument();
+            for (int p = 0; p < docClone.PageCount; p++)
+                tempDoc.AddPage(docClone.Pages[p]);
+            var balancedSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
+            PdfImageStreamCodec.OptimizeImages(tempDoc, balancedSettings, decisions);
+        }
+        foreach (var d in decisions)
+        {
+            string dpiStr = d.DrawnDpi.HasValue ? $"{d.DrawnDpi.Value:F1}" : "?";
+            report.AppendLine($"    Img #{d.ObjectNumber}: {d.Width}x{d.Height} {d.Filter} ch={d.Channels} " +
+                              $"drawnDpi={dpiStr} colors={d.DistinctColors} {d.BeforeBytes:N0}->{d.AfterBytes:N0} action={d.Action}");
+        }
+        return decisions;
+    }
 
-            var decisions = new List<ImageProcessDecision>();
-            using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
-            {
-                using var tempDoc = new PdfDocument();
-                for (int p = 0; p < docClone.PageCount; p++)
-                    tempDoc.AddPage(docClone.Pages[p]);
-                var balancedSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
-                PdfImageStreamCodec.OptimizeImages(tempDoc, balancedSettings, decisions);
-            }
-            foreach (var d in decisions)
-            {
-                string dpiStr = d.DrawnDpi.HasValue ? $"{d.DrawnDpi.Value:F1}" : "?";
-                report.AppendLine($"    Img #{d.ObjectNumber}: {d.Width}x{d.Height} {d.Filter} ch={d.Channels} " +
-                                  $"drawnDpi={dpiStr} colors={d.DistinctColors} {d.BeforeBytes:N0}->{d.AfterBytes:N0} action={d.Action}");
-            }
+    private static void BenchmarkCompressionLevel(
+        string name,
+        string inputPath,
+        string level,
+        long inputBytes,
+        string outputsDir,
+        string compareDir,
+        List<ImageProcessDecision> decisions,
+        StringBuilder report,
+        StringBuilder index)
+    {
+        string stem = Path.GetFileNameWithoutExtension(name);
+        string outPath = Path.Combine(outputsDir, $"{stem}_{level}.pdf");
+        new NativePdfCompressionEngine().Compress(inputPath, outPath, new Dictionary<string, object> { { "level", level } });
+        long outBytes = new FileInfo(outPath).Length;
+        double pct = inputBytes > 0 ? (inputBytes - outBytes) * 100.0 / inputBytes : 0;
 
-            foreach (string level in new[] { "small", "balanced", "high" })
-            {
-                string outPath = Path.Combine(outputsDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}.pdf");
-                var engine = new NativePdfCompressionEngine();
-                engine.Compress(inputPath, outPath, new Dictionary<string, object> { { "level", level } });
-                long outBytes = new FileInfo(outPath).Length;
-                double pct = audit.FileBytes > 0 ? (audit.FileBytes - outBytes) * 100.0 / audit.FileBytes : 0;
+        int parsedPages = VerifyWithPdfPig(outPath);
+        VerifyAllStreamsDecode(outPath);
+        string comparePrefix = Path.Combine(compareDir, $"{stem}_{level}");
+        VisualDiffMetrics diff = CompareVisuals(inputPath, outPath, comparePrefix, out var savedPages);
 
-                int parsedPages = VerifyWithPdfPig(outPath);
-                VerifyAllStreamsDecode(outPath);
-                string comparePrefix = Path.Combine(compareDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}");
-                VisualDiffMetrics diff = CompareVisuals(inputPath, outPath, comparePrefix, out var savedPages);
-
-                string decisionSummary = decisions.Count == 0
-                    ? "(none)"
-                    : string.Join("; ", decisions.Take(6).Select(d => $"#{d.ObjectNumber}:{d.Action}({d.BeforeBytes}->{d.AfterBytes})"));
-                foreach (var sp in savedPages)
-                {
-                    string psnrStr = sp.ImgPixels > 0 ? $"{sp.ImgPsnrDb:F2}dB" : "N/A";
-                    string ssimStr = sp.ImgPixels > 0 ? $"{sp.ImgSsim:F4}" : "N/A";
-                    index.AppendLine($"{Path.GetFileName(sp.FilePath)} | {name} | {level} | p{sp.PageNumber} | maxDiff={sp.MaxDiff} | {psnrStr} | {ssimStr} | {decisionSummary}");
-                }
-
-                string imgMetrics = diff.ImageRegionPixels > 0
-                    ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
-                    : "imgPSNR=N/A, imgSSIM=N/A";
-                string selfNote = "";
-                if (level == "high")
-                {
-                    string saveOnlyPath = Path.Combine(outputsDir, $"{Path.GetFileNameWithoutExtension(name)}_save_only.pdf");
-                    using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
-                    {
-                        using var saveOnlyDoc = new PdfDocument();
-                        for (int p = 0; p < docClone.PageCount; p++)
-                            saveOnlyDoc.AddPage(docClone.Pages[p]);
-                        saveOnlyDoc.Save(saveOnlyPath);
-                    }
-                    int vsSaveOnly = CompareVisuals(saveOnlyPath, outPath, null).MaxChannelDiff;
-                    int selfRender = diff.MaxChannelDiff > 0 ? CompareVisuals(inputPath, inputPath, null).MaxChannelDiff : 0;
-                    selfNote = $" | saveOnlyMaxDiff={vsSaveOnly}" + (diff.MaxChannelDiff > 0 ? $" | selfRenderMaxDiff={selfRender}" : "");
-                }
-                report.AppendLine($"  [{level}] {audit.FileBytes:N0} -> {outBytes:N0} B ({pct:F2}% saved) | " +
-                                  $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
-                                  $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%{selfNote}");
-            }
-
-            if (name is "04_charts_screenshots.pdf" or "real_01_presentation.pdf" or "real_04_screenshots.pdf" or "real_05_paper_arxiv.pdf")
-            {
-                string noResizeOut = Path.Combine(outputsDir, $"{Path.GetFileNameWithoutExtension(name)}_noresize_balanced.pdf");
-                var noResizeDecisions = new List<ImageProcessDecision>();
-                using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
-                {
-                    using var tempDoc = new PdfDocument();
-                    for (int p = 0; p < docClone.PageCount; p++)
-                        tempDoc.AddPage(docClone.Pages[p]);
-                    var balSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
-                    PdfImageStreamCodec.OptimizeImages(tempDoc, balSettings, noResizeDecisions, allowDownsampleGraphics: false);
-                    PdfLosslessStreamOptimizer.RecompressFlateStreams(tempDoc);
-                    tempDoc.Save(noResizeOut);
-                }
-                VerifyAllStreamsDecode(noResizeOut);
-                long nrBytes = new FileInfo(noResizeOut).Length;
-                if (nrBytes >= audit.FileBytes)
-                {
-                    File.Copy(inputPath, noResizeOut, overwrite: true);
-                    nrBytes = audit.FileBytes;
-                }
-                double nrPct = audit.FileBytes > 0 ? (audit.FileBytes - nrBytes) * 100.0 / audit.FileBytes : 0;
-                string nrPrefix = Path.Combine(compareDir, $"{Path.GetFileNameWithoutExtension(name)}_noresize_balanced");
-                VisualDiffMetrics nrDiff = CompareVisuals(inputPath, noResizeOut, nrPrefix, out _);
-                string nrImg = nrDiff.ImageRegionPixels > 0 ? $"imgPSNR={nrDiff.ImageRegionPsnrDb:F2}dB, imgSSIM={nrDiff.ImageRegionSsim:F4}" : "imgPSNR=N/A, imgSSIM=N/A";
-                report.AppendLine($"  [balanced-no-resize-graphics] {audit.FileBytes:N0} -> {nrBytes:N0} B ({nrPct:F2}% saved) | maxDiff={nrDiff.MaxChannelDiff}, {nrImg}");
-            }
+        string decisionSummary = decisions.Count == 0
+            ? "(none)"
+            : string.Join("; ", decisions.Take(6).Select(d => $"#{d.ObjectNumber}:{d.Action}({d.BeforeBytes}->{d.AfterBytes})"));
+        foreach (var sp in savedPages)
+        {
+            string psnrStr = sp.ImgPixels > 0 ? $"{sp.ImgPsnrDb:F2}dB" : "N/A";
+            string ssimStr = sp.ImgPixels > 0 ? $"{sp.ImgSsim:F4}" : "N/A";
+            index.AppendLine($"{Path.GetFileName(sp.FilePath)} | {name} | {level} | p{sp.PageNumber} | maxDiff={sp.MaxDiff} | {psnrStr} | {ssimStr} | {decisionSummary}");
         }
 
-        string reportText = report.ToString();
-        string reportFile = Path.Combine(outDir, "baseline_report.txt");
-        string indexFile = Path.Combine(outDir, "index.txt");
-        File.WriteAllText(reportFile, reportText, Encoding.UTF8);
-        File.WriteAllText(indexFile, index.ToString(), Encoding.UTF8);
-        Console.WriteLine(reportText);
-        Console.WriteLine($"Report written to: {reportFile}");
-        Console.WriteLine($"Index written to: {indexFile}");
-        return 0;
+        string imgMetrics = diff.ImageRegionPixels > 0
+            ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
+            : "imgPSNR=N/A, imgSSIM=N/A";
+        string selfNote = level == "high" ? BuildHighQualitySaveOnlyNote(inputPath, outPath, outputsDir, stem, diff.MaxChannelDiff) : "";
+        report.AppendLine($"  [{level}] {inputBytes:N0} -> {outBytes:N0} B ({pct:F2}% saved) | " +
+                          $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
+                          $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%{selfNote}");
+    }
+
+    private static string BuildHighQualitySaveOnlyNote(
+        string inputPath, string outPath, string outputsDir, string stem, int maxChannelDiff)
+    {
+        string saveOnlyPath = Path.Combine(outputsDir, $"{stem}_save_only.pdf");
+        using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
+        {
+            using var saveOnlyDoc = new PdfDocument();
+            for (int p = 0; p < docClone.PageCount; p++)
+                saveOnlyDoc.AddPage(docClone.Pages[p]);
+            saveOnlyDoc.Save(saveOnlyPath);
+        }
+        int vsSaveOnly = CompareVisuals(saveOnlyPath, outPath, null).MaxChannelDiff;
+        int selfRender = maxChannelDiff > 0 ? CompareVisuals(inputPath, inputPath, null).MaxChannelDiff : 0;
+        return $" | saveOnlyMaxDiff={vsSaveOnly}" + (maxChannelDiff > 0 ? $" | selfRenderMaxDiff={selfRender}" : "");
+    }
+
+    private static void BenchmarkNoResizeGraphics(
+        string name, string inputPath, long inputBytes, string outputsDir, string compareDir, StringBuilder report)
+    {
+        string stem = Path.GetFileNameWithoutExtension(name);
+        string noResizeOut = Path.Combine(outputsDir, $"{stem}_noresize_balanced.pdf");
+        var noResizeDecisions = new List<ImageProcessDecision>();
+        using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
+        {
+            using var tempDoc = new PdfDocument();
+            for (int p = 0; p < docClone.PageCount; p++)
+                tempDoc.AddPage(docClone.Pages[p]);
+            var balSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
+            PdfImageStreamCodec.OptimizeImages(tempDoc, balSettings, noResizeDecisions, allowDownsampleGraphics: false);
+            PdfLosslessStreamOptimizer.RecompressFlateStreams(tempDoc);
+            tempDoc.Save(noResizeOut);
+        }
+        VerifyAllStreamsDecode(noResizeOut);
+        long nrBytes = new FileInfo(noResizeOut).Length;
+        if (nrBytes >= inputBytes)
+        {
+            File.Copy(inputPath, noResizeOut, overwrite: true);
+            nrBytes = inputBytes;
+        }
+        double nrPct = inputBytes > 0 ? (inputBytes - nrBytes) * 100.0 / inputBytes : 0;
+        string nrPrefix = Path.Combine(compareDir, $"{stem}_noresize_balanced");
+        VisualDiffMetrics nrDiff = CompareVisuals(inputPath, noResizeOut, nrPrefix, out _);
+        string nrImg = nrDiff.ImageRegionPixels > 0 ? $"imgPSNR={nrDiff.ImageRegionPsnrDb:F2}dB, imgSSIM={nrDiff.ImageRegionSsim:F4}" : "imgPSNR=N/A, imgSSIM=N/A";
+        report.AppendLine($"  [balanced-no-resize-graphics] {inputBytes:N0} -> {nrBytes:N0} B ({nrPct:F2}% saved) | maxDiff={nrDiff.MaxChannelDiff}, {nrImg}");
     }
 
     public static int VerifyWithPdfPig(string pdfPath)
@@ -253,22 +293,7 @@ internal static class PdfCompressionBenchmark
             if (dict.Elements.GetString("/Subtype") == "/Image")
             {
                 mainImageRefs.Add(oid);
-                int w = dict.Elements.GetInteger("/Width");
-                int h = dict.Elements.GetInteger("/Height");
-                string filter = DescribeFilter(dict.Elements["/Filter"]);
-                string cs = DescribeColorSpace(dict.Elements["/ColorSpace"]);
-                bool hasSmask = dict.Elements.ContainsKey("/SMask");
-
-                if (filter.Contains("Flate", StringComparison.OrdinalIgnoreCase))
-                    mainFlate += len;
-                else if (filter.Contains("DCT", StringComparison.OrdinalIgnoreCase))
-                    mainJpeg += len;
-                else
-                    mainOther += len;
-
-                double? drawnDpi = pigDrawnDpis.TryGetValue((w, h), out double? dpi) ? dpi : null;
-                string skipReason = ClassifyBaselineSkipReason(w, h, len, drawnDpi, pigDrawnDpis);
-                images.Add(new ImageAudit(oid.ObjectNumber, w, h, filter, cs, len, hasSmask, drawnDpi, skipReason));
+                AuditMainImage(dict, oid, len, pigDrawnDpis, images, ref mainFlate, ref mainJpeg, ref mainOther);
             }
             else
             {
@@ -290,6 +315,34 @@ internal static class PdfCompressionBenchmark
             contentBytes,
             otherBytes,
             images);
+    }
+
+    private static void AuditMainImage(
+        PdfDictionary dict,
+        PdfObjectID oid,
+        long len,
+        Dictionary<(int W, int H), double?> pigDrawnDpis,
+        List<ImageAudit> images,
+        ref long mainFlate,
+        ref long mainJpeg,
+        ref long mainOther)
+    {
+        int w = dict.Elements.GetInteger("/Width");
+        int h = dict.Elements.GetInteger("/Height");
+        string filter = DescribeFilter(dict.Elements["/Filter"]);
+        string cs = DescribeColorSpace(dict.Elements["/ColorSpace"]);
+        bool hasSmask = dict.Elements.ContainsKey("/SMask");
+
+        if (filter.Contains("Flate", StringComparison.OrdinalIgnoreCase))
+            mainFlate += len;
+        else if (filter.Contains("DCT", StringComparison.OrdinalIgnoreCase))
+            mainJpeg += len;
+        else
+            mainOther += len;
+
+        double? drawnDpi = pigDrawnDpis.TryGetValue((w, h), out double? dpi) ? dpi : null;
+        string skipReason = ClassifyBaselineSkipReason(w, h, len, drawnDpi, pigDrawnDpis);
+        images.Add(new ImageAudit(oid.ObjectNumber, w, h, filter, cs, len, hasSmask, drawnDpi, skipReason));
     }
 
     private static void CollectReferencedObjectIds(
