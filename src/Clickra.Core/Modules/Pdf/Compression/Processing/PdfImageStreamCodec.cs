@@ -164,7 +164,8 @@ internal static class PdfImageStreamCodec
             System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
                 System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
             // Compact LOH after large (>= 4 MP) image buffers to prevent unbounded Gen2/LOH growth (~1.2 GB -> <500 MB).
-            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true); // skipcq: CS-P1001
+            // skipcq: CS-P1001
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         }
     }
 
@@ -405,8 +406,10 @@ internal static class PdfImageStreamCodec
 
                 if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
                 {
-                    ImageWorkResult? dsResult = TryDownsampleWorkItem(
-                        item, ref bmp, profile, isGraphics, category, settings, bitmapService, cancellationToken);
+                    var (dsResult, disposedBmp) = TryDownsampleWorkItem(
+                        item, bmp, profile, isGraphics, category, settings, bitmapService, cancellationToken);
+                    if (disposedBmp)
+                        bmp = null;
                     if (dsResult != null)
                         return dsResult;
                 }
@@ -457,9 +460,9 @@ internal static class PdfImageStreamCodec
         return (targetW, targetH);
     }
 
-    private static ImageWorkResult? TryDownsampleWorkItem(
+    private static (ImageWorkResult? Result, bool DisposedBmp) TryDownsampleWorkItem(
         ImageWorkItem item,
-        ref IBitmapImage? bmp,
+        IBitmapImage? bmp,
         BitmapColorProfile profile,
         bool isGraphics,
         string category,
@@ -469,25 +472,28 @@ internal static class PdfImageStreamCodec
     {
         var (targetW, targetH) = ComputeDownsampleTarget(item.Width, item.Height, item.EffDpi, settings.TargetDpi);
         if (targetW >= item.Width || targetH >= item.Height || bmp == null)
-            return null;
+            return (null, false);
 
         cancellationToken.ThrowIfCancellationRequested();
         byte[] srcPixels = bitmapService.EncodeRawPixels(bmp, item.Channels);
+        bool disposedBmp = false;
         if (!item.IsJpeg || isGraphics)
         {
             // Release full-resolution native bitmap immediately before resizing and encoding.
             bmp.Dispose();
-            bmp = null;
+            disposedBmp = true;
         }
 
         byte[] dstPixels = ManagedPixelResizer.ResizeArea(srcPixels, item.Width, item.Height, targetW, targetH, item.Channels, cancellationToken);
         using IBitmapImage resized = bitmapService.LoadFromRawPixels(targetW, targetH, item.Channels, dstPixels);
 
-        if (TryEncodeRecompressed(resized, targetW, targetH, item.Channels, useJpeg: !isGraphics, settings.JpegQuality,
-                minSavingsRatio: 0.0, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace, cancellationToken))
+        var (encodedOk, mainPayload, trace) = TryEncodeRecompressed(
+            resized, targetW, targetH, item.Channels, useJpeg: !isGraphics, settings.JpegQuality,
+            minSavingsRatio: 0.0, item.BeforeBytes, bitmapService, cancellationToken);
+        if (encodedOk)
         {
             EncodedStreamPayload? smaskPayload = item.SMask != null ? TryResizeSMask(item.SMask, targetW, targetH, cancellationToken) : null;
-            return new ImageWorkResult(
+            return (new ImageWorkResult(
                 WorkOutcomeKind.Compressed,
                 new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
                     profile.DistinctColors, isGraphics ? $"downsampled_lossless:{targetW}x{targetH}" : $"downsampled_jpeg:{targetW}x{targetH}",
@@ -495,20 +501,20 @@ internal static class PdfImageStreamCodec
                     isGraphics ? "FlateDecode" : $"DCTDecode(q={trace.AppliedQuality})",
                     trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote),
                 mainPayload,
-                smaskPayload);
+                smaskPayload), disposedBmp);
         }
 
         if (!isGraphics && trace.FallbackNote == "aborted_quality_floor")
         {
-            return new ImageWorkResult(
+            return (new ImageWorkResult(
                 WorkOutcomeKind.AlreadySmall,
                 new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
                     profile.DistinctColors, "skipped:quality_floor_failed", item.BeforeBytes, item.BeforeBytes,
                     profile.Top16Coverage, category, targetW, targetH, $"DCTDecode(q={settings.JpegQuality})",
-                    trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
+                    trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote)), disposedBmp);
         }
 
-        return null;
+        return (null, disposedBmp);
     }
 
     private static ImageWorkResult RecompressJpegWorkItem(
@@ -520,8 +526,10 @@ internal static class PdfImageStreamCodec
         IBitmapService bitmapService,
         CancellationToken cancellationToken)
     {
-        if (TryEncodeRecompressed(bmp, item.Width, item.Height, item.Channels, useJpeg: true, settings.JpegQuality,
-                DefaultJpegRecompressMinSavingsRatio, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace, cancellationToken))
+        var (encodedOk, mainPayload, trace) = TryEncodeRecompressed(
+            bmp, item.Width, item.Height, item.Channels, useJpeg: true, settings.JpegQuality,
+            DefaultJpegRecompressMinSavingsRatio, item.BeforeBytes, bitmapService, cancellationToken);
+        if (encodedOk)
         {
             return new ImageWorkResult(
                 WorkOutcomeKind.Compressed,
@@ -654,7 +662,7 @@ internal static class PdfImageStreamCodec
         bool Passed,
         string FallbackNote);
 
-    private static bool TryEncodeRecompressed(
+    private static (bool Success, EncodedStreamPayload Payload, QualityFloorTrace Trace) TryEncodeRecompressed(
         IBitmapImage image,
         int targetW,
         int targetH,
@@ -664,25 +672,22 @@ internal static class PdfImageStreamCodec
         double minSavingsRatio,
         long originalLen,
         IBitmapService bitmapService,
-        out EncodedStreamPayload payload,
-        out QualityFloorTrace trace,
         CancellationToken cancellationToken)
     {
-        payload = default;
-        trace = default;
+        QualityFloorTrace trace = default;
         cancellationToken.ThrowIfCancellationRequested();
 
         if (useJpeg)
         {
-            byte[] jpgBytes = EncodeJpegWithQualityFloor(bitmapService, image, channels, jpegQuality, out trace, cancellationToken);
+            var (jpgBytes, jpegTrace) = EncodeJpegWithQualityFloor(bitmapService, image, channels, jpegQuality, cancellationToken);
+            trace = jpegTrace;
             if (jpgBytes.Length > 0 && jpgBytes.Length < originalLen
                 && (minSavingsRatio <= 0 || (originalLen - jpgBytes.Length) >= originalLen * minSavingsRatio))
             {
-                payload = new EncodedStreamPayload(jpgBytes, targetW, targetH, channels, IsJpeg: true, Predictor: 0);
-                return true;
+                return (true, new EncodedStreamPayload(jpgBytes, targetW, targetH, channels, IsJpeg: true, Predictor: 0), trace);
             }
             if (minSavingsRatio > 0)
-                return false;
+                return (false, default, trace);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -691,20 +696,18 @@ internal static class PdfImageStreamCodec
         byte[] encoded = PdfLosslessStreamOptimizer.EncodeBestFlateWithOptionalPredictor(
             raw, targetW, targetH, channels, flate, out int predictor, cancellationToken);
         if (encoded.Length >= originalLen)
-            return false;
+            return (false, default, trace);
         if (minSavingsRatio > 0 && (originalLen - encoded.Length) < originalLen * minSavingsRatio)
-            return false;
+            return (false, default, trace);
 
-        payload = new EncodedStreamPayload(encoded, targetW, targetH, channels, IsJpeg: false, predictor);
-        return true;
+        return (true, new EncodedStreamPayload(encoded, targetW, targetH, channels, IsJpeg: false, predictor), trace);
     }
 
-    private static byte[] EncodeJpegWithQualityFloor(
+    private static (byte[] Bytes, QualityFloorTrace Trace) EncodeJpegWithQualityFloor(
         IBitmapService bitmapService,
         IBitmapImage image,
         int channels,
         int jpegQuality,
-        out QualityFloorTrace trace,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -713,8 +716,7 @@ internal static class PdfImageStreamCodec
         cancellationToken.ThrowIfCancellationRequested();
         if (MeetsQualityFloor(bitmapService, jpgBytes, refPixels, channels, out double psnr, out double ssim, cancellationToken))
         {
-            trace = new QualityFloorTrace(jpegQuality, psnr, ssim, true, "none");
-            return jpgBytes;
+            return (jpgBytes, new QualityFloorTrace(jpegQuality, psnr, ssim, true, "none"));
         }
 
         int fallbackQuality = Math.Max(jpegQuality, 92);
@@ -725,14 +727,11 @@ internal static class PdfImageStreamCodec
             cancellationToken.ThrowIfCancellationRequested();
             if (MeetsQualityFloor(bitmapService, conservative, refPixels, channels, out double fbPsnr, out double fbSsim, cancellationToken))
             {
-                trace = new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, true, $"fallback_q{fallbackQuality}(initial_q{jpegQuality}:{psnr:F2}dB/{ssim:F4})");
-                return conservative;
+                return (conservative, new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, true, $"fallback_q{fallbackQuality}(initial_q{jpegQuality}:{psnr:F2}dB/{ssim:F4})"));
             }
-            trace = new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, false, "aborted_quality_floor");
-            return Array.Empty<byte>();
+            return (Array.Empty<byte>(), new QualityFloorTrace(fallbackQuality, fbPsnr, fbSsim, false, "aborted_quality_floor"));
         }
-        trace = new QualityFloorTrace(jpegQuality, psnr, ssim, false, "aborted_quality_floor");
-        return Array.Empty<byte>();
+        return (Array.Empty<byte>(), new QualityFloorTrace(jpegQuality, psnr, ssim, false, "aborted_quality_floor"));
     }
 
     private static bool MeetsQualityFloor(

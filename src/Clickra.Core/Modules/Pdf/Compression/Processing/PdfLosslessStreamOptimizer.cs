@@ -34,9 +34,9 @@ internal static class PdfLosslessStreamOptimizer
     private sealed class FlateStreamWorkItem
     {
         public required PdfDictionary Dict { get; init; }
-        public required byte[] OriginalEncoded { get; init; }
+        public required byte[] OriginalEncoded;
         public required bool HasDecodeParms { get; init; }
-        public required byte[] Decoded { get; init; }
+        public required byte[] Decoded;
         public required int Width { get; init; }
         public required int Height { get; init; }
         public required int Colors { get; init; }
@@ -165,7 +165,7 @@ internal static class PdfLosslessStreamOptimizer
             return null;
 
         bool hasDecodeParms = dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias);
-        byte[] decoded;
+        byte[] decoded = Array.Empty<byte>();
         try
         {
             decoded = hasDecodeParms ? DecompressZlibRaw(originalEncoded) : dict.Stream.UnfilteredValue;
@@ -303,21 +303,23 @@ internal static class PdfLosslessStreamOptimizer
         if (width > 0 && height > 0 && width <= 32768 && height <= 32768 && colors > 0
             && (long)width * height * colors == raw.Length)
         {
-            return TryPngPredictors(raw, width, height, colors, out bestPredictor, cancellationToken);
+            var (bytes, predictor) = TryPngPredictors(raw, width, height, colors, cancellationToken);
+            bestPredictor = predictor;
+            return bytes;
         }
 
         bestPredictor = 0;
         return CompressZlibBest(raw, cancellationToken);
     }
 
-    private static byte[] TryPngPredictors(
+    private static (byte[] Bytes, int BestPredictor) TryPngPredictors(
         byte[] raw, int width, int height, int colors,
-        out int bestPredictor, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         // Two-stage predictor selection: rank raw / PNG Up (12) / PNG Optimum (15) with Fastest zlib,
         // then run SmallestSize zlib only once on the winning representation.
         long bestEst = CompressZlibFastestLength(raw, raw.Length, cancellationToken);
-        bestPredictor = 0;
+        int bestPredictor = 0;
         byte[] winningBuffer = raw;
         int winningLen = raw.Length;
 
@@ -360,7 +362,7 @@ internal static class PdfLosslessStreamOptimizer
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            return CompressZlibBest(winningBuffer, winningLen, cancellationToken);
+            return (CompressZlibBest(winningBuffer, winningLen, cancellationToken), bestPredictor);
         }
         finally
         {
