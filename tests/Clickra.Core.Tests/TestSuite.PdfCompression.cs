@@ -283,7 +283,16 @@ static partial class TestSuite
                     extDoc.Internals.AddObject(imBadge);
 
                     byte[] rawLogo = new byte[1200 * 400 * 3];
-                    for (int i = 0; i < rawLogo.Length; i++) rawLogo[i] = (byte)((i * 7) & 0xFF);
+                    for (int y = 0; y < 400; y++)
+                    {
+                        for (int x = 0; x < 1200; x++)
+                        {
+                            int idx = (y * 1200 + x) * 3;
+                            rawLogo[idx] = (byte)((x * 255 / 1200) ^ ((y >> 3) * 17));
+                            rawLogo[idx + 1] = (byte)(y * 255 / 400);
+                            rawLogo[idx + 2] = (byte)(((x + y) * 19) & 0xFF);
+                        }
+                    }
                     var imLogo = new PdfSharp.Pdf.PdfDictionary(extDoc);
                     imLogo.Elements.SetName("/Type", "/XObject");
                     imLogo.Elements.SetName("/Subtype", "/Image");
@@ -310,10 +319,76 @@ static partial class TestSuite
                 }
                 engine.Compress(extremeInput, extremeOutput, new Dictionary<string, object> { { LevelKey, LevelBalanced } });
                 var extremeAudit = PdfCompressionBenchmark.InspectPdf(extremeOutput);
-                var outBadge = extremeAudit.Images.First(i => i.Width < 400 || (i.Width == 400 && i.Height == 400));
-                var outLogo = extremeAudit.Images.First(i => i.Width == 1200 && i.Height == 400);
+                var outBadge = extremeAudit.Images.First(i => i.Width == i.Height);
+                var outLogo = extremeAudit.Images.First(i => i.Width > i.Height);
                 Assert.True(outBadge.Width >= 128 && outBadge.Height >= 128, $"Expected >=128px floor on 1016 DPI image, got {outBadge.Width}x{outBadge.Height}");
-                Assert.True(outLogo.Width == 1200 && outLogo.Height == 400, "Expected >2400 DPI image to remain untouched.");
+                Assert.True(outLogo.Width >= 300 && outLogo.Height >= 128 && outLogo.Width < 1200,
+                    $"Expected 3600 DPI 1200x400 image to apply 4x cap & 128px floor, got {outLogo.Width}x{outLogo.Height}");
+
+                // Anti-aliased screenshot (>256 distinct colors, >=70% top-16 coverage) must stay lossless Flate
+                string uiShotInput = Path.Combine(tempDir, "aa_screenshot.pdf");
+                string uiShotOutput = Path.Combine(tempDir, "aa_screenshot_balanced.pdf");
+                using (var shotDoc = new PdfDocument())
+                {
+                    var page = shotDoc.AddPage();
+                    byte[] shotRaw = new byte[300 * 300 * 3];
+                    for (int y = 0; y < 300; y++)
+                    {
+                        for (int x = 0; x < 300; x++)
+                        {
+                            int idx = (y * 300 + x) * 3;
+                            if (y < 290)
+                            {
+                                // 96% flat UI background
+                                shotRaw[idx] = 245; shotRaw[idx + 1] = 247; shotRaw[idx + 2] = 250;
+                            }
+                            else
+                            {
+                                // 4% anti-aliased edge with >260 distinct colors
+                                int v = (x + y * 3) % 270;
+                                shotRaw[idx] = (byte)(v & 0xFF);
+                                shotRaw[idx + 1] = (byte)((v >> 1) & 0xFF);
+                                shotRaw[idx + 2] = (byte)((v * 7) & 0xFF);
+                            }
+                        }
+                    }
+                    var imShot = new PdfSharp.Pdf.PdfDictionary(shotDoc);
+                    imShot.Elements.SetName("/Type", "/XObject");
+                    imShot.Elements.SetName("/Subtype", "/Image");
+                    imShot.Elements.SetInteger("/Width", 300);
+                    imShot.Elements.SetInteger("/Height", 300);
+                    imShot.Elements.SetName("/ColorSpace", "/DeviceRGB");
+                    imShot.Elements.SetInteger("/BitsPerComponent", 8);
+                    imShot.Elements.SetName("/Filter", "/FlateDecode");
+                    imShot.CreateStream(Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(shotRaw));
+                    shotDoc.Internals.AddObject(imShot);
+                    var res = new PdfSharp.Pdf.PdfDictionary(shotDoc);
+                    var xobjs = new PdfSharp.Pdf.PdfDictionary(shotDoc);
+                    xobjs.Elements.SetReference("/ImShot", imShot);
+                    res.Elements["/XObject"] = xobjs;
+                    page.Elements["/Resources"] = res;
+                    var cs = new PdfSharp.Pdf.PdfDictionary(shotDoc);
+                    cs.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 72 0 0 72 10 10 cm /ImShot Do Q\n"));
+                    shotDoc.Internals.AddObject(cs);
+                    page.Elements.SetReference("/Contents", cs);
+                    shotDoc.Save(uiShotInput);
+                }
+                engine.Compress(uiShotInput, uiShotOutput, new Dictionary<string, object> { { LevelKey, LevelBalanced } });
+                PdfCompressionBenchmark.VerifyAllStreamsDecode(uiShotOutput);
+                var shotAudit = PdfCompressionBenchmark.InspectPdf(uiShotOutput);
+                Assert.True(shotAudit.Images.All(im => im.Filter.Contains("Flate", StringComparison.OrdinalIgnoreCase)),
+                    "Expected anti-aliased screenshot (>=70% top-16 coverage) to stay lossless Flate, never JPEG.");
+
+                // Item H: no-savings reason messages
+                string textReason = NativePdfCompressionEngine.FormatCompressionSummary(
+                    1024, 1024, "zh-TW", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.MainlyTextOrVectors);
+                string smallReason = NativePdfCompressionEngine.FormatCompressionSummary(
+                    1024, 1024, "en-US", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.ImagesAlreadySmall);
+                string unsupportedReason = NativePdfCompressionEngine.FormatCompressionSummary(
+                    1024, 1024, "zh-TW", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.UnsupportedImageFormats);
+                Assert.True(textReason.Contains("文字與向量", StringComparison.Ordinal), $"Unexpected text reason: {textReason}");
+                Assert.True(smallReason.Contains("already compact", StringComparison.Ordinal), $"Unexpected small reason: {smallReason}");
+                Assert.True(unsupportedReason.Contains("無法壓縮的圖片格式", StringComparison.Ordinal), $"Unexpected unsupported reason: {unsupportedReason}");
             }
             finally
             {
