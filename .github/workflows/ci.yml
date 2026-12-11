@@ -836,6 +836,211 @@ jobs:
         if: steps.scope.outputs.required == 'true'
         run: python tests/PdfRegression/test_public_translation_identity.py
 
+  pdfium-step0-probe:
+    name: PDFium & CUPS Step 0 Probe (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Run Windows.Data.Pdf baseline probe
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- render tmp/pdfium-probe/out
+          if ($LASTEXITCODE -ne 0) { throw "Windows PdfiumProbe failed with exit code $LASTEXITCODE" }
+
+      - name: Publish NativeAOT PdfiumProbe (Unix)
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          dotnet publish scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o tmp/pdfium-probe/bin -warnaserror
+          ls -la tmp/pdfium-probe/bin
+
+      - name: Ad-hoc codesign on macOS and verify
+        if: matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          codesign --force --sign - tmp/pdfium-probe/bin/libpdfium.dylib tmp/pdfium-probe/bin/libSkiaSharp.dylib tmp/pdfium-probe/bin/PdfiumProbe
+          codesign --verify --verbose tmp/pdfium-probe/bin/libpdfium.dylib
+          codesign --verify --verbose tmp/pdfium-probe/bin/PdfiumProbe
+
+      - name: Measure PDFium native library sizes (Unix)
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          mkdir -p tmp/pdfium-probe/out
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            LIB="tmp/pdfium-probe/bin/libpdfium.so"
+          else
+            LIB="tmp/pdfium-probe/bin/libpdfium.dylib"
+          fi
+          RAW_BYTES=$(wc -c < "$LIB" | tr -d ' ')
+          GZIP_BYTES=$(gzip -6 -c "$LIB" | wc -c | tr -d ' ')
+          zip -q -6 tmp/pdfium-probe/lib.zip "$LIB"
+          ZIP_BYTES=$(wc -c < tmp/pdfium-probe/lib.zip | tr -d ' ')
+          {
+            echo "RID: ${{ matrix.rid }}"
+            echo "File: $LIB"
+            echo "RawBytes: $RAW_BYTES"
+            echo "GzipBytes: $GZIP_BYTES"
+            echo "ZipBytes: $ZIP_BYTES"
+          } | tee tmp/pdfium-probe/out/size_report.txt
+
+      - name: Run NativeAOT PDFium render & 50p 300 DPI perf probe (Unix)
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf 2>&1 | tee tmp/pdfium-probe/out/perf_time.txt
+          else
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf 2>&1 | tee tmp/pdfium-probe/out/perf_time.txt
+          fi
+
+      - name: Probe CUPS virtual printer (Linux)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          set -e
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y cups printer-driver-cups-pdf && break
+            sleep 5
+          done
+          sudo systemctl start cups || sudo cupsd
+          {
+            echo "=== lpstat -p -d ==="
+            lpstat -p -d || true
+            PRINTER=$(lpstat -p 2>/dev/null | awk '/^printer /{print $2; exit}')
+            if [ -z "$PRINTER" ]; then
+              sudo lpadmin -p ClickraVirtual -E -v cups-pdf:/ -P /usr/share/ppd/cups-pdf/CUPS-PDF_opt.ppd
+              PRINTER="ClickraVirtual"
+            fi
+            echo "Selected printer: $PRINTER"
+            echo "=== lpoptions -p $PRINTER -l ==="
+            lpoptions -p "$PRINTER" -l || true
+            echo "=== Submit PDF via lp ==="
+            JOB_OUT=$(lp -d "$PRINTER" -n 1 -o PageSize=A4 tmp/pdfium-probe/out/samples/05_text_only.pdf)
+            echo "$JOB_OUT"
+            for _ in $(seq 1 15); do
+              if compgen -G "$HOME/PDF/*.pdf" > /dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            echo "=== lpstat -W completed -o ==="
+            lpstat -W completed -o || true
+            echo "=== Output PDF in ~/PDF ==="
+            ls -lh "$HOME/PDF" || true
+          } 2>&1 | tee tmp/pdfium-probe/out/cups_probe.txt
+
+      - name: Probe CUPS virtual printer (macOS)
+        if: matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          set -e
+          {
+            echo "=== Enable FileDevice in cupsd.conf ==="
+            if ! sudo grep -q "^FileDevice Yes" /etc/cups/cupsd.conf 2>/dev/null; then
+              echo "FileDevice Yes" | sudo tee -a /etc/cups/cupsd.conf >/dev/null
+            fi
+            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || true
+            sleep 2
+            PPD_PATH=$(find /System/Library/Frameworks/ApplicationServices.framework -name "*.ppd*" 2>/dev/null | head -n 1)
+            echo "Using PPD: ${PPD_PATH:-raw}"
+            if [ -n "$PPD_PATH" ]; then
+              sudo lpadmin -p ClickraVirtual -E -v file:///tmp/clickra_cups_out.ps -P "$PPD_PATH"
+            else
+              sudo lpadmin -p ClickraVirtual -E -v file:///tmp/clickra_cups_out.ps -m raw
+            fi
+            echo "=== lpstat -p -d ==="
+            lpstat -p -d || true
+            echo "=== lpoptions -p ClickraVirtual -l ==="
+            lpoptions -p ClickraVirtual -l || true
+            echo "=== Submit PDF via lp ==="
+            lp -d ClickraVirtual -n 1 tmp/pdfium-probe/out/samples/05_text_only.pdf
+            for _ in $(seq 1 15); do
+              if [ -s /tmp/clickra_cups_out.ps ]; then
+                break
+              fi
+              sleep 1
+            done
+            echo "=== lpstat -W completed -o ==="
+            lpstat -W completed -o || true
+            echo "=== Output file ==="
+            ls -lh /tmp/clickra_cups_out.ps || true
+          } 2>&1 | tee tmp/pdfium-probe/out/cups_probe.txt
+
+      - name: Upload Step 0 probe artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pdfium-probe-${{ matrix.rid }}
+          path: |
+            tmp/pdfium-probe/out/png
+            tmp/pdfium-probe/out/*.txt
+            tmp/pdfium-probe/out/perf/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+  pdfium-step0-compare:
+    name: PDFium vs Windows.Data.Pdf Compare
+    needs: pdfium-step0-probe
+    if: always() && needs.pdfium-step0-probe.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pdfium-probe-win-x64
+          path: tmp/probe-dl/win-x64
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pdfium-probe-linux-x64
+          path: tmp/probe-dl/linux-x64
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pdfium-probe-osx-arm64
+          path: tmp/probe-dl/osx-arm64
+
+      - name: Compare Windows vs Linux and Windows vs macOS
+        shell: bash
+        run: |
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/probe-dl/win-x64/png tmp/probe-dl/linux-x64/png tmp/probe-compare/win-vs-linux
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/probe-dl/win-x64/png tmp/probe-dl/osx-arm64/png tmp/probe-compare/win-vs-macos
+
+      - name: Upload Step 0 comparison artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pdfium-step0-comparison
+          path: tmp/probe-compare
+          retention-days: 7
+
   auto-tag-release:
     name: Auto-tag and trigger release
     needs:
