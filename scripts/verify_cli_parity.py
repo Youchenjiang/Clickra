@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Cross-platform CLI parity verification for compress-pdf, md2word, and image actions."""
 import argparse
+import math
 import os
 import random
 import re
@@ -34,9 +35,10 @@ def _build_png_row(
     for x in range(width):
         idx = 1 + x * bpp
         if noisy:
-            row[idx] = (x * 255 // w_denom + rng.randint(-5, 5)) & 0xFF
-            row[idx + 1] = (y * 255 // h_denom + rng.randint(-5, 5)) & 0xFF
-            row[idx + 2] = (((x + y) * 127 // w_denom) + rng.randint(-5, 5)) & 0xFF
+            wave = int(20 * math.sin(x * 0.03) * math.cos(y * 0.03))
+            row[idx] = max(0, min(255, x * 255 // w_denom + wave + rng.randint(-2, 2)))
+            row[idx + 1] = max(0, min(255, y * 255 // h_denom - wave + rng.randint(-2, 2)))
+            row[idx + 2] = max(0, min(255, (x + y) * 127 // w_denom + wave + rng.randint(-2, 2)))
         else:
             row[idx] = (x * 255 // w_denom) & 0xFF
             row[idx + 1] = (y * 255 // h_denom) & 0xFF
