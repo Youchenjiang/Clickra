@@ -133,7 +133,8 @@ class PublicationTests(unittest.TestCase):
                 ("merge-base", "--is-ancestor", "HEAD", "origin/main"): SimpleNamespace(stdout="", returncode=1),
             }),
         ):
-            def fake_invoke(argv, mapping=extra):
+            def fake_invoke(argv, mapping=None):
+                mapping = extra if mapping is None else mapping
                 key = tuple(argv[1:])
                 if key == ("remote", "get-url", "origin"):
                     return SimpleNamespace(stdout="https://github.com/Youchenjiang/Clickra.git", returncode=0)

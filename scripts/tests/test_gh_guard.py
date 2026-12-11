@@ -213,7 +213,7 @@ class GhGuardTests(unittest.TestCase):
     def test_download_uses_extended_timeout_and_streams_progress(self):
         with patch.object(gh_guard, "invoke", return_value=SimpleNamespace(returncode=0)) as inv, \
              redirect_stderr(StringIO()) as err:
-            rc = gh_guard._run_cli_guard(["release", "download", "v4.1.2.0", "-D", "tmp/out"])
+            rc = gh_guard.run_cli_guard(["release", "download", "v4.1.2.0", "-D", "tmp/out"])
         self.assertEqual(0, rc)
         inv.assert_called_once_with(
             ["gh", "release", "download", "v4.1.2.0", "-D", "tmp/out"],
@@ -224,7 +224,7 @@ class GhGuardTests(unittest.TestCase):
 
         with patch.object(gh_guard, "invoke", return_value=SimpleNamespace(returncode=0)) as inv2, \
              redirect_stderr(StringIO()):
-            rc2 = gh_guard._run_cli_guard(["run", "download", "123", "-D", "tmp/out"], timeout=600)
+            rc2 = gh_guard.run_cli_guard(["run", "download", "123", "-D", "tmp/out"], timeout=600)
         self.assertEqual(0, rc2)
         inv2.assert_called_once_with(
             ["gh", "run", "download", "123", "-D", "tmp/out"],
@@ -232,7 +232,7 @@ class GhGuardTests(unittest.TestCase):
             timeout=600,
         )
         with redirect_stderr(StringIO()):
-            self.assertEqual(2, gh_guard._run_cli_guard(["run", "download", "123"], timeout=0))
+            self.assertEqual(2, gh_guard.run_cli_guard(["run", "download", "123"], timeout=0))
 
 
 if __name__ == "__main__":

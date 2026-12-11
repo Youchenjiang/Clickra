@@ -101,7 +101,8 @@ def sync_main(*, prune=False, runner=subprocess.run):
         err = (fetch_res.stderr or fetch_res.stdout or "").strip()
         raise RuntimeError(f"git fetch origin failed ({fetch_res.returncode}): {err}")
 
-    origin_main = invoke(["git", "rev-parse", "origin/main"]).stdout.strip()
+    base_ref = "origin/main"
+    origin_main = invoke(["git", "rev-parse", base_ref]).stdout.strip()
     if branch != "main":
         current = branch or "DETACHED"
         return {
@@ -110,19 +111,19 @@ def sync_main(*, prune=False, runner=subprocess.run):
             "synced_main": False,
             "origin_main": origin_main,
             "pruned": bool(prune),
-            "note": f"Not on 'main' (currently on '{current}'); updated origin/main only without switching branches.",
+            "note": f"Not on 'main' (currently on '{current}'); updated {base_ref} only without switching branches.",
         }
 
     before = invoke(["git", "rev-parse", "HEAD"]).stdout.strip()
-    ancestor = invoke(["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"])
+    ancestor = invoke(["git", "merge-base", "--is-ancestor", "HEAD", base_ref])
     if ancestor.returncode:
-        raise RuntimeError("local main has diverged from origin/main and cannot fast-forward (merge or rebase required; refusing to reset)")
+        raise RuntimeError(f"local main has diverged from {base_ref} and cannot fast-forward (merge or rebase required; refusing to reset)")
 
-    merge_res = runner([git_exe, "merge", "--ff-only", "origin/main"], capture_output=True, text=True,
+    merge_res = runner([git_exe, "merge", "--ff-only", base_ref], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", check=False, shell=False, timeout=30, env=net_env)
     if merge_res.returncode:
         err = (merge_res.stderr or merge_res.stdout or "").strip()
-        raise RuntimeError(f"git merge --ff-only origin/main failed ({merge_res.returncode}): {err}")
+        raise RuntimeError(f"git merge --ff-only {base_ref} failed ({merge_res.returncode}): {err}")
 
     after = invoke(["git", "rev-parse", "HEAD"]).stdout.strip()
     return {

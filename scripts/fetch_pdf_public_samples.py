@@ -67,9 +67,8 @@ PUBLIC_SAMPLES = [
 
 def _apply_direct_env() -> None:
     env = direct_network_env()
-    for key in list(os.environ.keys()):
-        if key not in env:
-            os.environ.pop(key, None)
+    for key in [k for k in os.environ if k not in env]:
+        os.environ.pop(key, None)
     os.environ.update(env)
 
 
@@ -81,11 +80,14 @@ def fetch_all(out_dir: Path) -> None:
         if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == item["sha256"]:
             print(f"[OK cached] {item['file']} ({dest.stat().st_size:,} B)")
             continue
+        if not item["url"].startswith("https://"):
+            raise ValueError(f"Unsupported scheme in sample URL: {item['url']}")
         req = urllib.request.Request(
             item["url"],
             headers={"User-Agent": "ClickraBench/1.0 (https://github.com/Youchenjiang/Clickra)"},
         )
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        # Hardcoded HTTPS URLs from PUBLIC_SAMPLES verified against pinned SHA-256 below.
+        with urllib.request.urlopen(req, timeout=60) as resp:  # skipcq: BAN-B310
             data = resp.read()
         actual = hashlib.sha256(data).hexdigest()
         if actual != item["sha256"]:

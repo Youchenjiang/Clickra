@@ -181,7 +181,24 @@ def validate_gh_args(args):
     return _validate_gh_tail(args[2:], SAFE_FLAGS[tuple(args[:2])])
 
 
-def _run_cli_guard(gh_args, *, timeout=None):
+def _execute_standard_gh(argv, timeout):
+    proc = invoke(argv, capture=True, timeout=timeout) if timeout is not None else invoke(argv, capture=True)
+    if proc.returncode:
+        err = (proc.stderr or proc.stdout or "").strip()
+        if is_gh_tls_error(argv, err):
+            print(gh_https_fallback(argv))
+            return 0
+        if proc.stdout:
+            print(proc.stdout, end="")
+        if proc.stderr:
+            print(proc.stderr, end="", file=sys.stderr)
+        return proc.returncode
+    if proc.stdout:
+        print(proc.stdout, end="")
+    return 0
+
+
+def run_cli_guard(gh_args, *, timeout=None):
     error = validate_gh_args(gh_args)
     if error:
         print(f"GH GUARD DENIED: {error}", file=sys.stderr)
@@ -191,26 +208,11 @@ def _run_cli_guard(gh_args, *, timeout=None):
         return 2
     try:
         argv = ["gh", *gh_args]
-        is_download = tuple(gh_args[:2]) in DOWNLOAD_COMMANDS
-        if is_download:
+        if tuple(gh_args[:2]) in DOWNLOAD_COMMANDS:
             effective_timeout = timeout if timeout is not None else DEFAULT_DOWNLOAD_TIMEOUT
             print(f"Downloading via gh (timeout={effective_timeout}s)...", file=sys.stderr, flush=True)
-            proc = invoke(argv, capture=False, timeout=effective_timeout)
-            return proc.returncode
-        proc = invoke(argv, capture=True, timeout=timeout) if timeout is not None else invoke(argv, capture=True)
-        if proc.returncode:
-            err = (proc.stderr or proc.stdout or "").strip()
-            if is_gh_tls_error(argv, err):
-                print(gh_https_fallback(argv))
-                return 0
-            if proc.stdout:
-                print(proc.stdout, end="")
-            if proc.stderr:
-                print(proc.stderr, end="", file=sys.stderr)
-            return proc.returncode
-        if proc.stdout:
-            print(proc.stdout, end="")
-        return 0
+            return invoke(argv, capture=False, timeout=effective_timeout).returncode
+        return _execute_standard_gh(argv, timeout)
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         print(f"GH GUARD ERROR: {exc}", file=sys.stderr)
         return 2
@@ -247,7 +249,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=None, help="Optional timeout in seconds")
     parser.add_argument("gh_args", nargs=argparse.REMAINDER)
     parsed = parser.parse_args()
-    return _run_cli_guard(parsed.gh_args, timeout=parsed.timeout)
+    return run_cli_guard(parsed.gh_args, timeout=parsed.timeout)
 
 
 if __name__ == "__main__":
