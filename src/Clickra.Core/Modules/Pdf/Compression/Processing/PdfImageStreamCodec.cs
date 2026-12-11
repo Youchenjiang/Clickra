@@ -280,7 +280,7 @@ internal static class PdfImageStreamCodec
         if (smW <= 0 || smH <= 0)
             return null;
 
-        byte[] rawMask;
+        byte[] rawMask = Array.Empty<byte>();
         try
         {
             rawMask = smDict.Stream.UnfilteredValue;
@@ -715,7 +715,7 @@ internal static class PdfImageStreamCodec
 
         if (filter is null or "/FlateDecode" or "/Fl")
         {
-            byte[] raw;
+            byte[] raw = Array.Empty<byte>();
             try
             {
                 raw = imgDict.Stream!.UnfilteredValue;
