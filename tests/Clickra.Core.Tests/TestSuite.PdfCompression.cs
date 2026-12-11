@@ -726,9 +726,9 @@ static partial class TestSuite
                 var engine = new NativePdfCompressionEngine();
                 var options = new Dictionary<string, object> { { LevelKey, LevelBalanced } };
 
-                engine.Compress(input, outputA, options, onProgress: null, CancellationToken.None, maxDegreeOfParallelism: 0);
-                engine.Compress(input, outputB, options, onProgress: null, CancellationToken.None, maxDegreeOfParallelism: 0);
-                engine.Compress(input, outputSingle, options, onProgress: null, CancellationToken.None, maxDegreeOfParallelism: 1);
+                engine.Compress(input, outputA, options, onProgress: null, maxDegreeOfParallelism: 0, CancellationToken.None);
+                engine.Compress(input, outputB, options, onProgress: null, maxDegreeOfParallelism: 0, CancellationToken.None);
+                engine.Compress(input, outputSingle, options, onProgress: null, maxDegreeOfParallelism: 1, CancellationToken.None);
 
                 List<(string Type, string Subtype, byte[] Bytes)> streamsA = ExtractAllPdfStreams(outputA);
                 List<(string Type, string Subtype, byte[] Bytes)> streamsB = ExtractAllPdfStreams(outputB);
