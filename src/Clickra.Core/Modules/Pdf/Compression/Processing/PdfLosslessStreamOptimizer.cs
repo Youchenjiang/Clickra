@@ -303,7 +303,7 @@ internal static class PdfLosslessStreamOptimizer
         }
 
         bestPredictor = 0;
-        return CompressZlibBest(raw);
+        return CompressZlibBest(raw, cancellationToken);
     }
 
     private static byte[] TryPngPredictors(

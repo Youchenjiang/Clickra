@@ -29,15 +29,15 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         Dictionary<string, object>? options,
         Action<int, int, string>? onProgress = null,
         CancellationToken cancellationToken = default)
-        => Compress(inputPath, outputPath, options, onProgress, cancellationToken, maxDegreeOfParallelism: 0);
+        => Compress(inputPath, outputPath, options, onProgress, maxDegreeOfParallelism: 0, cancellationToken);
 
     internal void Compress(
         string inputPath,
         string outputPath,
         Dictionary<string, object>? options,
         Action<int, int, string>? onProgress,
-        CancellationToken cancellationToken,
-        int maxDegreeOfParallelism)
+        int maxDegreeOfParallelism,
+        CancellationToken cancellationToken = default)
     {
         if (!System.IO.File.Exists(inputPath))
             throw new FileNotFoundException("Input PDF file was not found.", inputPath);
@@ -83,21 +83,25 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 onProgress?.Invoke(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_page", ("current", i + 1), ("total", pageCount)));
             }
 
-            object progressLock = new();
             int maxImageCompleted = 0;
             int maxLosslessCompleted = 0;
 
+            static bool TryAdvanceMax(ref int target, int value)
+            {
+                while (true)
+                {
+                    int current = Volatile.Read(ref target);
+                    if (value <= current)
+                        return false;
+                    if (Interlocked.CompareExchange(ref target, value, current) == current)
+                        return true;
+                }
+            }
+
             void ReportImageProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0)
+                if (onProgress == null || total <= 0 || !TryAdvanceMax(ref maxImageCompleted, completed))
                     return;
-
-                lock (progressLock)
-                {
-                    if (completed <= maxImageCompleted)
-                        return;
-                    maxImageCompleted = completed;
-                }
 
                 int progress = 20 + (int)(completed * 65.0 / total);
                 onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
@@ -105,15 +109,8 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             void ReportLosslessProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0)
+                if (onProgress == null || total <= 0 || !TryAdvanceMax(ref maxLosslessCompleted, completed))
                     return;
-
-                lock (progressLock)
-                {
-                    if (completed <= maxLosslessCompleted)
-                        return;
-                    maxLosslessCompleted = completed;
-                }
 
                 int progress = 85 + (int)(completed * 10.0 / total);
                 onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
