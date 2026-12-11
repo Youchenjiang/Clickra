@@ -69,15 +69,14 @@ internal static class PdfStructuralCompressionOptimizer
 
         private static void MinifyPageContentStreams(PdfDocument document)
         {
-            var flate = new FlateDecode();
             foreach (PdfPage page in document.Pages)
             {
                 foreach (PdfDictionary content in GetPageContentStreams(page))
-                    TryMinifyContentStream(content, flate);
+                    TryMinifyContentStream(content);
             }
         }
 
-        private static void TryMinifyContentStream(PdfDictionary content, FlateDecode flate)
+        private static void TryMinifyContentStream(PdfDictionary content)
         {
             if (content.Stream == null || !CanRewriteStream(content))
                 return;
