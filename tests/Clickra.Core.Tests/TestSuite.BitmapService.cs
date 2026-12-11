@@ -15,6 +15,8 @@ static partial class TestSuite
             BitmapServiceContractTests.RunContract(WindowsBitmapService.Instance));
         runner.Run("Bitmap service contract: Skia implementation", () =>
             BitmapServiceContractTests.RunContract(SkiaBitmapService.Instance));
+        runner.Run("Bitmap service contract: cross-platform classification and resize parity",
+            BitmapServiceContractTests.RunCrossPlatformParityContract);
     }
 }
 
@@ -148,6 +150,57 @@ internal static class BitmapServiceContractTests
             if (Directory.Exists(tempDir))
                 Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    public static void RunCrossPlatformParityContract()
+    {
+        const int w = 64;
+        const int h = 48;
+        byte[] raw = new byte[w * h * 3];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int idx = (y * w + x) * 3;
+                if (x >= 16 && x < 48 && y >= 12 && y < 36)
+                {
+                    raw[idx] = 20; raw[idx + 1] = 120; raw[idx + 2] = 220;
+                }
+                else
+                {
+                    raw[idx] = (byte)(x * 4);
+                    raw[idx + 1] = (byte)(y * 5);
+                    raw[idx + 2] = (byte)((x + y) * 2);
+                }
+            }
+        }
+
+        using IBitmapImage winImg = WindowsBitmapService.Instance.LoadFromRawPixels(w, h, 3, raw);
+        using IBitmapImage skiaImg = SkiaBitmapService.Instance.LoadFromRawPixels(w, h, 3, raw);
+
+        BitmapColorProfile winProfile = WindowsBitmapService.Instance.AnalyzeColorProfile(winImg, 257);
+        BitmapColorProfile skiaProfile = SkiaBitmapService.Instance.AnalyzeColorProfile(skiaImg, 257);
+        Assert(winProfile.DistinctColors == skiaProfile.DistinctColors,
+            $"Color count mismatch: win={winProfile.DistinctColors}, skia={skiaProfile.DistinctColors}");
+        Assert(Math.Abs(winProfile.Top16Coverage - skiaProfile.Top16Coverage) < 1e-9,
+            $"Top16 coverage mismatch: win={winProfile.Top16Coverage}, skia={skiaProfile.Top16Coverage}");
+
+        byte[] areaA = ManagedPixelResizer.ResizeArea(raw, w, h, 32, 24, 3);
+        byte[] areaB = ManagedPixelResizer.ResizeArea(raw, w, h, 32, 24, 3);
+        Assert(areaA.Length == 32 * 24 * 3 && areaA.SequenceEqual(areaB),
+            "ManagedPixelResizer.ResizeArea must be deterministic.");
+
+        using IBitmapImage winResized = WindowsBitmapService.Instance.ResizeHighQuality(winImg, 32, 24, preserveDpi: false);
+        using IBitmapImage skiaResized = SkiaBitmapService.Instance.ResizeHighQuality(skiaImg, 32, 24, preserveDpi: false);
+        byte[] winPx = WindowsBitmapService.Instance.EncodeRawPixels(winResized, 3);
+        byte[] skiaPx = SkiaBitmapService.Instance.EncodeRawPixels(skiaResized, 3);
+        Assert(winPx.Length == skiaPx.Length, "Resized pixel buffer length mismatch.");
+
+        long absSum = 0;
+        for (int i = 0; i < winPx.Length; i++)
+            absSum += Math.Abs(winPx[i] - skiaPx[i]);
+        double meanAbsDiff = (double)absSum / winPx.Length;
+        Assert(meanAbsDiff <= 8.0, $"Cross-platform ResizeHighQuality meanAbsDiff too high: {meanAbsDiff:F2}");
     }
 
     private static byte[] CreateSamplePngBytes(int width, int height, bool transparentStrip)

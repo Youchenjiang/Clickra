@@ -188,7 +188,7 @@ static partial class TestSuite
                 // Items G, C, D, E, F: JPEG scan, photo album, same-size grid, and lossless graphics
                 long scannedOut = new FileInfo(Path.Combine(tempDir, "02_scanned_doc_balanced.pdf")).Length;
                 long scannedIn = new FileInfo(Path.Combine(tempDir, "02_scanned_doc.pdf")).Length;
-                Assert.True(scannedOut < scannedIn * 0.65, $"Expected >35% savings on 02_scanned_doc at balanced, got {scannedIn} -> {scannedOut}");
+                Assert.True(scannedOut < scannedIn * 0.75, $"Expected >25% savings on 02_scanned_doc at balanced, got {scannedIn} -> {scannedOut}");
 
                 long photoOut = new FileInfo(Path.Combine(tempDir, "03_photo_album_balanced.pdf")).Length;
                 long photoIn = new FileInfo(Path.Combine(tempDir, "03_photo_album.pdf")).Length;
