@@ -126,21 +126,28 @@ internal static class Program
         HashSet<PdfObjectID> smaskIds = CollectSMaskIds(doc);
 
         foreach (PdfPage page in doc.Pages)
-        {
-            PdfDictionary? xobjects = page.Resources?.Elements.GetDictionary("/XObject");
-            if (xobjects == null)
-                continue;
-            foreach (string key in xobjects.Elements.Keys.OrderBy(k => k, StringComparer.Ordinal))
-            {
-                if (xobjects.Elements[key] is not PdfReference xRef || xRef.Value is not PdfDictionary dict)
-                    continue;
-                if (smaskIds.Contains(xRef.ObjectID) || dict.Elements.GetName("/Subtype") != "/Image")
-                    continue;
-                if (TryDecodeImage(dict, bitmapService, out IBitmapImage? decoded, out int channels) && decoded != null)
-                    list.Add(new DecodedImageInfo(decoded, channels));
-            }
-        }
+            ExtractPageImages(page, smaskIds, bitmapService, list);
         return list;
+    }
+
+    private static void ExtractPageImages(
+        PdfPage page,
+        HashSet<PdfObjectID> smaskIds,
+        IBitmapService bitmapService,
+        List<DecodedImageInfo> list)
+    {
+        PdfDictionary? xobjects = page.Resources?.Elements.GetDictionary("/XObject");
+        if (xobjects == null)
+            return;
+        foreach (string key in xobjects.Elements.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            if (xobjects.Elements[key] is not PdfReference xRef || xRef.Value is not PdfDictionary dict)
+                continue;
+            if (smaskIds.Contains(xRef.ObjectID) || dict.Elements.GetName("/Subtype") != "/Image")
+                continue;
+            if (TryDecodeImage(dict, bitmapService, out IBitmapImage? decoded, out int channels) && decoded != null)
+                list.Add(new DecodedImageInfo(decoded, channels));
+        }
     }
 
     private static HashSet<PdfObjectID> CollectSMaskIds(PdfDocument doc)
@@ -208,7 +215,13 @@ internal static class Program
     {
         try
         {
-            byte[] raw = filter == null ? dict.Stream!.Value : dict.Stream!.UnfilteredValue;
+            PdfDictionary.PdfStream? stream = dict.Stream;
+            if (stream == null)
+            {
+                decoded = null;
+                return false;
+            }
+            byte[] raw = filter == null ? stream.Value : stream.UnfilteredValue;
             decoded = bitmapService.LoadFromRawPixels(w, h, channels, raw);
             return true;
         }
@@ -266,29 +279,11 @@ internal static class Program
             if (count == 0)
                 return (double.PositiveInfinity, 1.0);
 
-            double sumSq = 0, sumX = 0, sumY = 0, sumX2 = 0, sumY2 = 0, sumXY = 0;
-            long totalSamples = 0;
+            var acc = new QualityAccumulator();
             for (int idx = 0; idx < count; idx++)
-            {
-                AccumulatePair(before[idx], after[idx], bitmapService,
-                    ref sumSq, ref sumX, ref sumY, ref sumX2, ref sumY2, ref sumXY, ref totalSamples);
-            }
+                AccumulatePair(before[idx], after[idx], bitmapService, acc);
 
-            if (totalSamples == 0)
-                return (double.PositiveInfinity, 1.0);
-
-            double mse = sumSq / totalSamples;
-            double psnr = mse > 0 ? 10.0 * Math.Log10((255.0 * 255.0) / mse) : double.PositiveInfinity;
-            double n = totalSamples;
-            double muX = sumX / n, muY = sumY / n;
-            double varX = Math.Max(0, sumX2 / n - muX * muX);
-            double varY = Math.Max(0, sumY2 / n - muY * muY);
-            double covXY = sumXY / n - muX * muY;
-            const double c1 = 6.5025;
-            const double c2 = 58.5225;
-            double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
-            double ssim = den > 0 ? ((2 * muX * muY + c1) * (2 * covXY + c2)) / den : 1.0;
-            return (psnr, ssim);
+            return acc.ComputeMetrics();
         }
         finally
         {
@@ -297,17 +292,36 @@ internal static class Program
         }
     }
 
+    private sealed class QualityAccumulator
+    {
+        public double SumSq, SumX, SumY, SumX2, SumY2, SumXY;
+        public long TotalSamples;
+
+        public (double Psnr, double Ssim) ComputeMetrics()
+        {
+            if (TotalSamples == 0)
+                return (double.PositiveInfinity, 1.0);
+
+            double mse = SumSq / TotalSamples;
+            double psnr = mse > 0 ? 10.0 * Math.Log10((255.0 * 255.0) / mse) : double.PositiveInfinity;
+            double n = TotalSamples;
+            double muX = SumX / n, muY = SumY / n;
+            double varX = Math.Max(0, SumX2 / n - muX * muX);
+            double varY = Math.Max(0, SumY2 / n - muY * muY);
+            double covXY = SumXY / n - muX * muY;
+            const double c1 = 6.5025;
+            const double c2 = 58.5225;
+            double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
+            double ssim = den > 0 ? ((2 * muX * muY + c1) * (2 * covXY + c2)) / den : 1.0;
+            return (psnr, ssim);
+        }
+    }
+
     private static void AccumulatePair(
         DecodedImageInfo b,
         DecodedImageInfo a,
         IBitmapService bitmapService,
-        ref double sumSq,
-        ref double sumX,
-        ref double sumY,
-        ref double sumX2,
-        ref double sumY2,
-        ref double sumXY,
-        ref long totalSamples)
+        QualityAccumulator acc)
     {
         int channels = b.Channels;
         byte[] refPx = bitmapService.EncodeRawPixels(b.Image, channels);
@@ -322,11 +336,11 @@ internal static class Program
             double x = refPx[i];
             double y = testPx[i];
             double d = x - y;
-            sumSq += d * d;
-            sumX += x; sumY += y;
-            sumX2 += x * x; sumY2 += y * y; sumXY += x * y;
+            acc.SumSq += d * d;
+            acc.SumX += x; acc.SumY += y;
+            acc.SumX2 += x * x; acc.SumY2 += y * y; acc.SumXY += x * y;
         }
-        totalSamples += len;
+        acc.TotalSamples += len;
     }
 
     private static byte[] ResizeBilinear(byte[] src, int srcW, int srcH, int dstW, int dstH, int channels)
