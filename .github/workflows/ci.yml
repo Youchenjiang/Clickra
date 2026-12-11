@@ -188,7 +188,7 @@ jobs:
         if: matrix.kind == 'publish'
         shell: bash
         run: |
-          dotnet run -f net8.0 --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -- --pdf-benchmark tmp/unix-cli-probe/bench
+          dotnet run -f net8.0 -p:EnableWindowsTargeting=true --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -- --pdf-benchmark tmp/unix-cli-probe/bench
           cat tmp/unix-cli-probe/bench/baseline_report.txt
 
       - name: Upload Unix CLI probe artifact
