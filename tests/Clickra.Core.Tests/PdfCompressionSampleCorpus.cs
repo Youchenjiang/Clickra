@@ -306,13 +306,15 @@ internal static class PdfCompressionSampleCorpus
         return ms.ToArray();
     }
 
-    private static int NextJitter(ref uint state, int minInclusive, int maxInclusive)
+    // skipcq: CS-R1100
+    private static (int Value, uint NextState) NextJitter(uint state, int minInclusive, int maxInclusive)
     {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
+        uint x = state;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
         uint span = (uint)(maxInclusive - minInclusive + 1);
-        return minInclusive + (int)(state % span);
+        return (minInclusive + (int)(x % span), x);
     }
 
     private static byte[] CreateNoisyRgbBytes(int width, int height, int seed)
@@ -327,9 +329,12 @@ internal static class PdfCompressionSampleCorpus
                 int baseR = (x * 255) / Math.Max(1, width) ^ ((y >> 4) * 19);
                 int baseG = (y * 255) / Math.Max(1, height);
                 int baseB = ((x + y) * 127) / Math.Max(1, width);
-                buf[idx] = (byte)Math.Clamp((baseR & 0xFF) + NextJitter(ref rng, -22, 22), 0, 255);
-                buf[idx + 1] = (byte)Math.Clamp(baseG + NextJitter(ref rng, -22, 22), 0, 255);
-                buf[idx + 2] = (byte)Math.Clamp((baseB & 0xFF) + NextJitter(ref rng, -22, 22), 0, 255);
+                (int jr, rng) = NextJitter(rng, -22, 22);
+                (int jg, rng) = NextJitter(rng, -22, 22);
+                (int jb, rng) = NextJitter(rng, -22, 22);
+                buf[idx] = (byte)Math.Clamp((baseR & 0xFF) + jr, 0, 255);
+                buf[idx + 1] = (byte)Math.Clamp(baseG + jg, 0, 255);
+                buf[idx + 2] = (byte)Math.Clamp((baseB & 0xFF) + jb, 0, 255);
             }
         }
         return buf;
@@ -346,7 +351,8 @@ internal static class PdfCompressionSampleCorpus
                 double dx = (x - width / 2.0) / (width / 2.0);
                 double dy = (y - height / 2.0) / (height / 2.0);
                 double dist = Math.Sqrt(dx * dx + dy * dy);
-                int alpha = (int)Math.Clamp((1.15 - dist) * 240 + NextJitter(ref rng, -6, 6), 0, 255);
+                (int ja, rng) = NextJitter(rng, -6, 6);
+                int alpha = (int)Math.Clamp((1.15 - dist) * 240 + ja, 0, 255);
                 buf[y * width + x] = (byte)alpha;
             }
         }
@@ -364,7 +370,8 @@ internal static class PdfCompressionSampleCorpus
             {
                 int idx = (y * width + x) * 3;
                 bool ink = textBand && x > 140 && x < width - 140 && ((x / 12 + y / 4) % 5 != 0);
-                int v = ink ? 35 + NextJitter(ref rng, -10, 10) : 242 + NextJitter(ref rng, -8, 8);
+                (int jv, rng) = NextJitter(rng, ink ? -10 : -8, ink ? 10 : 8);
+                int v = (ink ? 35 : 242) + jv;
                 byte c = (byte)Math.Clamp(v, 0, 255);
                 buf[idx] = c;
                 buf[idx + 1] = c;

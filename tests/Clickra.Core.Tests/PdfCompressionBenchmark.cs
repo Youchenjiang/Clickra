@@ -494,6 +494,7 @@ internal static class PdfCompressionBenchmark
     public static VisualDiffMetrics CompareVisuals(string beforePdf, string afterPdf, string? sideBySideOutPath)
         => CompareVisuals(beforePdf, afterPdf, sideBySideOutPath, out _);
 
+    // skipcq: CS-R1140
     public static VisualDiffMetrics CompareVisuals(string beforePdf, string afterPdf, string? sideBySidePrefix, out List<PageCompareRecord> savedPages)
     {
         savedPages = new List<PageCompareRecord>();
