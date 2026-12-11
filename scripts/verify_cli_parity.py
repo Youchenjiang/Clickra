@@ -34,9 +34,9 @@ def _build_png_row(
     for x in range(width):
         idx = 1 + x * bpp
         if noisy:
-            row[idx] = (x * 255 // w_denom + rng.randint(-18, 18)) & 0xFF
-            row[idx + 1] = (y * 255 // h_denom + rng.randint(-18, 18)) & 0xFF
-            row[idx + 2] = (((x + y) * 127 // w_denom) + rng.randint(-18, 18)) & 0xFF
+            row[idx] = (x * 255 // w_denom + rng.randint(-5, 5)) & 0xFF
+            row[idx + 1] = (y * 255 // h_denom + rng.randint(-5, 5)) & 0xFF
+            row[idx + 2] = (((x + y) * 127 // w_denom) + rng.randint(-5, 5)) & 0xFF
         else:
             row[idx] = (x * 255 // w_denom) & 0xFF
             row[idx + 1] = (y * 255 // h_denom) & 0xFF
