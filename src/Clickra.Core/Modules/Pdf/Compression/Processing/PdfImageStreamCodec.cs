@@ -125,7 +125,6 @@ internal static class PdfImageStreamCodec
                     workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics, cancellationToken);
                 int done = Interlocked.Increment(ref completed);
                 onProgress?.Invoke(done, workItems.Count);
-                TrimManagedHeapIfLargeImage(workItems[i]);
             });
         }
         else
@@ -136,7 +135,6 @@ internal static class PdfImageStreamCodec
                 results[i] = ProcessImageWorkItem(
                     workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics, cancellationToken);
                 onProgress?.Invoke(i + 1, workItems.Count);
-                TrimManagedHeapIfLargeImage(workItems[i]);
             }
         }
 
@@ -154,19 +152,6 @@ internal static class PdfImageStreamCodec
             compressed, totalImages, unsupportedSkipped, alreadySmallSkipped);
 
         return new PdfCompressionOptimizationReport(compressed, failed, noSavingsReason);
-    }
-
-    private static void TrimManagedHeapIfLargeImage(ImageWorkItem item)
-    {
-        if ((long)item.Width * item.Height >= 4 * 1000 * 1000L
-            && GC.GetTotalMemory(forceFullCollection: false) > 256 * 1024 * 1024L)
-        {
-            System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
-                System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-            // Compact LOH after large (>= 4 MP) image buffers to prevent unbounded Gen2/LOH growth (~1.2 GB -> <500 MB).
-            // skipcq: CS-P1001
-            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-        }
     }
 
     private static int ResolveImageParallelism(
