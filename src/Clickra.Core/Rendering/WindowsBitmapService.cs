@@ -463,7 +463,7 @@ internal sealed class WindowsBitmapService : IBitmapService
 
     private static Bitmap Ensure32bppArgbBitmap(Bitmap src, out bool disposeOwned)
     {
-        if (src.PixelFormat == PixelFormat.Format32bppArgb)
+        if (src.PixelFormat is PixelFormat.Format32bppArgb or PixelFormat.Format32bppRgb or PixelFormat.Format24bppRgb)
         {
             disposeOwned = false;
             return src;
@@ -487,13 +487,20 @@ internal sealed class WindowsBitmapService : IBitmapService
             {
                 var counts = new Dictionary<int, int>(Math.Min(maxDistinctToCount, 512));
                 int rowBytes = owned.Width * 4;
-                byte[] row = new byte[rowBytes];
-                for (int y = 0; y < owned.Height; y++)
+                byte[] row = System.Buffers.ArrayPool<byte>.Shared.Rent(rowBytes);
+                try
                 {
-                    Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
-                    BitmapColorAnalyzer.AccumulateBgraRow(row, owned.Width, counts);
+                    for (int y = 0; y < owned.Height; y++)
+                    {
+                        Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
+                        BitmapColorAnalyzer.AccumulateBgraRow(row, owned.Width, counts);
+                    }
+                    return BitmapColorAnalyzer.BuildProfile(counts, (long)owned.Width * owned.Height, maxDistinctToCount);
                 }
-                return BitmapColorAnalyzer.BuildProfile(counts, (long)owned.Width * owned.Height, maxDistinctToCount);
+                finally
+                {
+                    System.Buffers.ArrayPool<byte>.Shared.Return(row);
+                }
             }
             finally
             {
@@ -556,28 +563,35 @@ internal sealed class WindowsBitmapService : IBitmapService
             {
                 byte[] output = new byte[checked(owned.Width * owned.Height * channels)];
                 int rowBytes = owned.Width * 4;
-                byte[] row = new byte[rowBytes];
-                for (int y = 0; y < owned.Height; y++)
+                byte[] row = System.Buffers.ArrayPool<byte>.Shared.Rent(rowBytes);
+                try
                 {
-                    Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
-                    int dstRow = y * owned.Width * channels;
-                    for (int x = 0; x < owned.Width; x++)
+                    for (int y = 0; y < owned.Height; y++)
                     {
-                        int off = x * 4;
-                        if (channels == 1)
+                        Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
+                        int dstRow = y * owned.Width * channels;
+                        for (int x = 0; x < owned.Width; x++)
                         {
-                            output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
-                        }
-                        else
-                        {
-                            int dst = dstRow + x * 3;
-                            output[dst] = row[off + 2];
-                            output[dst + 1] = row[off + 1];
-                            output[dst + 2] = row[off];
+                            int off = x * 4;
+                            if (channels == 1)
+                            {
+                                output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
+                            }
+                            else
+                            {
+                                int dst = dstRow + x * 3;
+                                output[dst] = row[off + 2];
+                                output[dst + 1] = row[off + 1];
+                                output[dst + 2] = row[off];
+                            }
                         }
                     }
+                    return output;
                 }
-                return output;
+                finally
+                {
+                    System.Buffers.ArrayPool<byte>.Shared.Return(row);
+                }
             }
             finally
             {

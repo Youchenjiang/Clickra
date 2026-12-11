@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Rendering;
 using PdfSharp.Pdf;
@@ -68,24 +69,12 @@ internal static class PdfImageStreamCodec
 
         Dictionary<PdfObjectID, PdfDrawnImageAnalyzer.DrawnSize> drawnSizes = PdfDrawnImageAnalyzer.MeasureDrawnSizes(document);
         Dictionary<PdfObjectID, int> smaskRefCounts = CountSMaskReferences(document);
+        HashSet<PdfObjectID> smaskIds = CollectSMaskObjectIds(document);
 
-        var smaskIds = new HashSet<PdfObjectID>();
-        foreach (PdfObject obj in document.Internals.GetAllObjects())
-        {
-            if (obj is PdfDictionary d
-                && d.Elements.GetName(KeySubtype) == "/Image"
-                && d.Elements[KeySMask] is PdfReference smRef)
-            {
-                smaskIds.Add(smRef.ObjectID);
-            }
-        }
-
-        int compressed = 0;
-        int failed = 0;
+        var workItems = new List<ImageWorkItem>();
         int totalImages = 0;
         int unsupportedSkipped = 0;
         int alreadySmallSkipped = 0;
-        IBitmapService bitmapService = BitmapServiceProvider.Current;
 
         foreach (PdfObject obj in document.Internals.GetAllObjects().ToList())
         {
@@ -97,44 +86,144 @@ internal static class PdfImageStreamCodec
                 continue;
 
             totalImages++;
-            ProcessSingleImage(
-                document, imgDict, oid, settings, drawnSizes, smaskRefCounts,
-                bitmapService, graphicsColorThreshold, allowDownsampleGraphics, decisions,
+            if (TryBuildWorkItem(document, imgDict, oid, drawnSizes, out ImageWorkItem? item, out ImageProcessDecision? immediateSkip, out bool isUnsupported))
+            {
+                workItems.Add(item!);
+            }
+            else if (immediateSkip.HasValue)
+            {
+                if (isUnsupported)
+                    unsupportedSkipped++;
+                else
+                    alreadySmallSkipped++;
+                decisions?.Add(immediateSkip.Value);
+            }
+        }
+
+        IBitmapService bitmapService = BitmapServiceProvider.Current;
+        var results = new ImageWorkResult[workItems.Count];
+        if (workItems.Count >= 4)
+        {
+            var parallelOptions = new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 4),
+            };
+            Parallel.For(0, workItems.Count, parallelOptions, i =>
+                results[i] = ProcessImageWorkItem(workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics));
+        }
+        else
+        {
+            for (int i = 0; i < workItems.Count; i++)
+                results[i] = ProcessImageWorkItem(workItems[i], settings, bitmapService, graphicsColorThreshold, allowDownsampleGraphics);
+        }
+
+        int compressed = 0;
+        int failed = 0;
+        for (int i = 0; i < workItems.Count; i++)
+        {
+            ApplyImageWorkResult(
+                document, workItems[i], results[i], smaskRefCounts, decisions,
                 ref compressed, ref failed, ref unsupportedSkipped, ref alreadySmallSkipped);
         }
 
-        PdfCompressionNoSavingsReason noSavingsReason = PdfCompressionNoSavingsReason.None;
-        if (compressed == 0)
-        {
-            if (totalImages == 0)
-                noSavingsReason = PdfCompressionNoSavingsReason.MainlyTextOrVectors;
-            else if (unsupportedSkipped > 0 && alreadySmallSkipped == 0)
-                noSavingsReason = PdfCompressionNoSavingsReason.UnsupportedImageFormats;
-            else if (alreadySmallSkipped > 0 || unsupportedSkipped > 0)
-                noSavingsReason = alreadySmallSkipped >= unsupportedSkipped
-                    ? PdfCompressionNoSavingsReason.ImagesAlreadySmall
-                    : PdfCompressionNoSavingsReason.UnsupportedImageFormats;
-        }
+        PdfCompressionNoSavingsReason noSavingsReason = DetermineNoSavingsReason(
+            compressed, totalImages, unsupportedSkipped, alreadySmallSkipped);
 
         return new PdfCompressionOptimizationReport(compressed, failed, noSavingsReason);
     }
 
-    private static void ProcessSingleImage(
+    private static HashSet<PdfObjectID> CollectSMaskObjectIds(PdfDocument document)
+    {
+        var smaskIds = new HashSet<PdfObjectID>();
+        foreach (PdfObject obj in document.Internals.GetAllObjects())
+        {
+            if (obj is PdfDictionary d
+                && d.Elements.GetName(KeySubtype) == "/Image"
+                && d.Elements[KeySMask] is PdfReference smRef)
+            {
+                smaskIds.Add(smRef.ObjectID);
+            }
+        }
+        return smaskIds;
+    }
+
+    private static PdfCompressionNoSavingsReason DetermineNoSavingsReason(
+        int compressed,
+        int totalImages,
+        int unsupportedSkipped,
+        int alreadySmallSkipped)
+    {
+        if (compressed > 0)
+            return PdfCompressionNoSavingsReason.None;
+        if (totalImages == 0)
+            return PdfCompressionNoSavingsReason.MainlyTextOrVectors;
+        if (unsupportedSkipped > 0 && alreadySmallSkipped == 0)
+            return PdfCompressionNoSavingsReason.UnsupportedImageFormats;
+        if (alreadySmallSkipped > 0 || unsupportedSkipped > 0)
+        {
+            return alreadySmallSkipped >= unsupportedSkipped
+                ? PdfCompressionNoSavingsReason.ImagesAlreadySmall
+                : PdfCompressionNoSavingsReason.UnsupportedImageFormats;
+        }
+        return PdfCompressionNoSavingsReason.None;
+    }
+
+    private sealed record SMaskWorkInput(
+        PdfObjectID ObjectId,
+        PdfDictionary Dictionary,
+        int Width,
+        int Height,
+        long BeforeBytes,
+        byte[] RawPixels);
+
+    private sealed record ImageWorkItem(
+        PdfDictionary Dictionary,
+        PdfObjectID ObjectId,
+        int Width,
+        int Height,
+        long BeforeBytes,
+        string FilterDesc,
+        double EffDpi,
+        int Channels,
+        bool IsJpeg,
+        byte[] PayloadBytes,
+        SMaskWorkInput? SMask);
+
+    private readonly record struct EncodedStreamPayload(
+        byte[] Bytes,
+        int Width,
+        int Height,
+        int Channels,
+        bool IsJpeg,
+        int Predictor);
+
+    private enum WorkOutcomeKind
+    {
+        Compressed,
+        AlreadySmall,
+        Unsupported,
+        Failed,
+    }
+
+    private sealed record ImageWorkResult(
+        WorkOutcomeKind Outcome,
+        ImageProcessDecision Decision,
+        EncodedStreamPayload? MainStream = null,
+        EncodedStreamPayload? SMaskStream = null);
+
+    private static bool TryBuildWorkItem(
         PdfDocument document,
         PdfDictionary imgDict,
         PdfObjectID oid,
-        PdfCompressionSettings settings,
         Dictionary<PdfObjectID, PdfDrawnImageAnalyzer.DrawnSize> drawnSizes,
-        Dictionary<PdfObjectID, int> smaskRefCounts,
-        IBitmapService bitmapService,
-        int graphicsColorThreshold,
-        bool allowDownsampleGraphics,
-        IList<ImageProcessDecision>? decisions,
-        ref int compressed,
-        ref int failed,
-        ref int unsupportedSkipped,
-        ref int alreadySmallSkipped)
+        out ImageWorkItem? item,
+        out ImageProcessDecision? immediateSkip,
+        out bool isUnsupported)
     {
+        item = null;
+        immediateSkip = null;
+        isUnsupported = false;
+
         int w = imgDict.Elements.GetInteger(KeyWidth);
         int h = imgDict.Elements.GetInteger(KeyHeight);
         long beforeBytes = imgDict.Stream!.Value.Length;
@@ -142,121 +231,311 @@ internal static class PdfImageStreamCodec
 
         if (w <= 0 || h <= 0)
         {
-            unsupportedSkipped++;
-            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, 0, null, 0, "skipped:invalid_dimensions", beforeBytes, beforeBytes));
-            return;
+            isUnsupported = true;
+            immediateSkip = new(oid.ObjectNumber, w, h, filterDesc, 0, null, 0, "skipped:invalid_dimensions", beforeBytes, beforeBytes);
+            return false;
         }
 
         if (!drawnSizes.TryGetValue(oid, out PdfDrawnImageAnalyzer.DrawnSize drawn) || drawn.WidthPt <= 0 || drawn.HeightPt <= 0)
         {
-            alreadySmallSkipped++;
-            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, 0, null, 0, "skipped:no_drawn_size", beforeBytes, beforeBytes));
-            return;
+            immediateSkip = new(oid.ObjectNumber, w, h, filterDesc, 0, null, 0, "skipped:no_drawn_size", beforeBytes, beforeBytes);
+            return false;
         }
 
-        double dpiX = (w / drawn.WidthPt) * 72.0;
-        double dpiY = (h / drawn.HeightPt) * 72.0;
-        double effDpi = Math.Max(dpiX, dpiY);
+        double effDpi = Math.Max((w / drawn.WidthPt) * 72.0, (h / drawn.HeightPt) * 72.0);
         if (double.IsNaN(effDpi) || double.IsInfinity(effDpi))
         {
-            unsupportedSkipped++;
-            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, 0, effDpi, 0, "skipped:invalid_dpi", beforeBytes, beforeBytes));
-            return;
+            isUnsupported = true;
+            immediateSkip = new(oid.ObjectNumber, w, h, filterDesc, 0, effDpi, 0, "skipped:invalid_dpi", beforeBytes, beforeBytes);
+            return false;
         }
 
-        if (!TryDecodeImage(document, imgDict, w, h, bitmapService, out IBitmapImage? bmp, out int channels, out bool isJpeg, out string decodeSkip))
+        if (!TryExtractImagePayload(document, imgDict, w, h, out int channels, out bool isJpeg, out byte[] payload, out string skipReason))
         {
-            unsupportedSkipped++;
-            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, 0, $"skipped:{decodeSkip}", beforeBytes, beforeBytes));
-            return;
+            isUnsupported = true;
+            immediateSkip = new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, 0, $"skipped:{skipReason}", beforeBytes, beforeBytes);
+            return false;
         }
 
+        SMaskWorkInput? smask = TryReadSMaskInput(imgDict);
+        item = new ImageWorkItem(imgDict, oid, w, h, beforeBytes, filterDesc, effDpi, channels, isJpeg, payload, smask);
+        return true;
+    }
+
+    private static SMaskWorkInput? TryReadSMaskInput(PdfDictionary imgDict)
+    {
+        if (imgDict.Elements[KeySMask] is not PdfReference smRef || smRef.Value is not PdfDictionary smDict)
+            return null;
+        if (smDict.Stream?.Value == null || smDict.Elements.GetName(KeySubtype) != "/Image")
+            return null;
+        if (smDict.Elements.GetInteger(KeyBitsPerComponent) != 8)
+            return null;
+
+        string? smFilter = DescribeSingleFilter(smDict.Elements[KeyFilter]);
+        if (smFilter is not (null or "/FlateDecode" or "/Fl"))
+            return null;
+
+        int smW = smDict.Elements.GetInteger(KeyWidth);
+        int smH = smDict.Elements.GetInteger(KeyHeight);
+        if (smW <= 0 || smH <= 0)
+            return null;
+
+        byte[] rawMask;
         try
         {
-            using (bmp!)
+            rawMask = smDict.Stream.UnfilteredValue;
+        }
+        catch
+        {
+            return null;
+        }
+
+        return rawMask.Length == smW * smH
+            ? new SMaskWorkInput(smRef.ObjectID, smDict, smW, smH, smDict.Stream.Value.Length, rawMask)
+            : null;
+    }
+
+    private static ImageWorkResult ProcessImageWorkItem(
+        ImageWorkItem item,
+        PdfCompressionSettings settings,
+        IBitmapService bitmapService,
+        int graphicsColorThreshold,
+        bool allowDownsampleGraphics)
+    {
+        try
+        {
+            using IBitmapImage bmp = item.IsJpeg
+                ? bitmapService.LoadFromBytes(item.PayloadBytes)
+                : bitmapService.LoadFromRawPixels(item.Width, item.Height, item.Channels, item.PayloadBytes);
+
+            int effectiveColorThreshold = item.Channels == 1 ? Math.Min(graphicsColorThreshold, 32) : graphicsColorThreshold;
+            BitmapColorProfile profile = bitmapService.AnalyzeColorProfile(bmp, effectiveColorThreshold + 1);
+            bool isGraphics = profile.DistinctColors <= effectiveColorThreshold || profile.Top16Coverage >= DefaultScreenshotTop16Threshold;
+            string category = isGraphics ? "graphics" : "photo";
+            bool shouldDownsample = item.EffDpi > settings.TargetDpi * DefaultDpiBufferMultiplier;
+
+            if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
             {
-                int effectiveColorThreshold = channels == 1 ? Math.Min(graphicsColorThreshold, 32) : graphicsColorThreshold;
-                BitmapColorProfile profile = bitmapService.AnalyzeColorProfile(bmp!, effectiveColorThreshold + 1);
-                int distinctColors = profile.DistinctColors;
-                bool isGraphics = distinctColors <= effectiveColorThreshold || profile.Top16Coverage >= DefaultScreenshotTop16Threshold;
-                string category = isGraphics ? "graphics" : "photo";
-                bool shouldDownsample = effDpi > settings.TargetDpi * DefaultDpiBufferMultiplier;
-
-                if (shouldDownsample && (!isGraphics || allowDownsampleGraphics))
-                {
-                    double minScaleByFactor = 1.0 / MaxDownscaleFactor;
-                    int minSide = Math.Min(w, h);
-                    double minScaleByDim = minSide > MinDownsampledDimension ? (double)MinDownsampledDimension / minSide : 1.0;
-                    double scale = Math.Max(settings.TargetDpi / effDpi, Math.Max(minScaleByFactor, minScaleByDim));
-                    int targetW = Math.Max(1, (int)Math.Round(w * scale));
-                    int targetH = Math.Max(1, (int)Math.Round(h * scale));
-                    if (targetW < w && targetH < h)
-                    {
-                        byte[] srcPixels = bitmapService.EncodeRawPixels(bmp!, channels);
-                        byte[] dstPixels = ManagedPixelResizer.ResizeArea(srcPixels, w, h, targetW, targetH, channels);
-                        using IBitmapImage resized = bitmapService.LoadFromRawPixels(targetW, targetH, channels, dstPixels);
-                        bool adopted = TryWriteReencodedStream(document, imgDict, resized, targetW, targetH, channels, useJpeg: !isGraphics, settings.JpegQuality, minSavingsRatio: 0.0, bitmapService, out long afterBytes, out QualityFloorTrace trace);
-                        if (adopted)
-                        {
-                            ResizeSMaskIfPresent(document, imgDict, targetW, targetH, smaskRefCounts);
-                            compressed++;
-                            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                                isGraphics ? $"downsampled_lossless:{targetW}x{targetH}" : $"downsampled_jpeg:{targetW}x{targetH}",
-                                beforeBytes, afterBytes, profile.Top16Coverage, category, targetW, targetH,
-                                isGraphics ? "FlateDecode" : $"DCTDecode(q={trace.AppliedQuality})",
-                                trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
-                            return;
-                        }
-                        if (!isGraphics && trace.FallbackNote == "aborted_quality_floor")
-                        {
-                            alreadySmallSkipped++;
-                            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                                "skipped:quality_floor_failed", beforeBytes, beforeBytes,
-                                profile.Top16Coverage, category, targetW, targetH,
-                                $"DCTDecode(q={settings.JpegQuality})",
-                                trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
-                            return;
-                        }
-                    }
-                }
-
-                // Item E: evaluate JPEG recompression for non-oversized photo JPEGs.
-                if (isJpeg && !isGraphics)
-                {
-                    bool adopted = TryWriteReencodedStream(document, imgDict, bmp!, w, h, channels, useJpeg: true, settings.JpegQuality,
-                        minSavingsRatio: DefaultJpegRecompressMinSavingsRatio, bitmapService, out long afterBytes, out QualityFloorTrace trace);
-                    if (adopted)
-                    {
-                        compressed++;
-                        decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                            "recompressed_jpeg", beforeBytes, afterBytes, profile.Top16Coverage, category, w, h,
-                            $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
-                        return;
-                    }
-                    alreadySmallSkipped++;
-                    decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                        "skipped:jpeg_savings_below_threshold", beforeBytes, beforeBytes, profile.Top16Coverage, category, w, h,
-                        $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
-                    return;
-                }
-
-                alreadySmallSkipped++;
-                decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, distinctColors,
-                    isGraphics ? "kept:graphics_lossless" : "skipped:within_target_dpi", beforeBytes, beforeBytes,
-                    profile.Top16Coverage, category, w, h, filterDesc));
+                ImageWorkResult? dsResult = TryDownsampleWorkItem(item, bmp, profile, isGraphics, category, settings, bitmapService);
+                if (dsResult != null)
+                    return dsResult;
             }
+
+            if (item.IsJpeg && !isGraphics)
+                return RecompressJpegWorkItem(item, bmp, profile, category, settings, bitmapService);
+
+            return new ImageWorkResult(
+                WorkOutcomeKind.AlreadySmall,
+                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                    profile.DistinctColors, isGraphics ? "kept:graphics_lossless" : "skipped:within_target_dpi",
+                    item.BeforeBytes, item.BeforeBytes, profile.Top16Coverage, category, item.Width, item.Height, item.FilterDesc));
         }
         catch (PlatformNotSupportedException)
         {
-            unsupportedSkipped++;
-            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, 0, "skipped:unsupported_grayscale_jpeg_platform", beforeBytes, beforeBytes));
+            return new ImageWorkResult(
+                WorkOutcomeKind.Unsupported,
+                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                    0, "skipped:unsupported_grayscale_jpeg_platform", item.BeforeBytes, item.BeforeBytes));
         }
         catch (Exception ex)
         {
-            failed++;
-            Console.WriteLine($"[Warning] Failed to process image #{oid.ObjectNumber}: {ex.Message}");
-            decisions?.Add(new(oid.ObjectNumber, w, h, filterDesc, channels, effDpi, 0, $"failed:{ex.Message}", beforeBytes, beforeBytes));
+            Console.WriteLine($"[Warning] Failed to process image #{item.ObjectId.ObjectNumber}: {ex.Message}");
+            return new ImageWorkResult(
+                WorkOutcomeKind.Failed,
+                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                    0, $"failed:{ex.Message}", item.BeforeBytes, item.BeforeBytes));
         }
+    }
+
+    private static (int TargetWidth, int TargetHeight) ComputeDownsampleTarget(int w, int h, double effDpi, double targetDpi)
+    {
+        double minScaleByFactor = 1.0 / MaxDownscaleFactor;
+        int minSide = Math.Min(w, h);
+        double minScaleByDim = minSide > MinDownsampledDimension ? (double)MinDownsampledDimension / minSide : 1.0;
+        double scale = Math.Max(targetDpi / effDpi, Math.Max(minScaleByFactor, minScaleByDim));
+        int targetW = Math.Max(1, (int)Math.Round(w * scale));
+        int targetH = Math.Max(1, (int)Math.Round(h * scale));
+        return (targetW, targetH);
+    }
+
+    private static ImageWorkResult? TryDownsampleWorkItem(
+        ImageWorkItem item,
+        IBitmapImage bmp,
+        BitmapColorProfile profile,
+        bool isGraphics,
+        string category,
+        PdfCompressionSettings settings,
+        IBitmapService bitmapService)
+    {
+        var (targetW, targetH) = ComputeDownsampleTarget(item.Width, item.Height, item.EffDpi, settings.TargetDpi);
+        if (targetW >= item.Width || targetH >= item.Height)
+            return null;
+
+        byte[] srcPixels = bitmapService.EncodeRawPixels(bmp, item.Channels);
+        byte[] dstPixels = ManagedPixelResizer.ResizeArea(srcPixels, item.Width, item.Height, targetW, targetH, item.Channels);
+        using IBitmapImage resized = bitmapService.LoadFromRawPixels(targetW, targetH, item.Channels, dstPixels);
+
+        if (TryEncodeRecompressed(resized, targetW, targetH, item.Channels, useJpeg: !isGraphics, settings.JpegQuality,
+                minSavingsRatio: 0.0, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace))
+        {
+            EncodedStreamPayload? smaskPayload = item.SMask != null ? TryResizeSMask(item.SMask, targetW, targetH) : null;
+            return new ImageWorkResult(
+                WorkOutcomeKind.Compressed,
+                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                    profile.DistinctColors, isGraphics ? $"downsampled_lossless:{targetW}x{targetH}" : $"downsampled_jpeg:{targetW}x{targetH}",
+                    item.BeforeBytes, mainPayload.Bytes.Length, profile.Top16Coverage, category, targetW, targetH,
+                    isGraphics ? "FlateDecode" : $"DCTDecode(q={trace.AppliedQuality})",
+                    trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote),
+                mainPayload,
+                smaskPayload);
+        }
+
+        if (!isGraphics && trace.FallbackNote == "aborted_quality_floor")
+        {
+            return new ImageWorkResult(
+                WorkOutcomeKind.AlreadySmall,
+                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                    profile.DistinctColors, "skipped:quality_floor_failed", item.BeforeBytes, item.BeforeBytes,
+                    profile.Top16Coverage, category, targetW, targetH, $"DCTDecode(q={settings.JpegQuality})",
+                    trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
+        }
+
+        return null;
+    }
+
+    private static ImageWorkResult RecompressJpegWorkItem(
+        ImageWorkItem item,
+        IBitmapImage bmp,
+        BitmapColorProfile profile,
+        string category,
+        PdfCompressionSettings settings,
+        IBitmapService bitmapService)
+    {
+        if (TryEncodeRecompressed(bmp, item.Width, item.Height, item.Channels, useJpeg: true, settings.JpegQuality,
+                DefaultJpegRecompressMinSavingsRatio, item.BeforeBytes, bitmapService, out EncodedStreamPayload mainPayload, out QualityFloorTrace trace))
+        {
+            return new ImageWorkResult(
+                WorkOutcomeKind.Compressed,
+                new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                    profile.DistinctColors, "recompressed_jpeg", item.BeforeBytes, mainPayload.Bytes.Length,
+                    profile.Top16Coverage, category, item.Width, item.Height,
+                    $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote),
+                mainPayload);
+        }
+
+        return new ImageWorkResult(
+            WorkOutcomeKind.AlreadySmall,
+            new(item.ObjectId.ObjectNumber, item.Width, item.Height, item.FilterDesc, item.Channels, item.EffDpi,
+                profile.DistinctColors, "skipped:jpeg_savings_below_threshold", item.BeforeBytes, item.BeforeBytes,
+                profile.Top16Coverage, category, item.Width, item.Height,
+                $"DCTDecode(q={trace.AppliedQuality})", trace.PsnrDb, trace.Ssim, trace.Passed, trace.FallbackNote));
+    }
+
+    private static EncodedStreamPayload? TryResizeSMask(SMaskWorkInput smask, int targetW, int targetH)
+    {
+        byte[] resizedRaw = ManagedPixelResizer.ResizeArea(smask.RawPixels, smask.Width, smask.Height, targetW, targetH, channels: 1);
+        var flate = new FlateDecode();
+        byte[] encodedMask = PdfLosslessStreamOptimizer.EncodeBestFlateWithOptionalPredictor(
+            resizedRaw, targetW, targetH, 1, flate, out int predictor);
+
+        if (encodedMask.Length >= smask.BeforeBytes)
+            return null;
+
+        return new EncodedStreamPayload(encodedMask, targetW, targetH, 1, IsJpeg: false, predictor);
+    }
+
+    private static void ApplyImageWorkResult(
+        PdfDocument document,
+        ImageWorkItem item,
+        ImageWorkResult result,
+        Dictionary<PdfObjectID, int> smaskRefCounts,
+        IList<ImageProcessDecision>? decisions,
+        ref int compressed,
+        ref int failed,
+        ref int unsupportedSkipped,
+        ref int alreadySmallSkipped)
+    {
+        if (result.Outcome == WorkOutcomeKind.Compressed && result.MainStream.HasValue)
+        {
+            ApplyEncodedStream(document, item.Dictionary, result.MainStream.Value);
+            if (result.SMaskStream.HasValue && item.SMask != null)
+                ApplySMaskPayload(document, item.Dictionary, item.SMask, result.SMaskStream.Value, smaskRefCounts);
+            compressed++;
+        }
+        else if (result.Outcome == WorkOutcomeKind.Unsupported)
+        {
+            unsupportedSkipped++;
+        }
+        else if (result.Outcome == WorkOutcomeKind.Failed)
+        {
+            failed++;
+        }
+        else
+        {
+            alreadySmallSkipped++;
+        }
+
+        decisions?.Add(result.Decision);
+    }
+
+    private static void ApplyEncodedStream(PdfDocument document, PdfDictionary dict, EncodedStreamPayload payload)
+    {
+        dict.Stream!.Value = payload.Bytes;
+        dict.Elements.SetInteger(KeyWidth, payload.Width);
+        dict.Elements.SetInteger(KeyHeight, payload.Height);
+        dict.Elements.Remove(KeyDecompressAlias);
+
+        if (payload.IsJpeg)
+        {
+            dict.Elements.SetName(KeyFilter, "/DCTDecode");
+            dict.Elements.Remove(KeyDecodeParms);
+            return;
+        }
+
+        dict.Elements.SetName(KeyFilter, "/FlateDecode");
+        dict.Elements.SetInteger(KeyBitsPerComponent, 8);
+        if (payload.Predictor > 0)
+        {
+            var decodeParms = new PdfDictionary(document);
+            decodeParms.Elements.SetInteger("/Predictor", payload.Predictor);
+            decodeParms.Elements.SetInteger("/Colors", payload.Channels);
+            decodeParms.Elements.SetInteger(KeyBitsPerComponent, 8);
+            decodeParms.Elements.SetInteger("/Columns", payload.Width);
+            dict.Elements[KeyDecodeParms] = decodeParms;
+        }
+        else
+        {
+            dict.Elements.Remove(KeyDecodeParms);
+        }
+    }
+
+    private static void ApplySMaskPayload(
+        PdfDocument document,
+        PdfDictionary imgDict,
+        SMaskWorkInput smask,
+        EncodedStreamPayload payload,
+        Dictionary<PdfObjectID, int> smaskRefCounts)
+    {
+        PdfDictionary targetDict = smask.Dictionary;
+        if (smaskRefCounts.TryGetValue(smask.ObjectId, out int refs) && refs > 1)
+        {
+            targetDict = new PdfDictionary(document);
+            targetDict.Elements.SetName("/Type", "/XObject");
+            targetDict.Elements.SetName(KeySubtype, "/Image");
+            targetDict.Elements.SetName(KeyColorSpace, "/DeviceGray");
+            targetDict.Elements.SetInteger(KeyBitsPerComponent, 8);
+            targetDict.CreateStream(payload.Bytes);
+            document.Internals.AddObject(targetDict);
+            imgDict.Elements.SetReference(KeySMask, targetDict);
+            smaskRefCounts[smask.ObjectId] = refs - 1;
+        }
+        else
+        {
+            targetDict.Stream!.Value = payload.Bytes;
+        }
+
+        targetDict.Elements.SetName(KeyColorSpace, "/DeviceGray");
+        ApplyEncodedStream(document, targetDict, payload);
     }
 
     private readonly record struct QualityFloorTrace(
@@ -266,9 +545,7 @@ internal static class PdfImageStreamCodec
         bool Passed,
         string FallbackNote);
 
-    private static bool TryWriteReencodedStream(
-        PdfDocument document,
-        PdfDictionary imgDict,
+    private static bool TryEncodeRecompressed(
         IBitmapImage image,
         int targetW,
         int targetH,
@@ -276,12 +553,12 @@ internal static class PdfImageStreamCodec
         bool useJpeg,
         int jpegQuality,
         double minSavingsRatio,
+        long originalLen,
         IBitmapService bitmapService,
-        out long afterBytes,
+        out EncodedStreamPayload payload,
         out QualityFloorTrace trace)
     {
-        long originalLen = imgDict.Stream!.Value.Length;
-        afterBytes = originalLen;
+        payload = default;
         trace = default;
 
         if (useJpeg)
@@ -290,13 +567,7 @@ internal static class PdfImageStreamCodec
             if (jpgBytes.Length > 0 && jpgBytes.Length < originalLen
                 && (minSavingsRatio <= 0 || (originalLen - jpgBytes.Length) >= originalLen * minSavingsRatio))
             {
-                imgDict.Stream.Value = jpgBytes;
-                imgDict.Elements.SetInteger(KeyWidth, targetW);
-                imgDict.Elements.SetInteger(KeyHeight, targetH);
-                imgDict.Elements.SetName(KeyFilter, "/DCTDecode");
-                imgDict.Elements.Remove(KeyDecodeParms);
-                imgDict.Elements.Remove(KeyDecompressAlias);
-                afterBytes = jpgBytes.Length;
+                payload = new EncodedStreamPayload(jpgBytes, targetW, targetH, channels, IsJpeg: true, Predictor: 0);
                 return true;
             }
             if (minSavingsRatio > 0)
@@ -312,26 +583,7 @@ internal static class PdfImageStreamCodec
         if (minSavingsRatio > 0 && (originalLen - encoded.Length) < originalLen * minSavingsRatio)
             return false;
 
-        imgDict.Stream.Value = encoded;
-        imgDict.Elements.SetInteger(KeyWidth, targetW);
-        imgDict.Elements.SetInteger(KeyHeight, targetH);
-        imgDict.Elements.SetName(KeyFilter, "/FlateDecode");
-        imgDict.Elements.SetInteger(KeyBitsPerComponent, 8);
-        imgDict.Elements.Remove(KeyDecompressAlias);
-        if (predictor > 0)
-        {
-            var decodeParms = new PdfDictionary(document);
-            decodeParms.Elements.SetInteger("/Predictor", predictor);
-            decodeParms.Elements.SetInteger("/Colors", channels);
-            decodeParms.Elements.SetInteger(KeyBitsPerComponent, 8);
-            decodeParms.Elements.SetInteger("/Columns", targetW);
-            imgDict.Elements[KeyDecodeParms] = decodeParms;
-        }
-        else
-        {
-            imgDict.Elements.Remove(KeyDecodeParms);
-        }
-        afterBytes = encoded.Length;
+        payload = new EncodedStreamPayload(encoded, targetW, targetH, channels, IsJpeg: false, predictor);
         return true;
     }
 
@@ -381,18 +633,18 @@ internal static class PdfImageStreamCodec
         if (testPixels.Length != refPixels.Length || refPixels.Length == 0)
             return false;
 
-        double sumSq = 0, sumX = 0, sumY = 0, sumX2 = 0, sumY2 = 0, sumXY = 0;
+        long sumSq = 0, sumX = 0, sumY = 0, sumX2 = 0, sumY2 = 0, sumXY = 0;
         for (int i = 0; i < refPixels.Length; i++)
         {
-            double x = refPixels[i];
-            double y = testPixels[i];
-            double d = x - y;
+            long x = refPixels[i];
+            long y = testPixels[i];
+            long d = x - y;
             sumSq += d * d;
             sumX += x; sumY += y;
             sumX2 += x * x; sumY2 += y * y; sumXY += x * y;
         }
 
-        double mse = sumSq / refPixels.Length;
+        double mse = (double)sumSq / refPixels.Length;
         psnr = mse > 0 ? 10.0 * Math.Log10((255.0 * 255.0) / mse) : double.PositiveInfinity;
         double n = refPixels.Length;
         double muX = sumX / n, muY = sumY / n;
@@ -406,104 +658,19 @@ internal static class PdfImageStreamCodec
         return psnr >= MinImagePsnrDb && ssim >= MinImageSsim;
     }
 
-    private static void ResizeSMaskIfPresent(
-        PdfDocument document,
-        PdfDictionary imgDict,
-        int targetW,
-        int targetH,
-        Dictionary<PdfObjectID, int> smaskRefCounts)
-    {
-        if (imgDict.Elements[KeySMask] is not PdfReference smRef || smRef.Value is not PdfDictionary smDict)
-            return;
-        if (smDict.Stream?.Value == null || smDict.Elements.GetName(KeySubtype) != "/Image")
-            return;
-        if (smDict.Elements.GetInteger(KeyBitsPerComponent) != 8)
-            return;
-
-        string? smFilter = DescribeSingleFilter(smDict.Elements[KeyFilter]);
-        if (smFilter is not (null or "/FlateDecode" or "/Fl"))
-            return;
-
-        int smW = smDict.Elements.GetInteger(KeyWidth);
-        int smH = smDict.Elements.GetInteger(KeyHeight);
-        if (smW <= 0 || smH <= 0)
-            return;
-
-        byte[] rawMask = Array.Empty<byte>();
-        try
-        {
-            rawMask = smDict.Stream.UnfilteredValue;
-        }
-        catch
-        {
-            return;
-        }
-
-        if (rawMask.Length != smW * smH)
-            return;
-
-        byte[] resizedRaw = ManagedPixelResizer.ResizeArea(rawMask, smW, smH, targetW, targetH, channels: 1);
-
-        var flate = new FlateDecode();
-        byte[] encodedMask = PdfLosslessStreamOptimizer.EncodeBestFlateWithOptionalPredictor(
-            resizedRaw, targetW, targetH, 1, flate, out int predictor);
-
-        if (encodedMask.Length >= smDict.Stream.Value.Length)
-            return;
-
-        PdfDictionary targetDict = smDict;
-        if (smaskRefCounts.TryGetValue(smRef.ObjectID, out int refs) && refs > 1)
-        {
-            targetDict = new PdfDictionary(document);
-            targetDict.Elements.SetName("/Type", "/XObject");
-            targetDict.Elements.SetName(KeySubtype, "/Image");
-            targetDict.Elements.SetName(KeyColorSpace, "/DeviceGray");
-            targetDict.Elements.SetInteger(KeyBitsPerComponent, 8);
-            targetDict.CreateStream(encodedMask);
-            document.Internals.AddObject(targetDict);
-            imgDict.Elements.SetReference(KeySMask, targetDict);
-            smaskRefCounts[smRef.ObjectID] = refs - 1;
-        }
-        else
-        {
-            targetDict.Stream.Value = encodedMask;
-        }
-
-        targetDict.Elements.SetInteger(KeyWidth, targetW);
-        targetDict.Elements.SetInteger(KeyHeight, targetH);
-        targetDict.Elements.SetName(KeyFilter, "/FlateDecode");
-        targetDict.Elements.SetName(KeyColorSpace, "/DeviceGray");
-        targetDict.Elements.SetInteger(KeyBitsPerComponent, 8);
-        targetDict.Elements.Remove(KeyDecompressAlias);
-        if (predictor > 0)
-        {
-            var decodeParms = new PdfDictionary(document);
-            decodeParms.Elements.SetInteger("/Predictor", predictor);
-            decodeParms.Elements.SetInteger("/Colors", 1);
-            decodeParms.Elements.SetInteger(KeyBitsPerComponent, 8);
-            decodeParms.Elements.SetInteger("/Columns", targetW);
-            targetDict.Elements[KeyDecodeParms] = decodeParms;
-        }
-        else
-        {
-            targetDict.Elements.Remove(KeyDecodeParms);
-        }
-    }
-
-    private static bool TryDecodeImage(
+    private static bool TryExtractImagePayload(
         PdfDocument document,
         PdfDictionary imgDict,
         int w,
         int h,
-        IBitmapService bitmapService,
-        out IBitmapImage? bmp,
         out int channels,
         out bool isJpeg,
+        out byte[] payload,
         out string skipReason)
     {
-        bmp = null;
         channels = 0;
         isJpeg = false;
+        payload = Array.Empty<byte>();
         skipReason = "";
 
         if (imgDict.Elements.GetBoolean("/ImageMask") || imgDict.Elements.ContainsKey("/Mask"))
@@ -541,14 +708,14 @@ internal static class PdfImageStreamCodec
                 skipReason = "unsupported_jpeg_transform_or_channels";
                 return false;
             }
-            bmp = bitmapService.LoadFromBytes(jpegBytes);
+            payload = jpegBytes;
             isJpeg = true;
             return true;
         }
 
         if (filter is null or "/FlateDecode" or "/Fl")
         {
-            byte[] raw = Array.Empty<byte>();
+            byte[] raw;
             try
             {
                 raw = imgDict.Stream!.UnfilteredValue;
@@ -563,7 +730,7 @@ internal static class PdfImageStreamCodec
                 skipReason = "unexpected_raw_pixel_length";
                 return false;
             }
-            bmp = bitmapService.LoadFromRawPixels(w, h, channels, raw);
+            payload = raw;
             return true;
         }
 

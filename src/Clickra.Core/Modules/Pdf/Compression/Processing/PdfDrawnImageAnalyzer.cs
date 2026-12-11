@@ -221,7 +221,7 @@ internal static class PdfDrawnImageAnalyzer
             }
             default:
                 // Other PDF content operators do not alter CTM or draw XObjects.
-                break;
+                return;
         }
     }
 
