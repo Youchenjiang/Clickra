@@ -306,15 +306,13 @@ internal static class PdfCompressionSampleCorpus
         return ms.ToArray();
     }
 
-    // skipcq: CS-R1100
     private static (int Value, uint NextState) NextJitter(uint state, int minInclusive, int maxInclusive)
     {
-        uint x = state;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
+        uint s1 = state ^ (state << 13);
+        uint s2 = s1 ^ (s1 >> 17);
+        uint s3 = s2 ^ (s2 << 5);
         uint span = (uint)(maxInclusive - minInclusive + 1);
-        return (minInclusive + (int)(x % span), x);
+        return (minInclusive + (int)(s3 % span), s3);
     }
 
     private static byte[] CreateNoisyRgbBytes(int width, int height, int seed)
