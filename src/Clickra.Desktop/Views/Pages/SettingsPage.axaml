@@ -221,7 +221,10 @@
                             <TextBlock Classes="groupName" Text="{l:T ui_feature_compress_pdf}" />
                             <StackPanel Grid.Column="1">
                                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto" MinHeight="68">
-                                    <TextBlock Text="{l:T ui_pdf_compress_compression}" />
+                                    <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                        <TextBlock Text="{l:T ui_pdf_compress_compression}" />
+                                        <TextBlock Classes="caption" Text="{Binding PdfCompressionLevelHint}" TextWrapping="Wrap" />
+                                    </StackPanel>
                                     <controls:StepSlider Grid.Column="1" Name="PdfCompressSlider" SelectedIndex="{Binding PdfCompressionLevel, Mode=TwoWay}" />
                                 </Grid>
                             </StackPanel>

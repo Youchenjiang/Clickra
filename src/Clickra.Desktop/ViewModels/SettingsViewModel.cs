@@ -399,7 +399,17 @@ public sealed class SettingsViewModel : ViewModelBase
             if (_pdfCompressionLevel == value) return;
             _pdfCompressionLevel = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(PdfCompressionLevelHint));
             SettingsController.PdfCompressionImageLevel = value;
+        }
+    }
+
+    public string PdfCompressionLevelHint
+    {
+        get
+        {
+            int idx = Math.Clamp(_pdfCompressionLevel, 0, ActionOptionsViewModel.PdfLevelHints.Length - 1);
+            return $"{ActionOptionsViewModel.PdfLevelNames[idx]}\u3000{ActionOptionsViewModel.PdfLevelHints[idx]}";
         }
     }
 
