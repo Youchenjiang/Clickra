@@ -956,9 +956,9 @@ jobs:
         run: |
           set -e
           {
-            echo "=== Enable FileDevice in cupsd.conf ==="
-            if ! sudo grep -q "^FileDevice Yes" /etc/cups/cupsd.conf 2>/dev/null; then
-              echo "FileDevice Yes" | sudo tee -a /etc/cups/cupsd.conf >/dev/null
+            echo "=== Enable FileDevice in cups-files.conf ==="
+            if ! sudo grep -q "^FileDevice Yes" /private/etc/cups/cups-files.conf 2>/dev/null; then
+              echo "FileDevice Yes" | sudo tee -a /private/etc/cups/cups-files.conf >/dev/null
             fi
             sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || true
             sleep 2
