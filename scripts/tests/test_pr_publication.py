@@ -124,6 +124,16 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(["/bin/git", "merge", "--ff-only", "origin/main"], calls[1])
 
     def test_sync_main_rejects_dirty_tracked_or_diverged_worktree(self):
+        def make_fake_invoke(mapping):
+            def fake_invoke(argv):
+                key = tuple(argv[1:])
+                if key == ("remote", "get-url", "origin"):
+                    return SimpleNamespace(stdout="https://github.com/Youchenjiang/Clickra.git", returncode=0)
+                if key == ("branch", "--show-current"):
+                    return SimpleNamespace(stdout="main", returncode=0)
+                return mapping[key]
+            return fake_invoke
+
         for scenario, extra in (
             ("dirty", {("status", "--porcelain", "--untracked-files=no"): SimpleNamespace(stdout=" M a.txt\n", returncode=0)}),
             ("diverged", {
@@ -133,16 +143,8 @@ class PublicationTests(unittest.TestCase):
                 ("merge-base", "--is-ancestor", "HEAD", "origin/main"): SimpleNamespace(stdout="", returncode=1),
             }),
         ):
-            def fake_invoke(argv, mapping=extra):
-                key = tuple(argv[1:])
-                if key == ("remote", "get-url", "origin"):
-                    return SimpleNamespace(stdout="https://github.com/Youchenjiang/Clickra.git", returncode=0)
-                if key == ("branch", "--show-current"):
-                    return SimpleNamespace(stdout="main", returncode=0)
-                return mapping[key]
-
             with self.subTest(scenario=scenario), \
-                 patch.object(pr_publication, "invoke", side_effect=fake_invoke), \
+                 patch.object(pr_publication, "invoke", side_effect=make_fake_invoke(extra)), \
                  patch.object(pr_publication, "executable", return_value="/bin/git"), \
                  self.assertRaises(RuntimeError):
                 pr_publication.sync_main(runner=lambda *a, **k: SimpleNamespace(returncode=0, stdout="", stderr=""))

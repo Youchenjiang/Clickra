@@ -184,6 +184,13 @@ jobs:
           test -s tmp/mac-tool-probe/in.jpg
           echo "Global Tool img-to-jpg passed on macOS"
 
+      - name: Run 7-sample PDF compression benchmark (Unix)
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          dotnet run --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -- --pdf-benchmark tmp/unix-cli-probe/bench
+          cat tmp/unix-cli-probe/bench/baseline_report.txt
+
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -636,6 +643,13 @@ jobs:
       - name: Run tests and measure coverage
         shell: pwsh
         run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
+
+      - name: Run 7-sample PDF compression benchmark (Windows)
+        shell: pwsh
+        run: |
+          dotnet run --no-build --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -- --pdf-benchmark tmp/win-bench
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content tmp/win-bench/baseline_report.txt
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
