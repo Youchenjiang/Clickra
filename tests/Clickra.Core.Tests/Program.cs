@@ -6,6 +6,9 @@ string testDataDir = Path.Combine(TestSuite.GetTestDataRoot(), $"clickra-test-da
 Directory.CreateDirectory(testDataDir);
 Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", testDataDir);
 
+if (Array.IndexOf(args, "--compare-jpeg") >= 0)
+    return JpegEncoderComparison.Run();
+
 int benchIdx = Array.IndexOf(args, "--pdf-benchmark");
 if (benchIdx >= 0)
 {
