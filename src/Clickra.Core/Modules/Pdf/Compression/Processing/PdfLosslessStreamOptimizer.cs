@@ -316,6 +316,7 @@ internal static class PdfLosslessStreamOptimizer
                     break;
                 }
                 default:
+                    // Other color spaces return 0 below.
                     break;
             }
         }

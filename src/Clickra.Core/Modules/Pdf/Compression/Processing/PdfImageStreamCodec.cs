@@ -575,8 +575,20 @@ internal static class PdfImageStreamCodec
         if (data.Length < 4 || data[0] != 0xFF || data[1] != 0xD8)
             return false;
 
-        int? sofComponents = null;
-        int? adobeTransform = null;
+        ParseJpegMarkers(data, out int? sofComponents, out int? adobeTransform);
+        if (sofComponents != expectedChannels)
+            return false;
+        if (!adobeTransform.HasValue)
+            return true;
+
+        return (expectedChannels != 3 || adobeTransform.Value == 1)
+            && (expectedChannels != 1 || adobeTransform.Value == 0);
+    }
+
+    private static void ParseJpegMarkers(byte[] data, out int? sofComponents, out int? adobeTransform)
+    {
+        sofComponents = null;
+        adobeTransform = null;
         int i = 2;
         while (i < data.Length - 1)
         {
@@ -593,7 +605,7 @@ internal static class PdfImageStreamCodec
             byte marker = data[i++];
             if (marker == 0xD9 || marker == 0xDA) // EOI or SOS
                 break;
-            if (marker == 0x00 || marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7))
+            if (IsStandaloneJpegMarker(marker))
                 continue;
             if (i + 1 >= data.Length)
                 break;
@@ -603,30 +615,21 @@ internal static class PdfImageStreamCodec
                 break;
 
             if (marker is 0xC0 or 0xC1 or 0xC2 && segLen >= 8)
-            {
                 sofComponents = data[i + 7];
-            }
-            else if (marker == 0xEE && segLen >= 14
-                     && data[i + 2] == 'A' && data[i + 3] == 'd' && data[i + 4] == 'o'
-                     && data[i + 5] == 'b' && data[i + 6] == 'e')
-            {
+            else if (IsAdobeApp14Marker(data, marker, i, segLen))
                 adobeTransform = data[i + 13];
-            }
 
             i += segLen;
         }
-
-        if (sofComponents != expectedChannels)
-            return false;
-        if (adobeTransform.HasValue)
-        {
-            if (expectedChannels == 3 && adobeTransform.Value != 1)
-                return false;
-            if (expectedChannels == 1 && adobeTransform.Value != 0)
-                return false;
-        }
-        return true;
     }
+
+    private static bool IsStandaloneJpegMarker(byte marker)
+        => marker == 0x00 || marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7);
+
+    private static bool IsAdobeApp14Marker(byte[] data, byte marker, int offset, int segLen)
+        => marker == 0xEE && segLen >= 14
+           && data[offset + 2] == 'A' && data[offset + 3] == 'd' && data[offset + 4] == 'o'
+           && data[offset + 5] == 'b' && data[offset + 6] == 'e';
 
     private static string? DescribeSingleFilter(PdfItem? item)
     {
