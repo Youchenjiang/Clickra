@@ -188,15 +188,16 @@ jobs:
         if: matrix.kind == 'publish'
         shell: bash
         run: |
-          dotnet run -f net8.0 -p:EnableWindowsTargeting=true --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -- --pdf-benchmark tmp/unix-cli-probe/bench
-          cat tmp/unix-cli-probe/bench/baseline_report.txt
+          dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/unix-cli-probe/bench
 
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: unix-cli-probe-${{ matrix.rid }}
-          path: tmp/unix-cli-probe/cli-probe.log
+          path: |
+            tmp/unix-cli-probe/cli-probe.log
+            tmp/unix-cli-probe/bench/baseline_report.txt
           if-no-files-found: warn
           retention-days: 7
 
