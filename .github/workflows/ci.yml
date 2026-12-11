@@ -956,20 +956,33 @@ jobs:
         run: |
           set -e
           {
-            echo "=== Enable FileDevice in cups-files.conf ==="
-            if [ -f /private/etc/cups/cups-files.conf ]; then
-              sudo sed -i '' '/^FileDevice/d' /private/etc/cups/cups-files.conf
-            fi
-            echo "FileDevice Yes" | sudo tee -a /private/etc/cups/cups-files.conf >/dev/null
+            echo "=== Start cupsd and local AppSocket sink ==="
             sudo launchctl enable system/org.cups.cupsd 2>/dev/null || true
-            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || sudo cupsd
+            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || sudo cupsd || true
             sleep 2
+            python3 -c '
+import socket
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", 9100))
+s.listen(1)
+conn, _ = s.accept()
+with open("/tmp/clickra_cups_out.ps", "wb") as f:
+    while True:
+        chunk = conn.recv(65536)
+        if not chunk:
+            break
+        f.write(chunk)
+conn.close()
+s.close()
+' &
+            SINK_PID=$!
             PPD_PATH=$(find /System/Library/Frameworks/ApplicationServices.framework -name "*.ppd*" 2>/dev/null | head -n 1)
             echo "Using PPD: ${PPD_PATH:-raw}"
             if [ -n "$PPD_PATH" ]; then
-              sudo lpadmin -p ClickraVirtual -E -v file:///tmp/clickra_cups_out.ps -P "$PPD_PATH"
+              sudo lpadmin -p ClickraVirtual -E -v socket://127.0.0.1:9100 -P "$PPD_PATH"
             else
-              sudo lpadmin -p ClickraVirtual -E -v file:///tmp/clickra_cups_out.ps -m raw
+              sudo lpadmin -p ClickraVirtual -E -v socket://127.0.0.1:9100 -m raw
             fi
             echo "=== lpstat -p -d ==="
             lpstat -p -d || true
@@ -977,16 +990,18 @@ jobs:
             lpoptions -p ClickraVirtual -l || true
             echo "=== Submit PDF via lp ==="
             lp -d ClickraVirtual -n 1 tmp/pdfium-probe/out/samples/05_text_only.pdf
-            for _ in $(seq 1 15); do
+            for _ in $(seq 1 20); do
               if [ -s /tmp/clickra_cups_out.ps ]; then
                 break
               fi
               sleep 1
             done
+            kill "$SINK_PID" 2>/dev/null || true
             echo "=== lpstat -W completed -o ==="
             lpstat -W completed -o || true
             echo "=== Output file ==="
-            ls -lh /tmp/clickra_cups_out.ps || true
+            ls -lh /tmp/clickra_cups_out.ps
+            test -s /tmp/clickra_cups_out.ps
           } 2>&1 | tee tmp/pdfium-probe/out/cups_probe.txt
 
       - name: Upload Step 0 probe artifacts
