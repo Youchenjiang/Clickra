@@ -15,8 +15,9 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 改进 PDF 压缩结果提示：若文档内有图片无法重新压缩，会明确告知未压缩的图片张数，不再误显示“已经很难再压缩”。
-- Windows Store 版本除上述压缩提示修正外，其余功能与使用体验保持不变；GitHub Releases 的 macOS 与 Linux 桌面版预览同步补齐 PDF 压缩、Markdown 转 Word、图片处理与右键集成。
+- 增强 PDF 压缩效果与画质保护：支持直接压缩内嵌 JPEG 照片与扫描件，依据页面实际显示大小智能缩放，并将图表与屏幕截图保持无损以确保清晰。
+- 修复带透明图片的 PDF 压缩后图片损坏的问题，并在无法继续变小时保留原文件且说明原因（如主要是文字或图片已经很小）。
+- 改进 macOS 预览版设置页的 Finder 服务说明显示，Windows 版其余功能与使用体验保持不变。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

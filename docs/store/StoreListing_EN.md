@@ -15,8 +15,9 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Improved PDF compression feedback: when embedded images fail to recompress, Clickra now reports how many images could not be compressed instead of claiming the file cannot be compressed further.
-- For the Windows Store edition, only this compression message improvement applies—all other features and behavior remain unchanged (macOS and Linux preview builds on GitHub Releases also add PDF compression, Markdown to Word, image tools, and right-click integration).
+- Improved PDF compression and quality protection: Clickra now directly recompresses embedded JPEG photos and scanned pages based on their actual drawn size on the page, while keeping charts and screenshots lossless for crisp text and lines.
+- Fixed an issue where compressing PDFs containing transparent images could corrupt the image mask, and added clear explanations when a PDF cannot be shrunk further (such as mostly text or already compact images).
+- Improved Finder Services guidance wrapping in the macOS preview Settings page; all other Windows features and behavior remain unchanged.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
