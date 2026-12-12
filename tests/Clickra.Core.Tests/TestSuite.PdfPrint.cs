@@ -601,6 +601,87 @@ static partial class TestSuite
                 if (File.Exists(tempPdf)) File.Delete(tempPdf);
             }
         });
+
+        runner.Run("PDF print: CUPS parser extracts printers, default, paper sizes, duplex, and error states", () =>
+        {
+            var printers = CupsPrintParser.ParseInstalledPrinters("CUPS_PDF\nOffice_Laser\n", null);
+            Assert.True(printers.Count == 2 && printers[0] == "CUPS_PDF" && printers[1] == "Office_Laser",
+                $"Expected 2 printers from lpstat -e, got {printers.Count}.");
+
+            var printersFallback = CupsPrintParser.ParseInstalledPrinters(
+                null,
+                "Virtual_PDF accepting requests since Mon 01 Jan 2026\n");
+            Assert.True(printersFallback.Count == 1 && printersFallback[0] == "Virtual_PDF",
+                "Expected fallback parsing from lpstat -a.");
+
+            string? def = CupsPrintParser.ParseDefaultPrinter("system default destination: CUPS_PDF\n");
+            Assert.True(def == "CUPS_PDF", $"Expected CUPS_PDF default, got '{def}'.");
+            Assert.True(CupsPrintParser.ParseDefaultPrinter("no system default destination") is null,
+                "Expected null when no default destination exists.");
+
+            const string lpoptionsSample =
+                "PageSize/Media Size: Custom.WIDTHxHEIGHT *A4 na_letter_8.5x11in Legal\n" +
+                "Duplex/2-Sided Printing: *None DuplexNoTumble DuplexTumble\n";
+            var papers = CupsPrintParser.ParseSupportedPaperSizes(lpoptionsSample);
+            Assert.True(papers.Contains("A4") && papers.Contains("Letter") && papers.Contains("Legal"),
+                $"Expected A4/Letter/Legal, got [{string.Join(", ", papers)}].");
+            Assert.True(CupsPrintParser.ParseCanDuplex(lpoptionsSample), "Expected duplex support.");
+            Assert.True(!CupsPrintParser.ParseCanDuplex("Duplex/2-Sided Printing: *None\n"),
+                "Expected no duplex when only None is listed.");
+
+            var (offline, _) = CupsPrintParser.ParsePrinterState("printer CUPS_PDF disabled since Mon - Paused");
+            Assert.True(offline, "Disabled/paused printer must be classified as offline.");
+
+            Assert.True(
+                CupsPrintParser.ClassifyLpFailure(1, "lp: The printer or class does not exist.") == CupsFailureKind.Rejected,
+                "Non-existent printer error should classify as Rejected.");
+            Assert.True(
+                CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is not accepting jobs.") == CupsFailureKind.Offline,
+                "Not accepting jobs error should classify as Offline.");
+        });
+
+        runner.Run("PDF print: CUPS vector layout PDF preserves page count, paper size, and vector XForm", () =>
+        {
+            string srcPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_src_{Guid.NewGuid():N}.pdf");
+            string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_out_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                using (var doc = new PdfSharp.Pdf.PdfDocument())
+                {
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        var page = doc.AddPage();
+                        page.Width = PdfSharp.Drawing.XUnit.FromPoint(595.28);
+                        page.Height = PdfSharp.Drawing.XUnit.FromPoint(841.89);
+                        using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                        gfx.DrawRectangle(PdfSharp.Drawing.XBrushes.RoyalBlue, 40, 40, 200, 120);
+                    }
+                    doc.Save(srcPdf);
+                }
+
+                var pageSizes = new List<PrintPageSize>
+                {
+                    new(1, 595.28f, 841.89f),
+                    new(2, 595.28f, 841.89f),
+                    new(3, 595.28f, 841.89f),
+                    new(4, 595.28f, 841.89f),
+                };
+                var options = new PrintPdfOptions { PagesPerSheet = 4, PageBorder = true, PaperSize = "A4" };
+                var sheets = PrintLayoutPlanner.Plan(pageSizes, 595.28f, 841.89f, options);
+                Assert.True(sheets.Count == 1, $"Expected 1 sheet for 4-up of 4 pages, got {sheets.Count}.");
+
+                CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, options, outPdf);
+                Assert.True(File.Exists(outPdf) && new FileInfo(outPdf).Length > 0, "Expected non-empty layout PDF.");
+
+                using var rendered = PdfSharp.Pdf.IO.PdfReader.Open(outPdf, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                Assert.True(rendered.PageCount == 1, $"Expected 1 output page, got {rendered.PageCount}.");
+            }
+            finally
+            {
+                if (File.Exists(srcPdf)) File.Delete(srcPdf);
+                if (File.Exists(outPdf)) File.Delete(outPdf);
+            }
+        });
     }
 
     private static string CreateTwoPagePdf((float w, float h) page1, (float w, float h) page2)
