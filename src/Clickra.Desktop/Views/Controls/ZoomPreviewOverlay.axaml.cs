@@ -19,6 +19,13 @@ public partial class ZoomPreviewOverlay : UserControl
         DataContextChanged += (_, _) => UpdateViewport();
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty && IsVisible)
+            {
+                UpdateViewport();
+            }
+        };
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -69,6 +76,13 @@ public partial class ZoomPreviewOverlay : UserControl
     {
         if (DataContext is not ZoomPreviewViewModel zoom) return;
         Size size = SplitPreviewScroll.Bounds.Size;
-        zoom.SetViewport(size.Width - 32, size.Height - 32, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        if (size.Width <= 32 || size.Height <= 32)
+        {
+            size = Bounds.Size;
+        }
+        if (size.Width > 32 && size.Height > 32)
+        {
+            zoom.SetViewport(size.Width - 32, size.Height - 32, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        }
     }
 }

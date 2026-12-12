@@ -114,7 +114,8 @@
                                     <StackPanel Width="{Binding TileWidth}" Spacing="4">
                                         <Border Height="108" CornerRadius="4" BorderThickness="1"
                                                 BorderBrush="{DynamicResource Clk.CardBorder}" Background="#FFFFFF" ClipToBounds="True"
-                                                Cursor="Hand" ToolTip.Tip="{l:T ui_split_double_click_to_zoom}" DoubleTapped="OnSplitPageDoubleTapped">
+                                                Cursor="Hand" ToolTip.Tip="{l:T ui_split_double_click_to_zoom}"
+                                                PointerPressed="OnSplitPagePointerPressed" DoubleTapped="OnSplitPageDoubleTapped">
                                             <Panel>
                                                 <Image Source="{Binding Thumbnail}" Stretch="Uniform" IsVisible="{Binding HasThumbnail}" />
                                                 <TextBlock Text="{Binding Number}" Foreground="#9AA0A6" FontSize="20"

@@ -502,6 +502,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (e.PropertyName == nameof(ZoomPreviewViewModel.IsOpen))
             {
                 OnPropertyChanged(nameof(IsSplitZoomOpen));
+                OnPropertyChanged(nameof(IsZoomOpen));
                 OnPropertyChanged(nameof(ActiveZoomPreview));
             }
         };
