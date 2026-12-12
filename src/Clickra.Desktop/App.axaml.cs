@@ -71,7 +71,8 @@ public partial class App : Application
         bool isMarkdown = command.ToLowerInvariant() is "md2pdf" or "md2word" or "md-to-pdf" or "md-to-docx";
         bool isSplit = string.Equals(command, "split-pdf", StringComparison.OrdinalIgnoreCase);
         bool isPrint = string.Equals(command, "print-pdf", StringComparison.OrdinalIgnoreCase);
-        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit || isPrint);
+        bool isPdfToImage = string.Equals(command, "pdf2img", StringComparison.OrdinalIgnoreCase);
+        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit || isPrint || isPdfToImage);
 
         if (startup.PreviewState is null &&
             !useCompactOptions &&
@@ -88,6 +89,7 @@ public partial class App : Application
             else if (isMarkdown) compactVm.PrepareMarkdownOptions();
             else if (isSplit) compactVm.PrepareSplitOptions();
             else if (isPrint) compactVm.PreparePrintOptions();
+            else if (isPdfToImage) compactVm.PreparePdfToImageOptions();
         }
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);

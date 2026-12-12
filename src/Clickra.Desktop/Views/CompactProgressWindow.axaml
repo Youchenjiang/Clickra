@@ -41,6 +41,10 @@
                             IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsMarkdownOptions}">
                         <controls:MarkdownOptionsView DataContext="{Binding Options}" />
                     </Border>
+                    <Border Classes="card" Padding="20,16" VerticalAlignment="Top"
+                            IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsPdfToImageOptions}">
+                        <controls:PdfToImageOptionsView DataContext="{Binding Options}" />
+                    </Border>
                     <controls:SplitOptionsView DataContext="{Binding Split}"
                                                IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsSplitOptions}" />
                     <controls:PrintOptionsView DataContext="{Binding}"

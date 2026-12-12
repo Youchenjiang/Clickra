@@ -128,6 +128,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             OnPropertyChanged(nameof(IsMarkdownOptions));
             OnPropertyChanged(nameof(IsSplitOptions));
             OnPropertyChanged(nameof(IsPrintOptions));
+            OnPropertyChanged(nameof(IsPdfToImageOptions));
             OnPropertyChanged(nameof(IsSplitZoomOpen));
             OnPropertyChanged(nameof(IsZoomOpen));
             OnPropertyChanged(nameof(IsProcessing));
@@ -395,8 +396,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool CanStartOptions { get => _canStartOptions; private set { _canStartOptions = value; OnPropertyChanged(); } }
     public RenameWorkspaceViewModel? Rename { get => _rename; private set { _rename = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsRenameOptions)); } }
     public bool IsRenameOptions => IsOptions && _rename is not null;
-    public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); } }
+    public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); OnPropertyChanged(nameof(IsPdfToImageOptions)); } }
     public bool IsMarkdownOptions => IsOptions && _options is { IsMarkdown: true };
+    public bool IsPdfToImageOptions => IsOptions && _options is { IsPdfToImage: true };
     public SplitWorkspaceViewModel? Split { get => _split; private set { _split = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsSplitOptions)); OnPropertyChanged(nameof(IsSplitZoomOpen)); OnPropertyChanged(nameof(IsZoomOpen)); OnPropertyChanged(nameof(ActiveZoomPreview)); } }
     public bool IsSplitOptions => IsOptions && _split is not null;
     public bool IsPrintOptions => IsOptions && _options is { IsPrint: true };
@@ -582,6 +584,42 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             options.IsReady,
             () =>
             {
+                Dictionary<string, object> built = options.Build();
+                Options = null;
+                return built;
+            });
+    }
+
+    public void PreparePdfToImageOptions()
+    {
+        var options = new ActionOptionsViewModel();
+        options.Reset("pdf2img");
+        string actionName = Strings.T("ui_catalog_convert_to_images");
+        string GetStartText() => options.BlockingText.Length > 0
+            ? options.BlockingText
+            : Strings.F("ui_start_bar_start_action", ("action", actionName));
+
+        options.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText))
+            {
+                UpdateOptionsActionState(GetStartText(), options.IsReady);
+            }
+        };
+        Options = options;
+        string fileHeader = Files.Count == 1
+            ? Path.GetFileName(Files[0])
+            : Strings.Count("ui_files_count_files", Files.Count);
+        EnterOptions(
+            560,
+            360,
+            fileHeader,
+            GetCompactOutputSummaryText(),
+            GetStartText(),
+            options.IsReady,
+            () =>
+            {
+                options.SavePdfImageDefault();
                 Dictionary<string, object> built = options.Build();
                 Options = null;
                 return built;
