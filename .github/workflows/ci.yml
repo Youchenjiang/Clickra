@@ -221,57 +221,57 @@ jobs:
           ls -la tmp/unix-cli-probe/pdf2img > tmp/unix-cli-probe/pdf2img-report.txt
           dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- sizes tmp/unix-cli-probe/pdf2img-sizes
           python3 - <<'PY' | tee -a tmp/unix-cli-probe/pdf2img-report.txt
-import struct
-from pathlib import Path
+          import struct
+          from pathlib import Path
 
-def png_info(p):
-    data = p.read_bytes()
-    w, h = struct.unpack(">II", data[16:24])
-    dpi = None
-    idx = 8
-    while idx + 8 <= len(data):
-        length = struct.unpack(">I", data[idx:idx+4])[0]
-        ctype = data[idx+4:idx+8]
-        if ctype == b"pHYs" and length == 9:
+          def png_info(p):
+              data = p.read_bytes()
+              w, h = struct.unpack(">II", data[16:24])
+              dpi = None
+              idx = 8
+              while idx + 8 <= len(data):
+                  length = struct.unpack(">I", data[idx:idx+4])[0]
+                  ctype = data[idx+4:idx+8]
+                  if ctype == b"pHYs" and length == 9:
             px, py, unit = struct.unpack(">IIB", data[idx+8:idx+17])
             if unit == 1:
                 dpi = (round(px / 39.3701, 2), round(py / 39.3701, 2))
             break
-        idx += 12 + length
-    return (w, h), dpi
+                  idx += 12 + length
+              return (w, h), dpi
 
-def jpg_info(p):
-    data = p.read_bytes()
-    size = None
-    dpi = None
-    i = 2
-    while i + 4 <= len(data):
-        if data[i] != 0xFF:
+          def jpg_info(p):
+              data = p.read_bytes()
+              size = None
+              dpi = None
+              i = 2
+              while i + 4 <= len(data):
+                  if data[i] != 0xFF:
             break
-        m = data[i+1]
-        if m in (0xD8, 0xD9, 0xDA):
+                  m = data[i+1]
+                  if m in (0xD8, 0xD9, 0xDA):
             i += 2
             continue
-        seg_len = struct.unpack(">H", data[i+2:i+4])[0]
-        if m == 0xE0 and data[i+4:i+9] == b"JFIF\x00":
+                  seg_len = struct.unpack(">H", data[i+2:i+4])[0]
+                  if m == 0xE0 and data[i+4:i+9] == b"JFIF\x00":
             unit = data[i+11]
             xd, yd = struct.unpack(">HH", data[i+12:i+16])
             dpi = (xd, yd, f"unit={unit}")
-        elif m in (0xC0, 0xC2):
+                  elif m in (0xC0, 0xC2):
             h, w = struct.unpack(">HH", data[i+5:i+9])
             size = (w, h)
-        i += 2 + seg_len
-    return size, dpi
+                  i += 2 + seg_len
+              return size, dpi
 
-root = Path("tmp/unix-cli-probe/pdf2img-sizes")
-print("=== 3-Size x 3-DPI Pixel & Metadata Report ===")
-for name in ["a4_595x842", "letter_612x792", "custom_100x100"]:
-    for dpi in [72, 150, 300]:
-        for fmt in ["png", "jpg"]:
+          root = Path("tmp/unix-cli-probe/pdf2img-sizes")
+          print("=== 3-Size x 3-DPI Pixel & Metadata Report ===")
+          for name in ["a4_595x842", "letter_612x792", "custom_100x100"]:
+              for dpi in [72, 150, 300]:
+                  for fmt in ["png", "jpg"]:
             f = root / f"{name}_dpi{dpi}_{fmt}" / f"{name}.{fmt}"
             sz, meta = png_info(f) if fmt == "png" else jpg_info(f)
             print(f"{name} dpi={dpi} {fmt}: size={sz} embedded_dpi={meta}")
-PY
+          PY
           if [ "${{ matrix.rid }}" = "linux-x64" ]; then
             echo "=== Scenario 1: Linux WITHOUT fonts-noto-cjk (TC + JP fallback) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
@@ -303,31 +303,31 @@ PY
           mkdir -p tmp/unix-cli-probe/print-e2e
           CLI_BIN="tmp/unix-cli-extracted/Clickra"
           python3 - <<'PY'
-from pathlib import Path
-# 4-page A4 PDF for simplex, duplex, N-up, page-range, copies E2E
-objs = {
-    1: b"<< /Type /Catalog /Pages 2 0 R >>",
-    2: b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 >>",
-    7: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-}
-for idx, obj_id in enumerate([3, 4, 5, 6], start=1):
-    c_id = 7 + idx
-    stream = f"BT /F1 24 Tf 72 720 Td (Clickra Print E2E Page {idx}) Tj ET\n".encode("ascii")
-    objs[obj_id] = f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents {c_id} 0 R >>".encode("ascii")
-    objs[c_id] = f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream"
+          from pathlib import Path
+          # 4-page A4 PDF for simplex, duplex, N-up, page-range, copies E2E
+          objs = {
+              1: b"<< /Type /Catalog /Pages 2 0 R >>",
+              2: b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 >>",
+              7: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+          }
+          for idx, obj_id in enumerate([3, 4, 5, 6], start=1):
+              c_id = 7 + idx
+              stream = f"BT /F1 24 Tf 72 720 Td (Clickra Print E2E Page {idx}) Tj ET\n".encode("ascii")
+              objs[obj_id] = f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents {c_id} 0 R >>".encode("ascii")
+              objs[c_id] = f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream"
 
-chunks = [b"%PDF-1.4\n"]
-offsets = {}
-cur = len(chunks[0])
-for i in range(1, 12):
-    offsets[i] = cur
-    part = f"{i} 0 obj\n".encode("ascii") + objs[i] + b"\nendobj\n"
-    chunks.append(part)
-    cur += len(part)
-xref = [b"xref\n0 12\n0000000000 65535 f \n"] + [f"{offsets[i]:010d} 00000 n \n".encode("ascii") for i in range(1, 12)]
-trailer = f"trailer\n<< /Size 12 /Root 1 0 R >>\nstartxref\n{cur}\n%%EOF\n".encode("ascii")
-Path("tmp/unix-cli-probe/print-e2e/sample4p.pdf").write_bytes(b"".join(chunks + xref + [trailer]))
-PY
+          chunks = [b"%PDF-1.4\n"]
+          offsets = {}
+          cur = len(chunks[0])
+          for i in range(1, 12):
+              offsets[i] = cur
+              part = f"{i} 0 obj\n".encode("ascii") + objs[i] + b"\nendobj\n"
+              chunks.append(part)
+              cur += len(part)
+          xref = [b"xref\n0 12\n0000000000 65535 f \n"] + [f"{offsets[i]:010d} 00000 n \n".encode("ascii") for i in range(1, 12)]
+          trailer = f"trailer\n<< /Size 12 /Root 1 0 R >>\nstartxref\n{cur}\n%%EOF\n".encode("ascii")
+          Path("tmp/unix-cli-probe/print-e2e/sample4p.pdf").write_bytes(b"".join(chunks + xref + [trailer]))
+          PY
           if [ "${{ matrix.rid }}" = "linux-x64" ]; then
             sudo apt-get update && sudo apt-get install -y cups printer-driver-cups-pdf
             sudo service cups start || sudo cupsd
@@ -343,35 +343,35 @@ PY
             sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || true
             sleep 1
             cat > /tmp/clickra-virtual.ppd <<'PPD'
-*PPD-Adobe: "4.3"
-*FormatVersion: "4.3"
-*FileVersion: "1.0"
-*LanguageVersion: English
-*LanguageEncoding: ISOLatin1
-*PCFileName: "CLICKRA.PPD"
-*Manufacturer: "Clickra"
-*Product: "(Clickra Virtual PDF)"
-*ModelName: "Clickra Virtual PDF"
-*ShortNickName: "Clickra Virtual PDF"
-*NickName: "Clickra Virtual PDF"
-*PSVersion: "(3010.000) 0"
-*LanguageLevel: "3"
-*ColorDevice: True
-*DefaultColorSpace: RGB
-*FileSystem: False
-*Throughput: "8"
-*OpenUI *PageSize/Media Size: PickOne
-*DefaultPageSize: A4
-*PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
-*PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
-*CloseUI: *PageSize
-*OpenUI *Duplex/2-Sided Printing: PickOne
-*DefaultDuplex: None
-*Duplex None/Off: "<</Duplex false>>setpagedevice"
-*Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
-*Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
-*CloseUI: *Duplex
-PPD
+          *PPD-Adobe: "4.3"
+          *FormatVersion: "4.3"
+          *FileVersion: "1.0"
+          *LanguageVersion: English
+          *LanguageEncoding: ISOLatin1
+          *PCFileName: "CLICKRA.PPD"
+          *Manufacturer: "Clickra"
+          *Product: "(Clickra Virtual PDF)"
+          *ModelName: "Clickra Virtual PDF"
+          *ShortNickName: "Clickra Virtual PDF"
+          *NickName: "Clickra Virtual PDF"
+          *PSVersion: "(3010.000) 0"
+          *LanguageLevel: "3"
+          *ColorDevice: True
+          *DefaultColorSpace: RGB
+          *FileSystem: False
+          *Throughput: "8"
+          *OpenUI *PageSize/Media Size: PickOne
+          *DefaultPageSize: A4
+          *PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
+          *PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
+          *CloseUI: *PageSize
+          *OpenUI *Duplex/2-Sided Printing: PickOne
+          *DefaultDuplex: None
+          *Duplex None/Off: "<</Duplex false>>setpagedevice"
+          *Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
+          *Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
+          *CloseUI: *Duplex
+          PPD
             sudo lpadmin -p ClickraVirtualPDF -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
             sudo lpadmin -d ClickraVirtualPDF
             PRINTER="ClickraVirtualPDF"
@@ -725,35 +725,35 @@ PPD
           sudo cupsctl --remote-any || true
           sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || true
           cat > /tmp/clickra-virtual.ppd <<'PPD'
-*PPD-Adobe: "4.3"
-*FormatVersion: "4.3"
-*FileVersion: "1.0"
-*LanguageVersion: English
-*LanguageEncoding: ISOLatin1
-*PCFileName: "CLICKRA.PPD"
-*Manufacturer: "Clickra"
-*Product: "(Clickra Virtual PDF)"
-*ModelName: "Clickra Virtual PDF"
-*ShortNickName: "Clickra Virtual PDF"
-*NickName: "Clickra Virtual PDF"
-*PSVersion: "(3010.000) 0"
-*LanguageLevel: "3"
-*ColorDevice: True
-*DefaultColorSpace: RGB
-*FileSystem: False
-*Throughput: "8"
-*OpenUI *PageSize/Media Size: PickOne
-*DefaultPageSize: A4
-*PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
-*PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
-*CloseUI: *PageSize
-*OpenUI *Duplex/2-Sided Printing: PickOne
-*DefaultDuplex: None
-*Duplex None/Off: "<</Duplex false>>setpagedevice"
-*Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
-*Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
-*CloseUI: *Duplex
-PPD
+          *PPD-Adobe: "4.3"
+          *FormatVersion: "4.3"
+          *FileVersion: "1.0"
+          *LanguageVersion: English
+          *LanguageEncoding: ISOLatin1
+          *PCFileName: "CLICKRA.PPD"
+          *Manufacturer: "Clickra"
+          *Product: "(Clickra Virtual PDF)"
+          *ModelName: "Clickra Virtual PDF"
+          *ShortNickName: "Clickra Virtual PDF"
+          *NickName: "Clickra Virtual PDF"
+          *PSVersion: "(3010.000) 0"
+          *LanguageLevel: "3"
+          *ColorDevice: True
+          *DefaultColorSpace: RGB
+          *FileSystem: False
+          *Throughput: "8"
+          *OpenUI *PageSize/Media Size: PickOne
+          *DefaultPageSize: A4
+          *PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
+          *PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
+          *CloseUI: *PageSize
+          *OpenUI *Duplex/2-Sided Printing: PickOne
+          *DefaultDuplex: None
+          *Duplex None/Off: "<</Duplex false>>setpagedevice"
+          *Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
+          *Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
+          *CloseUI: *Duplex
+          PPD
           sudo lpadmin -p ClickraVirtualPDF -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
           sudo lpadmin -d ClickraVirtualPDF
           CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
