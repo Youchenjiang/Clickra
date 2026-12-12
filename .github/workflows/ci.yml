@@ -263,13 +263,56 @@ jobs:
                   i += 2 + seg_len
               return size, dpi
 
+          def webp_info(p):
+              data = p.read_bytes()
+              size = None
+              dpi = None
+              idx = 12
+              while idx + 8 <= len(data):
+                  cid = data[idx:idx+4]
+                  clen = struct.unpack("<I", data[idx+4:idx+8])[0]
+                  payload = data[idx+8:idx+8+clen]
+                  if cid == b"VP8X" and len(payload) >= 10:
+                      w = 1 + int.from_bytes(payload[4:7], "little")
+                      h = 1 + int.from_bytes(payload[7:10], "little")
+                      size = (w, h)
+                  elif cid == b"EXIF" and len(payload) >= 8:
+                      tiff = payload[6:] if payload.startswith(b"Exif\x00\x00") else payload
+                      if len(tiff) >= 8 and tiff[:2] in (b"II", b"MM"):
+                          bo = "<" if tiff[:2] == b"II" else ">"
+                          ifd_off = struct.unpack(bo + "I", tiff[4:8])[0]
+                          if ifd_off + 2 <= len(tiff):
+                              cnt = struct.unpack(bo + "H", tiff[ifd_off:ifd_off+2])[0]
+                              xr = yr = unit = None
+                              for j in range(cnt):
+                                  e = ifd_off + 2 + j * 12
+                                  if e + 12 > len(tiff):
+                                      break
+                                  tag, typ, n, val_off = struct.unpack(bo + "HHII", tiff[e:e+12])
+                                  if tag in (282, 283) and typ == 5 and val_off + 8 <= len(tiff):
+                                      num, den = struct.unpack(bo + "II", tiff[val_off:val_off+8])
+                                      if den:
+                                          if tag == 282: xr = round(num / den, 2)
+                                          else: yr = round(num / den, 2)
+                                  elif tag == 296:
+                                      unit = val_off & 0xFFFF if bo == "<" else (val_off >> 16)
+                              if xr is not None and yr is not None:
+                                  dpi = (xr, yr, f"unit={unit}")
+                  idx += 8 + clen + (clen & 1)
+              return size, dpi
+
           root = Path("tmp/unix-cli-probe/pdf2img-sizes")
           print("=== 3-Size x 3-DPI Pixel & Metadata Report ===")
           for name in ["a4_595x842", "letter_612x792", "custom_100x100"]:
               for dpi in [72, 150, 300]:
-                  for fmt in ["png", "jpg"]:
+                  for fmt in ["png", "jpg", "webp"]:
                       f = root / f"{name}_dpi{dpi}_{fmt}" / f"{name}.{fmt}"
-                      sz, meta = png_info(f) if fmt == "png" else jpg_info(f)
+                      if fmt == "png":
+                          sz, meta = png_info(f)
+                      elif fmt == "jpg":
+                          sz, meta = jpg_info(f)
+                      else:
+                          sz, meta = webp_info(f)
                       print(f"{name} dpi={dpi} {fmt}: size={sz} embedded_dpi={meta}")
           PY
           if [ "${{ matrix.rid }}" = "linux-x64" ]; then
@@ -382,19 +425,94 @@ jobs:
             lpstat -d
             lpoptions -p "$PRINTER" -l
             echo "--- Test 1: Simplex 1-up (4 pages) ---"
-            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/sample4p.pdf --printer "$PRINTER" --duplex simplex --paper A4 --quiet
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t1_simplex4p.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t1_simplex4p.pdf --printer "$PRINTER" --duplex simplex --paper A4 --quiet
+            sleep 2
             echo "--- Test 2: Duplex long-edge (4 pages) ---"
-            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/sample4p.pdf --printer "$PRINTER" --duplex long --paper A4 --quiet
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t2_duplex_long.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t2_duplex_long.pdf --printer "$PRINTER" --duplex long --paper A4 --quiet
+            sleep 2
             echo "--- Test 3: Page range 1-2 + copies 2 ---"
-            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/sample4p.pdf --printer "$PRINTER" --pages 1-2 --copies 2 --paper A4 --quiet
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t3_range12_c2.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t3_range12_c2.pdf --printer "$PRINTER" --pages 1-2 --copies 2 --paper A4 --quiet
+            sleep 2
             echo "--- Test 4: N-up 4-up (4 pages -> 1 sheet) ---"
-            dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-nup tmp/unix-cli-probe/print-e2e/sample4p.pdf "$PRINTER" 4
-            sleep 3
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t4_4up.pdf
+            dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-nup tmp/unix-cli-probe/print-e2e/t4_4up.pdf "$PRINTER" 4
+            sleep 4
             echo "--- Completed CUPS jobs ---"
             lpstat -W completed -o || true
+            echo "--- IPP Job Control Attributes ---"
+            sudo python3 - <<'PY'
+          import glob, struct
+
+          def parse_ipp_attrs(raw):
+              attrs = {}
+              i = 8
+              cur_name = None
+              while i < len(raw):
+                  tag = raw[i]
+                  i += 1
+                  if tag == 0x03:
+                      break
+                  if tag < 0x10:
+                      continue
+                  if i + 2 > len(raw):
+                      break
+                  nlen = struct.unpack(">H", raw[i:i+2])[0]
+                  i += 2
+                  name = raw[i:i+nlen].decode("utf-8", "replace")
+                  i += nlen
+                  if i + 2 > len(raw):
+                      break
+                  vlen = struct.unpack(">H", raw[i:i+2])[0]
+                  i += 2
+                  val = raw[i:i+vlen]
+                  i += vlen
+                  if name:
+                      cur_name = name
+                  if cur_name in ("job-id", "job-name", "copies", "sides", "media", "print-color-mode"):
+                      if tag == 0x21 and len(val) == 4:
+                          v = struct.unpack(">i", val)[0]
+                      else:
+                          v = val.decode("utf-8", "replace")
+                      attrs.setdefault(cur_name, []).append(v)
+              return attrs
+
+          found_duplex = False
+          found_copies2 = False
+          for path in sorted(glob.glob("/var/spool/cups/c*")):
+              try:
+                  raw = open(path, "rb").read()
+                  a = parse_ipp_attrs(raw)
+                  print(f"{path}: {a}")
+                  jname = "".join(str(x) for x in a.get("job-name", []))
+                  if "t2_duplex_long" in jname and "two-sided-long-edge" in a.get("sides", []):
+                      found_duplex = True
+                  if "t3_range12_c2" in jname and 2 in a.get("copies", []):
+                      found_copies2 = True
+              except Exception as ex:
+                  print(f"{path}: err={ex}")
+          assert found_duplex, "Missing IPP sides=two-sided-long-edge for t2_duplex_long"
+          assert found_copies2, "Missing IPP copies=2 for t3_range12_c2"
+          print("IPP attribute assertions PASSED (sides=two-sided-long-edge, copies=2)")
+          PY
             if [ "${{ matrix.rid }}" = "linux-x64" ]; then
-              echo "--- CUPS-PDF output files ---"
-              ls -la "$HOME/PDF" /var/spool/cups-pdf/ANONYMOUS 2>/dev/null || true
+              echo "--- CUPS-PDF output files & content verification ---"
+              CUPS_OUT_DIR=""
+              for d in "$HOME/PDF" "/var/spool/cups-pdf/ANONYMOUS"; do
+                if [ -d "$d" ] && ls "$d"/*.pdf >/dev/null 2>&1; then
+                  CUPS_OUT_DIR="$d"
+                  break
+                fi
+              done
+              ls -la "$CUPS_OUT_DIR" || true
+              T1_PDF=$(ls "$CUPS_OUT_DIR"/*t1_simplex4p*.pdf | head -n 1)
+              T3_PDF=$(ls "$CUPS_OUT_DIR"/*t3_range12_c2*.pdf | head -n 1)
+              T4_PDF=$(ls "$CUPS_OUT_DIR"/*t4_4up*.pdf | head -n 1)
+              dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-verify "$T1_PDF" 4 595.28 841.89 "Page"
+              dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-verify "$T3_PDF" 2 595.28 841.89 "Page"
+              dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-4up-compare tmp/unix-cli-probe/print-e2e/sample4p.pdf "$T4_PDF" tmp/unix-cli-probe/print-4up
             fi
           } 2>&1 | tee tmp/unix-cli-probe/print-e2e.log
 
@@ -410,6 +528,7 @@ jobs:
             tmp/unix-cli-probe/pdf2img-report.txt
             tmp/unix-cli-probe/missing-glyph-scenarios.log
             tmp/unix-cli-probe/print-e2e.log
+            tmp/unix-cli-probe/print-4up/*.png
           if-no-files-found: warn
           retention-days: 7
 
@@ -757,6 +876,7 @@ jobs:
           sudo lpadmin -p ClickraVirtualPDF -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
           sudo lpadmin -d ClickraVirtualPDF
           CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print-duplex launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-duplex.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
           CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
 
           # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
