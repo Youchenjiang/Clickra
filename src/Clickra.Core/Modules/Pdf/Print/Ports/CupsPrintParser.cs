@@ -169,9 +169,7 @@ internal static class CupsPrintParser
         string text = lpstatPOutput.Trim();
         if (text.Contains("disabled", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("paused", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("offline", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("not accepting", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("rejecting", StringComparison.OrdinalIgnoreCase))
+            text.Contains("offline", StringComparison.OrdinalIgnoreCase))
         {
             return (true, text);
         }
@@ -186,7 +184,6 @@ internal static class CupsPrintParser
         if (combined.Contains("disabled", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("paused", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("offline", StringComparison.OrdinalIgnoreCase) ||
-            combined.Contains("not accepting", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("not responding", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("unable to connect", StringComparison.OrdinalIgnoreCase))
         {
