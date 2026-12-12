@@ -229,4 +229,89 @@ public static class PdfiumFallbackFontProvider
             }
         }
     }
+
+    internal static bool CmapContainsCodePoint(ReadOnlySpan<byte> cmapData, int targetCodePoint)
+    {
+        if (cmapData.Length < 4 || targetCodePoint < 0)
+            return false;
+
+        ushort numSubtables = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(2, 2));
+        for (int i = 0; i < numSubtables; i++)
+        {
+            int recOff = 4 + (i * 8);
+            if (recOff + 8 > cmapData.Length)
+                break;
+
+            ushort platformId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff, 2));
+            ushort encodingId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff + 2, 2));
+            uint subOff = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(recOff + 4, 4));
+
+            bool isUnicode = (platformId == 3 && (encodingId == 1 || encodingId == 10)) ||
+                             (platformId == 0 && (encodingId == 3 || encodingId == 4));
+            if (!isUnicode || subOff > (uint)cmapData.Length)
+                continue;
+
+            int sub = (int)subOff;
+            if (sub + 2 > cmapData.Length)
+                continue;
+
+            ushort format = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub, 2));
+            if (format == 4 && targetCodePoint <= 0xFFFF && sub + 14 <= cmapData.Length)
+            {
+                int segCount = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub + 6, 2)) / 2;
+                int endCodesOff = sub + 14;
+                int startCodesOff = endCodesOff + (2 * segCount) + 2;
+                int idDeltaOff = startCodesOff + (2 * segCount);
+                int idRangeOff = idDeltaOff + (2 * segCount);
+                if (idRangeOff + (2 * segCount) <= cmapData.Length)
+                {
+                    for (int s = 0; s < segCount; s++)
+                    {
+                        ushort endCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(endCodesOff + (s * 2), 2));
+                        ushort startCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(startCodesOff + (s * 2), 2));
+                        if (startCode == 0xFFFF)
+                            break;
+                        if (targetCodePoint >= startCode && targetCodePoint <= endCode)
+                        {
+                            ushort rangeOff = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(idRangeOff + (s * 2), 2));
+                            if (rangeOff == 0)
+                            {
+                                short delta = BinaryPrimitives.ReadInt16BigEndian(cmapData.Slice(idDeltaOff + (s * 2), 2));
+                                int glyphId = (targetCodePoint + delta) & 0xFFFF;
+                                if (glyphId != 0)
+                                    return true;
+                            }
+                            else
+                            {
+                                int glyphIndexOff = idRangeOff + (s * 2) + rangeOff + ((targetCodePoint - startCode) * 2);
+                                if (glyphIndexOff + 2 <= cmapData.Length &&
+                                    BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(glyphIndexOff, 2)) != 0)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else if (format == 12 && sub + 16 <= cmapData.Length)
+            {
+                uint numGroups = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(sub + 12, 4));
+                int groupsOff = sub + 16;
+                for (uint g = 0; g < numGroups; g++)
+                {
+                    int gOff = groupsOff + (int)(g * 12);
+                    if (gOff + 12 > cmapData.Length)
+                        break;
+
+                    uint startChar = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(gOff, 4));
+                    uint endChar = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(gOff + 4, 4));
+                    if ((uint)targetCodePoint >= startChar && (uint)targetCodePoint <= endChar)
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
 }

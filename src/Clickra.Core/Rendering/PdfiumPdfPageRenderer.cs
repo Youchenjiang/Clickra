@@ -516,7 +516,15 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
                 IntPtr mapped = def->MapFont(_defaultSysFontPtr, weight, bItalic, charset, pitchFamily, face, bExact);
                 if (mapped != IntPtr.Zero)
                 {
-                    return mapped;
+                    if (MappedFontSupportsCharset(def, mapped, charset))
+                    {
+                        return mapped;
+                    }
+
+                    if (def->DeleteFont != null)
+                    {
+                        def->DeleteFont(_defaultSysFontPtr, mapped);
+                    }
                 }
             }
         }
@@ -535,6 +543,45 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
 
         return IntPtr.Zero;
+    }
+
+    private static bool MappedFontSupportsCharset(FPDF_SYSFONTINFO* def, IntPtr mappedFont, int charset)
+    {
+        int probeCodePoint = charset switch
+        {
+            128 => 0x3042, // SHIFTJIS_CHARSET: 'あ'
+            129 => 0xD55C, // HANGEUL_CHARSET: '한'
+            134 => 0x7B80, // GB2312_CHARSET: '简'
+            136 => 0x7E41, // CHINESEBIG5_CHARSET: '繁'
+            _ => -1,
+        };
+        if (probeCodePoint < 0)
+        {
+            return true;
+        }
+
+        if (def->GetFontData == null)
+        {
+            return def->GetFontCharset == null || def->GetFontCharset(_defaultSysFontPtr, mappedFont) == charset;
+        }
+
+        const uint cmapTag = 0x636D6170; // 'cmap'
+        nuint cmapLen = def->GetFontData(_defaultSysFontPtr, mappedFont, cmapTag, IntPtr.Zero, 0);
+        if (cmapLen < 4 || cmapLen > 16 * 1024 * 1024)
+        {
+            return false;
+        }
+
+        byte[] cmapBuf = new byte[(int)cmapLen];
+        fixed (byte* ptr = cmapBuf)
+        {
+            nuint read = def->GetFontData(_defaultSysFontPtr, mappedFont, cmapTag, (IntPtr)ptr, cmapLen);
+            if (read < 4)
+            {
+                return false;
+            }
+            return PdfiumFallbackFontProvider.CmapContainsCodePoint(cmapBuf.AsSpan(0, (int)Math.Min(read, cmapLen)), probeCodePoint);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -180,7 +180,7 @@ public partial class App : Application
             {
                 string? targetCommand = probePage.ToLowerInvariant() switch
                 {
-                    "split" => "split-pdf",
+                    "split" or "split-zoom" => "split-pdf",
                     "print" or "print-zoom" => "print-pdf",
                     _ => null,
                 };
@@ -188,7 +188,12 @@ public partial class App : Application
                     vm.Convert.AvailableActions.FirstOrDefault(a => a.Command == targetCommand) is { } action)
                 {
                     vm.Convert.SelectAction(action);
-                    if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
+                    if (probePage.Equals("split-zoom", StringComparison.OrdinalIgnoreCase) &&
+                        vm.Convert.Split.Pages.FirstOrDefault() is { } firstPage)
+                    {
+                        firstPage.OpenPreview();
+                    }
+                    else if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
                     {
                         vm.Convert.PrintPreview.OpenZoom();
                     }

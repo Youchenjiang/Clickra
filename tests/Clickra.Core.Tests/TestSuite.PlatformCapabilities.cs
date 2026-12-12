@@ -45,11 +45,11 @@ internal static class PlatformCapabilityTests
             "img-to-png",
             "img-to-jpg",
             "img-to-webp",
+            "pdf2img",
         ];
         string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
         string[] unavailableUnix =
         [
-            "pdf2img",
             "print-pdf",
             "img-to-gif",
             "img-to-heic",
