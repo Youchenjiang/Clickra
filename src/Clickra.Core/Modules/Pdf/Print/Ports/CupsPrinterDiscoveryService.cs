@@ -10,6 +10,7 @@ namespace Clickra.Core.Modules.Pdf.Print.Ports;
 /// </summary>
 internal static class CupsPrinterDiscoveryService
 {
+    private const int CommandTimeoutMs = 5000;
     private static readonly string[] TrustedCupsSearchDirs = ["/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"];
 
     public static string? ResolveCupsExecutable(string toolName)
