@@ -7,11 +7,12 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string LetterPaper = "Letter";
     private sealed class MockPrinterDiscoveryService : IPrinterDiscoveryService
     {
         private readonly List<string> _printers = new();
         private readonly string? _defaultPrinter;
-        private readonly List<string> _paperSizes = new() { "A4", "Letter" };
+        private readonly List<string> _paperSizes = new() { "A4", LetterPaper };
         private readonly bool _canDuplex;
 
         public MockPrinterDiscoveryService(IEnumerable<string> printers, string? defaultPrinter = null, bool canDuplex = true)
@@ -641,6 +642,45 @@ static partial class TestSuite
             Assert.True(
                 CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is paused.") == CupsFailureKind.Offline,
                 "Paused printer error should classify as Offline.");
+        });
+
+        runner.Run("PDF print: CUPS security validates printer names and paper size options against injection", () =>
+        {
+            // Reject option injection (starting with '-')
+            Assert.False(CupsPrintParser.IsValidPrinterName("-o dangerous"), "Option -o dangerous must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("-d foo"), "Option -d foo must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("--option"), "Option --option must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("-P 1"), "Option -P 1 must be rejected");
+
+            // Reject shell metacharacters and path traversal
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer;rm -rf /"), "Semicolon must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("../../printer"), "Path traversal must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer|cat"), "Pipe must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer&cat"), "Ampersand must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer`id`"), "Backtick must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("pr$inter"), "Dollar sign must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer name with spaces"), "Spaces must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName(null), "Null printer name must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName(string.Empty), "Empty printer name must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("   "), "Whitespace printer name must be rejected");
+
+            // Accept standard valid CUPS printer identifiers
+            Assert.True(CupsPrintParser.IsValidPrinterName("CUPS_PDF"), "CUPS_PDF should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("Office_Laser-1"), "Office_Laser-1 should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer.dept_a"), "printer.dept_a should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("HP_Color_LaserJet_Pro_M452dn"), "HP_Color_LaserJet_Pro_M452dn should be accepted");
+
+            // Paper size option injection validation
+            Assert.False(CupsPrintParser.IsValidPaperSize("-o malicious"), "Option -o malicious must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("--media=A4"), "Option --media must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("A4;cat /etc/passwd"), "Semicolon must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize(null), "Null paper size must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("   "), "Whitespace paper size must be rejected");
+
+            Assert.True(CupsPrintParser.IsValidPaperSize("A4"), "A4 should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize("Letter"), "Letter should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize("Custom.210x297mm"), "Custom.210x297mm should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize("iso_a4_210x297mm"), "iso_a4_210x297mm should be accepted");
         });
 
         runner.Run("PDF print: CUPS vector layout PDF preserves page count, paper size, and vector XForm", () =>

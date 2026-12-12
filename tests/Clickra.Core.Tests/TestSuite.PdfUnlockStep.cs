@@ -941,7 +941,7 @@ static partial class TestSuite
         string updatedTrailerDict = System.Text.RegularExpressions.Regex.Replace(
             trailerDict,
             @"/Encrypt\s+\d+\s+0\s+R",
-            "/Encrypt " + dictText,
+            _ => "/Encrypt " + dictText,
             System.Text.RegularExpressions.RegexOptions.None,
             TimeSpan.FromSeconds(2));
         // Append incremental-style updated trailer pointing to the original xref so PdfPig reads inline /Encrypt
