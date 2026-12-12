@@ -32,6 +32,8 @@ internal static partial class Program
             Console.Error.WriteLine("  PdfiumProbe compare <win-dir> <unix-dir> <out-dir>");
             Console.Error.WriteLine("  PdfiumProbe sizes <out-dir>");
             Console.Error.WriteLine("  PdfiumProbe print-nup <pdf-path> <printer> <pages-per-sheet>");
+            Console.Error.WriteLine("  PdfiumProbe print-verify <pdf-path> <expected-pages> <expected-w-pt> <expected-h-pt> [expected-text]");
+            Console.Error.WriteLine("  PdfiumProbe print-4up-compare <src-pdf> <cups-4up-pdf> <out-dir>");
             return 2;
         }
 
@@ -43,6 +45,13 @@ internal static partial class Program
             "compare" when args.Length >= 4 => RunCompare(args[1], args[2], args[3]),
             "sizes" => RunSizes(args[1]),
             "print-nup" when args.Length >= 4 => RunPrintNup(args[1], args[2], int.Parse(args[3], CultureInfo.InvariantCulture)),
+            "print-verify" when args.Length >= 5 => RunPrintVerify(
+                args[1],
+                int.Parse(args[2], CultureInfo.InvariantCulture),
+                double.Parse(args[3], CultureInfo.InvariantCulture),
+                double.Parse(args[4], CultureInfo.InvariantCulture),
+                args.Length >= 6 ? args[5] : null),
+            "print-4up-compare" when args.Length >= 4 => RunPrint4UpCompare(args[1], args[2], args[3]),
             _ => 2
         };
     }
@@ -60,7 +69,7 @@ internal static partial class Program
             ("custom_100x100", 100.0, 100.0),
         ];
         int[] dpis = [72, 150, 300];
-        string[] formats = ["png", "jpg"];
+        string[] formats = ["png", "jpg", "webp"];
 
         var proc = new Clickra.Core.Modules.Pdf.ToImage.Processing.PdfToImageProcessor();
         var sb = new StringBuilder();
@@ -116,6 +125,117 @@ internal static partial class Program
         bool ok = Clickra.Core.Modules.Pdf.Print.Processing.PdfPrintProcessor.Print(pdfPath, opts);
         Console.WriteLine($"print-nup({pagesPerSheet}) -> {ok}");
         return ok ? 0 : 1;
+    }
+
+    private static int RunPrintVerify(string pdfPath, int expectedPages, double expectedWPt, double expectedHPt, string? expectedText)
+    {
+        if (!File.Exists(pdfPath))
+        {
+            Console.Error.WriteLine($"print-verify: missing file '{pdfPath}'");
+            return 1;
+        }
+
+        using var doc = UglyToad.PdfPig.PdfDocument.Open(pdfPath);
+        Console.WriteLine($"print-verify: file={pdfPath} pages={doc.NumberOfPages} (expected={expectedPages})");
+        if (doc.NumberOfPages != expectedPages)
+        {
+            Console.Error.WriteLine($"print-verify: page count mismatch ({doc.NumberOfPages} != {expectedPages})");
+            return 1;
+        }
+
+        for (int i = 1; i <= doc.NumberOfPages; i++)
+        {
+            var page = doc.GetPage(i);
+            Console.WriteLine($"  page {i}: {page.Width:F2}x{page.Height:F2} pt, textLen={page.Text.Length}");
+            if (Math.Abs(page.Width - expectedWPt) > 5.0 || Math.Abs(page.Height - expectedHPt) > 5.0)
+            {
+                Console.Error.WriteLine($"  page {i} size mismatch: got {page.Width:F2}x{page.Height:F2}, expected {expectedWPt:F2}x{expectedHPt:F2}");
+                return 1;
+            }
+            if (!string.IsNullOrEmpty(expectedText) && !page.Text.Contains(expectedText, StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine($"  page {i} missing vector text '{expectedText}' (got: '{page.Text}')");
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+
+    private static int RunPrint4UpCompare(string srcPdf, string cups4UpPdf, string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        if (!File.Exists(cups4UpPdf))
+        {
+            Console.Error.WriteLine($"print-4up-compare: missing CUPS output '{cups4UpPdf}'");
+            return 1;
+        }
+
+        using (var doc = UglyToad.PdfPig.PdfDocument.Open(cups4UpPdf))
+        {
+            Console.WriteLine($"print-4up-compare: cups4Up pages={doc.NumberOfPages}");
+            if (doc.NumberOfPages != 1)
+            {
+                Console.Error.WriteLine($"print-4up-compare: expected 1 page, got {doc.NumberOfPages}");
+                return 1;
+            }
+
+            var p1 = doc.GetPage(1);
+            Console.WriteLine($"  page 1: {p1.Width:F2}x{p1.Height:F2} pt, text='{p1.Text.Replace("\n", " ").Replace("\r", " ")}'");
+            for (int i = 1; i <= 4; i++)
+            {
+                if (!p1.Text.Contains($"Page {i}", StringComparison.Ordinal))
+                {
+                    Console.Error.WriteLine($"  missing vector text 'Page {i}' in 4-up CUPS PDF");
+                    return 1;
+                }
+            }
+        }
+
+        using var renderer = CreateRenderer();
+        if (!renderer.TryRenderPage(cups4UpPdf, 0, ProbeDpi, null, out byte[] bgra, out int w, out int h, out string? err))
+        {
+            Console.Error.WriteLine($"print-4up-compare: PDFium render failed: {err}");
+            return 1;
+        }
+        string cupsPng = Path.Combine(outDir, "print-4up-cups.png");
+        SaveBgraAsPng(bgra, w, h, cupsPng);
+        Console.WriteLine($"  rendered CUPS 4-up -> {cupsPng} ({w}x{h})");
+
+        var opts = new Clickra.Core.Modules.Pdf.Print.Application.PrintPdfOptions
+        {
+            PagesPerSheet = 4,
+            PageBorder = true,
+            PaperSize = "A4",
+            Language = "en-US",
+        };
+        var pageSizes = Enumerable.Range(1, 4).Select(i => new Clickra.Core.Modules.Pdf.Print.Application.PrintPageSize(i, 595.28f, 841.89f)).ToList();
+        var sheets = Clickra.Core.Modules.Pdf.Print.Application.PrintLayoutPlanner.Plan(pageSizes, 595.28f, 841.89f, opts);
+        var previewCells = sheets[0].Cells.Select(c => (c.PageNumber, c.Cell, c.Page)).ToList();
+        using var previewBmp = Clickra.Core.Modules.Pdf.Print.Application.PrintPreviewQuery.RenderSheetImage(
+            previewCells,
+            595.28f,
+            841.89f,
+            w,
+            srcPdf,
+            darken: false,
+            grayscale: false,
+            pageBorder: true,
+            out _);
+        string previewPng = Path.Combine(outDir, "print-4up-preview.png");
+        if (previewBmp is not null)
+        {
+            using var fs = File.Create(previewPng);
+            BitmapServiceProvider.Current.SaveToStream(previewBmp, fs, ClickraImageFormat.Png);
+            Console.WriteLine($"  rendered PrintPreviewQuery 4-up -> {previewPng} ({previewBmp.Width}x{previewBmp.Height})");
+        }
+        else
+        {
+            Console.Error.WriteLine("print-4up-compare: PrintPreviewQuery.RenderSheetPreview returned null");
+            return 1;
+        }
+
+        return 0;
     }
 
     private static int RunRender(string outDir)
