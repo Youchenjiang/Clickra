@@ -44,12 +44,12 @@ internal static partial class Program
             "perf" => RunPerf(args[1], args.Length >= 3 ? args[2] : "gradient"),
             "compare" when args.Length >= 4 => RunCompare(args[1], args[2], args[3]),
             "sizes" => RunSizes(args[1]),
-            "print-nup" when args.Length >= 4 => RunPrintNup(args[1], args[2], int.Parse(args[3], CultureInfo.InvariantCulture)),
+            "print-nup" when args.Length >= 4 => RunPrintNup(args[1], args[2], int.TryParse(args[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int nup) ? nup : 1),
             "print-verify" when args.Length >= 5 => RunPrintVerify(
                 args[1],
-                int.Parse(args[2], CultureInfo.InvariantCulture),
-                double.Parse(args[3], CultureInfo.InvariantCulture),
-                double.Parse(args[4], CultureInfo.InvariantCulture),
+                int.TryParse(args[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cnt) ? cnt : 0,
+                double.TryParse(args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double w) ? w : 0.0,
+                double.TryParse(args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double h) ? h : 0.0,
                 args.Length >= 6 ? args[5] : null),
             "print-4up-compare" when args.Length >= 4 => RunPrint4UpCompare(args[1], args[2], args[3]),
             _ => 2
@@ -371,18 +371,23 @@ internal static partial class Program
 
             using IBitmapImage imgW = bmp.LoadFromFile(winPng);
             using IBitmapImage imgU = bmp.LoadFromFile(unixPng);
-            using IBitmapImage imgUAligned = imgU.Width == imgW.Width && imgU.Height == imgW.Height
+            IBitmapImage imgUAligned = imgU.Width == imgW.Width && imgU.Height == imgW.Height
                 ? imgU
                 : bmp.ResizeHighQuality(imgU, imgW.Width, imgW.Height);
+            try
+            {
+                byte[] rgbW = bmp.EncodeRawPixels(imgW, 3);
+                byte[] rgbU = bmp.EncodeRawPixels(imgUAligned, 3);
+                (double psnr, double ssim, double meanDiff, double pctOver5) = ComputeRgbMetrics(rgbW, rgbU);
+                string psnrStr = double.IsInfinity(psnr) ? "inf" : psnr.ToString("F2", CultureInfo.InvariantCulture);
 
-            byte[] rgbW = bmp.EncodeRawPixels(imgW, 3);
-            byte[] rgbU = bmp.EncodeRawPixels(imgUAligned, 3);
-            (double psnr, double ssim, double meanDiff, double pctOver5) = ComputeRgbMetrics(rgbW, rgbU);
-            string psnrStr = double.IsInfinity(psnr) ? "inf" : psnr.ToString("F2", CultureInfo.InvariantCulture);
-
-            sb.AppendLine($"| {fileName} | {imgW.Width}x{imgW.Height} | {imgU.Width}x{imgU.Height} | {psnrStr} | {ssim:F4} | {meanDiff:F2} | {pctOver5:F2}% |");
-            SaveSideBySide(bmp, imgW, imgUAligned, Path.Combine(sideBySideDir, fileName));
-            if (!ReferenceEquals(imgUAligned, imgU)) imgUAligned.Dispose();
+                sb.AppendLine($"| {fileName} | {imgW.Width}x{imgW.Height} | {imgU.Width}x{imgU.Height} | {psnrStr} | {ssim:F4} | {meanDiff:F2} | {pctOver5:F2}% |");
+                SaveSideBySide(bmp, imgW, imgUAligned, Path.Combine(sideBySideDir, fileName));
+            }
+            finally
+            {
+                if (!ReferenceEquals(imgUAligned, imgU)) imgUAligned.Dispose();
+            }
         }
 
         string report = sb.ToString();
@@ -536,6 +541,7 @@ internal static partial class Program
         return paths;
     }
 
+    private const string NotoSansTCProbeFont = "NotoSansTCProbe";
     private static void CreateCjkEmbeddedPdf(string path)
     {
         string? fontPath = FindRepoFont();
@@ -554,14 +560,14 @@ internal static partial class Program
 
         if (fontPath != null)
         {
-            var fontLarge = new XFont("NotoSansTCProbe", 28, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode));
+            var fontLarge = new XFont(NotoSansTCProbeFont, 28, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode));
             string[] glyphs = ["測", "試", "繁", "體", "字"];
             int[] xs = [60, 110, 160, 210, 260];
             for (int i = 0; i < glyphs.Length; i++)
             {
                 gfx.DrawString(glyphs[i], fontLarge, XBrushes.Black, new XPoint(xs[i], 80));
             }
-            var fontSmall = new XFont("NotoSansTCProbe", 14, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode));
+            var fontSmall = new XFont(NotoSansTCProbeFont, 14, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode));
             gfx.DrawString("Clickra CJK Embedded: 繁體中文 / 0123456789", fontSmall, XBrushes.Black, new XPoint(60, 140));
         }
 
@@ -657,7 +663,7 @@ internal static partial class Program
             bool textBand = (y % 48) is >= 14 and <= 24;
             for (int x = 0; x < imgW; x++)
             {
-                state = state * 1664525u + 1013904223u;
+                state = (state * 1664525u) + 1013904223u;
                 int noise = (int)(state >> 28) - 8;
                 bool ink = textBand && ((x / 18 + y / 12) % 7 != 0) && x > 180 && x < imgW - 180;
                 int baseVal = ink ? 36 : 244;
@@ -808,7 +814,7 @@ internal static partial class Program
     {
         private readonly byte[] _fontBytes = File.ReadAllBytes(ttfPath);
         public byte[] GetFont(string faceName) => _fontBytes;
-        public FontResolverInfo ResolveTypeface(string familyName, bool isBold, bool isItalic) => new FontResolverInfo("NotoSansTCProbe");
+        public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic) => new FontResolverInfo(NotoSansTCProbeFont);
     }
 
     private interface IProbeRenderer : IDisposable
@@ -909,10 +915,8 @@ internal static partial class Program
             }
 
             IntPtr formInfoPtr = Marshal.AllocHGlobal(512);
-            unsafe
-            {
-                NativeMemory.Clear((void*)formInfoPtr, 512);
-            }
+            byte[] zeroBytes = new byte[512];
+            Marshal.Copy(zeroBytes, 0, formInfoPtr, 512);
             Marshal.WriteInt32(formInfoPtr, 1); // FPDF_FORMFILLINFO.version = 1
             IntPtr formHandle = PdfiumNative.FPDFDOC_InitFormFillEnvironment(doc, formInfoPtr);
 
@@ -944,28 +948,30 @@ internal static partial class Program
                     int stride = width * 4;
                     bgra = new byte[height * stride];
 
-                    unsafe
+                    var handle = GCHandle.Alloc(bgra, GCHandleType.Pinned);
+                    try
                     {
-                        fixed (byte* ptr = bgra)
+                        IntPtr bmp = PdfiumNative.FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, handle.AddrOfPinnedObject(), stride);
+                        if (bmp == IntPtr.Zero)
                         {
-                            IntPtr bmp = PdfiumNative.FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, (IntPtr)ptr, stride);
-                            if (bmp == IntPtr.Zero)
-                            {
-                                error = "FPDFBitmap_CreateEx returned null";
-                                return false;
-                            }
-                            try
-                            {
-                                PdfiumNative.FPDFBitmap_FillRect(bmp, 0, 0, width, height, 0xFFFFFFFF);
-                                PdfiumNative.FPDF_RenderPageBitmap(bmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
-                                if (formHandle != IntPtr.Zero)
-                                    PdfiumNative.FPDF_FFLDraw(formHandle, bmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
-                            }
-                            finally
-                            {
-                                PdfiumNative.FPDFBitmap_Destroy(bmp);
-                            }
+                            error = "FPDFBitmap_CreateEx returned null";
+                            return false;
                         }
+                        try
+                        {
+                            PdfiumNative.FPDFBitmap_FillRect(bmp, 0, 0, width, height, 0xFFFFFFFF);
+                            PdfiumNative.FPDF_RenderPageBitmap(bmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
+                            if (formHandle != IntPtr.Zero)
+                                PdfiumNative.FPDF_FFLDraw(formHandle, bmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
+                        }
+                        finally
+                        {
+                            PdfiumNative.FPDFBitmap_Destroy(bmp);
+                        }
+                    }
+                    finally
+                    {
+                        handle.Free();
                     }
                     return true;
                 }
