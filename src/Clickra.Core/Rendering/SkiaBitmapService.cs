@@ -142,7 +142,7 @@ internal sealed class SkiaBitmapService : IBitmapService
                 canvas.DrawBitmap(bmp, x, currentY);
                 currentY += bmp.Height;
             }
-            return new SkiaBitmapImage(stitched);
+            return new SkiaBitmapImage(stitched, images[0].HorizontalDpi, images[0].VerticalDpi);
         }
         catch
         {
@@ -209,7 +209,7 @@ internal sealed class SkiaBitmapService : IBitmapService
 
     public void SaveToStream(IBitmapImage image, Stream output, ClickraImageFormat format, int quality = 90, string language = "")
     {
-        SKBitmap bmp = Unwrap(image, out _, out _);
+        SKBitmap bmp = Unwrap(image, out double hDpi, out double vDpi);
         SKEncodedImageFormat skFormat = format switch
         {
             ClickraImageFormat.Png => SKEncodedImageFormat.Png,
@@ -223,7 +223,14 @@ internal sealed class SkiaBitmapService : IBitmapService
         using var data = skImage.Encode(skFormat, effectiveQuality);
         if (data is null)
             throw new NotSupportedException($"SkiaSharp cannot encode image as {format}.");
-        data.SaveTo(output);
+
+        byte[] encoded = data.ToArray();
+        if (hDpi > 0 && vDpi > 0)
+        {
+            encoded = ImageDpiMetadataHelper.ApplyDpiMetadata(encoded, format, hDpi, vDpi);
+        }
+
+        output.Write(encoded, 0, encoded.Length);
     }
 
     private static SKBitmap Unwrap(IBitmapImage image, out double horizontalDpi, out double verticalDpi)

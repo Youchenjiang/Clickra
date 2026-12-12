@@ -394,7 +394,12 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         }
         if (bitmaps.Count == 1)
         {
-            return new Bitmap(bitmaps[0]);
+            var single = new Bitmap(bitmaps[0]);
+            if (bitmaps[0].HorizontalResolution > 0 && bitmaps[0].VerticalResolution > 0)
+            {
+                single.SetResolution(bitmaps[0].HorizontalResolution, bitmaps[0].VerticalResolution);
+            }
+            return single;
         }
 
         int maxWidth = bitmaps.Max(b => b.Width);
@@ -404,6 +409,10 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         int targetHeight = scale < 1.0 ? MaxStitchedHeight : (int)totalHeight;
 
         var stitched = new Bitmap(targetWidth, targetHeight);
+        if (bitmaps[0].HorizontalResolution > 0 && bitmaps[0].VerticalResolution > 0)
+        {
+            stitched.SetResolution(bitmaps[0].HorizontalResolution, bitmaps[0].VerticalResolution);
+        }
         using var g = Graphics.FromImage(stitched);
         g.Clear(Color.White);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -449,9 +458,15 @@ public class PdfToImageProcessor : SingleFileProcessorBase
     {
         string? dir = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        using var output = System.IO.File.Create(outputPath);
+        using var ms = new MemoryStream();
         var encoder = new SimpleEncoder();
-        encoder.Encode(image, output, Math.Clamp(quality, 1, 100));
+        encoder.Encode(image, ms, Math.Clamp(quality, 1, 100));
+        byte[] bytes = ms.ToArray();
+        if (image.HorizontalResolution > 0 && image.VerticalResolution > 0)
+        {
+            bytes = ImageDpiMetadataHelper.ApplyDpiMetadata(bytes, ClickraImageFormat.Webp, image.HorizontalResolution, image.VerticalResolution);
+        }
+        System.IO.File.WriteAllBytes(outputPath, bytes);
     }
 
     private static void SaveJpegWithQuality(Bitmap bmp, string outputPath, long quality)

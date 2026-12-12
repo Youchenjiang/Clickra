@@ -53,9 +53,14 @@ internal sealed class WindowsPdfPageRenderer : IPdfPageRenderer
             return new WindowsBitmapImage(winBmp);
         }
 
-        int targetWidth = (int)Math.Max(120, Math.Round(595.0 * dpi / 72.0));
+        int targetWidth = (int)Math.Max(1, Math.Round(595.0 * dpi / 72.0));
         string fontName = PdfPageThumbnailRenderer.GetTextFontName(CultureInfo.CurrentUICulture.Name);
-        return RenderPageToWidth(filePath, pageNumber1Based, targetWidth, fontName, password);
+        IBitmapImage? fallback = RenderPageToWidth(filePath, pageNumber1Based, targetWidth, fontName, password);
+        if (fallback is WindowsBitmapImage winFallback)
+        {
+            winFallback.Bitmap.SetResolution(dpi, dpi);
+        }
+        return fallback;
     }
 
     private static Bitmap? TryRenderWithWindowsPdfByWidth(
@@ -113,13 +118,15 @@ internal sealed class WindowsPdfPageRenderer : IPdfPageRenderer
             if (pageNumber1Based < 1 || pageNumber1Based > (int)doc.PageCount) return null;
 
             using var page = doc.GetPage((uint)(pageNumber1Based - 1));
-            uint destWidth = (uint)Math.Max(1, Math.Round(page.Size.Width * (dpi / 72.0)));
-            uint destHeight = (uint)Math.Max(1, Math.Round(page.Size.Height * (dpi / 72.0)));
+            // PdfPage.Size is in device-independent pixels (1/96 inch), so convert via dpi / 96.0
+            // to match round(pt * dpi / 72.0) across all platforms.
+            int targetWidth = Math.Max(1, (int)Math.Round(page.Size.Width * (dpi / 96.0)));
+            int targetHeight = Math.Max(1, (int)Math.Round(page.Size.Height * (dpi / 96.0)));
 
             var renderOptions = new Windows.Data.Pdf.PdfPageRenderOptions
             {
-                DestinationWidth = destWidth,
-                DestinationHeight = destHeight,
+                DestinationWidth = (uint)targetWidth,
+                DestinationHeight = (uint)targetHeight,
                 BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255)
             };
 
@@ -128,7 +135,26 @@ internal sealed class WindowsPdfPageRenderer : IPdfPageRenderer
 
             using var ms = stream.AsStreamForRead();
             using var temp = new Bitmap(ms);
-            return new Bitmap(temp);
+            Bitmap result;
+            if (temp.Width == targetWidth && temp.Height == targetHeight)
+            {
+                result = new Bitmap(temp);
+            }
+            else
+            {
+                // On high-DPI displays (e.g. 125% / 140% / 150%), WinRT RenderToStreamAsync scales
+                // DestinationWidth/Height by the display scale factor; normalize back to exact pixels.
+                result = new Bitmap(targetWidth, targetHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using var g = Graphics.FromImage(result);
+                g.Clear(Color.White);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                g.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+                g.DrawImage(temp, new Rectangle(0, 0, targetWidth, targetHeight), 0, 0, temp.Width, temp.Height, GraphicsUnit.Pixel);
+            }
+
+            result.SetResolution(dpi, dpi);
+            return result;
         }
         catch (Exception) // skipcq: CS-R1008
         {
