@@ -181,7 +181,7 @@ public partial class App : Application
                 string? targetCommand = probePage.ToLowerInvariant() switch
                 {
                     "split" or "split-zoom" => "split-pdf",
-                    "print" or "print-zoom" or "print-submit" => "print-pdf",
+                    "print" or "print-zoom" or "print-submit" or "print-duplex" => "print-pdf",
                     _ => null,
                 };
                 if (targetCommand is not null &&
@@ -216,6 +216,33 @@ public partial class App : Application
                         {
                             await System.Threading.Tasks.Task.Delay(800).ConfigureAwait(false);
                             Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = vm.Convert.StartConversionAsync());
+                        });
+                    }
+                    else if (probePage.Equals("print-duplex", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = System.Threading.Tasks.Task.Run(async () =>
+                        {
+                            for (int i = 0; i < 30; i++)
+                            {
+                                bool done = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                                {
+                                    if (!vm.Convert.Options.HasPrinters) return false;
+                                    if (vm.Convert.Options.CanDuplex)
+                                        vm.Convert.Options.DuplexIndex = 1;
+                                    if (desktop.MainWindow is { } mainWin)
+                                    {
+                                        var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin)
+                                            .OfType<Views.Controls.PrintOptionsView>()
+                                            .SelectMany(v => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<Avalonia.Controls.ScrollViewer>())
+                                            .FirstOrDefault();
+                                        if (sv is not null)
+                                            sv.Offset = new Avalonia.Vector(0, 140);
+                                    }
+                                    return true;
+                                });
+                                if (done) break;
+                                await System.Threading.Tasks.Task.Delay(150).ConfigureAwait(false);
+                            }
                         });
                     }
                 }
