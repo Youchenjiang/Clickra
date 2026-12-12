@@ -237,12 +237,7 @@ internal static class CupsPrintParser
         if (string.IsNullOrWhiteSpace(printerName)) return false;
         string trimmed = printerName.Trim();
         if (trimmed.StartsWith('-') || trimmed.Length > 127) return false;
-        foreach (char c in trimmed)
-        {
-            if (!char.IsLetterOrDigit(c) && c != '_' && c != '-' && c != '.')
-                return false;
-        }
-        return true;
+        return trimmed.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
     }
 
     /// <summary>
@@ -253,11 +248,6 @@ internal static class CupsPrintParser
         if (string.IsNullOrWhiteSpace(paperSize)) return false;
         string trimmed = paperSize.Trim();
         if (trimmed.StartsWith('-') || trimmed.Length > 64) return false;
-        foreach (char c in trimmed)
-        {
-            if (!char.IsLetterOrDigit(c) && c != '_' && c != '-' && c != '.' && c != '/')
-                return false;
-        }
-        return true;
+        return trimmed.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.' or '/');
     }
 }

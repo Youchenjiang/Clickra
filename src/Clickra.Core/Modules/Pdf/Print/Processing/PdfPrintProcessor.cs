@@ -343,7 +343,7 @@ public static class PdfPrintProcessor
 
         if (!CupsPrintParser.IsValidPrinterName(printerName))
         {
-            throw new ArgumentException($"Invalid or malicious printer name: '{printerName}'", nameof(printerName));
+            throw new ArgumentException($"Invalid or malicious printer name: '{printerName}'", nameof(options));
         }
 
         progress?.Invoke(

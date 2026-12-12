@@ -61,7 +61,7 @@ internal static class ImageDpiMetadataHelper
             if (type.SequenceEqual("pHYs"u8) && len == 9)
             {
                 byte[] updated = (byte[])pngBytes.Clone();
-                Buffer.BlockCopy(chunk, 0, updated, pos, chunk.Length);
+                chunk.CopyTo(updated, pos);
                 return updated;
             }
 
