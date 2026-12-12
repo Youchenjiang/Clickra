@@ -10,6 +10,7 @@ static partial class TestSuite
     {
         runner.Run("Context-menu mode: compact options state and batch-rename 720x520 lifecycle", TestCompactOptionsStateAndBatchRename);
         runner.Run("Context-menu mode: compact options state for Markdown 680x500 and Split 680x480", TestCompactOptionsMarkdownAndSplit);
+        runner.Run("Context-menu mode: compact options state for pdf2img 560x360 lifecycle", TestCompactOptionsPdfToImage);
     }
 
     private static string? FindRepoRoot()
@@ -105,6 +106,28 @@ static partial class TestSuite
         Assert.True(printVm.IsPrintOptions, "IsPrintOptions must be true.");
         AssertDimension(printVm.ExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
         AssertDimension(printVm.ExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
+    }
+
+    private static void TestCompactOptionsPdfToImage()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("Repository root not found.");
+
+        string samplePdf = Path.Combine(root, "README.md");
+        var vm = new CompactProgressViewModel("pdf2img", [samplePdf]);
+        vm.PreparePdfToImageOptions();
+
+        Assert.True(vm.IsOptions, "IsOptions must be true after PreparePdfToImageOptions.");
+        Assert.True(vm.IsPdfToImageOptions, "IsPdfToImageOptions must be true.");
+        AssertDimension(vm.ExpandedWidth, 560.0, "ExpandedWidth must be 560.");
+        AssertDimension(vm.ExpandedHeight, 360.0, "ExpandedHeight must be 360.");
+        Assert.True(vm.CanStartOptions, "CanStartOptions must be true by default.");
+
+        bool cancelled = false;
+        vm.OptionsCancelled += (_, _) => cancelled = true;
+        vm.CancelOptions();
+        Assert.True(cancelled, "CancelOptions must raise OptionsCancelled.");
+        Assert.True(vm.IsOptions, "CancelOptions must not transition into Processing.");
     }
 
     private static void AssertDimension(double actual, double expected, string message) =>

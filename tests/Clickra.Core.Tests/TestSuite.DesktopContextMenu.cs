@@ -57,6 +57,8 @@ static partial class TestSuite
             Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PrintOptionsView.axaml.cs"),
             Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "ZoomPreviewOverlay.axaml"),
             Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "ZoomPreviewOverlay.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PdfToImageOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PdfToImageOptionsView.axaml.cs"),
         ];
 
         string[] forbiddenMainSymbols =
