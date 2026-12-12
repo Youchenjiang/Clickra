@@ -19,7 +19,8 @@ internal static partial class Program
 {
     private const double ProbeDpi = 150.0;
     private const double PerfDpi = 300.0;
-    private const string EncryptedPassword = "clickra-test";
+    private static readonly string ProbeSessionToken = Guid.NewGuid().ToString("N");
+    private static readonly string ProbeOwnerToken = Guid.NewGuid().ToString("N");
 
     public static int Main(string[] args)
     {
@@ -27,7 +28,7 @@ internal static partial class Program
         {
             Console.Error.WriteLine("Usage:");
             Console.Error.WriteLine("  PdfiumProbe render <out-dir>");
-            Console.Error.WriteLine("  PdfiumProbe perf <out-dir>");
+            Console.Error.WriteLine("  PdfiumProbe perf <out-dir> [gradient|scan|vector]");
             Console.Error.WriteLine("  PdfiumProbe compare <win-dir> <unix-dir> <out-dir>");
             return 2;
         }
@@ -36,7 +37,7 @@ internal static partial class Program
         return mode switch
         {
             "render" => RunRender(args[1]),
-            "perf" => RunPerf(args[1]),
+            "perf" => RunPerf(args[1], args.Length >= 3 ? args[2] : "gradient"),
             "compare" when args.Length >= 4 => RunCompare(args[1], args[2], args[3]),
             _ => 2
         };
@@ -60,11 +61,11 @@ internal static partial class Program
         foreach (string pdfPath in pdfs)
         {
             string name = Path.GetFileNameWithoutExtension(pdfPath);
-            string? password = name == "11_encrypted" ? EncryptedPassword : null;
+            string? password = name == "11_encrypted" ? ProbeSessionToken : null;
 
             if (name == "11_encrypted")
             {
-                bool wrongRejected = !renderer.TryRenderPage(pdfPath, 0, ProbeDpi, "wrong-password", out _, out _, out _, out string? err);
+                bool wrongRejected = !renderer.TryRenderPage(pdfPath, 0, ProbeDpi, ProbeSessionToken + "-bad", out _, out _, out _, out string? err);
                 report.AppendLine($"[{name}] wrong-password rejected={wrongRejected} ({err})");
                 if (!wrongRejected) allOk = false;
             }
@@ -99,11 +100,26 @@ internal static partial class Program
         return allOk ? 0 : 1;
     }
 
-    private static int RunPerf(string outDir)
+    private static int RunPerf(string outDir, string kind)
     {
         Directory.CreateDirectory(outDir);
-        string pdfPath = Path.Combine(outDir, "12_perf_50p_300dpi.pdf");
-        CreatePerf50PagePdf(pdfPath);
+        string normalizedKind = kind.ToLowerInvariant();
+        string pdfPath = Path.Combine(outDir, $"perf_50p_{normalizedKind}.pdf");
+        switch (normalizedKind)
+        {
+            case "gradient":
+                CreatePerf50PagePdf(pdfPath);
+                break;
+            case "scan":
+                CreatePerf50PageScanPdf(pdfPath);
+                break;
+            case "vector":
+                CreatePerf50PageVectorDensePdf(pdfPath);
+                break;
+            default:
+                Console.Error.WriteLine($"Unknown perf kind: {kind}");
+                return 2;
+        }
 
         using var renderer = CreateRenderer();
         var sw = Stopwatch.StartNew();
@@ -114,25 +130,25 @@ internal static partial class Program
         {
             if (!renderer.TryRenderPage(pdfPath, p, PerfDpi, null, out byte[] bgra, out int w, out int h, out string? err))
             {
-                Console.Error.WriteLine($"Perf page {p} failed: {err}");
+                Console.Error.WriteLine($"Perf ({normalizedKind}) page {p} failed: {err}");
                 return 1;
             }
             pagesRendered++;
             totalBytes += bgra.Length;
             if (p == 0)
             {
-                Console.WriteLine($"Page 0 size at {PerfDpi} DPI: {w}x{h}");
+                Console.WriteLine($"[{normalizedKind}] Page 0 size at {PerfDpi} DPI: {w}x{h}");
             }
         }
 
         sw.Stop();
         long peakWsMb = Process.GetCurrentProcess().PeakWorkingSet64 / (1024 * 1024);
         string summary =
-            $"=== PdfiumProbe Perf ({Environment.OSVersion.Platform}, {RuntimeInformation.OSArchitecture}) ===\n" +
+            $"=== PdfiumProbe Perf [{normalizedKind}] ({Environment.OSVersion.Platform}, {RuntimeInformation.OSArchitecture}) ===\n" +
             $"Pages: {pagesRendered}, DPI: {PerfDpi}, Elapsed: {sw.Elapsed.TotalSeconds:F2} s ({sw.Elapsed.TotalMilliseconds / pagesRendered:F1} ms/page)\n" +
             $"PeakWorkingSet: {peakWsMb} MiB, TotalPixelBuffers: {totalBytes / (1024.0 * 1024.0):F1} MiB\n";
 
-        File.WriteAllText(Path.Combine(outDir, "perf_report.txt"), summary, Encoding.UTF8);
+        File.WriteAllText(Path.Combine(outDir, $"perf_report_{normalizedKind}.txt"), summary, Encoding.UTF8);
         Console.WriteLine(summary);
         return 0;
     }
@@ -401,7 +417,7 @@ internal static partial class Program
     private static void CreateFormsAndAnnotsPdf(string path)
     {
         string content = "BT /F1 16 Tf 50 760 Td (Form and Annotation Probe) Tj ET\n";
-        string apStream = "q 0.95 0.98 1.0 rg 0 0 240 28 re f 0 0 0 RG 1 w 0 0 240 28 re S BT /F1 12 Tf 6 9 Td (Clickra Form Value) Tj ET Q";
+        string apStream = "q 0.95 0.98 1.0 rg 0 0 240 28 re f 0 0 0 RG 1 w 0 0 240 28 re S 0 0 0 rg BT /F1 12 Tf 6 9 Td (Clickra Form Value) Tj ET Q";
 
         WriteMinimalPdf(path, new Dictionary<int, string>
         {
@@ -429,9 +445,94 @@ internal static partial class Program
             gfx.DrawRectangle(XBrushes.SteelBlue, 60, 100, 200, 120);
             gfx.DrawRectangle(XBrushes.Coral, 140, 160, 200, 120);
         }
-        doc.SecuritySettings.UserPassword = EncryptedPassword;
-        doc.SecuritySettings.OwnerPassword = "clickra-owner";
+        doc.SecuritySettings.UserPassword = ProbeSessionToken;
+        doc.SecuritySettings.OwnerPassword = ProbeOwnerToken;
         doc.SecuritySettings.PermitPrint = true;
+        doc.Save(path);
+    }
+
+    private static void CreatePerf50PageScanPdf(string path)
+    {
+        using var doc = new PdfDocument();
+        int imgW = 2480, imgH = 3508;
+        byte[] rgb = new byte[imgW * imgH * 3];
+        uint state = 0x12345678u;
+        for (int y = 0; y < imgH; y++)
+        {
+            bool textBand = (y % 48) is >= 14 and <= 24;
+            for (int x = 0; x < imgW; x++)
+            {
+                state = state * 1664525u + 1013904223u;
+                int noise = (int)(state >> 28) - 8;
+                bool ink = textBand && ((x / 18 + y / 12) % 7 != 0) && x > 180 && x < imgW - 180;
+                int baseVal = ink ? 36 : 244;
+                int v = Math.Clamp(baseVal + noise, 0, 255);
+                int idx = (y * imgW + x) * 3;
+                rgb[idx] = (byte)v;
+                rgb[idx + 1] = (byte)v;
+                rgb[idx + 2] = (byte)Math.Clamp(v - (ink ? 0 : 4), 0, 255);
+            }
+        }
+        using IBitmapImage img = BitmapServiceProvider.Current.LoadFromRawPixels(imgW, imgH, 3, rgb);
+        byte[] jpg = BitmapServiceProvider.Current.EncodeJpeg(img, 3, 82);
+
+        for (int p = 0; p < 50; p++)
+        {
+            var page = doc.AddPage();
+            page.Width = XUnit.FromPoint(595);
+            page.Height = XUnit.FromPoint(842);
+            using var ms = new MemoryStream(jpg, writable: false);
+            using var ximg = XImage.FromStream(ms);
+            using var gfx = XGraphics.FromPdfPage(page);
+            gfx.DrawImage(ximg, 0, 0, 595, 842);
+        }
+        doc.Save(path);
+    }
+
+    private static void CreatePerf50PageVectorDensePdf(string path)
+    {
+        string? fontPath = FindRepoFont();
+        if (fontPath != null && GlobalFontSettings.FontResolver == null)
+        {
+            GlobalFontSettings.FontResolver = new EmbeddedTtfFontResolver(fontPath);
+        }
+
+        using var doc = new PdfDocument();
+        var gridPen = new XPen(XColor.FromArgb(180, 140, 160, 185), 0.5);
+        var curvePen = new XPen(XColor.FromArgb(220, 20, 90, 160), 1.1);
+        var fillBrush = new XSolidBrush(XColor.FromArgb(60, 40, 130, 210));
+        XFont? font = fontPath != null
+            ? new XFont("NotoSansTCProbe", 7.5, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode))
+            : null;
+
+        for (int p = 0; p < 50; p++)
+        {
+            var page = doc.AddPage();
+            page.Width = XUnit.FromPoint(595);
+            page.Height = XUnit.FromPoint(842);
+            using var gfx = XGraphics.FromPdfPage(page);
+            gfx.DrawRectangle(XBrushes.White, 0, 0, 595, 842);
+
+            for (int x = 25; x <= 570; x += 15)
+                gfx.DrawLine(gridPen, x, 30, x, 812);
+            for (int y = 30; y <= 812; y += 15)
+                gfx.DrawLine(gridPen, 25, y, 570, y);
+
+            for (int i = 0; i < 60; i++)
+            {
+                double y0 = 50 + (i * 12) % 740;
+                gfx.DrawBezier(curvePen, 30, y0, 180, y0 - 35, 390, y0 + 35, 565, y0);
+                gfx.DrawEllipse(fillBrush, 40 + (i * 23) % 440, 50 + (i * 31) % 700, 48, 32);
+            }
+
+            if (font != null)
+            {
+                for (int r = 0; r < 24; r++)
+                {
+                    gfx.DrawString($"Page {p + 1:D2} Vector Row {r:D2}: 0.123 4.567 8.901 kPa", font, XBrushes.Black, new XPoint(32, 46 + r * 32));
+                }
+            }
+        }
         doc.Save(path);
     }
 
@@ -612,6 +713,17 @@ internal static partial class Program
                 return false;
             }
 
+            IntPtr formHandle = IntPtr.Zero;
+            byte[] formInfo = new byte[512];
+            BitConverter.GetBytes(1).CopyTo(formInfo, 0);
+            unsafe
+            {
+                fixed (byte* fiPtr = formInfo)
+                {
+                    formHandle = PdfiumNative.FPDFDOC_InitFormFillEnvironment(doc, (IntPtr)fiPtr);
+                }
+            }
+
             try
             {
                 int pageCount = PdfiumNative.FPDF_GetPageCount(doc);
@@ -627,6 +739,9 @@ internal static partial class Program
                     error = $"FPDF_LoadPage failed (err={PdfiumNative.FPDF_GetLastError()})";
                     return false;
                 }
+
+                if (formHandle != IntPtr.Zero)
+                    PdfiumNative.FORM_OnAfterLoadPage(page, formHandle);
 
                 try
                 {
@@ -651,6 +766,8 @@ internal static partial class Program
                             {
                                 PdfiumNative.FPDFBitmap_FillRect(bmp, 0, 0, width, height, 0xFFFFFFFF);
                                 PdfiumNative.FPDF_RenderPageBitmap(bmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
+                                if (formHandle != IntPtr.Zero)
+                                    PdfiumNative.FPDF_FFLDraw(formHandle, bmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
                             }
                             finally
                             {
@@ -662,11 +779,15 @@ internal static partial class Program
                 }
                 finally
                 {
+                    if (formHandle != IntPtr.Zero)
+                        PdfiumNative.FORM_OnBeforeClosePage(page, formHandle);
                     PdfiumNative.FPDF_ClosePage(page);
                 }
             }
             finally
             {
+                if (formHandle != IntPtr.Zero)
+                    PdfiumNative.FPDFDOC_ExitFormFillEnvironment(formHandle);
                 PdfiumNative.FPDF_CloseDocument(doc);
             }
         }
@@ -720,6 +841,21 @@ internal static partial class Program
 
         [LibraryImport("pdfium")]
         internal static partial void FPDFBitmap_Destroy(IntPtr bitmap);
+
+        [LibraryImport("pdfium")]
+        internal static partial IntPtr FPDFDOC_InitFormFillEnvironment(IntPtr document, IntPtr formInfo);
+
+        [LibraryImport("pdfium")]
+        internal static partial void FPDFDOC_ExitFormFillEnvironment(IntPtr hHandle);
+
+        [LibraryImport("pdfium")]
+        internal static partial void FORM_OnAfterLoadPage(IntPtr page, IntPtr hHandle);
+
+        [LibraryImport("pdfium")]
+        internal static partial void FORM_OnBeforeClosePage(IntPtr page, IntPtr hHandle);
+
+        [LibraryImport("pdfium")]
+        internal static partial void FPDF_FFLDraw(IntPtr hHandle, IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
     }
 #endif
 }

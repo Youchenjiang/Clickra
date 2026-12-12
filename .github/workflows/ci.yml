@@ -909,10 +909,26 @@ jobs:
         run: |
           tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out
           if [ "${{ matrix.rid }}" = "linux-x64" ]; then
-            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf 2>&1 | tee tmp/pdfium-probe/out/perf_time.txt
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf gradient 2>&1 | tee tmp/pdfium-probe/out/perf_time_gradient.txt
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf scan 2>&1 | tee tmp/pdfium-probe/out/perf_time_scan.txt
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf vector 2>&1 | tee tmp/pdfium-probe/out/perf_time_vector.txt
           else
-            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf 2>&1 | tee tmp/pdfium-probe/out/perf_time.txt
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf gradient 2>&1 | tee tmp/pdfium-probe/out/perf_time_gradient.txt
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf scan 2>&1 | tee tmp/pdfium-probe/out/perf_time_scan.txt
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf vector 2>&1 | tee tmp/pdfium-probe/out/perf_time_vector.txt
           fi
+
+      - name: Probe Linux CJK rendering with fonts-noto-cjk installed
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y fonts-noto-cjk && break
+            sleep 5
+          done
+          fc-cache -f || true
+          tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out_with_cjk
+          cp tmp/pdfium-probe/out_with_cjk/render_report.txt tmp/pdfium-probe/out/render_report_with_cjk.txt
 
       - name: Probe CUPS virtual printer (Linux)
         if: matrix.rid == 'linux-x64'
@@ -960,22 +976,7 @@ jobs:
             sudo launchctl enable system/org.cups.cupsd 2>/dev/null || true
             sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || sudo cupsd || true
             sleep 2
-            python3 -c '
-import socket
-s = socket.socket()
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(("127.0.0.1", 9100))
-s.listen(1)
-conn, _ = s.accept()
-with open("/tmp/clickra_cups_out.ps", "wb") as f:
-    while True:
-        chunk = conn.recv(65536)
-        if not chunk:
-            break
-        f.write(chunk)
-conn.close()
-s.close()
-' &
+            python3 -c 'import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",9100)); s.listen(1); conn,_=s.accept(); f=open("/tmp/clickra_cups_out.ps","wb"); [f.write(c) for c in iter(lambda: conn.recv(65536), b"")]; f.close(); conn.close(); s.close()' &
             SINK_PID=$!
             PPD_PATH=$(find /System/Library/Frameworks/ApplicationServices.framework -name "*.ppd*" 2>/dev/null | head -n 1)
             echo "Using PPD: ${PPD_PATH:-raw}"
