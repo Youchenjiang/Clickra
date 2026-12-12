@@ -158,6 +158,57 @@ static partial class TestSuite
                 }
                 Assert.True(threw, "Processor must throw ArgumentException when page range resolves to empty.");
             }));
+
+        runner.Run("PdfToImageProcessor, PdfPageThumbnailRenderer, and PrintPreviewQuery route through IPdfPageRenderer", () =>
+            WithTempPdfContext("test-renderer-di", 1, (inputPath, _, _) =>
+            {
+                var original = Clickra.Core.Rendering.PdfPageRendererProvider.Current;
+                var stub = new CountingStubPdfPageRenderer();
+                Clickra.Core.Rendering.PdfPageRendererProvider.Current = stub;
+                try
+                {
+                    using var dpiBmp = PdfToImageProcessor.RenderPageToBitmap(inputPath, 1, 150);
+                    Assert.True(dpiBmp is not null, "RenderPageToBitmap should return a bitmap from IPdfPageRenderer.");
+                    Assert.Equal(1, stub.DpiCalls);
+
+                    using var thumbBmp = Clickra.Core.Rendering.PdfPageThumbnailRenderer.RenderPageFromFile(inputPath, 1, 120, "Segoe UI");
+                    Assert.True(thumbBmp is not null, "RenderPageFromFile should return a bitmap from IPdfPageRenderer.");
+                    Assert.Equal(1, stub.WidthCalls);
+
+                    using var previewBmp = Clickra.Core.Modules.Pdf.Print.Application.PrintPreviewQuery.RenderPage(inputPath, 1, 120);
+                    Assert.True(previewBmp is not null, "PrintPreviewQuery.RenderPage should return a bitmap from IPdfPageRenderer.");
+                    Assert.Equal(2, stub.WidthCalls);
+                }
+                finally
+                {
+                    Clickra.Core.Rendering.PdfPageRendererProvider.Current = original;
+                }
+            }));
+    }
+
+    private sealed class CountingStubPdfPageRenderer : Clickra.Core.Rendering.IPdfPageRenderer
+    {
+        public int WidthCalls { get; private set; }
+        public int DpiCalls { get; private set; }
+
+        public Clickra.Core.Rendering.IBitmapImage? RenderPageToWidth(string filePath, int pageNumber1Based, int targetWidth, string fontName, string? password = null)
+        {
+            WidthCalls++;
+            return CreateSolidImage(Math.Max(1, targetWidth), Math.Max(1, targetWidth));
+        }
+
+        public Clickra.Core.Rendering.IBitmapImage? RenderPageAtDpi(string filePath, int pageNumber1Based, int dpi, string? password = null)
+        {
+            DpiCalls++;
+            return CreateSolidImage(100, 100);
+        }
+
+        private static Clickra.Core.Rendering.IBitmapImage CreateSolidImage(int width, int height)
+        {
+            byte[] pixels = new byte[width * height * 4];
+            Array.Fill(pixels, (byte)255);
+            return Clickra.Core.Rendering.BitmapServiceProvider.Current.LoadFromRawPixels(width, height, 4, pixels);
+        }
     }
 
     private static void WithTempPdfContext(string name, int pageCount, Action<string, string, string> action)

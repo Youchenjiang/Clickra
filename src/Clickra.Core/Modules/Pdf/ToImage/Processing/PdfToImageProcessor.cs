@@ -256,60 +256,16 @@ public class PdfToImageProcessor : SingleFileProcessorBase
 
     /// <summary>
     /// Renders a single 1-based page of a PDF document to a Bitmap at the requested DPI.
-    /// Uses Windows.Data.Pdf when available, and falls back to PdfPig vector/raster overlay.
+    /// Delegates to the active <see cref="IPdfPageRenderer"/> (<see cref="PdfPageRendererProvider.Current"/>).
     /// </summary>
     public static Bitmap? RenderPageToBitmap(string filePath, int pageNumber1Based, int dpi, string? password = null)
     {
-        Bitmap? winBmp = TryRenderWithWindowsPdf(filePath, pageNumber1Based, dpi, password);
-        if (winBmp != null) return winBmp;
-
-        int targetWidth = (int)Math.Max(120, Math.Round(595.0 * dpi / 72.0));
-        string fontName = PdfPageThumbnailRenderer.GetTextFontName(CultureInfo.CurrentUICulture.Name);
-        return PdfPageThumbnailRenderer.RenderPageFromFile(filePath, pageNumber1Based, targetWidth, fontName, password);
-    }
-
-    private static Bitmap? TryRenderWithWindowsPdf(string filePath, int pageNumber1Based, int dpi, string? password = null)
-    {
-#if WINDOWS
-        try
-        {
-            var file = Windows.Storage.StorageFile.GetFileFromPathAsync(filePath).AsTask().GetAwaiter().GetResult();
-            var doc = string.IsNullOrEmpty(password)
-                ? Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file).AsTask().GetAwaiter().GetResult()
-                : Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file, password).AsTask().GetAwaiter().GetResult();
-
-            if (pageNumber1Based < 1 || pageNumber1Based > (int)doc.PageCount) return null;
-
-            using var page = doc.GetPage((uint)(pageNumber1Based - 1));
-            uint destWidth = (uint)Math.Max(1, Math.Round(page.Size.Width * (dpi / 72.0)));
-            uint destHeight = (uint)Math.Max(1, Math.Round(page.Size.Height * (dpi / 72.0)));
-
-            var renderOptions = new Windows.Data.Pdf.PdfPageRenderOptions
-            {
-                DestinationWidth = destWidth,
-                DestinationHeight = destHeight,
-                BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255)
-            };
-
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            page.RenderToStreamAsync(stream, renderOptions).AsTask().GetAwaiter().GetResult();
-
-            using var ms = stream.AsStreamForRead();
-            using var temp = new Bitmap(ms);
-            return new Bitmap(temp);
-        }
-        catch (Exception) // skipcq: CS-R1008
-        {
-            // Fall back to alternative renderer when Windows.Data.Pdf cannot process the file
-            return null;
-        }
-#else
-        _ = filePath;
-        _ = pageNumber1Based;
-        _ = dpi;
-        _ = password;
-        return null;
-#endif
+        using IBitmapImage? rendered = PdfPageRendererProvider.Current.RenderPageAtDpi(
+            filePath,
+            pageNumber1Based,
+            dpi,
+            password);
+        return PdfPageThumbnailRenderer.ToSystemBitmap(rendered);
     }
 
     /// <summary>Stitches multiple page bitmaps vertically into a single bitmap.</summary>
