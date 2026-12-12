@@ -636,8 +636,11 @@ static partial class TestSuite
                 CupsPrintParser.ClassifyLpFailure(1, "lp: The printer or class does not exist.") == CupsFailureKind.Rejected,
                 "Non-existent printer error should classify as Rejected.");
             Assert.True(
-                CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is not accepting jobs.") == CupsFailureKind.Offline,
-                "Not accepting jobs error should classify as Offline.");
+                CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is not accepting jobs.") == CupsFailureKind.Rejected,
+                "Not accepting jobs error should classify as Rejected.");
+            Assert.True(
+                CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is paused.") == CupsFailureKind.Offline,
+                "Paused printer error should classify as Offline.");
         });
 
         runner.Run("PDF print: CUPS vector layout PDF preserves page count, paper size, and vector XForm", () =>
