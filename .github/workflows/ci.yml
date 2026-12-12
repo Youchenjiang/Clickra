@@ -320,7 +320,7 @@ jobs:
             OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
             echo "$OUT1" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             if echo "$OUT1" | grep -q "Noto Sans CJK"; then
-              echo "ERROR: Unexpected missing-glyph warning for TC+JP with bundled fallback" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+              echo "ERROR: Unexpected missing-glyph warning for TC+JP with bundled fallback" >&2
               exit 1
             fi
             echo "=== Scenario 2: Linux WITHOUT fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
@@ -334,7 +334,7 @@ jobs:
             OUT3=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
             echo "$OUT3" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             if echo "$OUT3" | grep -q "Noto Sans CJK"; then
-              echo "ERROR: Unexpected missing-glyph warning when fonts-noto-cjk is installed" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+              echo "ERROR: Unexpected missing-glyph warning when fonts-noto-cjk is installed" >&2
               exit 1
             fi
           fi
@@ -440,6 +440,16 @@ jobs:
             cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t4_4up.pdf
             dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-nup tmp/unix-cli-probe/print-e2e/t4_4up.pdf "$PRINTER" 4
             sleep 4
+            echo "--- Test 5: Print to printer name containing '+' and '@' ---"
+            SPECIAL_PRINTER="Clickra+Office@Virtual"
+            if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+              sudo lpadmin -p "$SPECIAL_PRINTER" -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+            else
+              sudo lpadmin -p "$SPECIAL_PRINTER" -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
+            fi
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t5_special_name.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t5_special_name.pdf --printer "$SPECIAL_PRINTER" --paper A4 --quiet
+            sleep 2
             echo "--- Completed CUPS jobs ---"
             lpstat -W completed -o || true
             echo "--- IPP Job Control Attributes ---"
