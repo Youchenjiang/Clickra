@@ -85,14 +85,25 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             var imageProgress = new MonotonicProgressCounter();
             var losslessProgress = new MonotonicProgressCounter();
+            object progressLock = new();
+            int lastProgress = 0;
 
             void ReportImageProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0 || !imageProgress.TryAdvance(completed))
+                if (onProgress == null || total <= 0)
                     return;
 
-                int progress = 20 + (int)(completed * 65.0 / total);
-                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+                lock (progressLock)
+                {
+                    if (!imageProgress.TryAdvance(completed))
+                        return;
+
+                    int progress = 20 + (int)(completed * 65.0 / total);
+                    if (progress < lastProgress)
+                        return;
+                    lastProgress = progress;
+                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+                }
             }
 
             void ReportLosslessProgress(int completed, int total)
