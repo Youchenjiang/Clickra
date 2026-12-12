@@ -29,7 +29,7 @@ internal static class CupsPrintParser
             foreach (string rawLine in lpstatEOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
             {
                 string name = rawLine.Trim();
-                if (!string.IsNullOrEmpty(name) && seen.Add(name))
+                if (!string.IsNullOrEmpty(name) && IsValidPrinterName(name) && seen.Add(name))
                 {
                     list.Add(name);
                 }
@@ -45,6 +45,7 @@ internal static class CupsPrintParser
                 string name = spaceIdx > 0 ? trimmed[..spaceIdx] : trimmed;
                 if (!string.IsNullOrEmpty(name) &&
                     !name.Equals("lpstat:", StringComparison.OrdinalIgnoreCase) &&
+                    IsValidPrinterName(name) &&
                     seen.Add(name))
                 {
                     list.Add(name);
@@ -70,7 +71,7 @@ internal static class CupsPrintParser
             if (idx >= 0)
             {
                 string candidate = line[(idx + prefix.Length)..].Trim();
-                if (!string.IsNullOrEmpty(candidate))
+                if (!string.IsNullOrEmpty(candidate) && IsValidPrinterName(candidate))
                 {
                     return candidate;
                 }
@@ -230,24 +231,66 @@ internal static class CupsPrintParser
     }
 
     /// <summary>
-    /// Validates that a printer name is a safe CUPS destination name and not a command option or shell injection.
+    /// Validates that a printer name conforms to CUPS destination naming rules (optionally supporting "printer/instance").
+    /// Rejects whitespace, '/', '#', control characters, quotes, leading '-', or length outside [1, 127].
+    /// Accepts other printable characters including '+', '@', '(', ')', '_', '.', and '-'.
     /// </summary>
     public static bool IsValidPrinterName(string? printerName)
     {
         if (string.IsNullOrWhiteSpace(printerName)) return false;
         string trimmed = printerName.Trim();
-        if (trimmed.StartsWith('-') || trimmed.Length > 127) return false;
-        return trimmed.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
+        if (trimmed.Length is < 1 or > 127) return false;
+
+        string[] parts = trimmed.Split('/');
+        if (parts.Length > 2) return false;
+
+        foreach (string part in parts)
+        {
+            if (string.IsNullOrEmpty(part) || part.StartsWith('-'))
+            {
+                return false;
+            }
+            foreach (char c in part)
+            {
+                if (char.IsControl(c) || char.IsWhiteSpace(c) || c is '#' or '"' or '\'')
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /// <summary>
-    /// Validates that a paper size name contains no leading hyphens or control characters.
+    /// Validates that a paper size name matches the printer's supported media list or standard CUPS option constraints.
     /// </summary>
-    public static bool IsValidPaperSize(string? paperSize)
+    public static bool IsValidPaperSize(string? paperSize, IReadOnlyList<string>? supportedSizes = null)
     {
         if (string.IsNullOrWhiteSpace(paperSize)) return false;
         string trimmed = paperSize.Trim();
         if (trimmed.StartsWith('-') || trimmed.Length > 64) return false;
-        return trimmed.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.' or '/');
+        foreach (char c in trimmed)
+        {
+            if (char.IsControl(c) || char.IsWhiteSpace(c) || c is '#' or '"' or '\'' or ';' or '&' or '|' or '`' or '$')
+            {
+                return false;
+            }
+        }
+
+        if (supportedSizes is { Count: > 0 })
+        {
+            string normalizedInput = NormalizePaperDisplayName(trimmed);
+            foreach (string supported in supportedSizes)
+            {
+                if (string.Equals(supported, trimmed, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(NormalizePaperDisplayName(supported), normalizedInput, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        return true;
     }
 }

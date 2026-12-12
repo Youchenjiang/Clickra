@@ -370,7 +370,8 @@ public static class PdfPrintProcessor
             cancellationToken.ThrowIfCancellationRequested();
 
             string mappedMedia = CupsPrintParser.MapMediaOption(options.PaperSize);
-            if (!CupsPrintParser.IsValidPaperSize(mappedMedia))
+            IReadOnlyList<string> supportedMedia = CupsPrinterDiscoveryService.GetSupportedPaperSizes(printerName);
+            if (!CupsPrintParser.IsValidPaperSize(mappedMedia, supportedMedia))
             {
                 throw new ArgumentException($"Invalid paper size: '{options.PaperSize}'", nameof(options));
             }
