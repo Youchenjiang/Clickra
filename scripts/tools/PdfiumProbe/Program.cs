@@ -663,7 +663,7 @@ internal static partial class Program
             bool textBand = (y % 48) is >= 14 and <= 24;
             for (int x = 0; x < imgW; x++)
             {
-                state = (state * 1664525u) + 1013904223u;
+                state = (state * 1_664_525u) + 1_013_904_223u;
                 int noise = (int)(state >> 28) - 8;
                 bool ink = textBand && ((x / 18 + y / 12) % 7 != 0) && x > 180 && x < imgW - 180;
                 int baseVal = ink ? 36 : 244;
