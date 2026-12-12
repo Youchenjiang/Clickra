@@ -108,7 +108,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Windows sample generation failed" }
           New-Item -ItemType Directory -Force tmp\win-cli-probe\pdf2img | Out-Null
           foreach ($s in @("01_poster_alpha","04_charts_screenshots","05_text_only","09_cjk_nonembedded","10_forms_annots")) {
-            & publish\ci\cli\Clickra.exe pdf2img "tmp\win-cli-probe\pdfium-samples\samples\$s.pdf" -o tmp\win-cli-probe\pdf2img -q
+            & publish\ci\cli\Clickra.exe pdf2img "tmp\win-cli-probe\pdfium-samples\samples\$s.pdf" -o tmp\win-cli-probe\pdf2img --quiet
             if ($LASTEXITCODE -ne 0) { throw "Windows pdf2img failed on $s" }
           }
 
@@ -216,26 +216,26 @@ jobs:
           python3 scripts/gen_missing_glyph_probe_pdfs.py tmp/unix-cli-probe/cjk-fixtures
           CLI_BIN="tmp/unix-cli-extracted/Clickra"
           for s in 01_poster_alpha 04_charts_screenshots 05_text_only 09_cjk_nonembedded 10_forms_annots; do
-            "$CLI_BIN" pdf2img "tmp/unix-cli-probe/pdfium-samples/samples/$s.pdf" -o tmp/unix-cli-probe/pdf2img -q
+            "$CLI_BIN" pdf2img "tmp/unix-cli-probe/pdfium-samples/samples/$s.pdf" -o tmp/unix-cli-probe/pdf2img --quiet
           done
           ls -la tmp/unix-cli-probe/pdf2img > tmp/unix-cli-probe/pdf2img-report.txt
           if [ "${{ matrix.rid }}" = "linux-x64" ]; then
             echo "=== Scenario 1: Linux WITHOUT fonts-noto-cjk (TC + JP fallback) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
-            OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk -q 2>&1)
+            OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
             echo "$OUT1" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             if echo "$OUT1" | grep -q "Noto Sans CJK"; then
               echo "ERROR: Unexpected missing-glyph warning for TC+JP with bundled fallback" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
               exit 1
             fi
             echo "=== Scenario 2: Linux WITHOUT fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
-            OUT2=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk -q 2>&1)
+            OUT2=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
             echo "$OUT2" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             echo "$OUT2" | grep -q "Noto Sans CJK KR"
             echo "$OUT2" | grep -q "Noto Sans CJK SC"
             echo "=== Scenario 3: Linux WITH fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
             fc-cache -f
-            OUT3=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk -q 2>&1)
+            OUT3=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
             echo "$OUT3" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             if echo "$OUT3" | grep -q "Noto Sans CJK"; then
               echo "ERROR: Unexpected missing-glyph warning when fonts-noto-cjk is installed" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
@@ -401,10 +401,8 @@ jobs:
           CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
           python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
           CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
-          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
-          CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=split-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
           CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-missing-glyph.png" "$PWD/tmp/unix-probe/pdf-fixtures/ko_sc_nonembedded.pdf" || rc=1
-          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-missing-glyph.png" "$PWD/tmp/unix-probe/pdf-fixtures/ko_sc_nonembedded.pdf" || rc=1
 
           # Capture Linux Home & Settings with right-click menu enabled
           CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
@@ -547,8 +545,7 @@ jobs:
           CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings-context-menu.png" "" || rc=1
           python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
           CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
-          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
-          CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=split-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
 
           # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
           {
