@@ -21,6 +21,9 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 
 cp "$PUBLISH_DIR/Clickra" "$STAGE_DIR/Clickra"
 chmod +x "$STAGE_DIR/Clickra"
+if [[ -f "$PUBLISH_DIR/THIRD-PARTY-NOTICES.txt" ]]; then
+  cp "$PUBLISH_DIR/THIRD-PARTY-NOTICES.txt" "$STAGE_DIR/THIRD-PARTY-NOTICES.txt"
+fi
 
 case "$RID" in
   linux-x64)

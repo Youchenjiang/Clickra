@@ -98,12 +98,19 @@ jobs:
           python scripts/verify_cli_parity.py --cli publish/ci/cli/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
           if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
-      - name: Run 7-sample PDF compression benchmark (Windows)
+      - name: Run 7-sample PDF compression benchmark and pdf2img probe (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
           dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/win-cli-probe/bench
           if ($LASTEXITCODE -ne 0) { throw "Windows PDF benchmark failed with exit code $LASTEXITCODE" }
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- render tmp/win-cli-probe/pdfium-samples
+          if ($LASTEXITCODE -ne 0) { throw "Windows sample generation failed" }
+          New-Item -ItemType Directory -Force tmp\win-cli-probe\pdf2img | Out-Null
+          foreach ($s in @("01_poster_alpha","04_charts_screenshots","05_text_only","09_cjk_nonembedded","10_forms_annots")) {
+            & publish\ci\cli\Clickra.exe pdf2img "tmp\win-cli-probe\pdfium-samples\samples\$s.pdf" -o tmp\win-cli-probe\pdf2img -q
+            if ($LASTEXITCODE -ne 0) { throw "Windows pdf2img failed on $s" }
+          }
 
       - name: Upload Windows CLI compress probe artifact
         if: matrix.expected == 'publish/ci/cli/Clickra.exe' && always()
@@ -113,6 +120,7 @@ jobs:
           path: |
             tmp/win-cli-probe/cli-probe.log
             tmp/win-cli-probe/bench/baseline_report.txt
+            tmp/win-cli-probe/pdf2img/*.png
           if-no-files-found: warn
           retention-days: 7
 
@@ -199,6 +207,42 @@ jobs:
         run: |
           dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/unix-cli-probe/bench
 
+      - name: Run pdf2img and 3-scenario missing-glyph probes (Unix)
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-cli-probe/pdf2img tmp/unix-cli-probe/cjk-fixtures tmp/unix-cli-probe/pdf2img-cjk
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- render tmp/unix-cli-probe/pdfium-samples
+          python3 scripts/gen_missing_glyph_probe_pdfs.py tmp/unix-cli-probe/cjk-fixtures
+          CLI_BIN="tmp/unix-cli-extracted/Clickra"
+          for s in 01_poster_alpha 04_charts_screenshots 05_text_only 09_cjk_nonembedded 10_forms_annots; do
+            "$CLI_BIN" pdf2img "tmp/unix-cli-probe/pdfium-samples/samples/$s.pdf" -o tmp/unix-cli-probe/pdf2img -q
+          done
+          ls -la tmp/unix-cli-probe/pdf2img > tmp/unix-cli-probe/pdf2img-report.txt
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            echo "=== Scenario 1: Linux WITHOUT fonts-noto-cjk (TC + JP fallback) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk -q 2>&1)
+            echo "$OUT1" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            if echo "$OUT1" | grep -q "Noto Sans CJK"; then
+              echo "ERROR: Unexpected missing-glyph warning for TC+JP with bundled fallback" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+              exit 1
+            fi
+            echo "=== Scenario 2: Linux WITHOUT fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            OUT2=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk -q 2>&1)
+            echo "$OUT2" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            echo "$OUT2" | grep -q "Noto Sans CJK KR"
+            echo "$OUT2" | grep -q "Noto Sans CJK SC"
+            echo "=== Scenario 3: Linux WITH fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+            fc-cache -f
+            OUT3=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk -q 2>&1)
+            echo "$OUT3" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            if echo "$OUT3" | grep -q "Noto Sans CJK"; then
+              echo "ERROR: Unexpected missing-glyph warning when fonts-noto-cjk is installed" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+              exit 1
+            fi
+          fi
+
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -207,6 +251,9 @@ jobs:
           path: |
             tmp/unix-cli-probe/cli-probe.log
             tmp/unix-cli-probe/bench/baseline_report.txt
+            tmp/unix-cli-probe/pdf2img/*.png
+            tmp/unix-cli-probe/pdf2img-report.txt
+            tmp/unix-cli-probe/missing-glyph-scenarios.log
           if-no-files-found: warn
           retention-days: 7
 
@@ -352,6 +399,12 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
           CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
+          python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
+          CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-missing-glyph.png" "$PWD/tmp/unix-probe/pdf-fixtures/ko_sc_nonembedded.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-missing-glyph.png" "$PWD/tmp/unix-probe/pdf-fixtures/ko_sc_nonembedded.pdf" || rc=1
 
           # Capture Linux Home & Settings with right-click menu enabled
           CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
@@ -492,6 +545,10 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
           CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings.png" "" || rc=1
           CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings-context-menu.png" "" || rc=1
+          python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
+          CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
 
           # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
           {
@@ -600,6 +657,25 @@ jobs:
             --macos tmp/parity/macos/bench/baseline_report.txt `
             --max-gap-pp 5.0
           if ($LASTEXITCODE -ne 0) { throw "Cross-platform PDF benchmark parity check failed with exit code $LASTEXITCODE" }
+
+      - name: Compare 3-OS pdf2img output (PSNR / SSIM)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tmp\parity\pdf2img-win, tmp\parity\pdf2img-linux, tmp\parity\pdf2img-macos, tmp\parity\pdf2img-compare | Out-Null
+          Copy-Item tmp\parity\win\pdf2img\*.png tmp\parity\pdf2img-win\ -ErrorAction SilentlyContinue
+          Copy-Item tmp\parity\linux\pdf2img\*.png tmp\parity\pdf2img-linux\ -ErrorAction SilentlyContinue
+          Copy-Item tmp\parity\macos\pdf2img\*.png tmp\parity\pdf2img-macos\ -ErrorAction SilentlyContinue
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/parity/pdf2img-win tmp/parity/pdf2img-linux tmp/parity/pdf2img-compare/win-vs-linux
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/parity/pdf2img-win tmp/parity/pdf2img-macos tmp/parity/pdf2img-compare/win-vs-macos
+
+      - name: Upload 3-OS pdf2img comparison report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pdf2img-3os-compare
+          path: tmp/parity/pdf2img-compare
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify product icon assets
         shell: powershell
