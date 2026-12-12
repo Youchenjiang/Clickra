@@ -15,6 +15,8 @@ namespace Clickra.Core.Rendering;
 /// <summary>Decoded bitmap wrapper backed by <see cref="System.Drawing.Bitmap"/> on Windows.</summary>
 internal sealed class WindowsBitmapImage : IBitmapImage
 {
+    private bool _detached;
+
     public WindowsBitmapImage(Bitmap bitmap)
     {
         Bitmap = bitmap ?? throw new ArgumentNullException(nameof(bitmap));
@@ -26,7 +28,19 @@ internal sealed class WindowsBitmapImage : IBitmapImage
     public double HorizontalDpi => Bitmap.HorizontalResolution;
     public double VerticalDpi => Bitmap.VerticalResolution;
 
-    public void Dispose() => Bitmap.Dispose();
+    internal Bitmap DetachBitmap()
+    {
+        _detached = true;
+        return Bitmap;
+    }
+
+    public void Dispose()
+    {
+        if (!_detached)
+        {
+            Bitmap.Dispose();
+        }
+    }
 }
 
 /// <summary>Windows bitmap implementation wrapping GDI+, WIC/WinRT, and Imazen.WebP.</summary>

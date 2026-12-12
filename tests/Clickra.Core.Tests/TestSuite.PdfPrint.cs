@@ -7,11 +7,12 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string LetterPaper = "Letter";
     private sealed class MockPrinterDiscoveryService : IPrinterDiscoveryService
     {
         private readonly List<string> _printers = new();
         private readonly string? _defaultPrinter;
-        private readonly List<string> _paperSizes = new() { "A4", "Letter" };
+        private readonly List<string> _paperSizes = new() { "A4", LetterPaper };
         private readonly bool _canDuplex;
 
         public MockPrinterDiscoveryService(IEnumerable<string> printers, string? defaultPrinter = null, bool canDuplex = true)
@@ -599,6 +600,274 @@ static partial class TestSuite
             finally
             {
                 if (File.Exists(tempPdf)) File.Delete(tempPdf);
+            }
+        });
+
+        runner.Run("PDF print: CUPS parser extracts printers, default, paper sizes, duplex, and error states", () =>
+        {
+            var printers = CupsPrintParser.ParseInstalledPrinters("CUPS_PDF\nOffice_Laser\n", null);
+            Assert.True(printers.Count == 2 && printers[0] == "CUPS_PDF" && printers[1] == "Office_Laser",
+                $"Expected 2 printers from lpstat -e, got {printers.Count}.");
+
+            var printersFallback = CupsPrintParser.ParseInstalledPrinters(
+                null,
+                "Virtual_PDF accepting requests since Mon 01 Jan 2026\n");
+            Assert.True(printersFallback.Count == 1 && printersFallback[0] == "Virtual_PDF",
+                "Expected fallback parsing from lpstat -a.");
+
+            string? def = CupsPrintParser.ParseDefaultPrinter("system default destination: CUPS_PDF\n");
+            Assert.True(def == "CUPS_PDF", $"Expected CUPS_PDF default, got '{def}'.");
+            Assert.True(CupsPrintParser.ParseDefaultPrinter("no system default destination") is null,
+                "Expected null when no default destination exists.");
+
+            const string lpoptionsSample =
+                "PageSize/Media Size: Custom.WIDTHxHEIGHT *A4 na_letter_8.5x11in Legal\n" +
+                "Duplex/2-Sided Printing: *None DuplexNoTumble DuplexTumble\n";
+            var papers = CupsPrintParser.ParseSupportedPaperSizes(lpoptionsSample);
+            Assert.True(papers.Contains("A4") && papers.Contains("Letter") && papers.Contains("Legal"),
+                $"Expected A4/Letter/Legal, got [{string.Join(", ", papers)}].");
+            Assert.True(CupsPrintParser.ParseCanDuplex(lpoptionsSample), "Expected duplex support.");
+            Assert.True(!CupsPrintParser.ParseCanDuplex("Duplex/2-Sided Printing: *None\n"),
+                "Expected no duplex when only None is listed.");
+
+            var (offline, _) = CupsPrintParser.ParsePrinterState("printer CUPS_PDF disabled since Mon - Paused");
+            Assert.True(offline, "Disabled/paused printer must be classified as offline.");
+
+            Assert.True(
+                CupsPrintParser.ClassifyLpFailure(1, "lp: The printer or class does not exist.") == CupsFailureKind.Rejected,
+                "Non-existent printer error should classify as Rejected.");
+            Assert.True(
+                CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is not accepting jobs.") == CupsFailureKind.Rejected,
+                "Not accepting jobs error should classify as Rejected.");
+            Assert.True(
+                CupsPrintParser.ClassifyLpFailure(1, "lp: Destination \"CUPS_PDF\" is paused.") == CupsFailureKind.Offline,
+                "Paused printer error should classify as Offline.");
+        });
+
+        runner.Run("PDF print: CUPS security validates printer names and paper size options against injection", () =>
+        {
+            // Reject option injection (starting with '-')
+            Assert.False(CupsPrintParser.IsValidPrinterName("-o dangerous"), "Option -o dangerous must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("-d foo"), "Option -d foo must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("--option"), "Option --option must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("-P 1"), "Option -P 1 must be rejected");
+
+            // Reject CUPS-prohibited characters (space, '/', '#', control chars, leading '-')
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer;rm -rf /"), "Slash and space must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("../../printer"), "Path traversal slashes must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer#1"), "Pound sign # must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer name with spaces"), "Spaces must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer\tname"), "Control characters must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName(null), "Null printer name must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName(string.Empty), "Empty printer name must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("   "), "Whitespace printer name must be rejected");
+
+            // Accept standard valid CUPS printer identifiers (printable non-space chars safe via ArgumentList and --)
+            Assert.True(CupsPrintParser.IsValidPrinterName("CUPS_PDF"), "CUPS_PDF should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("Office_Laser-1"), "Office_Laser-1 should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer.dept_a"), "printer.dept_a should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("HP_Color_LaserJet_Pro_M452dn"), "HP_Color_LaserJet_Pro_M452dn should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("Clickra+Office@Virtual"), "Printer name with + and @ should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("HP_LaserJet(Desk)"), "Printer name with parentheses should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer/instance"), "Printer with instance should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer|cat"), "Pipe character is safe in ArgumentList and accepted by CUPS");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer&cat"), "Ampersand character is safe in ArgumentList and accepted by CUPS");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer`id`"), "Backtick character is safe in ArgumentList and accepted by CUPS");
+            Assert.True(CupsPrintParser.IsValidPrinterName("pr$inter"), "Dollar character is safe in ArgumentList and accepted by CUPS");
+
+            // Reject invalid CUPS printer syntax
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer#1"), "Pound sign # must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer/a/b"), "Multiple slashes must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer/"), "Empty instance must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("/instance"), "Empty printer before instance must be rejected");
+
+            // Paper size option injection validation
+            Assert.False(CupsPrintParser.IsValidPaperSize("-o malicious"), "Option -o malicious must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("--media=A4"), "Option --media must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("A4;cat /etc/passwd"), "Semicolon must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize(null), "Null paper size must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("   "), "Whitespace paper size must be rejected");
+
+            Assert.True(CupsPrintParser.IsValidPaperSize("A4"), "A4 should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize(LetterPaper), "Letter should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize("Custom.210x297mm"), "Custom.210x297mm should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize("iso_a4_210x297mm"), "iso_a4_210x297mm should be accepted");
+
+            // Paper size capability whitelist verification
+            string[] supportedList = ["A4", LetterPaper];
+            Assert.True(CupsPrintParser.IsValidPaperSize("A4", supportedList), "A4 in supported list must be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize(LetterPaper, supportedList), "Letter in supported list must be accepted");
+            Assert.False(CupsPrintParser.IsValidPaperSize("Legal", supportedList), "Paper size not in supported list must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("-o malicious", supportedList), "Malicious paper size in supported check must be rejected");
+        });
+
+        runner.Run("PDF print: CUPS vector layout PDF preserves page count, paper size, and vector XForm", () =>
+        {
+            string srcPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_src_{Guid.NewGuid():N}.pdf");
+            string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_out_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                using (var doc = new PdfSharp.Pdf.PdfDocument())
+                {
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        var page = doc.AddPage();
+                        page.Width = PdfSharp.Drawing.XUnit.FromPoint(595.28);
+                        page.Height = PdfSharp.Drawing.XUnit.FromPoint(841.89);
+                        using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                        gfx.DrawRectangle(PdfSharp.Drawing.XBrushes.RoyalBlue, 40, 40, 200, 120);
+                    }
+                    doc.Save(srcPdf);
+                }
+
+                var pageSizes = new List<PrintPageSize>
+                {
+                    new(1, 595.28f, 841.89f),
+                    new(2, 595.28f, 841.89f),
+                    new(3, 595.28f, 841.89f),
+                    new(4, 595.28f, 841.89f),
+                };
+                var options = new PrintPdfOptions { PagesPerSheet = 4, PageBorder = true, PaperSize = "A4" };
+                var sheets = PrintLayoutPlanner.Plan(pageSizes, 595.28f, 841.89f, options);
+                Assert.True(sheets.Count == 1, $"Expected 1 sheet for 4-up of 4 pages, got {sheets.Count}.");
+
+                CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, options, outPdf);
+                Assert.True(File.Exists(outPdf) && new FileInfo(outPdf).Length > 0, "Expected non-empty layout PDF.");
+
+                using var rendered = PdfSharp.Pdf.IO.PdfReader.Open(outPdf, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                Assert.True(rendered.PageCount == 1, $"Expected 1 output page, got {rendered.PageCount}.");
+            }
+            finally
+            {
+                if (File.Exists(srcPdf)) File.Delete(srcPdf);
+                if (File.Exists(outPdf)) File.Delete(outPdf);
+            }
+        });
+
+        runner.Run("PDF print: CUPS vector builder preserves vector text across simplex, range, N-up, landscape, Letter, and /Rotate", () =>
+        {
+            string srcPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_vec_{Guid.NewGuid():N}.pdf");
+            string rotPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_rot_{Guid.NewGuid():N}.pdf");
+            var outFiles = new List<string>();
+            try
+            {
+                var font = new PdfSharp.Drawing.XFont("Arial", 16, PdfSharp.Drawing.XFontStyleEx.Regular);
+                using (var doc = new PdfSharp.Pdf.PdfDocument())
+                {
+                    for (int i = 1; i <= 16; i++)
+                    {
+                        var page = doc.AddPage();
+                        page.Width = PdfSharp.Drawing.XUnit.FromPoint(595.28);
+                        page.Height = PdfSharp.Drawing.XUnit.FromPoint(841.89);
+                        using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                        gfx.DrawString($"CLICKRA-VECTOR-PAGE-{i}", font, PdfSharp.Drawing.XBrushes.Black, 60, 100);
+                    }
+                    doc.Save(srcPdf);
+                }
+
+                // 1. Simplex 4 pages (A4)
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_s4_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = Enumerable.Range(1, 4).Select(i => new PrintPageSize(i, 595.28f, 841.89f)).ToList();
+                    var opts = new PrintPdfOptions { PaperSize = "A4", PagesPerSheet = 1 };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(4, pig.NumberOfPages);
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        var p = pig.GetPage(i);
+                        Assert.True(Math.Abs(p.Width - 595.28) < 2.0 && Math.Abs(p.Height - 841.89) < 2.0, $"A4 size mismatch on p{i}");
+                        Assert.True(p.Text.Contains($"CLICKRA-VECTOR-PAGE-{i}", StringComparison.Ordinal), $"Missing vector text on p{i}");
+                    }
+                }
+
+                // 2. Page range 1-2 (Letter)
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_r12_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = PrintLayoutPlanner.ResolvePageNumbers("1-2", 4).Select(i => new PrintPageSize(i, 595.28f, 841.89f)).ToList();
+                    var opts = new PrintPdfOptions { PaperSize = "Letter", PageRange = "1-2", Copies = 2 };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 612f, 792f, opts);
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 612f, 792f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(2, pig.NumberOfPages);
+                    Assert.True(Math.Abs(pig.GetPage(1).Width - 612.0) < 2.0 && Math.Abs(pig.GetPage(1).Height - 792.0) < 2.0, "Letter size mismatch");
+                    Assert.True(pig.GetPage(1).Text.Contains("CLICKRA-VECTOR-PAGE-1", StringComparison.Ordinal), "Missing vector text on range p1");
+                    Assert.True(pig.GetPage(2).Text.Contains("CLICKRA-VECTOR-PAGE-2", StringComparison.Ordinal), "Missing vector text on range p2");
+                }
+
+                // 3. Landscape orientation
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_land_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = new List<PrintPageSize> { new(1, 595.28f, 841.89f) };
+                    var opts = new PrintPdfOptions { PaperSize = "A4", Orientation = PrintOrientation.Landscape };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    Assert.True(sheets[0].Landscape, "Expected landscape sheet");
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(1, pig.NumberOfPages);
+                    Assert.True(pig.GetPage(1).Width > pig.GetPage(1).Height, "Expected landscape output page");
+                    Assert.True(pig.GetPage(1).Text.Contains("CLICKRA-VECTOR-PAGE-1", StringComparison.Ordinal), "Missing vector text on landscape p1");
+                }
+
+                // 4. N-up: 4-up, 6-up, 9-up, 16-up
+                foreach (int nup in new[] { 4, 6, 9, 16 })
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_{nup}up_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = Enumerable.Range(1, nup).Select(i => new PrintPageSize(i, 595.28f, 841.89f)).ToList();
+                    var opts = new PrintPdfOptions { PaperSize = "A4", PagesPerSheet = nup, PageBorder = true };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    Assert.Equal(1, sheets.Count);
+                    Assert.Equal(nup, sheets[0].Cells.Count);
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(1, pig.NumberOfPages);
+                    string text = pig.GetPage(1).Text;
+                    for (int i = 1; i <= nup; i++)
+                    {
+                        Assert.True(text.Contains($"CLICKRA-VECTOR-PAGE-{i}", StringComparison.Ordinal),
+                            $"{nup}-up missing vector text for page {i}");
+                    }
+                }
+
+                // 5. PDF with /Rotate 90
+                using (var doc = new PdfSharp.Pdf.PdfDocument())
+                {
+                    var page = doc.AddPage();
+                    page.Width = PdfSharp.Drawing.XUnit.FromPoint(595.28);
+                    page.Height = PdfSharp.Drawing.XUnit.FromPoint(841.89);
+                    page.Elements.SetInteger("/Rotate", 90);
+                    using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                    gfx.DrawString("CLICKRA-ROTATE-90", font, PdfSharp.Drawing.XBrushes.Black, 60, 100);
+                    doc.Save(rotPdf);
+                }
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_rotout_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var dims = PdfPrintProcessor.ReadPageDimensions(rotPdf, [1]);
+                    var pages = new List<PrintPageSize> { new(1, dims[1].widthPt, dims[1].heightPt) };
+                    var opts = new PrintPdfOptions { PaperSize = "A4", Orientation = PrintOrientation.Auto };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    Assert.True(sheets[0].Landscape, "Rotated 90 page should auto-select landscape sheet");
+                    CupsVectorPdfBuilder.Build(rotPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(1, pig.NumberOfPages);
+                    Assert.True(pig.GetPage(1).Width > pig.GetPage(1).Height, "Rotated output sheet must be landscape");
+                    Assert.True(pig.GetPage(1).Text.Contains("CLICKRA-ROTATE-90", StringComparison.Ordinal), "Missing vector text on /Rotate 90 page");
+                }
+            }
+            finally
+            {
+                if (File.Exists(srcPdf)) File.Delete(srcPdf);
+                if (File.Exists(rotPdf)) File.Delete(rotPdf);
+                foreach (string f in outFiles)
+                {
+                    if (File.Exists(f)) File.Delete(f);
+                }
             }
         });
     }

@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.1.3.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.0.0.
 
 ---
 
@@ -15,9 +15,9 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Improved PDF compression and quality protection: Clickra now directly recompresses embedded JPEG photos and scanned pages based on their actual drawn size on the page, while keeping charts and screenshots lossless for crisp text and lines.
-- Fixed an issue where compressing PDFs containing transparent images could corrupt the image mask, and added clear explanations when a PDF cannot be shrunk further (such as mostly text or already compact images).
-- Improved Finder Services guidance wrapping in the macOS preview Settings page; all other Windows features and behavior remain unchanged.
+- Fixed Windows "PDF to Images" output size and embedded DPI metadata: exported images previously turned out larger than configured and varied with display scaling; they now match the exact requested DPI across PNG, JPG, and WebP.
+- Added PDF to Images (with missing-glyph detection), Split PDF thumbnails and zoom preview, and CUPS vector printing (with N-up layout and paper/duplex capability detection) to the macOS and Linux previews.
+- All other Windows features, Split thumbnails, and Print preview outputs remain unchanged.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

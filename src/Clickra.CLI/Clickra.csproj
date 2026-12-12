@@ -29,6 +29,16 @@
 
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="\" />
+    <None Include="../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('win')) And '$(RuntimeIdentifier)' != ''">
+    <Content Include="../../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('win'))">
+    <EmbeddedResource Include="..\Clickra.Desktop\Assets\Fonts\NotoSansTC-Regular.ttf"
+                      LogicalName="Clickra.CLI.Assets.NotoSansTC-Regular.ttf" />
   </ItemGroup>
 
   <ItemGroup>
@@ -49,13 +59,17 @@
     <ProjectReference Include="..\Clickra.Core\Clickra.Core.csproj" />
   </ItemGroup>
 
-  <!-- Keep only linux-x64 (and osx from SkiaSharp) in the framework-dependent Global Tool package. -->
+  <!-- Keep only linux-x64 and osx-arm64 native assets in the framework-dependent Global Tool package. -->
   <Target Name="_TrimUnsupportedLinuxSkiaRids"
           AfterTargets="ResolvePackageAssets"
           Condition="'$(RuntimeIdentifier)' == ''">
     <ItemGroup>
       <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
                                     Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'SkiaSharp.NativeAssets.Linux.NoDependencies' and '%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)' != 'linux-x64'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'bblanchon.PDFium.Linux' and '%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)' != 'linux-x64'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'bblanchon.PDFium.macOS' and '%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)' != 'osx-arm64'" />
     </ItemGroup>
   </Target>
 

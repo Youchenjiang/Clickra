@@ -98,12 +98,19 @@ jobs:
           python scripts/verify_cli_parity.py --cli publish/ci/cli/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
           if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
-      - name: Run 7-sample PDF compression benchmark (Windows)
+      - name: Run 7-sample PDF compression benchmark and pdf2img probe (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
           dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/win-cli-probe/bench
           if ($LASTEXITCODE -ne 0) { throw "Windows PDF benchmark failed with exit code $LASTEXITCODE" }
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- render tmp/win-cli-probe/pdfium-samples
+          if ($LASTEXITCODE -ne 0) { throw "Windows sample generation failed" }
+          New-Item -ItemType Directory -Force tmp\win-cli-probe\pdf2img | Out-Null
+          foreach ($s in @("01_poster_alpha","04_charts_screenshots","05_text_only","09_cjk_nonembedded","10_forms_annots")) {
+            & publish\ci\cli\Clickra.exe pdf2img "tmp\win-cli-probe\pdfium-samples\samples\$s.pdf" -o tmp\win-cli-probe\pdf2img --quiet
+            if ($LASTEXITCODE -ne 0) { throw "Windows pdf2img failed on $s" }
+          }
 
       - name: Upload Windows CLI compress probe artifact
         if: matrix.expected == 'publish/ci/cli/Clickra.exe' && always()
@@ -113,6 +120,7 @@ jobs:
           path: |
             tmp/win-cli-probe/cli-probe.log
             tmp/win-cli-probe/bench/baseline_report.txt
+            tmp/win-cli-probe/pdf2img/*.png
           if-no-files-found: warn
           retention-days: 7
 
@@ -199,6 +207,325 @@ jobs:
         run: |
           dotnet run --project scripts/tools/PdfBenchmark/PdfBenchmark.csproj -c Release -- tmp/unix-cli-probe/bench
 
+      - name: Run pdf2img and 3-scenario missing-glyph probes (Unix)
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-cli-probe/pdf2img tmp/unix-cli-probe/cjk-fixtures tmp/unix-cli-probe/pdf2img-cjk
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- render tmp/unix-cli-probe/pdfium-samples
+          python3 scripts/gen_missing_glyph_probe_pdfs.py tmp/unix-cli-probe/cjk-fixtures
+          CLI_BIN="tmp/unix-cli-extracted/Clickra"
+          for s in 01_poster_alpha 04_charts_screenshots 05_text_only 09_cjk_nonembedded 10_forms_annots; do
+            "$CLI_BIN" pdf2img "tmp/unix-cli-probe/pdfium-samples/samples/$s.pdf" -o tmp/unix-cli-probe/pdf2img --quiet
+          done
+          ls -la tmp/unix-cli-probe/pdf2img > tmp/unix-cli-probe/pdf2img-report.txt
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- sizes tmp/unix-cli-probe/pdf2img-sizes
+          python3 - <<'PY' | tee -a tmp/unix-cli-probe/pdf2img-report.txt
+          import struct
+          from pathlib import Path
+
+          def png_info(p):
+              data = p.read_bytes()
+              w, h = struct.unpack(">II", data[16:24])
+              dpi = None
+              idx = 8
+              while idx + 8 <= len(data):
+                  length = struct.unpack(">I", data[idx:idx+4])[0]
+                  ctype = data[idx+4:idx+8]
+                  if ctype == b"pHYs" and length == 9:
+                      px, py, unit = struct.unpack(">IIB", data[idx+8:idx+17])
+                      if unit == 1:
+                          dpi = (round(px / 39.3701, 2), round(py / 39.3701, 2))
+                      break
+                  idx += 12 + length
+              return (w, h), dpi
+
+          def jpg_info(p):
+              data = p.read_bytes()
+              size = None
+              dpi = None
+              i = 2
+              while i + 4 <= len(data):
+                  if data[i] != 0xFF:
+                      break
+                  m = data[i+1]
+                  if m in (0xD8, 0xD9, 0xDA):
+                      i += 2
+                      continue
+                  seg_len = struct.unpack(">H", data[i+2:i+4])[0]
+                  if m == 0xE0 and data[i+4:i+9] == b"JFIF\x00":
+                      unit = data[i+11]
+                      xd, yd = struct.unpack(">HH", data[i+12:i+16])
+                      dpi = (xd, yd, f"unit={unit}")
+                  elif m in (0xC0, 0xC2):
+                      h, w = struct.unpack(">HH", data[i+5:i+9])
+                      size = (w, h)
+                  i += 2 + seg_len
+              return size, dpi
+
+          def webp_info(p):
+              data = p.read_bytes()
+              size = None
+              dpi = None
+              idx = 12
+              while idx + 8 <= len(data):
+                  cid = data[idx:idx+4]
+                  clen = struct.unpack("<I", data[idx+4:idx+8])[0]
+                  payload = data[idx+8:idx+8+clen]
+                  if cid == b"VP8X" and len(payload) >= 10:
+                      w = 1 + int.from_bytes(payload[4:7], "little")
+                      h = 1 + int.from_bytes(payload[7:10], "little")
+                      size = (w, h)
+                  elif cid == b"EXIF" and len(payload) >= 8:
+                      tiff = payload[6:] if payload.startswith(b"Exif\x00\x00") else payload
+                      if len(tiff) >= 8 and tiff[:2] in (b"II", b"MM"):
+                          bo = "<" if tiff[:2] == b"II" else ">"
+                          ifd_off = struct.unpack(bo + "I", tiff[4:8])[0]
+                          if ifd_off + 2 <= len(tiff):
+                              cnt = struct.unpack(bo + "H", tiff[ifd_off:ifd_off+2])[0]
+                              xr = yr = unit = None
+                              for j in range(cnt):
+                                  e = ifd_off + 2 + j * 12
+                                  if e + 12 > len(tiff):
+                                      break
+                                  tag, typ, n, val_off = struct.unpack(bo + "HHII", tiff[e:e+12])
+                                  if tag in (282, 283) and typ == 5 and val_off + 8 <= len(tiff):
+                                      num, den = struct.unpack(bo + "II", tiff[val_off:val_off+8])
+                                      if den:
+                                          if tag == 282: xr = round(num / den, 2)
+                                          else: yr = round(num / den, 2)
+                                  elif tag == 296:
+                                      unit = val_off & 0xFFFF if bo == "<" else (val_off >> 16)
+                              if xr is not None and yr is not None:
+                                  dpi = (xr, yr, f"unit={unit}")
+                  idx += 8 + clen + (clen & 1)
+              return size, dpi
+
+          root = Path("tmp/unix-cli-probe/pdf2img-sizes")
+          print("=== 3-Size x 3-DPI Pixel & Metadata Report ===")
+          for name in ["a4_595x842", "letter_612x792", "custom_100x100"]:
+              for dpi in [72, 150, 300]:
+                  for fmt in ["png", "jpg", "webp"]:
+                      f = root / f"{name}_dpi{dpi}_{fmt}" / f"{name}.{fmt}"
+                      if fmt == "png":
+                          sz, meta = png_info(f)
+                      elif fmt == "jpg":
+                          sz, meta = jpg_info(f)
+                      else:
+                          sz, meta = webp_info(f)
+                      print(f"{name} dpi={dpi} {fmt}: size={sz} embedded_dpi={meta}")
+          PY
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            echo "=== Scenario 1: Linux WITHOUT fonts-noto-cjk (TC + JP fallback) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
+            echo "$OUT1" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            if echo "$OUT1" | grep -q "Noto Sans CJK"; then
+              echo "ERROR: Unexpected missing-glyph warning for TC+JP with bundled fallback" >&2
+              exit 1
+            fi
+            echo "=== Scenario 2: Linux WITHOUT fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            OUT2=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
+            echo "$OUT2" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            echo "$OUT2" | grep -q "Noto Sans CJK KR"
+            echo "$OUT2" | grep -q "Noto Sans CJK SC"
+            echo "=== Scenario 3: Linux WITH fonts-noto-cjk (Korean + SC-only) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+            fc-cache -f
+            OUT3=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/ko_sc_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
+            echo "$OUT3" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
+            if echo "$OUT3" | grep -q "Noto Sans CJK"; then
+              echo "ERROR: Unexpected missing-glyph warning when fonts-noto-cjk is installed" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Run CUPS virtual printer E2E tests (Unix)
+        if: matrix.kind == 'publish'
+        shell: bash
+        run: |
+          mkdir -p tmp/unix-cli-probe/print-e2e
+          CLI_BIN="tmp/unix-cli-extracted/Clickra"
+          python3 - <<'PY'
+          from pathlib import Path
+          # 4-page A4 PDF for simplex, duplex, N-up, page-range, copies E2E
+          objs = {
+              1: b"<< /Type /Catalog /Pages 2 0 R >>",
+              2: b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 >>",
+              7: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+          }
+          for idx, obj_id in enumerate([3, 4, 5, 6], start=1):
+              c_id = 7 + idx
+              stream = f"BT /F1 24 Tf 72 720 Td (Clickra Print E2E Page {idx}) Tj ET\n".encode("ascii")
+              objs[obj_id] = f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents {c_id} 0 R >>".encode("ascii")
+              objs[c_id] = f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream"
+
+          chunks = [b"%PDF-1.4\n"]
+          offsets = {}
+          cur = len(chunks[0])
+          for i in range(1, 12):
+              offsets[i] = cur
+              part = f"{i} 0 obj\n".encode("ascii") + objs[i] + b"\nendobj\n"
+              chunks.append(part)
+              cur += len(part)
+          xref = [b"xref\n0 12\n0000000000 65535 f \n"] + [f"{offsets[i]:010d} 00000 n \n".encode("ascii") for i in range(1, 12)]
+          trailer = f"trailer\n<< /Size 12 /Root 1 0 R >>\nstartxref\n{cur}\n%%EOF\n".encode("ascii")
+          Path("tmp/unix-cli-probe/print-e2e/sample4p.pdf").write_bytes(b"".join(chunks + xref + [trailer]))
+          PY
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            sudo apt-get update && sudo apt-get install -y cups printer-driver-cups-pdf
+            sudo service cups start || sudo cupsd
+            sleep 2
+            PRINTER=$(lpstat -e | head -n 1 || true)
+            if [ -z "$PRINTER" ]; then
+              sudo lpadmin -p ClickraVirtualPDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+              PRINTER="ClickraVirtualPDF"
+            fi
+            sudo lpadmin -d "$PRINTER"
+          else
+            sudo cupsctl --remote-any || true
+            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || true
+            sleep 1
+            cat > /tmp/clickra-virtual.ppd <<'PPD'
+          *PPD-Adobe: "4.3"
+          *FormatVersion: "4.3"
+          *FileVersion: "1.0"
+          *LanguageVersion: English
+          *LanguageEncoding: ISOLatin1
+          *PCFileName: "CLICKRA.PPD"
+          *Manufacturer: "Clickra"
+          *Product: "(Clickra Virtual PDF)"
+          *ModelName: "Clickra Virtual PDF"
+          *ShortNickName: "Clickra Virtual PDF"
+          *NickName: "Clickra Virtual PDF"
+          *PSVersion: "(3010.000) 0"
+          *LanguageLevel: "3"
+          *ColorDevice: True
+          *DefaultColorSpace: RGB
+          *FileSystem: False
+          *Throughput: "8"
+          *OpenUI *PageSize/Media Size: PickOne
+          *DefaultPageSize: A4
+          *PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
+          *PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
+          *CloseUI: *PageSize
+          *OpenUI *Duplex/2-Sided Printing: PickOne
+          *DefaultDuplex: None
+          *Duplex None/Off: "<</Duplex false>>setpagedevice"
+          *Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
+          *Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
+          *CloseUI: *Duplex
+          PPD
+            sudo lpadmin -p ClickraVirtualPDF -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
+            sudo lpadmin -d ClickraVirtualPDF
+            PRINTER="ClickraVirtualPDF"
+          fi
+          {
+            echo "=== Virtual Printer: $PRINTER ==="
+            lpstat -e
+            lpstat -d
+            lpoptions -p "$PRINTER" -l
+            echo "--- Test 1: Simplex 1-up (4 pages) ---"
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t1_simplex4p.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t1_simplex4p.pdf --printer "$PRINTER" --duplex simplex --paper A4 --quiet
+            sleep 2
+            echo "--- Test 2: Duplex long-edge (4 pages) ---"
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t2_duplex_long.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t2_duplex_long.pdf --printer "$PRINTER" --duplex long --paper A4 --quiet
+            sleep 2
+            echo "--- Test 3: Page range 1-2 + copies 2 ---"
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t3_range12_c2.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t3_range12_c2.pdf --printer "$PRINTER" --pages 1-2 --copies 2 --paper A4 --quiet
+            sleep 2
+            echo "--- Test 4: N-up 4-up (4 pages -> 1 sheet) ---"
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t4_4up.pdf
+            dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-nup tmp/unix-cli-probe/print-e2e/t4_4up.pdf "$PRINTER" 4
+            sleep 4
+            echo "--- Test 5: Print to printer name containing '+' and '@' ---"
+            SPECIAL_PRINTER="Clickra+Office@Virtual"
+            if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+              sudo lpadmin -p "$SPECIAL_PRINTER" -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+            else
+              sudo lpadmin -p "$SPECIAL_PRINTER" -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
+            fi
+            cp tmp/unix-cli-probe/print-e2e/sample4p.pdf tmp/unix-cli-probe/print-e2e/t5_special_name.pdf
+            "$CLI_BIN" print-pdf tmp/unix-cli-probe/print-e2e/t5_special_name.pdf --printer "$SPECIAL_PRINTER" --paper A4 --quiet
+            sleep 2
+            echo "--- Completed CUPS jobs ---"
+            lpstat -W completed -o || true
+            echo "--- IPP Job Control Attributes ---"
+            sudo python3 - <<'PY'
+          import glob, struct
+
+          def parse_ipp_attrs(raw):
+              attrs = {}
+              i = 8
+              cur_name = None
+              while i < len(raw):
+                  tag = raw[i]
+                  i += 1
+                  if tag == 0x03:
+                      break
+                  if tag < 0x10:
+                      continue
+                  if i + 2 > len(raw):
+                      break
+                  nlen = struct.unpack(">H", raw[i:i+2])[0]
+                  i += 2
+                  name = raw[i:i+nlen].decode("utf-8", "replace")
+                  i += nlen
+                  if i + 2 > len(raw):
+                      break
+                  vlen = struct.unpack(">H", raw[i:i+2])[0]
+                  i += 2
+                  val = raw[i:i+vlen]
+                  i += vlen
+                  if name:
+                      cur_name = name
+                  if cur_name in ("job-id", "job-name", "copies", "sides", "media", "print-color-mode"):
+                      if tag == 0x21 and len(val) == 4:
+                          v = struct.unpack(">i", val)[0]
+                      else:
+                          v = val.decode("utf-8", "replace")
+                      attrs.setdefault(cur_name, []).append(v)
+              return attrs
+
+          found_duplex = False
+          found_copies2 = False
+          for path in sorted(glob.glob("/var/spool/cups/c*")):
+              try:
+                  raw = open(path, "rb").read()
+                  a = parse_ipp_attrs(raw)
+                  print(f"{path}: {a}")
+                  jname = "".join(str(x) for x in a.get("job-name", []))
+                  if "t2_duplex_long" in jname and "two-sided-long-edge" in a.get("sides", []):
+                      found_duplex = True
+                  if "t3_range12_c2" in jname and 2 in a.get("copies", []):
+                      found_copies2 = True
+              except Exception as ex:
+                  print(f"{path}: err={ex}")
+          assert found_duplex, "Missing IPP sides=two-sided-long-edge for t2_duplex_long"
+          assert found_copies2, "Missing IPP copies=2 for t3_range12_c2"
+          print("IPP attribute assertions PASSED (sides=two-sided-long-edge, copies=2)")
+          PY
+            if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+              echo "--- CUPS-PDF output files & content verification ---"
+              CUPS_OUT_DIR=""
+              for d in "$HOME/PDF" "/var/spool/cups-pdf/ANONYMOUS"; do
+                if [ -d "$d" ] && ls "$d"/*.pdf >/dev/null 2>&1; then
+                  CUPS_OUT_DIR="$d"
+                  break
+                fi
+              done
+              ls -la "$CUPS_OUT_DIR" || true
+              T1_PDF=$(ls "$CUPS_OUT_DIR"/*t1_simplex4p*.pdf | head -n 1)
+              T3_PDF=$(ls "$CUPS_OUT_DIR"/*t3_range12_c2*.pdf | head -n 1)
+              T4_PDF=$(ls "$CUPS_OUT_DIR"/*t4_4up*.pdf | head -n 1)
+              dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-verify "$T1_PDF" 4 595.28 841.89 "Page"
+              dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-verify "$T3_PDF" 2 595.28 841.89 "Page"
+              dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- print-4up-compare tmp/unix-cli-probe/print-e2e/sample4p.pdf "$T4_PDF" tmp/unix-cli-probe/print-4up
+            fi
+          } 2>&1 | tee tmp/unix-cli-probe/print-e2e.log
+
       - name: Upload Unix CLI probe artifact
         if: matrix.kind == 'publish' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -207,6 +534,11 @@ jobs:
           path: |
             tmp/unix-cli-probe/cli-probe.log
             tmp/unix-cli-probe/bench/baseline_report.txt
+            tmp/unix-cli-probe/pdf2img/*.png
+            tmp/unix-cli-probe/pdf2img-report.txt
+            tmp/unix-cli-probe/missing-glyph-scenarios.log
+            tmp/unix-cli-probe/print-e2e.log
+            tmp/unix-cli-probe/print-4up/*.png
           if-no-files-found: warn
           retention-days: 7
 
@@ -317,7 +649,7 @@ jobs:
                 win_ready=1
                 break
               fi
-              sleep 1
+              sleep 3
             done
             if [ "$win_ready" -ne 1 ]; then
               echo "ERROR: Timed out waiting for visible X11 window for $out_png" >> tmp/unix-probe/smoke.log
@@ -325,7 +657,7 @@ jobs:
               wait "$app_pid" 2>/dev/null || true
               return 1
             fi
-            sleep 2
+            sleep 4
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
             local captured=0
             for cap_try in 1 2 3; do
@@ -352,6 +684,30 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
           CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
+          python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
+          CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=split-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-missing-glyph.png" "$PWD/tmp/unix-probe/pdf-fixtures/ko_sc_nonembedded.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-no-printer.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+
+          # Install CUPS virtual PDF printer for Desktop Print preview, zoom, offline, and rejected error screenshots
+          sudo apt-get install -y cups printer-driver-cups-pdf
+          sudo service cups start || sudo cupsd
+          sleep 2
+          LINUX_PRINTER=$(lpstat -e | head -n 1 || true)
+          if [ -z "$LINUX_PRINTER" ]; then
+            sudo lpadmin -p ClickraVirtualPDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+            LINUX_PRINTER="ClickraVirtualPDF"
+          fi
+          sudo lpadmin -d "$LINUX_PRINTER"
+          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          sudo cupsdisable "$LINUX_PRINTER"
+          CLICKRA_PROBE_PAGE=print-submit launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-offline.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          sudo cupsenable "$LINUX_PRINTER"
+          sudo cupsreject "$LINUX_PRINTER"
+          CLICKRA_PROBE_PAGE=print-submit launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-rejected.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          sudo cupsaccept "$LINUX_PRINTER"
 
           # Capture Linux Home & Settings with right-click menu enabled
           CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
@@ -452,11 +808,11 @@ jobs:
               if [ -n "$win_info" ]; then
                 break
               fi
-              sleep 1
+              sleep 3
             done
             ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
             osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
-            sleep 1
+            sleep 3
             local win_id="${win_info%%|*}"
             local win_owner="${win_info#*|}"
             echo "Window capture for $out_png: id=$win_id owner=$win_owner" >> tmp/unix-probe/smoke.log
@@ -492,6 +848,46 @@ jobs:
           launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
           CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings.png" "" || rc=1
           CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings-context-menu.png" "" || rc=1
+          python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
+          CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=split-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          sudo cupsctl --remote-any || true
+          sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || true
+          cat > /tmp/clickra-virtual.ppd <<'PPD'
+          *PPD-Adobe: "4.3"
+          *FormatVersion: "4.3"
+          *FileVersion: "1.0"
+          *LanguageVersion: English
+          *LanguageEncoding: ISOLatin1
+          *PCFileName: "CLICKRA.PPD"
+          *Manufacturer: "Clickra"
+          *Product: "(Clickra Virtual PDF)"
+          *ModelName: "Clickra Virtual PDF"
+          *ShortNickName: "Clickra Virtual PDF"
+          *NickName: "Clickra Virtual PDF"
+          *PSVersion: "(3010.000) 0"
+          *LanguageLevel: "3"
+          *ColorDevice: True
+          *DefaultColorSpace: RGB
+          *FileSystem: False
+          *Throughput: "8"
+          *OpenUI *PageSize/Media Size: PickOne
+          *DefaultPageSize: A4
+          *PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
+          *PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
+          *CloseUI: *PageSize
+          *OpenUI *Duplex/2-Sided Printing: PickOne
+          *DefaultDuplex: None
+          *Duplex None/Off: "<</Duplex false>>setpagedevice"
+          *Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
+          *Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
+          *CloseUI: *Duplex
+          PPD
+          sudo lpadmin -p ClickraVirtualPDF -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
+          sudo lpadmin -d ClickraVirtualPDF
+          CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print-duplex launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-duplex.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+          CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
 
           # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
           {
@@ -530,7 +926,7 @@ jobs:
 
             echo "--- Cold launch via NSPerformService ---"
             pkill -f "Clickra.Desktop" 2>/dev/null || true
-            sleep 1
+            sleep 3
             CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Cold NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample.pdf" || true
             sleep 5
             ps aux | grep -i Clickra | grep -v grep || true
@@ -600,6 +996,25 @@ jobs:
             --macos tmp/parity/macos/bench/baseline_report.txt `
             --max-gap-pp 5.0
           if ($LASTEXITCODE -ne 0) { throw "Cross-platform PDF benchmark parity check failed with exit code $LASTEXITCODE" }
+
+      - name: Compare 3-OS pdf2img output (PSNR / SSIM)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tmp\parity\pdf2img-win, tmp\parity\pdf2img-linux, tmp\parity\pdf2img-macos, tmp\parity\pdf2img-compare | Out-Null
+          Copy-Item tmp\parity\win\pdf2img\*.png tmp\parity\pdf2img-win\ -ErrorAction SilentlyContinue
+          Copy-Item tmp\parity\linux\pdf2img\*.png tmp\parity\pdf2img-linux\ -ErrorAction SilentlyContinue
+          Copy-Item tmp\parity\macos\pdf2img\*.png tmp\parity\pdf2img-macos\ -ErrorAction SilentlyContinue
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/parity/pdf2img-win tmp/parity/pdf2img-linux tmp/parity/pdf2img-compare/win-vs-linux
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/parity/pdf2img-win tmp/parity/pdf2img-macos tmp/parity/pdf2img-compare/win-vs-macos
+
+      - name: Upload 3-OS pdf2img comparison report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pdf2img-3os-compare
+          path: tmp/parity/pdf2img-compare
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify product icon assets
         shell: powershell
@@ -835,6 +1250,229 @@ jobs:
       - name: Run public PDF identity translation E2E
         if: steps.scope.outputs.required == 'true'
         run: python tests/PdfRegression/test_public_translation_identity.py
+
+  pdfium-step0-probe:
+    name: PDFium & CUPS Step 0 Probe (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Run Windows.Data.Pdf baseline probe
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- render tmp/pdfium-probe/out
+          if ($LASTEXITCODE -ne 0) { throw "Windows PdfiumProbe failed with exit code $LASTEXITCODE" }
+
+      - name: Publish NativeAOT PdfiumProbe (Unix)
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          dotnet publish scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o tmp/pdfium-probe/bin -warnaserror
+          ls -la tmp/pdfium-probe/bin
+
+      - name: Ad-hoc codesign on macOS and verify
+        if: matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          codesign --force --sign - tmp/pdfium-probe/bin/libpdfium.dylib tmp/pdfium-probe/bin/libSkiaSharp.dylib tmp/pdfium-probe/bin/PdfiumProbe
+          codesign --verify --verbose tmp/pdfium-probe/bin/libpdfium.dylib
+          codesign --verify --verbose tmp/pdfium-probe/bin/PdfiumProbe
+
+      - name: Measure PDFium native library sizes (Unix)
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          mkdir -p tmp/pdfium-probe/out
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            LIB="tmp/pdfium-probe/bin/libpdfium.so"
+          else
+            LIB="tmp/pdfium-probe/bin/libpdfium.dylib"
+          fi
+          RAW_BYTES=$(wc -c < "$LIB" | tr -d ' ')
+          GZIP_BYTES=$(gzip -6 -c "$LIB" | wc -c | tr -d ' ')
+          zip -q -6 tmp/pdfium-probe/lib.zip "$LIB"
+          ZIP_BYTES=$(wc -c < tmp/pdfium-probe/lib.zip | tr -d ' ')
+          {
+            echo "RID: ${{ matrix.rid }}"
+            echo "File: $LIB"
+            echo "RawBytes: $RAW_BYTES"
+            echo "GzipBytes: $GZIP_BYTES"
+            echo "ZipBytes: $ZIP_BYTES"
+          } | tee tmp/pdfium-probe/out/size_report.txt
+
+      - name: Run NativeAOT PDFium render & 50p 300 DPI perf probe (Unix)
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out
+          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf gradient 2>&1 | tee tmp/pdfium-probe/out/perf_time_gradient.txt
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf scan 2>&1 | tee tmp/pdfium-probe/out/perf_time_scan.txt
+            /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf vector 2>&1 | tee tmp/pdfium-probe/out/perf_time_vector.txt
+          else
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf gradient 2>&1 | tee tmp/pdfium-probe/out/perf_time_gradient.txt
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf scan 2>&1 | tee tmp/pdfium-probe/out/perf_time_scan.txt
+            /usr/bin/time -l tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf vector 2>&1 | tee tmp/pdfium-probe/out/perf_time_vector.txt
+          fi
+
+      - name: Probe Linux CJK rendering with fonts-noto-cjk installed
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y fonts-noto-cjk && break
+            sleep 5
+          done
+          fc-cache -f || true
+          tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out_with_cjk
+          cp tmp/pdfium-probe/out_with_cjk/render_report.txt tmp/pdfium-probe/out/render_report_with_cjk.txt
+
+      - name: Probe CUPS virtual printer (Linux)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          set -e
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y cups printer-driver-cups-pdf && break
+            sleep 5
+          done
+          sudo systemctl start cups || sudo cupsd
+          {
+            echo "=== lpstat -p -d ==="
+            lpstat -p -d || true
+            PRINTER=$(lpstat -p 2>/dev/null | awk '/^printer /{print $2; exit}')
+            if [ -z "$PRINTER" ]; then
+              sudo lpadmin -p ClickraVirtual -E -v cups-pdf:/ -P /usr/share/ppd/cups-pdf/CUPS-PDF_opt.ppd
+              PRINTER="ClickraVirtual"
+            fi
+            echo "Selected printer: $PRINTER"
+            echo "=== lpoptions -p $PRINTER -l ==="
+            lpoptions -p "$PRINTER" -l || true
+            echo "=== Submit PDF via lp ==="
+            JOB_OUT=$(lp -d "$PRINTER" -n 1 -o PageSize=A4 tmp/pdfium-probe/out/samples/05_text_only.pdf)
+            echo "$JOB_OUT"
+            for _ in $(seq 1 15); do
+              if compgen -G "$HOME/PDF/*.pdf" > /dev/null; then
+                break
+              fi
+              sleep 3
+            done
+            echo "=== lpstat -W completed -o ==="
+            lpstat -W completed -o || true
+            echo "=== Output PDF in ~/PDF ==="
+            ls -lh "$HOME/PDF" || true
+          } 2>&1 | tee tmp/pdfium-probe/out/cups_probe.txt
+
+      - name: Probe CUPS virtual printer (macOS)
+        if: matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          set -e
+          {
+            echo "=== Start cupsd and local AppSocket sink ==="
+            sudo launchctl enable system/org.cups.cupsd 2>/dev/null || true
+            sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || sudo launchctl load -w /System/Library/LaunchDaemons/org.cups.cupsd.plist 2>/dev/null || sudo cupsd || true
+            sleep 2
+            python3 -c 'import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",9100)); s.listen(1); conn,_=s.accept(); f=open("/tmp/clickra_cups_out.ps","wb"); [f.write(c) for c in iter(lambda: conn.recv(65536), b"")]; f.close(); conn.close(); s.close()' &
+            SINK_PID=$!
+            PPD_PATH=$(find /System/Library/Frameworks/ApplicationServices.framework -name "*.ppd*" 2>/dev/null | head -n 1)
+            echo "Using PPD: ${PPD_PATH:-raw}"
+            if [ -n "$PPD_PATH" ]; then
+              sudo lpadmin -p ClickraVirtual -E -v socket://127.0.0.1:9100 -P "$PPD_PATH"
+            else
+              sudo lpadmin -p ClickraVirtual -E -v socket://127.0.0.1:9100 -m raw
+            fi
+            echo "=== lpstat -p -d ==="
+            lpstat -p -d || true
+            echo "=== lpoptions -p ClickraVirtual -l ==="
+            lpoptions -p ClickraVirtual -l || true
+            echo "=== Submit PDF via lp ==="
+            lp -d ClickraVirtual -n 1 tmp/pdfium-probe/out/samples/05_text_only.pdf
+            for _ in $(seq 1 20); do
+              if [ -s /tmp/clickra_cups_out.ps ]; then
+                break
+              fi
+              sleep 3
+            done
+            kill "$SINK_PID" 2>/dev/null || true
+            echo "=== lpstat -W completed -o ==="
+            lpstat -W completed -o || true
+            echo "=== Output file ==="
+            ls -lh /tmp/clickra_cups_out.ps
+            test -s /tmp/clickra_cups_out.ps
+          } 2>&1 | tee tmp/pdfium-probe/out/cups_probe.txt
+
+      - name: Upload Step 0 probe artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pdfium-probe-${{ matrix.rid }}
+          path: |
+            tmp/pdfium-probe/out/png
+            tmp/pdfium-probe/out/*.txt
+            tmp/pdfium-probe/out/perf/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+  pdfium-step0-compare:
+    name: PDFium vs Windows.Data.Pdf Compare
+    needs: pdfium-step0-probe
+    if: always() && needs.pdfium-step0-probe.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pdfium-probe-win-x64
+          path: tmp/probe-dl/win-x64
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pdfium-probe-linux-x64
+          path: tmp/probe-dl/linux-x64
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pdfium-probe-osx-arm64
+          path: tmp/probe-dl/osx-arm64
+
+      - name: Compare Windows vs Linux and Windows vs macOS
+        shell: bash
+        run: |
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/probe-dl/win-x64/png tmp/probe-dl/linux-x64/png tmp/probe-compare/win-vs-linux
+          dotnet run --project scripts/tools/PdfiumProbe/PdfiumProbe.csproj -c Release -- compare tmp/probe-dl/win-x64/png tmp/probe-dl/osx-arm64/png tmp/probe-compare/win-vs-macos
+
+      - name: Upload Step 0 comparison artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pdfium-step0-comparison
+          path: tmp/probe-compare
+          retention-days: 7
 
   auto-tag-release:
     name: Auto-tag and trigger release

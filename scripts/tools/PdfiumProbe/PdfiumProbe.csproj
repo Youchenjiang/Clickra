@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('windows')))">net8.0-windows10.0.19041.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'osx-arm64'">true</PublishAot>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Clickra.Core\Clickra.Core.csproj" />
+    <Compile Include="..\..\..\tests\Clickra.Core.Tests\PdfCompressionSampleCorpus.cs" Link="PdfCompressionSampleCorpus.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8206" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8206" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="UglyToad.PdfPig" />
+    <TrimmerRootAssembly Include="UglyToad.PdfPig.Core" />
+    <TrimmerRootAssembly Include="UglyToad.PdfPig.Fonts" />
+    <TrimmerRootAssembly Include="UglyToad.PdfPig.Package" />
+    <TrimmerRootAssembly Include="UglyToad.PdfPig.Tokenization" />
+    <TrimmerRootAssembly Include="UglyToad.PdfPig.Tokens" />
+  </ItemGroup>
+
+</Project>

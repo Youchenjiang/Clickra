@@ -81,6 +81,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     private int _totalPages;
     private int _fileCount;
     private string _message = "";
+    private string? _missingGlyphWarningText;
     private CancellationTokenSource? _thumbnailsCts;
     private readonly SortedSet<int> _cuts = []; // cut after these page numbers
     private readonly (string Before, string After) _everyPagesAround = Strings.Around("ui_split_every_n_pages_sentence", "n");
@@ -89,6 +90,18 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
 
     public int TotalPages => _totalPages;
     public bool IsSingleFile => _fileCount == 1;
+    public string? MissingGlyphWarningText
+    {
+        get => _missingGlyphWarningText;
+        private set
+        {
+            if (string.Equals(_missingGlyphWarningText, value, StringComparison.Ordinal)) return;
+            _missingGlyphWarningText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasMissingGlyphWarning));
+        }
+    }
+    public bool HasMissingGlyphWarning => !string.IsNullOrEmpty(_missingGlyphWarningText);
 
     /// <summary>0 = 自訂切點, 1 = 每一頁一份, 2 = 每 N 頁一份.</summary>
     public int Mode
@@ -217,6 +230,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     private SplitPageViewModel? _preview;
     private CancellationTokenSource? _previewCts;
     private int _renderedWidth;
+    private int _requestedRenderWidth;
     private const int PreviewBaseRenderWidth = 1600;
     private const int PreviewMaxRenderWidth = 4800;
 
@@ -276,6 +290,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
         _preview = page;
         if (!wasOpen) Zoom.SetZoom(1);
         _renderedWidth = 0;
+        _requestedRenderWidth = 0;
 
         Zoom.Aspect = page.Aspect;
         Zoom.Image = page.Thumbnail;
@@ -292,26 +307,40 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
         Zoom.OnNext = NextPage;
         Zoom.OnClose = ClosePreview;
         Zoom.OnCustomAction = TogglePreviewCut;
+        Zoom.OnResolutionChanged = EnsurePreviewResolution;
         Zoom.IsOpen = true;
 
         OnPropertyChanged(nameof(IsPreviewOpen));
         RefreshPreviewTexts();
-        RenderPreview(PreviewBaseRenderWidth);
+        int initialWidth = ComputeTargetRenderWidth();
+        RenderPreview(initialWidth);
     }
 
-    /// <summary>Renders again, larger, when zooming in would show the current image blurred.</summary>
+    private int ComputeTargetRenderWidth()
+    {
+        double needed = Math.Max(PreviewBaseRenderWidth, Zoom.NeededRenderWidth);
+        return (int)Math.Clamp(Math.Ceiling(needed / 400.0) * 400, PreviewBaseRenderWidth, PreviewMaxRenderWidth);
+    }
+
+    /// <summary>Renders again, larger, when zooming in or high-DPI scaling would show the current image blurred.</summary>
     private void EnsurePreviewResolution()
     {
-        if (_preview is null || _renderedWidth <= 0) return;
+        if (_preview is null || !Zoom.IsOpen) return;
+        int currentTarget = Math.Max(_renderedWidth, _requestedRenderWidth);
+        if (currentTarget <= 0) return;
         double needed = Zoom.NeededRenderWidth;
-        if (needed <= _renderedWidth * 1.05 || _renderedWidth >= PreviewMaxRenderWidth) return;
-        int width = (int)Math.Min(PreviewMaxRenderWidth, Math.Ceiling(needed / 400) * 400);
-        RenderPreview(width);
+        if (needed <= currentTarget * 1.05 || currentTarget >= PreviewMaxRenderWidth) return;
+        int width = ComputeTargetRenderWidth();
+        if (width > currentTarget)
+        {
+            RenderPreview(width);
+        }
     }
 
     private void RenderPreview(int width)
     {
         if (_preview is null) return;
+        _requestedRenderWidth = width;
         _previewCts?.Cancel();
         var cts = new CancellationTokenSource();
         _previewCts = cts;
@@ -337,6 +366,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
         _previewCts?.Cancel();
         _preview = null;
         _renderedWidth = 0;
+        _requestedRenderWidth = 0;
         PreviewImage = null;
         Zoom.IsOpen = false;
         OnPropertyChanged(nameof(IsPreviewOpen));
@@ -421,15 +451,44 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     {
         var cts = new CancellationTokenSource();
         _thumbnailsCts = cts;
+        MissingGlyphWarningText = null;
         List<SplitPageViewModel> pages = Pages.ToList();
         _ = Task.Run(() =>
         {
+            var accumulatedMissing = new HashSet<Clickra.Core.Rendering.MissingGlyphScript>();
             foreach (SplitPageViewModel page in pages)
             {
                 if (cts.IsCancellationRequested) return;
                 // Like the 3.x splitter: draw at 660 px (the word overlay needs room for readable text, at 160 px
                 // the words shrink to 3 px and run into each other), then scale down to the tile.
-                IImage? image = Render(file, page.Number, ThumbnailRenderWidth, ThumbnailDecodeHeight);
+                IImage? image = Render(file, page.Number, ThumbnailRenderWidth, ThumbnailDecodeHeight, out var outcome);
+                if (outcome.Status == Clickra.Core.Rendering.PdfRenderStatus.RendererUnavailable)
+                {
+                    string unavailableMsg = Strings.T("ui_pdf_renderer_unavailable");
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!cts.IsCancellationRequested) MissingGlyphWarningText = unavailableMsg;
+                    });
+                    return;
+                }
+                if (outcome.HasMissingGlyphs)
+                {
+                    bool added = false;
+                    foreach (var script in outcome.MissingScripts)
+                    {
+                        if (accumulatedMissing.Add(script)) added = true;
+                    }
+                    if (added)
+                    {
+                        string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+                            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+                            accumulatedMissing);
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
+                        });
+                    }
+                }
                 if (image is null) return; // rendering is not available here: keep the numbered tiles
                 Dispatcher.UIThread.Post(() => page.Thumbnail = image);
             }
@@ -442,20 +501,34 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     /// <summary>Renders a page at <paramref name="size"/> px wide and, when <paramref name="decodeHeight"/> is given, keeps
     /// a high-quality copy scaled to that height (the tile's), so dozens of tiles do not hold full-size bitmaps and a
     /// landscape slide keeps enough pixels for its wider tile.</summary>
-    private static IImage? Render(string file, int pageNumber, int size, int? decodeHeight)
+    private static IImage? Render(string file, int pageNumber, int size, int? decodeHeight) =>
+        Render(file, pageNumber, size, decodeHeight, out _);
+
+    private static IImage? Render(
+        string file,
+        int pageNumber,
+        int size,
+        int? decodeHeight,
+        out Clickra.Core.Rendering.PdfPageRenderOutcome outcome)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        outcome = new Clickra.Core.Rendering.PdfPageRenderOutcome(
+            null,
+            Clickra.Core.Rendering.PdfRenderStatus.Failed,
+            new HashSet<Clickra.Core.Rendering.MissingGlyphScript>());
         try
         {
-#pragma warning disable CA1416 // thumbnails use System.Drawing, available on Windows; elsewhere the tiles stay numbered
-            using System.Drawing.Bitmap? bitmap = PdfPageThumbnailQuery.RenderPageFromFile(file, pageNumber, size);
+            outcome = PdfPageThumbnailQuery.RenderPageWithDiagnostics(file, pageNumber, size);
+            using Clickra.Core.Rendering.IBitmapImage? bitmap = outcome.Image;
             if (bitmap is null) return null;
+
             int? decodeWidth = decodeHeight is int h && bitmap.Height > 0
                 ? Math.Min(bitmap.Width, (int)Math.Ceiling((double)h * bitmap.Width / bitmap.Height))
                 : null;
             using var stream = new MemoryStream();
-            bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
-#pragma warning restore CA1416
+            Clickra.Core.Rendering.BitmapServiceProvider.Current.SaveToStream(
+                bitmap,
+                stream,
+                Clickra.Core.Rendering.ClickraImageFormat.Png);
             stream.Position = 0;
             return decodeWidth is int width
                 ? Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, width, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality)

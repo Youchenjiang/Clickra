@@ -60,7 +60,21 @@ partial class ClickraCli
         /// attachment, dashboard launch, argument parsing and dispatch) to
         /// <see cref="ClickraStartup"/>.</summary>
         [STAThread]
-        static void Main(string[] args) => ClickraStartup.Run(args);
+        static void Main(string[] args)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Clickra.Core.Rendering.PdfiumFallbackFontProvider.Register(() =>
+                {
+                    using var stream = typeof(ClickraCli).Assembly.GetManifestResourceStream("Clickra.CLI.Assets.NotoSansTC-Regular.ttf");
+                    if (stream is null) return null;
+                    using var ms = new MemoryStream();
+                    stream.CopyTo(ms);
+                    return ms.ToArray();
+                });
+            }
+            ClickraStartup.Run(args);
+        }
 
         /// <summary>Compresses each PDF in quiet mode, printing progress to the console.</summary>
         private static void HandleCompressPdfQuiet(List<string> files, string outputDir, bool hasCliLevel, string compressionLevel)

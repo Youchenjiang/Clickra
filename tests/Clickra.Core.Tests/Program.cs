@@ -67,6 +67,7 @@ TestSuite.RegisterPdfSplitTests(runner);
 TestSuite.RegisterPdfPrintTests(runner);
 TestSuite.RegisterPrintBatchTests(runner);
 TestSuite.RegisterPdfToImageTests(runner);
+TestSuite.RegisterPdfPageRendererTests(runner);
 TestSuite.RegisterBatchRenameTests(runner);
 TestSuite.RegisterVisualSplitterParityTests(runner);
 TestSuite.RegisterPdfDecryptTests(runner);

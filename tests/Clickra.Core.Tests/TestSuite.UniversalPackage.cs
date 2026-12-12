@@ -103,17 +103,21 @@ static partial class TestSuite
                         wicText.Contains("Windows.Graphics.Imaging", StringComparison.Ordinal),
                 "WicImageHelper must enclose WinRT WIC namespaces and codecs in #if WINDOWS.");
 
+            string winPdfRendererPath = Path.Combine(root, "src", CoreProjectDir, "Rendering", "WindowsPdfPageRenderer.cs");
+            string winPdfRendererText = File.ReadAllText(winPdfRendererPath);
+            Assert.True(winPdfRendererText.Contains("#if WINDOWS", StringComparison.Ordinal) &&
+                        winPdfRendererText.Contains("Windows.Data.Pdf.PdfDocument", StringComparison.Ordinal),
+                "WindowsPdfPageRenderer must enclose Windows.Data.Pdf in #if WINDOWS.");
+
             string pdfThumbPath = Path.Combine(root, "src", CoreProjectDir, "Rendering", "PdfPageThumbnailRenderer.cs");
             string pdfThumbText = File.ReadAllText(pdfThumbPath);
-            Assert.True(pdfThumbText.Contains("#if WINDOWS", StringComparison.Ordinal) &&
-                        pdfThumbText.Contains("Windows.Data.Pdf.PdfDocument", StringComparison.Ordinal),
-                "PdfPageThumbnailRenderer must enclose Windows.Data.Pdf in #if WINDOWS.");
+            Assert.False(pdfThumbText.Contains("Windows.Data.Pdf", StringComparison.Ordinal),
+                "PdfPageThumbnailRenderer must delegate through IPdfPageRenderer without direct Windows.Data.Pdf calls.");
 
             string pdfToImgPath = Path.Combine(root, "src", CoreProjectDir, "Modules", "Pdf", "ToImage", "Processing", "PdfToImageProcessor.cs");
             string pdfToImgText = File.ReadAllText(pdfToImgPath);
-            Assert.True(pdfToImgText.Contains("#if WINDOWS", StringComparison.Ordinal) &&
-                        pdfToImgText.Contains("TryRenderWithWindowsPdf", StringComparison.Ordinal),
-                "PdfToImageProcessor must enclose TryRenderWithWindowsPdf in #if WINDOWS.");
+            Assert.False(pdfToImgText.Contains("Windows.Data.Pdf", StringComparison.Ordinal),
+                "PdfToImageProcessor must delegate through IPdfPageRenderer without direct Windows.Data.Pdf calls.");
         });
     }
 }

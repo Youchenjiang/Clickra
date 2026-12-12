@@ -104,11 +104,25 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
     private static readonly ConcurrentDictionary<(string Path, DateTime LastWriteUtc), IReadOnlyList<PrintPageSize>> _pageSizesCache = new();
     private CancellationTokenSource? _updateCts;
+    private string? _missingGlyphWarningText;
 
     public ZoomPreviewViewModel Zoom { get; } = new();
     public bool IsPreviewOpen => Zoom.IsOpen;
     private CancellationTokenSource? _zoomCts;
     private int _zoomVersion;
+
+    public string? MissingGlyphWarningText
+    {
+        get => _missingGlyphWarningText;
+        private set
+        {
+            if (string.Equals(_missingGlyphWarningText, value, StringComparison.Ordinal)) return;
+            _missingGlyphWarningText = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasMissingGlyphWarning));
+        }
+    }
+    public bool HasMissingGlyphWarning => !string.IsNullOrEmpty(_missingGlyphWarningText);
 
     public Func<string, string?, PrintPageSizesResult>? CustomPageSizesReader { get; set; }
 
@@ -628,6 +642,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         _renderCts?.Cancel();
         _renderCts?.Dispose();
         _renderCts = null;
+        MissingGlyphWarningText = null;
 
         var file = CurrentFile;
         var sheet = CurrentSheet;
@@ -635,7 +650,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
         var needRendering = GatherCellsNeedingRendering(file, sheet);
         sheet.NotifyInvalidated();
-        if (!OperatingSystem.IsWindows() || needRendering.Count == 0) return;
+        if (needRendering.Count == 0) return;
 
         var cts = new CancellationTokenSource();
         _renderCts = cts;
@@ -646,10 +661,11 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
         Task.Run(() =>
         {
+            var accumulatedMissing = new HashSet<Clickra.Core.Rendering.MissingGlyphScript>();
             foreach (var cell in needRendering)
             {
                 if (token.IsCancellationRequested) break;
-                RenderAndCacheCellThumbnail(filePath, cell, sheet, darken, grayscale, token);
+                RenderAndCacheCellThumbnail(filePath, cell, sheet, darken, grayscale, accumulatedMissing, token);
             }
         }, token);
     }
@@ -678,16 +694,49 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         PrintSheetViewModel sheet,
         bool darken,
         bool grayscale,
+        HashSet<Clickra.Core.Rendering.MissingGlyphScript> accumulatedMissing,
         CancellationToken token)
     {
         try
         {
-#pragma warning disable CA1416
-            using System.Drawing.Bitmap? bmp = PrintPreviewQuery.RenderPage(filePath, cell.PageNumber, 600, darken, grayscale);
-            if (bmp is null) return;
+            var outcome = PrintPreviewQuery.RenderPageWithDiagnostics(filePath, cell.PageNumber, 600, darken, grayscale);
+            if (outcome.Status == Clickra.Core.Rendering.PdfRenderStatus.RendererUnavailable)
+            {
+                string unavailableMsg = Strings.T("ui_pdf_renderer_unavailable");
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!token.IsCancellationRequested) MissingGlyphWarningText = unavailableMsg;
+                });
+                return;
+            }
+
+            if (outcome.HasMissingGlyphs)
+            {
+                bool added = false;
+                foreach (var script in outcome.MissingScripts)
+                {
+                    if (accumulatedMissing.Add(script)) added = true;
+                }
+                if (added)
+                {
+                    string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+                        Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+                        accumulatedMissing);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!token.IsCancellationRequested) MissingGlyphWarningText = warning;
+                    });
+                }
+            }
+
+            using Clickra.Core.Rendering.IBitmapImage? img = outcome.Image;
+            if (img is null) return;
 
             using var ms = new MemoryStream();
-            bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+            Clickra.Core.Rendering.BitmapServiceProvider.Current.SaveToStream(
+                img,
+                ms,
+                Clickra.Core.Rendering.ClickraImageFormat.Png);
             ms.Position = 0;
             var avaloniaBmp = new Avalonia.Media.Imaging.Bitmap(ms);
             var key = (filePath, cell.PageNumber, darken, grayscale);
@@ -704,7 +753,6 @@ public sealed class PrintPreviewViewModel : ViewModelBase
                     }
                 });
             }
-#pragma warning restore CA1416
         }
         catch
         {
@@ -738,17 +786,46 @@ public sealed class PrintPreviewViewModel : ViewModelBase
             _zoomCts?.Cancel();
             _zoomCts?.Dispose();
             _zoomCts = null;
+            _zoomRenderedWidth = 0;
+            _zoomRequestedWidth = 0;
             Zoom.Image = null;
             Zoom.IsOpen = false;
             OnPropertyChanged(nameof(IsPreviewOpen));
         };
+        Zoom.OnResolutionChanged = EnsureZoomResolution;
 
         Zoom.IsOpen = true;
         OnPropertyChanged(nameof(IsPreviewOpen));
         RefreshZoom();
     }
 
-    private void RefreshZoom()
+    private int _zoomRenderedWidth;
+    private int _zoomRequestedWidth;
+    private const int ZoomBaseRenderWidth = 1600;
+    private const int ZoomMaxRenderWidth = 4800;
+
+    private int ComputeZoomTargetWidth()
+    {
+        double needed = Math.Max(ZoomBaseRenderWidth, Zoom.NeededRenderWidth);
+        return (int)Math.Clamp(Math.Ceiling(needed / 400.0) * 400, ZoomBaseRenderWidth, ZoomMaxRenderWidth);
+    }
+
+    private void EnsureZoomResolution()
+    {
+        var sheet = CurrentSheet;
+        if (sheet is null || !Zoom.IsOpen) return;
+        int currentTarget = Math.Max(_zoomRenderedWidth, _zoomRequestedWidth);
+        if (currentTarget <= 0) return;
+        double needed = Zoom.NeededRenderWidth;
+        if (needed <= currentTarget * 1.05 || currentTarget >= ZoomMaxRenderWidth) return;
+        int width = ComputeZoomTargetWidth();
+        if (width > currentTarget)
+        {
+            RefreshZoom(preserveExistingImage: true);
+        }
+    }
+
+    private void RefreshZoom(bool preserveExistingImage = false)
     {
         var sheet = CurrentSheet;
         if (sheet is null || !Zoom.IsOpen) return;
@@ -758,8 +835,14 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         var cts = new CancellationTokenSource();
         _zoomCts = cts;
         int version = ++_zoomVersion;
+        int targetWidth = ComputeZoomTargetWidth();
+        _zoomRequestedWidth = targetWidth;
 
-        Zoom.Image = null;
+        if (!preserveExistingImage)
+        {
+            _zoomRenderedWidth = 0;
+            Zoom.Image = null;
+        }
         Zoom.Aspect = (double)sheet.HeightPt / sheet.WidthPt;
         Zoom.Title = SheetIndicatorText;
         Zoom.SubTitle = SheetDetailsText;
@@ -770,29 +853,49 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         bool darken = _darkenText;
         bool grayscale = _grayscale;
 
-        if (!OperatingSystem.IsWindows()) return;
-
         Task.Run(() =>
         {
             try
             {
                 if (cts.IsCancellationRequested) return;
 
-#pragma warning disable CA1416
-                using var bmp = RenderSheetBitmap(sheet, 1600, filePath, darken, grayscale);
-                if (bmp is null || cts.IsCancellationRequested) return;
+                var cellInputs = sheet.Cells.Select(c => (c.PageNumber, c.Cell, c.Page)).ToList();
+                using Clickra.Core.Rendering.IBitmapImage? img = PrintPreviewQuery.RenderSheetImage(
+                    cellInputs,
+                    sheet.WidthPt,
+                    sheet.HeightPt,
+                    targetWidth,
+                    filePath ?? string.Empty,
+                    darken,
+                    grayscale,
+                    sheet.PageBorder && sheet.PagesPerSheet > 1,
+                    out var missingScripts);
+                if (missingScripts.Count > 0)
+                {
+                    string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+                        Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+                        missingScripts);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
+                    });
+                }
+                if (img is null || cts.IsCancellationRequested) return;
                 using var ms = new MemoryStream();
-                bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                Clickra.Core.Rendering.BitmapServiceProvider.Current.SaveToStream(
+                    img,
+                    ms,
+                    Clickra.Core.Rendering.ClickraImageFormat.Png);
                 ms.Position = 0;
                 var avaloniaBmp = new Avalonia.Media.Imaging.Bitmap(ms);
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (Zoom.IsOpen && version == _zoomVersion && CurrentSheet == sheet && !cts.IsCancellationRequested)
                     {
+                        _zoomRenderedWidth = targetWidth;
                         Zoom.Image = avaloniaBmp;
                     }
                 });
-#pragma warning restore CA1416
             }
             catch
             {
@@ -801,74 +904,4 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         }, cts.Token);
     }
 
-#pragma warning disable CA1416
-    private static System.Drawing.Bitmap? RenderSheetBitmap(
-        PrintSheetViewModel sheet,
-        int targetWidth,
-        string? filePath,
-        bool darken,
-        bool grayscale)
-    {
-        if (sheet.WidthPt <= 0 || sheet.HeightPt <= 0) return null;
-        int targetHeight = (int)Math.Max(1, Math.Round(targetWidth * sheet.HeightPt / sheet.WidthPt));
-        var bmp = new System.Drawing.Bitmap(targetWidth, targetHeight);
-        using var g = System.Drawing.Graphics.FromImage(bmp);
-        g.Clear(System.Drawing.Color.White);
-        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-
-        float scale = (float)targetWidth / sheet.WidthPt;
-
-        // Clip drawing to paper bounds
-        var paperClipRect = new System.Drawing.RectangleF(0, 0, targetWidth, targetHeight);
-        g.SetClip(paperClipRect);
-
-        using var borderPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(0xD0, 0xD5, 0xDD), 1);
-        using var font = new System.Drawing.Font("Segoe UI", Math.Max(9, 12 * scale / 2));
-        using var textBrush = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0x4B, 0x55, 0x63));
-        using var numBgBrush = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF));
-
-        foreach (var cell in sheet.Cells)
-        {
-            var pRect = new System.Drawing.RectangleF(cell.Page.X * scale, cell.Page.Y * scale, cell.Page.Width * scale, cell.Page.Height * scale);
-            if (!string.IsNullOrEmpty(filePath))
-            {
-                using var pageBmp = PrintPreviewQuery.RenderPage(filePath, cell.PageNumber, (int)Math.Max(100, pRect.Width * 1.5f), darken, grayscale);
-                if (pageBmp != null)
-                {
-                    g.DrawImage(pageBmp, pRect);
-                }
-            }
-
-            if (sheet.PageBorder && sheet.PagesPerSheet > 1)
-            {
-                g.DrawRectangle(borderPen, pRect.X, pRect.Y, pRect.Width, pRect.Height);
-            }
-
-            if (sheet.PagesPerSheet > 1)
-            {
-                string numStr = cell.PageNumber.ToString();
-                var numSize = g.MeasureString(numStr, font);
-                float numX = (cell.Cell.X + cell.Cell.Width) * scale - numSize.Width - 4;
-                float numY = (cell.Cell.Y + cell.Cell.Height) * scale - numSize.Height - 2;
-                g.FillRectangle(numBgBrush, numX - 2, numY - 1, numSize.Width + 4, numSize.Height + 2);
-                g.DrawString(numStr, font, textBrush, numX, numY);
-            }
-        }
-
-        // Orange dashed printable area overlay if overflow (drawn on top of cells)
-        if (sheet.Overflows)
-        {
-            float shortSide = Math.Min(sheet.WidthPt, sheet.HeightPt);
-            float margin = shortSide * 0.03f;
-            using var dashPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(0xF5, 0x9E, 0x0B), 2)
-            {
-                DashPattern = new float[] { 4, 4 }
-            };
-            g.DrawRectangle(dashPen, margin * scale, margin * scale, (sheet.WidthPt - 2 * margin) * scale, (sheet.HeightPt - 2 * margin) * scale);
-        }
-
-        return bmp;
-    }
-#pragma warning restore CA1416
 }

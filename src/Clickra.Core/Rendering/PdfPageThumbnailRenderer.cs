@@ -58,15 +58,21 @@ public static class PdfPageThumbnailRenderer
         Clickra.Core.LocalizedUiFontSelector.GetTextFontName(language);
 
     /// <summary>Opens the PDF at <paramref name="filePath"/> and renders one 1-based
-    /// page, or null when the file or page cannot be read. Renders with the Windows
-    /// built-in PDF engine first (real text, vector graphics and images), falling back
-    /// to the PdfPig word overlay when the engine cannot open the file (e.g. encrypted
-    /// PDFs).</summary>
+    /// page, or null when the file or page cannot be read. Delegates to the active
+    /// <see cref="IPdfPageRenderer"/> (<see cref="PdfPageRendererProvider.Current"/>).</summary>
     public static Bitmap? RenderPageFromFile(string filePath, int pageNumber, int targetWidth, string fontName, string? password = null)
     {
-        var real = TryRenderWithWindowsPdf(filePath, pageNumber, targetWidth, password);
-        if (real != null) return real;
+        using IBitmapImage? rendered = PdfPageRendererProvider.Current.RenderPageToWidth(
+            filePath,
+            pageNumber,
+            targetWidth,
+            fontName,
+            password);
+        return ToSystemBitmap(rendered);
+    }
 
+    internal static Bitmap? RenderWithPdfPig(string filePath, int pageNumber, int targetWidth, string fontName, string? password = null)
+    {
         try
         {
             var parsingOptions = string.IsNullOrEmpty(password) ? null : new UglyToad.PdfPig.ParsingOptions { Password = password };
@@ -76,42 +82,26 @@ public static class PdfPageThumbnailRenderer
             if (pageNumber < 1 || pageNumber > pigDoc.NumberOfPages) return null;
             return RenderPage(pigDoc.GetPage(pageNumber), targetWidth, fontName);
         }
-        catch { /* Ignored: an unreadable PDF must not crash the preview. */ }
-        return null;
+        catch (Exception) // skipcq: CS-R1008
+        {
+            // Ignored: an unreadable PDF must not crash the preview.
+            return null;
+        }
     }
 
-
-    /// <summary>Renders one 1-based page with the Windows built-in PDF engine at the
-    /// given target width, or null when the engine cannot open or render the page.</summary>
-    private static Bitmap? TryRenderWithWindowsPdf(string filePath, int pageNumber, int targetWidth, string? password = null)
+    internal static Bitmap? ToSystemBitmap(IBitmapImage? image)
     {
-#if WINDOWS
-        try
+        if (image is null) return null;
+        if (image is WindowsBitmapImage winImg)
         {
-            string fullPath = Path.GetFullPath(filePath);
-            var file = Windows.Storage.StorageFile.GetFileFromPathAsync(fullPath).AsTask().GetAwaiter().GetResult();
-            var doc = string.IsNullOrEmpty(password)
-                ? Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file).AsTask().GetAwaiter().GetResult()
-                : Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file, password).AsTask().GetAwaiter().GetResult();
-            if (pageNumber < 1 || pageNumber > (int)doc.PageCount) return null;
-
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            doc.GetPage((uint)(pageNumber - 1))
-               .RenderToStreamAsync(stream, new Windows.Data.Pdf.PdfPageRenderOptions { DestinationWidth = (uint)targetWidth })
-               .AsTask().GetAwaiter().GetResult();
-
-            using var ms = stream.AsStreamForRead();
-            using var temp = new Bitmap(ms);
-            return new Bitmap(temp);
+            return winImg.DetachBitmap();
         }
-        catch { /* Ignored: falls back to the overlay renderer. */ }
-#else
-        _ = filePath;
-        _ = pageNumber;
-        _ = targetWidth;
-        _ = password;
-#endif
-        return null;
+
+        using var ms = new MemoryStream();
+        BitmapServiceProvider.Current.SaveToStream(image, ms, ClickraImageFormat.Png);
+        ms.Position = 0;
+        using var temp = new Bitmap(ms);
+        return new Bitmap(temp);
     }
 
     /// <summary>Draws the page's embedded images onto the thumbnail at their page coordinates.

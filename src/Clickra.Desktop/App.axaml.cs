@@ -19,6 +19,18 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Clickra.Core.Rendering.PdfiumFallbackFontProvider.Register(() =>
+            {
+                using var stream = Avalonia.Platform.AssetLoader.Open(
+                    new System.Uri("avares://Clickra.Desktop/Assets/Fonts/NotoSansTC-Regular.ttf"));
+                using var ms = new System.IO.MemoryStream();
+                stream.CopyTo(ms);
+                return ms.ToArray();
+            });
+        }
+
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
             ClickraLog.Error("UIThreadException", "Avalonia UIThread unhandled exception", e.Exception);
 
@@ -164,6 +176,77 @@ public partial class App : Application
         else if (startup.Files.Count > 0)
         {
             vm.Convert.AddFiles(startup.Files);
+            if (Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE") is { } probePage)
+            {
+                string? targetCommand = probePage.ToLowerInvariant() switch
+                {
+                    "split" or "split-zoom" => "split-pdf",
+                    "print" or "print-zoom" or "print-submit" or "print-duplex" => "print-pdf",
+                    _ => null,
+                };
+                if (targetCommand is not null &&
+                    vm.Convert.AvailableActions.FirstOrDefault(a => a.Command == targetCommand) is { } action)
+                {
+                    vm.Convert.SelectAction(action);
+                    if (probePage.Equals("split-zoom", StringComparison.OrdinalIgnoreCase) &&
+                        vm.Convert.Split.Pages.FirstOrDefault() is { } firstPage)
+                    {
+                        firstPage.OpenPreview();
+                    }
+                    else if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = System.Threading.Tasks.Task.Run(async () =>
+                        {
+                            for (int i = 0; i < 30; i++)
+                            {
+                                bool opened = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                                {
+                                    if (vm.Convert.PrintPreview.CurrentSheet is null) return false;
+                                    vm.Convert.PrintPreview.OpenZoom();
+                                    return true;
+                                });
+                                if (opened) break;
+                                await System.Threading.Tasks.Task.Delay(150).ConfigureAwait(false);
+                            }
+                        });
+                    }
+                    else if (probePage.Equals("print-submit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = System.Threading.Tasks.Task.Run(async () =>
+                        {
+                            await System.Threading.Tasks.Task.Delay(800).ConfigureAwait(false);
+                            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = vm.Convert.StartConversionAsync());
+                        });
+                    }
+                    else if (probePage.Equals("print-duplex", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = System.Threading.Tasks.Task.Run(async () =>
+                        {
+                            for (int i = 0; i < 30; i++)
+                            {
+                                bool done = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                                {
+                                    if (!vm.Convert.Options.HasPrinters) return false;
+                                    if (vm.Convert.Options.CanDuplex)
+                                        vm.Convert.Options.DuplexIndex = 1;
+                                    if (desktop.MainWindow is { } mainWin)
+                                    {
+                                        var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin)
+                                            .OfType<Views.Controls.PrintOptionsView>()
+                                            .SelectMany(v => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<Avalonia.Controls.ScrollViewer>())
+                                            .FirstOrDefault();
+                                        if (sv is not null)
+                                            sv.Offset = new Avalonia.Vector(0, 140);
+                                    }
+                                    return true;
+                                });
+                                if (done) break;
+                                await System.Threading.Tasks.Task.Delay(150).ConfigureAwait(false);
+                            }
+                        });
+                    }
+                }
+            }
         }
         else if (Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE") is { } probePage
             && probePage.StartsWith("settings", StringComparison.OrdinalIgnoreCase))

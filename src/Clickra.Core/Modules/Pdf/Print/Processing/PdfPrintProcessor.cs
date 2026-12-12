@@ -1,6 +1,9 @@
+#if WINDOWS
 using System.Drawing;
 using System.Drawing.Printing;
+#endif
 using Clickra.Core.Modules.Pdf.Print.Application;
+using Clickra.Core.Modules.Pdf.Print.Ports;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Processors;
 using Clickra.Core.Rendering;
@@ -22,6 +25,7 @@ public static class PdfPrintProcessor
     {
         List<int> pagesToPrint = ValidateAndResolvePages(pdfPath, options);
 
+#if WINDOWS
         using var printDoc = new PrintDocument
         {
             DocumentName = Path.GetFileNameWithoutExtension(pdfPath)
@@ -63,6 +67,9 @@ public static class PdfPrintProcessor
             sheets.Count,
             ExecutionLocalizationOptions.Text(options.Language ?? "", "core_print_sent"));
         return true;
+#else
+        return PrintUnix(pdfPath, pagesToPrint, options, progress, cancellationToken);
+#endif
     }
 
     private static List<int> ValidateAndResolvePages(string pdfPath, PrintPdfOptions options)
@@ -81,6 +88,7 @@ public static class PdfPrintProcessor
         return pagesToPrint;
     }
 
+#if WINDOWS
     private static (float PortraitWidthPt, float PortraitHeightPt) CalculatePortraitDimensions(PrintDocument printDoc)
     {
         PaperSize paper = printDoc.DefaultPageSettings.PaperSize;
@@ -90,6 +98,7 @@ public static class PdfPrintProcessor
         float portraitHeightPt = Math.Max(paperWidthHundredths, paperHeightHundredths) * 0.72f;
         return (portraitWidthPt, portraitHeightPt);
     }
+#endif
 
     private static List<PrintPageSize> CollectPageSizes(string pdfPath, List<int> pagesToPrint)
     {
@@ -109,6 +118,7 @@ public static class PdfPrintProcessor
         return pageSizes;
     }
 
+#if WINDOWS
     private sealed record PrintExecutionContext(
         string PdfPath,
         IReadOnlyList<PrintSheet> Sheets,
@@ -291,6 +301,139 @@ public static class PdfPrintProcessor
             }
         }
     }
+#else
+    private static bool PrintUnix(
+        string pdfPath,
+        List<int> pagesToPrint,
+        PrintPdfOptions options,
+        Action<int, int, string>? progress,
+        CancellationToken cancellationToken)
+    {
+        string lang = options.Language ?? string.Empty;
+        string? printerName = !string.IsNullOrWhiteSpace(options.PrinterName)
+            ? options.PrinterName.Trim()
+            : CupsPrinterDiscoveryService.GetDefaultPrinter()
+                ?? CupsPrinterDiscoveryService.GetInstalledPrinters().FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(printerName))
+        {
+            throw new InvalidOperationException(ExecutionLocalizationOptions.Text(lang, "core_print_no_printers"));
+        }
+
+        var (isOffline, offlineReason) = CupsPrinterDiscoveryService.GetPrinterState(printerName);
+        if (isOffline)
+        {
+            throw new InvalidOperationException(
+                ExecutionLocalizationOptions.Text(lang, "core_print_printer_offline", ("printer", printerName)));
+        }
+
+        _ = offlineReason;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        PaperDimension paperDim = PaperSizeRegistry.GetDimensions(options.PaperSize);
+        float portraitWidthPt = Math.Min(paperDim.WidthPt, paperDim.HeightPt);
+        float portraitHeightPt = Math.Max(paperDim.WidthPt, paperDim.HeightPt);
+
+        var pageSizes = CollectPageSizes(pdfPath, pagesToPrint);
+        var sheets = PrintLayoutPlanner.Plan(pageSizes, portraitWidthPt, portraitHeightPt, options);
+        if (sheets.Count == 0)
+        {
+            return true;
+        }
+
+        if (!CupsPrintParser.IsValidPrinterName(printerName))
+        {
+            throw new ArgumentException($"Invalid or malicious printer name: '{printerName}'", nameof(options));
+        }
+
+        progress?.Invoke(
+            1,
+            sheets.Count,
+            ExecutionLocalizationOptions.Text(lang, "core_print_progress_sheet", ("current", 1), ("total", sheets.Count)));
+
+        System.IO.Directory.CreateDirectory(StorageRuntime.PrintTempDirectory);
+        string tempPdf = System.IO.Path.Combine(StorageRuntime.PrintTempDirectory, $"clickra-print-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            CupsVectorPdfBuilder.Build(pdfPath, sheets, portraitWidthPt, portraitHeightPt, options, tempPdf);
+            if (!OperatingSystem.IsWindows() && System.IO.File.Exists(tempPdf))
+            {
+                try
+                {
+                    System.IO.File.SetUnixFileMode(tempPdf, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
+                }
+                catch
+                {
+                    // Best-effort file mode restriction
+                }
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+
+            string mappedMedia = CupsPrintParser.MapMediaOption(options.PaperSize);
+            IReadOnlyList<string> supportedMedia = CupsPrinterDiscoveryService.GetSupportedPaperSizes(printerName);
+            if (!CupsPrintParser.IsValidPaperSize(mappedMedia, supportedMedia))
+            {
+                throw new ArgumentException($"Invalid paper size: '{options.PaperSize}'", nameof(options));
+            }
+
+            var args = new List<string>
+            {
+                "-d", printerName,
+                "-n", Math.Clamp(options.Copies, 1, 999).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "-t", Path.GetFileNameWithoutExtension(pdfPath),
+                "-o", options.Duplex switch
+                {
+                    PrintDuplexMode.DuplexLongEdge => "sides=two-sided-long-edge",
+                    PrintDuplexMode.DuplexShortEdge => "sides=two-sided-short-edge",
+                    _ => "sides=one-sided",
+                },
+                "-o", $"media={mappedMedia}",
+            };
+            if (options.Grayscale)
+            {
+                args.Add("-o");
+                args.Add("print-color-mode=monochrome");
+            }
+            args.Add("--");
+            args.Add(tempPdf);
+
+            var (exitCode, stdout, stderr) = CupsPrinterDiscoveryService.RunCupsCommand("lp", args);
+            if (exitCode != 0)
+            {
+                CupsFailureKind failure = CupsPrintParser.ClassifyLpFailure(exitCode, stderr, stdout);
+                if (failure == CupsFailureKind.Offline)
+                {
+                    throw new InvalidOperationException(
+                        ExecutionLocalizationOptions.Text(lang, "core_print_printer_offline", ("printer", printerName)));
+                }
+
+                string reason = !string.IsNullOrWhiteSpace(stderr) ? stderr.Trim() : $"exit {exitCode}";
+                throw new InvalidOperationException(
+                    ExecutionLocalizationOptions.Text(lang, "core_print_job_rejected", ("printer", printerName), ("reason", reason)));
+            }
+
+            progress?.Invoke(
+                sheets.Count,
+                sheets.Count,
+                ExecutionLocalizationOptions.Text(lang, "core_print_sent"));
+            return true;
+        }
+        finally
+        {
+            try
+            {
+                if (System.IO.File.Exists(tempPdf))
+                {
+                    System.IO.File.Delete(tempPdf);
+                }
+            }
+            catch
+            {
+                // Best-effort temp cleanup
+            }
+        }
+    }
+#endif
 
 
     /// <summary>

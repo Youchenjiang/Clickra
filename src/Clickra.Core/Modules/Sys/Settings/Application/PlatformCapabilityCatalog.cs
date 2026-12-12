@@ -85,15 +85,15 @@ public static class PlatformCapabilityCatalog
         ["img-to-png"] = ActionAvailability.Available,
         ["img-to-jpg"] = ActionAvailability.Available,
         ["img-to-webp"] = ActionAvailability.Available,
+        ["pdf2img"] = ActionAvailability.Available,
+        ["print-pdf"] = ActionAvailability.Available,
 
         // Office conversions require LibreOffice on macOS/Linux (3)
         ["word2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Windows-only PDF rendering, printing, and GIF/HEIC image encoding (2 + 2 image variants)
-        ["pdf2img"] = ActionAvailability.Unavailable,
-        ["print-pdf"] = ActionAvailability.Unavailable,
+        // Windows-only GIF/HEIC image encoding (2 image variants)
         ["img-to-gif"] = ActionAvailability.Unavailable,
         ["img-to-heic"] = ActionAvailability.Unavailable,
     };

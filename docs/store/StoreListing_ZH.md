@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.1.3.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.2.0.0。
 
 ---
 
@@ -15,9 +15,9 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 強化 PDF 壓縮效果與畫質保護：支援直接壓縮內嵌 JPEG 照片與掃描檔，依畫面實際顯示大小智慧縮小，並將圖表與螢幕截圖維持無損以確保清晰。
-- 修正帶透明圖片的 PDF 壓縮後圖片損毀之問題，並於無法再壓小時保留原檔且說明原因（如主要是文字或圖片已很小）。
-- 改善 macOS 預覽版設定頁的 Finder 服務說明顯示，Windows 版其餘功能與使用體驗維持不變。
+- 修正 Windows「PDF 轉圖片」輸出尺寸與內嵌解析度：以前轉出的圖片比設定的大且會受螢幕顯示縮放影響，現在依設定的 DPI 準確輸出像素尺寸並寫入一致的解析度資訊。
+- macOS 與 Linux 預覽版新增 PDF 轉圖片（含缺字偵測提示）、PDF 分割縮圖與放大預覽，以及 CUPS 向量列印功能（支援多頁合一與紙張／雙面能力偵測）。
+- Windows 其餘功能、PDF 分割縮圖與列印預覽輸出維持不變。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

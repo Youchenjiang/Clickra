@@ -1,3 +1,4 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -46,19 +47,23 @@ public partial class ZoomPreviewOverlay : UserControl
         if (e.Key == Key.Left) zoom.Previous();
         else if (e.Key == Key.Right) zoom.Next();
         else if (e.Key == Key.Escape) zoom.Close();
-        else if (e.Key is Key.OemPlus or Key.Add && e.KeyModifiers.HasFlag(KeyModifiers.Control)) zoom.ZoomIn();
-        else if (e.Key is Key.OemMinus or Key.Subtract && e.KeyModifiers.HasFlag(KeyModifiers.Control)) zoom.ZoomOut();
+        else if (e.Key is Key.OemPlus or Key.Add && HasZoomModifier(e.KeyModifiers)) zoom.ZoomIn();
+        else if (e.Key is Key.OemMinus or Key.Subtract && HasZoomModifier(e.KeyModifiers)) zoom.ZoomOut();
         else return;
         e.Handled = true;
     }
 
     private void OnPreviewWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || DataContext is not ZoomPreviewViewModel { IsOpen: true } zoom) return;
+        if (!HasZoomModifier(e.KeyModifiers) || DataContext is not ZoomPreviewViewModel { IsOpen: true } zoom) return;
         if (e.Delta.Y > 0) zoom.ZoomIn();
         else if (e.Delta.Y < 0) zoom.ZoomOut();
         e.Handled = true;
     }
+
+    private static bool HasZoomModifier(KeyModifiers modifiers) =>
+        modifiers.HasFlag(KeyModifiers.Control) ||
+        (OperatingSystem.IsMacOS() && modifiers.HasFlag(KeyModifiers.Meta));
 
     private void UpdateViewport()
     {

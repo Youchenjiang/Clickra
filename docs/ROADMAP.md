@@ -38,7 +38,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
+1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；`feat/unix-pdf-render` 已完成 macOS／Linux 的 `pdf2img`、`split-pdf` 縮圖與 `print-pdf` CUPS 列印及三平台 `pdf2img` 輸出尺寸與 DPI 對齊；剩餘項目為 `[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -184,7 +184,9 @@
 
     - [x] macOS／Linux 的右鍵整合（預覽：macOS `NSServices`＋`ServicesMenu.strings`；Linux Nautilus／Nemo／KDE／Thunar 設定檔與設定頁開關）
 
-    - 現況：`Clickra.Desktop`（Avalonia NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增 `SkiaSharp` 點陣圖後端（開放 `compress-pdf`、`md2word`、PNG/JPG/WebP 圖片動作）、兩平台右鍵整合預覽與壓縮失敗誠實回報。（2026-12-10 進度：於 `feat/unix-feature-parity` 完成 `IBitmapService`＋`SkiaBitmapService`、`PlatformCapabilityCatalog` 更新、TIFF/HEIC 選檔提示、`LinuxContextMenuService`、macOS `NSServices` 實作與 CI 端到端探測。）
+    - [x] macOS／Linux 的 PDF 轉圖、分割縮圖與列印（4.2.0.0，[unix_pdf_render_plan.md](specs/unix_pdf_render_plan.md)）
+
+    - 現況：`Clickra.Desktop`（Avalonia NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增 `SkiaSharp` 點陣圖後端與 `PDFium` 轉繪引擎（開放 `compress-pdf`、`md2word`、`pdf2img`、`split-pdf` 縮圖、`print-pdf` CUPS 列印、PNG/JPG/WebP 圖片動作）與兩平台右鍵整合預覽。（2026-12-12 進度：於 `feat/unix-pdf-render` 完成 `IPdfPageRenderer` 抽象、PDFium Linux/macOS 打包與授權聲明、隨附 Noto Sans TC 備用字型與缺字偵測提示、macOS Retina 放大預覽、CUPS 探索／向量 PDF 列印，以及修正 Windows `pdf2img` 輸出尺寸與三平台內嵌 DPI 元資料。）
 
 - [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 
@@ -600,7 +602,21 @@
 | D11 | ✅ | `verify_cli_parity.py:20,193,225`（`python:S3776` 複雜度 16/15、`python:S1192` `"small.jpg"`×3 與 `"<HHII"`×9，CRITICAL ×3） | `scripts/verify_cli_parity.py` | 2026-12-11 已處理：抽出 `_build_png_row`、常數與 `tiff_entries` 迴圈 |
 | D12 | ⚪ | `PdfImageStreamCodec.IsSupportedJpegStream` 圈複雜度 35、`ProcessSingleImage` 圈複雜度 26（DeepSource C#） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-11 暫不硬拆：PR #279 優先確保三平台壓縮行為一致與畫質下限正確，待後續壓縮改進 PR 一併拆分 JPEG marker 解析與決策子流程 |
 | D13 | ⚪ | `PdfCompressionBenchmark.InspectPdf` 圈複雜度 28 與複雜三元運算（DeepSource C# / SonarQube `S3776`） | `tests/Clickra.Core.Tests/PdfCompressionBenchmark.cs` | 2026-12-11 暫不硬拆：屬測試基準與報告輸出工具，待測試架構整併時拆分 |
-| D14 | ⚪ | `PdfCompressionSampleCorpus` 重複建立 `StringBuilder` 與 `S3776` 複雜度 21（DeepSource C# / SonarQube） | `tests/Clickra.Core.Tests/PdfCompressionSampleCorpus.cs` | 2026-12-11 暫不硬拆：屬七類測試樣本產生器，待測試架構整併時重構 |
+| D14 | ⚪ | `PdfCompressionSampleCorpus` 重複建立 `StringBuilder` 與 `S3776` 複雜度 21（DeepSource C# / SonarQube） | `tests/Clickra.Core.Tests/PdfCompressionSampleCorpus.cs` | 2026-12-11 暫不硬拆：屬七類測試樣本產生器，待測試架構整併時重構；另含 `S3267`（L32）與 `S1192`（L75 `'/DeviceRGB'`×8、L84 `'/XObject'`×8） |
+| D15 | ⚪ | `PdfCompressionEngine.Optimize` `csharpsquid:S3776`（複雜度 20/15，CRITICAL） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfCompressionEngine.cs:34` | 2026-12-12 補錄（PR #279）：待後續壓縮重構拆出檔案掃描／報表收斂子步驟 |
+| D16 | ⚪ | `PdfDrawnImageAnalyzer` `S3776`×3（L49 16/15、L76 28/15、L149 29/15）、`S107`（L149 8 參數）、`S8969`（L58 `!`） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfDrawnImageAnalyzer.cs` | 2026-12-12 補錄（PR #279）：CTM 矩陣分析流程待後續獨立拆函式與封裝選項物件 |
+| D17 | ⚪ | `PdfImageStreamCodec` 其餘 SonarQube 項目：`S3776`×5（L61/368/766/846/915）、`S107`×5（8–10 參數）、`S1854`×2（L353/823）、`S1172`（L846 `document`）、`S8969`×5、`S1192`（L87 `'/Image'`×5） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-12 補錄（PR #279）：與 D12 合併於後續壓縮重構時引入工作項目 context record 並清理冗餘賦值 |
+| D18 | ⚪ | `PdfLosslessStreamOptimizer` `S3776`×2（L47 36/15、L554 18/15）、`S107`（L437 8 參數）、`S1854`（L168 `decoded`）、`S1172`（L474 `document`）、`S8969`×3、`S1192`（L153）、`S3267`（L559） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfLosslessStreamOptimizer.cs` | 2026-12-12 補錄（PR #279）：待無損串流最佳化模組重構時一併拆分 |
+| D19 | ⚪ | `ManagedPixelResizer` `S107`×3（L106 13 參數、L149 9 參數、L205 10 參數） | `src/Clickra.Core/Rendering/ManagedPixelResizer.cs` | 2026-12-12 補錄（PR #279）：可於後續重構為 `ResampleSpanPlan` readonly struct 封裝軸向權重參數 |
+| D20 | ⚪ | `fetch_pdf_public_samples.py` `python:S1192`×2（L20 `"CC BY-SA 4.0"`×3、L28 `"CC BY 4.0"`×3，CRITICAL） | `scripts/fetch_pdf_public_samples.py` | 2026-12-12 補錄（PR #279）：抽出授權字串常數即可 |
+| D21 | ⚪ | 測試專案 SonarQube 項目：`PdfCompressionBenchmark`（`S3776`×4、`S107`×2、`S3267`×2）、`Program.cs`（`S3776` 20/15）、`TestSuite.BitmapService.cs`（L25 `S3776` 24/15）、`TestSuite.PdfCompression.cs`（L34 `S3776` 45/15、`S1192`×12） | `tests/Clickra.Core.Tests/` | 2026-12-12 補錄（PR #279）：與 D13／D14 併入後續測試架構整併處理 |
+| D22 | ⚪ | 測試專案與測試輔助函式程式碼氣味與圈複雜度：`TestSuite.PdfPrint.cs`（L10 `S1192` `'Letter'`×4、L382 `S3776` 35/15、L751/769/784/830 `S1199` 巢狀區塊×4、L849 `S3267` LINQ Where）、`TestSuite.PdfToImage.cs`（L282 `S3776` 36/15）、`PdfiumProbe/Program.cs`（L241 `S3776` 22/15、L471 `S3776` 25/15、L822 `S107` 8 參數） | `tests/Clickra.Core.Tests/`、`scripts/tools/PdfiumProbe/` | 2026-12-12 補錄（PR #280）：屬端到端整合測試與診斷工具輔助函式，待後續測試架構整併時抽離子輔助方法與集中常數 |
+| D23 | ⚪ | Cmap 解析與備用字型模組認知複雜度與陣列封裝：`PdfiumFallbackFontProvider.cs`（L149 `S3776` 19/15、L235 `S3776` 25/15、L268 `S1066` merge if、L276 `S3776` 21/15；DeepSource CS-R1081 `PRRT_kwDOSLQv987DOc7w` `Bytes` 屬性回傳 byte[]、`PRRT_kwDOSLQv987DOlCl` `CmapContainsCodePoint` 複雜度） | `src/Clickra.Core/Rendering/PdfiumFallbackFontProvider.cs` | 2026-12-12 補錄（PR #280）：`CmapContainsCodePoint` 已拆分 Format 4/12 降低複雜度；`Bytes` 屬性待後續字型模組重構時封裝為 `ReadOnlyMemory<byte>` |
+| D24 | ⚪ | CUPS 列印管線認知複雜度與 CLI 呼叫架構：`PdfPrintProcessor.cs`（L305 `S3776` 19/15 `PrintWithCupsAsync`）、`CupsVectorPdfBuilder.cs`（L15 `S3776` 16/15 `Build`）、`CupsPrintParser.cs`（L22 `S3776` 18/15、L83 `S3776` 19/15）、`CupsPrinterDiscoveryService.cs`（L39 `S1192` `'lpstat'`×4）、`PrintPreviewQuery.cs`（L163 `S107` 9 參數） | `src/Clickra.Core/Modules/Pdf/Print/` | 2026-12-12 補錄（PR #280）：已加入參數陣列、嚴格白名單與 `--` 防注入防護；後續若支援進階雙向印表機狀態可評估引進純 C# IPP 用戶端封裝與拆分子查詢 |
+| D25 | ⚪ | PDFium 原生渲染器認知複雜度、結構體與 P/Invoke 互通：`PdfiumPdfPageRenderer.cs`（L38 `S1450` `_wrapperSysFontPtr`、L124 `S3776` 20/15、L286 `S3776` 16/15、L390 `S3776` 27/15、L429 `S3776` 25/15、L558 `S3776` 17/15、L759 `S101` `FPDF_SYSFONTINFO`；DeepSource CS-P1001 / CS-P1002 機器人回報之 26 項原生 P/Invoke 委派宣告） | `src/Clickra.Core/Rendering/PdfiumPdfPageRenderer.cs` | 2026-12-12 補錄（PR #280）：已加安全屬性宣告與邊界檢查；類別層級已移除 unsafe 關鍵字，待未來的 .NET NativeAOT 原始碼產生器進一步簡化 unmanaged delegate* 宣告 |
+| D26 | ⚪ | 圖片渲染與 DPI 解析度中繼資料輔助函式複雜度：`ImageDpiMetadataHelper.cs`（L92 `S3776` 17/15、L162 `S3776` 23/15）、`PdfToImageProcessor.cs`（L389 `S3776` 16/15） | `src/Clickra.Core/Rendering/`、`src/Clickra.Core/Modules/Pdf/ToImage/` | 2026-12-12 補錄（PR #280）：待圖片模組重構時將 PNG chunk 與 JFIF 注入器抽為獨立 struct/writer |
+| D27 | ⚪ | Desktop 桌面端 ViewModel 與 App 生命週期複雜度：`App.axaml.cs`（L27 `S1075` 硬編碼 URI、L165 `S3776` 94/15 視窗生命週期）、`PrintPreviewViewModel.cs`（L691 `S3776` 22/15、L716 `S3267` LINQ Where、L828 `S3776` 21/15）、`SplitWorkspaceViewModel.cs`（L450 `S3776` 38/15、L477 `S3267` LINQ Where）、`ZoomPreviewViewModel.cs`（L103/106/109 `S2325` static 屬性） | `src/Clickra.Desktop/` | 2026-12-12 補錄（PR #280）：待桌面端 UI 生命週期重構時抽離路由器與子 ViewModel；XAML 繫結需保留執行個體屬性 |
+| D28 | ✅ | CI 工作流與樣本生成腳本代碼氣味：`.github/workflows/ci.yml`（L323, L337 `S7677` stderr 重定向）、`scripts/gen_missing_glyph_probe_pdfs.py`（L42, L45 `S1192` 字典字面量重複） | `.github/workflows/`、`scripts/` | 2026-12-12 已處理（PR #280）：重定向 stderr 並抽出模組常數 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 

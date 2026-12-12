@@ -36,14 +36,14 @@
                 </StackPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding ZoomOut}" ToolTip.Tip="{l:T ui_preview_zoom_out_ctrl_scroll}">
+                            Command="{Binding ZoomOut}" ToolTip.Tip="{Binding ZoomOutTooltip}">
                         <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M6,12 H18" /></Canvas></Viewbox>
                     </Button>
                     <Button Classes="secondary" Content="{Binding ZoomText}" MinWidth="88" Height="40"
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                             Command="{Binding ToggleFit}" ToolTip.Tip="{l:T ui_preview_switch_between_whole_page_and}" />
                     <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding ZoomIn}" ToolTip.Tip="{l:T ui_preview_zoom_in_ctrl_scroll}">
+                            Command="{Binding ZoomIn}" ToolTip.Tip="{Binding ZoomInTooltip}">
                         <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M12,6 V18 M6,12 H18" /></Canvas></Viewbox>
                     </Button>
                 </StackPanel>
@@ -61,7 +61,9 @@
                             BorderThickness="1" BorderBrush="{DynamicResource Clk.CardBorder}"
                             Width="{Binding PageWidth}" Height="{Binding PageHeight}">
                         <Panel>
-                            <Image Source="{Binding Image}" Stretch="Fill" IsVisible="{Binding HasImage}" />
+                            <Image Source="{Binding Image}" Stretch="Fill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                   IsVisible="{Binding HasImage}" />
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsVisible="{Binding !HasImage}">
                                 <ProgressBar Classes="minimalSpinner" HorizontalAlignment="Center" />
                                 <TextBlock Text="{l:T ui_print_loading_preview}" Foreground="{DynamicResource Clk.TextTertiary}" FontSize="12" HorizontalAlignment="Center" />
@@ -78,7 +80,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <TextBlock Text="{l:T ui_preview_change_page}" Classes="secondary" FontSize="12" />
                     <TextBlock Text="{l:T ui_preview_esc_back_to_all_pages}" Classes="secondary" FontSize="12" />
-                    <TextBlock Text="{l:T ui_preview_ctrl_scroll_zoom}" Classes="secondary" FontSize="12" />
+                    <TextBlock Text="{Binding ZoomScrollHint}" Classes="secondary" FontSize="12" />
                 </StackPanel>
             </Grid>
         </Grid>
