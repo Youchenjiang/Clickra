@@ -30,6 +30,8 @@ internal static partial class Program
             Console.Error.WriteLine("  PdfiumProbe render <out-dir>");
             Console.Error.WriteLine("  PdfiumProbe perf <out-dir> [gradient|scan|vector]");
             Console.Error.WriteLine("  PdfiumProbe compare <win-dir> <unix-dir> <out-dir>");
+            Console.Error.WriteLine("  PdfiumProbe sizes <out-dir>");
+            Console.Error.WriteLine("  PdfiumProbe print-nup <pdf-path> <printer> <pages-per-sheet>");
             return 2;
         }
 
@@ -39,8 +41,81 @@ internal static partial class Program
             "render" => RunRender(args[1]),
             "perf" => RunPerf(args[1], args.Length >= 3 ? args[2] : "gradient"),
             "compare" when args.Length >= 4 => RunCompare(args[1], args[2], args[3]),
+            "sizes" => RunSizes(args[1]),
+            "print-nup" when args.Length >= 4 => RunPrintNup(args[1], args[2], int.Parse(args[3], CultureInfo.InvariantCulture)),
             _ => 2
         };
+    }
+
+    private static int RunSizes(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        string inDir = Path.Combine(outDir, "in");
+        Directory.CreateDirectory(inDir);
+
+        (string Name, double W, double H)[] specs =
+        [
+            ("a4_595x842", 595.0, 842.0),
+            ("letter_612x792", 612.0, 792.0),
+            ("custom_100x100", 100.0, 100.0),
+        ];
+        int[] dpis = [72, 150, 300];
+        string[] formats = ["png", "jpg"];
+
+        var proc = new Clickra.Core.Modules.Pdf.ToImage.Processing.PdfToImageProcessor();
+        var sb = new StringBuilder();
+        sb.AppendLine($"=== PdfToImage Size & DPI Probe ({Environment.OSVersion.Platform}, {RuntimeInformation.OSArchitecture}) ===");
+
+        foreach (var (name, w, h) in specs)
+        {
+            string pdfPath = Path.Combine(inDir, $"{name}.pdf");
+            using (var doc = new PdfDocument())
+            {
+                var p = doc.AddPage();
+                p.Width = XUnit.FromPoint(w);
+                p.Height = XUnit.FromPoint(h);
+                doc.Save(pdfPath);
+            }
+
+            foreach (int dpi in dpis)
+            {
+                foreach (string fmt in formats)
+                {
+                    string caseDir = Path.Combine(outDir, $"{name}_dpi{dpi}_{fmt}");
+                    Directory.CreateDirectory(caseDir);
+                    string outFile = Path.Combine(caseDir, $"{name}.{fmt}");
+                    proc.Process(
+                        [pdfPath],
+                        outFile,
+                        new Dictionary<string, object>(StringComparer.Ordinal)
+                        {
+                            [Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageOptions.DpiOptionKey] = dpi,
+                            [Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageOptions.FormatOptionKey] = fmt,
+                            ["language"] = "en-US",
+                        });
+                    sb.AppendLine($"{name} dpi={dpi} {fmt}: file={outFile}");
+                }
+            }
+        }
+
+        File.WriteAllText(Path.Combine(outDir, "sizes_manifest.txt"), sb.ToString(), Encoding.UTF8);
+        Console.WriteLine(sb.ToString());
+        return 0;
+    }
+
+    private static int RunPrintNup(string pdfPath, string printer, int pagesPerSheet)
+    {
+        var opts = new Clickra.Core.Modules.Pdf.Print.Application.PrintPdfOptions
+        {
+            PrinterName = printer,
+            PagesPerSheet = pagesPerSheet,
+            PageBorder = true,
+            PaperSize = "A4",
+            Language = "en-US",
+        };
+        bool ok = Clickra.Core.Modules.Pdf.Print.Processing.PdfPrintProcessor.Print(pdfPath, opts);
+        Console.WriteLine($"print-nup({pagesPerSheet}) -> {ok}");
+        return ok ? 0 : 1;
     }
 
     private static int RunRender(string outDir)
