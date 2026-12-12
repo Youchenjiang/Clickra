@@ -795,5 +795,13 @@
   "ui_tray_processing": "Processing {percent}%",
   "ui_tray_processing_n_of_total": "Processing {percent}% ({current} of {total})",
   "ui_tray_show_window": "Show window",
-  "ui_tray_tooltip": "Clickra: {text}"
+  "ui_tray_tooltip": "Clickra: {text}",
+  "core_pdf_missing_glyphs_fonts_sc": "Simplified Chinese fonts (such as Noto Sans CJK SC)",
+  "core_pdf_missing_glyphs_fonts_tc": "Traditional Chinese fonts (such as Noto Sans CJK TC)",
+  "core_pdf_missing_glyphs_fonts_ja": "Japanese fonts (such as Noto Sans CJK JP)",
+  "core_pdf_missing_glyphs_fonts_ko": "Korean fonts (such as Noto Sans CJK KR)",
+  "core_pdf_missing_glyphs_fonts_other": "matching system fonts (such as Noto Sans)",
+  "core_to_image_done_missing_glyphs": "Done, though some text in this file cannot be displayed. Install {fonts} and try again.",
+  "ui_pdf_missing_glyphs_warning": "Some text in this file cannot be displayed. Install {fonts}.",
+  "ui_pdf_renderer_unavailable": "Could not load the PDF rendering component, so page previews are unavailable"
 }

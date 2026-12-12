@@ -19,6 +19,18 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Clickra.Core.Rendering.PdfiumFallbackFontProvider.Register(() =>
+            {
+                using var stream = Avalonia.Platform.AssetLoader.Open(
+                    new System.Uri("avares://Clickra.Desktop/Assets/Fonts/NotoSansTC-Regular.ttf"));
+                using var ms = new System.IO.MemoryStream();
+                stream.CopyTo(ms);
+                return ms.ToArray();
+            });
+        }
+
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
             ClickraLog.Error("UIThreadException", "Avalonia UIThread unhandled exception", e.Exception);
 
@@ -164,6 +176,24 @@ public partial class App : Application
         else if (startup.Files.Count > 0)
         {
             vm.Convert.AddFiles(startup.Files);
+            if (Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE") is { } probePage)
+            {
+                string? targetCommand = probePage.ToLowerInvariant() switch
+                {
+                    "split" => "split-pdf",
+                    "print" or "print-zoom" => "print-pdf",
+                    _ => null,
+                };
+                if (targetCommand is not null &&
+                    vm.Convert.AvailableActions.FirstOrDefault(a => a.Command == targetCommand) is { } action)
+                {
+                    vm.Convert.SelectAction(action);
+                    if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
+                    {
+                        vm.Convert.PrintPreview.OpenZoom();
+                    }
+                }
+            }
         }
         else if (Environment.GetEnvironmentVariable("CLICKRA_PROBE_PAGE") is { } probePage
             && probePage.StartsWith("settings", StringComparison.OrdinalIgnoreCase))

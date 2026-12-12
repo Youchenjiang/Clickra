@@ -179,5 +179,43 @@ static partial class TestSuite
                 }
             }
         });
+
+        runner.Run("MissingGlyphWarningFormatter formats script-specific warnings in all 5 locales", () =>
+        {
+            var scripts = new System.Collections.Generic.HashSet<MissingGlyphScript>
+            {
+                MissingGlyphScript.Korean,
+                MissingGlyphScript.SimplifiedChinese,
+            };
+
+            foreach (string lang in new[] { "zh-TW", "en-US", "zh-CN", "ja-JP", "ko-KR" })
+            {
+                string doneMsg = MissingGlyphWarningFormatter.FormatToImageCompletionWarning(lang, scripts);
+                string uiMsg = MissingGlyphWarningFormatter.FormatUiWarning(lang, scripts);
+                Assert.True(!string.IsNullOrWhiteSpace(doneMsg), $"Expected non-empty completion warning for {lang}.");
+                Assert.True(!string.IsNullOrWhiteSpace(uiMsg), $"Expected non-empty UI warning for {lang}.");
+                Assert.True(doneMsg.Contains("Noto Sans CJK KR", StringComparison.Ordinal), $"Expected Korean font recommendation in {lang}.");
+                Assert.True(doneMsg.Contains("Noto Sans CJK SC", StringComparison.Ordinal), $"Expected SC font recommendation in {lang}.");
+                Assert.True(!doneMsg.Contains("{fonts}", StringComparison.Ordinal), $"Unreplaced placeholder in {lang}.");
+                Assert.True(!uiMsg.Contains("{fonts}", StringComparison.Ordinal), $"Unreplaced UI placeholder in {lang}.");
+            }
+        });
+
+        runner.Run("PdfContrastEnhancer IBitmapImage overloads enhance and convert to grayscale", () =>
+        {
+            byte[] pixels = new byte[4 * 4 * 3];
+            for (int i = 0; i < pixels.Length; i += 3)
+            {
+                pixels[i] = 180;
+                pixels[i + 1] = 120;
+                pixels[i + 2] = 60;
+            }
+            using IBitmapImage img = BitmapServiceProvider.Current.LoadFromRawPixels(4, 4, 3, pixels);
+            PdfContrastEnhancer.Enhance(img, PdfContrastEnhancer.DefaultGamma);
+            PdfContrastEnhancer.ConvertToGrayscale(img);
+            byte[] outRgb = BitmapServiceProvider.Current.EncodeRawPixels(img, 3);
+            Assert.Equal(outRgb[0], outRgb[1]);
+            Assert.Equal(outRgb[1], outRgb[2]);
+        });
     }
 }

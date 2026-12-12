@@ -795,5 +795,13 @@
   "ui_tray_processing": "處理中 {percent}%",
   "ui_tray_processing_n_of_total": "處理中 {percent}%（第 {current}/{total} 個）",
   "ui_tray_show_window": "顯示視窗",
-  "ui_tray_tooltip": "Clickra：{text}"
+  "ui_tray_tooltip": "Clickra：{text}",
+  "core_pdf_missing_glyphs_fonts_sc": "簡體中文字型（如 Noto Sans CJK SC）",
+  "core_pdf_missing_glyphs_fonts_tc": "繁體中文字型（如 Noto Sans CJK TC）",
+  "core_pdf_missing_glyphs_fonts_ja": "日文字型（如 Noto Sans CJK JP）",
+  "core_pdf_missing_glyphs_fonts_ko": "韓文字型（如 Noto Sans CJK KR）",
+  "core_pdf_missing_glyphs_fonts_other": "對應的系統字型（如 Noto Sans）",
+  "core_to_image_done_missing_glyphs": "處理完成，但這份文件有文字無法顯示，建議安裝 {fonts} 後再試",
+  "ui_pdf_missing_glyphs_warning": "這份文件有文字無法顯示，建議安裝 {fonts}",
+  "ui_pdf_renderer_unavailable": "無法載入 PDF 繪圖元件，目前無法顯示頁面預覽"
 }

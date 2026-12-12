@@ -795,5 +795,13 @@
   "ui_tray_processing": "処理中 {percent}%",
   "ui_tray_processing_n_of_total": "処理中 {percent}%（{current}/{total} 件目）",
   "ui_tray_show_window": "ウィンドウを表示",
-  "ui_tray_tooltip": "Clickra：{text}"
+  "ui_tray_tooltip": "Clickra：{text}",
+  "core_pdf_missing_glyphs_fonts_sc": "簡体字中国語フォント（Noto Sans CJK SC など）",
+  "core_pdf_missing_glyphs_fonts_tc": "繁体字中国語フォント（Noto Sans CJK TC など）",
+  "core_pdf_missing_glyphs_fonts_ja": "日本語フォント（Noto Sans CJK JP など）",
+  "core_pdf_missing_glyphs_fonts_ko": "韓国語フォント（Noto Sans CJK KR など）",
+  "core_pdf_missing_glyphs_fonts_other": "対応するシステムフォント（Noto Sans など）",
+  "core_to_image_done_missing_glyphs": "処理は完了しましたが、表示できない文字があります。{fonts} をインストールしてもう一度お試しください。",
+  "ui_pdf_missing_glyphs_warning": "このファイルには表示できない文字があります。{fonts} をインストールしてください。",
+  "ui_pdf_renderer_unavailable": "PDF 描画コンポーネントを読み込めないため、ページプレビューを表示できません"
 }

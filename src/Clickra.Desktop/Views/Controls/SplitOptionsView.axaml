@@ -72,7 +72,7 @@
     </UserControl.Styles>
 
     <!-- PDF 分割 (spec 4.6): three ways to split on top, page tiles below (the only part that scrolls). -->
-    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
         <WrapPanel Grid.Row="0" Orientation="Horizontal">
             <ListBox Classes="segmented" SelectedIndex="{Binding Mode, Mode=TwoWay}" Margin="0,0,10,0">
                 <ListBoxItem Content="{l:T ui_split_custom_split_points}" IsEnabled="{Binding IsSingleFile}" />
@@ -91,7 +91,13 @@
                 <TextBlock Text="{l:T ui_split_switched_to_custom_split_points}" FontSize="13" />
             </Border>
         </WrapPanel>
-        <Border Grid.Row="1" Classes="card" Padding="12,10">
+        <Border Grid.Row="1" IsVisible="{Binding HasMissingGlyphWarning}"
+                Background="{DynamicResource Clk.Paper}" BorderBrush="{DynamicResource Clk.Warning}"
+                BorderThickness="1" CornerRadius="6" Padding="10,6">
+            <TextBlock Text="{Binding MissingGlyphWarningText}" Foreground="{DynamicResource Clk.Warning}"
+                       FontSize="12" TextWrapping="Wrap" />
+        </Border>
+        <Border Grid.Row="2" Classes="card" Padding="12,10">
             <Panel>
                 <TextBlock IsVisible="{Binding HasMessage}" Text="{Binding Message}" Classes="secondary"
                            FontSize="14" TextWrapping="Wrap" />

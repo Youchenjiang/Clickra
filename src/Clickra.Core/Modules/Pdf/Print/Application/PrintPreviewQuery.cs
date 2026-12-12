@@ -115,4 +115,168 @@ public static class PrintPreviewQuery
 
         return bmp;
     }
+
+    public static PdfPageRenderOutcome RenderPageWithDiagnostics(
+        string file,
+        int pageNumber,
+        int widthPx,
+        bool darken = false,
+        bool grayscale = false,
+        string? language = null)
+    {
+        if (string.IsNullOrWhiteSpace(file) || !System.IO.File.Exists(file) || pageNumber < 1)
+        {
+            return new PdfPageRenderOutcome(
+                null,
+                PdfRenderStatus.Failed,
+                new HashSet<MissingGlyphScript>());
+        }
+
+        string effectiveLang = !string.IsNullOrWhiteSpace(language)
+            ? language
+            : SettingsController.Language;
+        string fontName = LocalizedUiFontSelector.GetTextFontName(effectiveLang);
+
+        PdfPageRenderOutcome outcome = PdfPageRendererProvider.Current.RenderPageToWidthWithDiagnostics(
+            file,
+            pageNumber,
+            Math.Max(50, widthPx),
+            fontName);
+        if (outcome.Image is null)
+        {
+            return outcome;
+        }
+
+        if (darken)
+        {
+            PdfContrastEnhancer.Enhance(outcome.Image, PdfContrastEnhancer.DefaultGamma);
+        }
+
+        if (grayscale)
+        {
+            PdfContrastEnhancer.ConvertToGrayscale(outcome.Image);
+        }
+
+        return outcome;
+    }
+
+    public static IBitmapImage? RenderSheetImage(
+        IReadOnlyList<(int PageNumber, PrintRect Cell, PrintRect Page)> cells,
+        float sheetWidthPt,
+        float sheetHeightPt,
+        int targetWidthPx,
+        string filePath,
+        bool darken,
+        bool grayscale,
+        bool pageBorder,
+        out IReadOnlySet<MissingGlyphScript> missingScripts)
+    {
+        var missing = new HashSet<MissingGlyphScript>();
+        missingScripts = missing;
+        if (sheetWidthPt <= 0 || sheetHeightPt <= 0 || targetWidthPx <= 0)
+        {
+            return null;
+        }
+
+        double aspect = sheetHeightPt / sheetWidthPt;
+        int w = targetWidthPx;
+        int h = Math.Max(1, (int)Math.Round(w * aspect));
+
+#if !WINDOWS
+        var info = new SkiaSharp.SKImageInfo(w, h, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Unpremul);
+        var canvasBmp = new SkiaSharp.SKBitmap(info);
+        using (var canvas = new SkiaSharp.SKCanvas(canvasBmp))
+        {
+            canvas.Clear(SkiaSharp.SKColors.White);
+            using var borderPaint = new SkiaSharp.SKPaint
+            {
+                Color = new SkiaSharp.SKColor(211, 211, 211),
+                Style = SkiaSharp.SKPaintStyle.Stroke,
+                StrokeWidth = 1f,
+                IsAntialias = true,
+            };
+
+            foreach (var (pageNumber, cell, page) in cells)
+            {
+                double x = page.X / sheetWidthPt * w;
+                double y = page.Y / sheetHeightPt * h;
+                double pw = page.Width / sheetWidthPt * w;
+                double ph = page.Height / sheetHeightPt * h;
+
+                PdfPageRenderOutcome outcome = RenderPageWithDiagnostics(
+                    filePath,
+                    pageNumber,
+                    (int)Math.Max(100, Math.Round(pw)),
+                    darken,
+                    grayscale);
+
+                foreach (MissingGlyphScript s in outcome.MissingScripts)
+                {
+                    missing.Add(s);
+                }
+
+                using IBitmapImage? pageImg = outcome.Image;
+                if (pageImg is SkiaBitmapImage skPage)
+                {
+                    var destRect = new SkiaSharp.SKRect((float)x, (float)y, (float)(x + pw), (float)(y + ph));
+                    using var paint = new SkiaSharp.SKPaint { IsAntialias = true };
+                    canvas.DrawBitmap(skPage.Bitmap, destRect, paint);
+                }
+
+                if (pageBorder)
+                {
+                    double cx = cell.X / sheetWidthPt * w;
+                    double cy = cell.Y / sheetHeightPt * h;
+                    double cw = cell.Width / sheetWidthPt * w;
+                    double ch = cell.Height / sheetHeightPt * h;
+                    canvas.DrawRect((float)cx, (float)cy, (float)cw, (float)ch, borderPaint);
+                }
+            }
+        }
+        return new SkiaBitmapImage(canvasBmp);
+#else
+        var bmp = new Bitmap(w, h);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(Color.White);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            foreach (var (pageNumber, cell, page) in cells)
+            {
+                double x = page.X / sheetWidthPt * w;
+                double y = page.Y / sheetHeightPt * h;
+                double pw = page.Width / sheetWidthPt * w;
+                double ph = page.Height / sheetHeightPt * h;
+
+                PdfPageRenderOutcome outcome = RenderPageWithDiagnostics(
+                    filePath,
+                    pageNumber,
+                    (int)Math.Max(100, Math.Round(pw)),
+                    darken,
+                    grayscale);
+
+                foreach (MissingGlyphScript s in outcome.MissingScripts)
+                {
+                    missing.Add(s);
+                }
+
+                using IBitmapImage? pageImg = outcome.Image;
+                if (pageImg is WindowsBitmapImage winPage)
+                {
+                    g.DrawImage(winPage.Bitmap, (float)x, (float)y, (float)pw, (float)ph);
+                }
+                if (pageBorder)
+                {
+                    double cx = cell.X / sheetWidthPt * w;
+                    double cy = cell.Y / sheetHeightPt * h;
+                    double cw = cell.Width / sheetWidthPt * w;
+                    double ch = cell.Height / sheetHeightPt * h;
+                    using var pen = new Pen(Color.LightGray, 1f);
+                    g.DrawRectangle(pen, (float)cx, (float)cy, (float)cw, (float)ch);
+                }
+            }
+        }
+        return new WindowsBitmapImage(bmp);
+#endif
+    }
 }

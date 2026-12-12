@@ -103,16 +103,20 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             language,
             cancellationToken);
 
+        var missingScripts = new HashSet<MissingGlyphScript>();
         if (parsed.Stitch)
         {
-            ProcessStitchMode(ctx);
+            ProcessStitchMode(ctx, missingScripts);
         }
         else
         {
-            ProcessPerPageMode(ctx);
+            ProcessPerPageMode(ctx, missingScripts);
         }
 
-        onProgress?.Invoke(progressBase + 100, totalProgressMax, ExecutionLocalizationOptions.Text(language, "core_to_image_done"));
+        string completionText = missingScripts.Count > 0
+            ? MissingGlyphWarningFormatter.FormatToImageCompletionWarning(language, missingScripts)
+            : ExecutionLocalizationOptions.Text(language, "core_to_image_done");
+        onProgress?.Invoke(progressBase + 100, totalProgressMax, completionText);
     }
 
     private static ParsedOptions ParseOptions(Dictionary<string, object>? options)
@@ -172,8 +176,10 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         return targetPages;
     }
 
-    private static void ProcessStitchMode(RenderContext ctx)
+    private static void ProcessStitchMode(RenderContext ctx, HashSet<MissingGlyphScript> missingScripts)
     {
+#if WINDOWS
+        _ = missingScripts;
         var bitmaps = new List<Bitmap>();
         try
         {
@@ -210,9 +216,61 @@ public class PdfToImageProcessor : SingleFileProcessorBase
                 }
             }
         }
+#else
+        var images = new List<IBitmapImage>();
+        try
+        {
+            for (int i = 0; i < ctx.Pages.Count; i++)
+            {
+                ctx.CancellationToken.ThrowIfCancellationRequested();
+                int pageNum = ctx.Pages[i];
+                int prog = ctx.ProgressBase + 10 + (int)((i + 1) * 70.0 / ctx.Pages.Count);
+                ctx.OnProgress?.Invoke(prog, ctx.TotalProgressMax, ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_progress_page", ("page", pageNum), ("current", i + 1), ("total", ctx.Pages.Count)));
+
+                PdfPageRenderOutcome outcome = PdfPageRendererProvider.Current.RenderPageAtDpiWithDiagnostics(
+                    ctx.FullPath,
+                    pageNum,
+                    ctx.Dpi,
+                    ctx.Password);
+                if (outcome.Status == PdfRenderStatus.RendererUnavailable)
+                {
+                    throw new InvalidOperationException(outcome.ErrorMessage ?? ExecutionLocalizationOptions.Text(ctx.Language, "ui_pdf_renderer_unavailable"));
+                }
+
+                IBitmapImage img = outcome.Image
+                    ?? throw new InvalidOperationException(ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_page_failed", ("page", pageNum)));
+                foreach (MissingGlyphScript script in outcome.MissingScripts)
+                {
+                    missingScripts.Add(script);
+                }
+                images.Add(img);
+            }
+
+            ctx.CancellationToken.ThrowIfCancellationRequested();
+            ctx.OnProgress?.Invoke(ctx.ProgressBase + 85, ctx.TotalProgressMax, ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_progress_stitching"));
+
+            using IBitmapImage stitched = StitchImagesCrossPlatform(images);
+            string finalOutputPath = ResolveStitchedOutputPath(ctx.TargetOutputPath, ctx.BaseDir, ctx.BaseFileName, ctx.Format);
+            BitmapServiceProvider.Current.SaveToFile(stitched, finalOutputPath, ResolveClickraImageFormat(ctx.Format), 90, ctx.Language);
+        }
+        finally
+        {
+            foreach (IBitmapImage img in images)
+            {
+                try
+                {
+                    img.Dispose();
+                }
+                catch (Exception) // skipcq: CS-R1008
+                {
+                    // Best-effort bitmap disposal during cleanup
+                }
+            }
+        }
+#endif
     }
 
-    private static void ProcessPerPageMode(RenderContext ctx)
+    private static void ProcessPerPageMode(RenderContext ctx, HashSet<MissingGlyphScript> missingScripts)
     {
         string ext = "." + ctx.Format;
         bool singlePage = ctx.Pages.Count == 1;
@@ -224,16 +282,75 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             int prog = ctx.ProgressBase + 10 + (int)((i + 1) * 85.0 / ctx.Pages.Count);
             ctx.OnProgress?.Invoke(prog, ctx.TotalProgressMax, ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_progress_saving_page", ("page", pageNum), ("current", i + 1), ("total", ctx.Pages.Count)));
 
-            using Bitmap bmp = RenderPageToBitmap(ctx.FullPath, pageNum, ctx.Dpi, ctx.Password)
-                ?? throw new InvalidOperationException(ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_page_failed", ("page", pageNum)));
-
             string outPath = singlePage
                 ? ResolveSinglePageOutputPath(ctx, ext)
                 : Path.Combine(ctx.BaseDir, $"{ctx.BaseFileName}_page_{pageNum:D3}{ext}");
 
+#if WINDOWS
+            _ = missingScripts;
+            using Bitmap bmp = RenderPageToBitmap(ctx.FullPath, pageNum, ctx.Dpi, ctx.Password)
+                ?? throw new InvalidOperationException(ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_page_failed", ("page", pageNum)));
             SaveImage(bmp, outPath, ctx.Format);
+#else
+            PdfPageRenderOutcome outcome = PdfPageRendererProvider.Current.RenderPageAtDpiWithDiagnostics(
+                ctx.FullPath,
+                pageNum,
+                ctx.Dpi,
+                ctx.Password);
+            if (outcome.Status == PdfRenderStatus.RendererUnavailable)
+            {
+                throw new InvalidOperationException(outcome.ErrorMessage ?? ExecutionLocalizationOptions.Text(ctx.Language, "ui_pdf_renderer_unavailable"));
+            }
+
+            using IBitmapImage img = outcome.Image
+                ?? throw new InvalidOperationException(ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_page_failed", ("page", pageNum)));
+            foreach (MissingGlyphScript script in outcome.MissingScripts)
+            {
+                missingScripts.Add(script);
+            }
+            BitmapServiceProvider.Current.SaveToFile(img, outPath, ResolveClickraImageFormat(ctx.Format), 90, ctx.Language);
+#endif
         }
     }
+
+#if !WINDOWS
+    private static IBitmapImage StitchImagesCrossPlatform(IReadOnlyList<IBitmapImage> images)
+    {
+        long totalHeight = images.Sum(static img => (long)img.Height);
+        if (totalHeight <= MaxStitchedHeight)
+        {
+            return BitmapServiceProvider.Current.StitchVertical(images);
+        }
+
+        double scale = (double)MaxStitchedHeight / totalHeight;
+        var scaled = new List<IBitmapImage>(images.Count);
+        try
+        {
+            foreach (IBitmapImage img in images)
+            {
+                int w = Math.Max(1, (int)Math.Round(img.Width * scale));
+                int h = Math.Max(1, (int)Math.Round(img.Height * scale));
+                scaled.Add(BitmapServiceProvider.Current.ResizeHighQuality(img, w, h, preserveDpi: true));
+            }
+            return BitmapServiceProvider.Current.StitchVertical(scaled);
+        }
+        finally
+        {
+            foreach (IBitmapImage s in scaled)
+            {
+                s.Dispose();
+            }
+        }
+    }
+
+    private static ClickraImageFormat ResolveClickraImageFormat(string format) =>
+        PdfToImageOptions.NormalizeFormat(format) switch
+        {
+            "jpg" => ClickraImageFormat.Jpeg,
+            "webp" => ClickraImageFormat.Webp,
+            _ => ClickraImageFormat.Png,
+        };
+#endif
 
     private static string ResolveSinglePageOutputPath(RenderContext ctx, string ext)
     {

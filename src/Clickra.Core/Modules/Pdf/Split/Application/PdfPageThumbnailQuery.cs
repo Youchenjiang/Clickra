@@ -21,4 +21,20 @@ public static class PdfPageThumbnailQuery
         fontName ??= LocalizedUiFontSelector.GetTextFontName(SettingsController.Language);
         return PdfPageThumbnailRenderer.RenderPageFromFile(filePath, pageNumber, targetWidth, fontName, password);
     }
+
+    public static PdfPageRenderOutcome RenderPageWithDiagnostics(
+        string filePath,
+        int pageNumber,
+        int targetWidth,
+        string? fontName = null,
+        string? password = null)
+    {
+        fontName ??= LocalizedUiFontSelector.GetTextFontName(SettingsController.Language);
+        return PdfPageRendererProvider.Current.RenderPageToWidthWithDiagnostics(
+            filePath,
+            pageNumber,
+            targetWidth,
+            fontName,
+            password);
+    }
 }
