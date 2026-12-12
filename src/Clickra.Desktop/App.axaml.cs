@@ -181,7 +181,7 @@ public partial class App : Application
                 string? targetCommand = probePage.ToLowerInvariant() switch
                 {
                     "split" or "split-zoom" => "split-pdf",
-                    "print" or "print-zoom" => "print-pdf",
+                    "print" or "print-zoom" or "print-submit" => "print-pdf",
                     _ => null,
                 };
                 if (targetCommand is not null &&
@@ -196,6 +196,14 @@ public partial class App : Application
                     else if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
                     {
                         vm.Convert.PrintPreview.OpenZoom();
+                    }
+                    else if (probePage.Equals("print-submit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = System.Threading.Tasks.Task.Run(async () =>
+                        {
+                            await System.Threading.Tasks.Task.Delay(800).ConfigureAwait(false);
+                            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = vm.Convert.StartConversionAsync());
+                        });
                     }
                 }
             }

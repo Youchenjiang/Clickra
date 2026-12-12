@@ -230,6 +230,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     private SplitPageViewModel? _preview;
     private CancellationTokenSource? _previewCts;
     private int _renderedWidth;
+    private int _requestedRenderWidth;
     private const int PreviewBaseRenderWidth = 1600;
     private const int PreviewMaxRenderWidth = 4800;
 
@@ -289,6 +290,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
         _preview = page;
         if (!wasOpen) Zoom.SetZoom(1);
         _renderedWidth = 0;
+        _requestedRenderWidth = 0;
 
         Zoom.Aspect = page.Aspect;
         Zoom.Image = page.Thumbnail;
@@ -305,26 +307,40 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
         Zoom.OnNext = NextPage;
         Zoom.OnClose = ClosePreview;
         Zoom.OnCustomAction = TogglePreviewCut;
+        Zoom.OnResolutionChanged = EnsurePreviewResolution;
         Zoom.IsOpen = true;
 
         OnPropertyChanged(nameof(IsPreviewOpen));
         RefreshPreviewTexts();
-        RenderPreview(PreviewBaseRenderWidth);
+        int initialWidth = ComputeTargetRenderWidth();
+        RenderPreview(initialWidth);
     }
 
-    /// <summary>Renders again, larger, when zooming in would show the current image blurred.</summary>
+    private int ComputeTargetRenderWidth()
+    {
+        double needed = Math.Max(PreviewBaseRenderWidth, Zoom.NeededRenderWidth);
+        return (int)Math.Clamp(Math.Ceiling(needed / 400.0) * 400, PreviewBaseRenderWidth, PreviewMaxRenderWidth);
+    }
+
+    /// <summary>Renders again, larger, when zooming in or high-DPI scaling would show the current image blurred.</summary>
     private void EnsurePreviewResolution()
     {
-        if (_preview is null || _renderedWidth <= 0) return;
+        if (_preview is null || !Zoom.IsOpen) return;
+        int currentTarget = Math.Max(_renderedWidth, _requestedRenderWidth);
+        if (currentTarget <= 0) return;
         double needed = Zoom.NeededRenderWidth;
-        if (needed <= _renderedWidth * 1.05 || _renderedWidth >= PreviewMaxRenderWidth) return;
-        int width = (int)Math.Min(PreviewMaxRenderWidth, Math.Ceiling(needed / 400) * 400);
-        RenderPreview(width);
+        if (needed <= currentTarget * 1.05 || currentTarget >= PreviewMaxRenderWidth) return;
+        int width = ComputeTargetRenderWidth();
+        if (width > currentTarget)
+        {
+            RenderPreview(width);
+        }
     }
 
     private void RenderPreview(int width)
     {
         if (_preview is null) return;
+        _requestedRenderWidth = width;
         _previewCts?.Cancel();
         var cts = new CancellationTokenSource();
         _previewCts = cts;
@@ -350,6 +366,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
         _previewCts?.Cancel();
         _preview = null;
         _renderedWidth = 0;
+        _requestedRenderWidth = 0;
         PreviewImage = null;
         Zoom.IsOpen = false;
         OnPropertyChanged(nameof(IsPreviewOpen));

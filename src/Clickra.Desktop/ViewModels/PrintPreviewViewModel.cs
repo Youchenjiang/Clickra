@@ -786,17 +786,46 @@ public sealed class PrintPreviewViewModel : ViewModelBase
             _zoomCts?.Cancel();
             _zoomCts?.Dispose();
             _zoomCts = null;
+            _zoomRenderedWidth = 0;
+            _zoomRequestedWidth = 0;
             Zoom.Image = null;
             Zoom.IsOpen = false;
             OnPropertyChanged(nameof(IsPreviewOpen));
         };
+        Zoom.OnResolutionChanged = EnsureZoomResolution;
 
         Zoom.IsOpen = true;
         OnPropertyChanged(nameof(IsPreviewOpen));
         RefreshZoom();
     }
 
-    private void RefreshZoom()
+    private int _zoomRenderedWidth;
+    private int _zoomRequestedWidth;
+    private const int ZoomBaseRenderWidth = 1600;
+    private const int ZoomMaxRenderWidth = 4800;
+
+    private int ComputeZoomTargetWidth()
+    {
+        double needed = Math.Max(ZoomBaseRenderWidth, Zoom.NeededRenderWidth);
+        return (int)Math.Clamp(Math.Ceiling(needed / 400.0) * 400, ZoomBaseRenderWidth, ZoomMaxRenderWidth);
+    }
+
+    private void EnsureZoomResolution()
+    {
+        var sheet = CurrentSheet;
+        if (sheet is null || !Zoom.IsOpen) return;
+        int currentTarget = Math.Max(_zoomRenderedWidth, _zoomRequestedWidth);
+        if (currentTarget <= 0) return;
+        double needed = Zoom.NeededRenderWidth;
+        if (needed <= currentTarget * 1.05 || currentTarget >= ZoomMaxRenderWidth) return;
+        int width = ComputeZoomTargetWidth();
+        if (width > currentTarget)
+        {
+            RefreshZoom(preserveExistingImage: true);
+        }
+    }
+
+    private void RefreshZoom(bool preserveExistingImage = false)
     {
         var sheet = CurrentSheet;
         if (sheet is null || !Zoom.IsOpen) return;
@@ -806,8 +835,14 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         var cts = new CancellationTokenSource();
         _zoomCts = cts;
         int version = ++_zoomVersion;
+        int targetWidth = ComputeZoomTargetWidth();
+        _zoomRequestedWidth = targetWidth;
 
-        Zoom.Image = null;
+        if (!preserveExistingImage)
+        {
+            _zoomRenderedWidth = 0;
+            Zoom.Image = null;
+        }
         Zoom.Aspect = (double)sheet.HeightPt / sheet.WidthPt;
         Zoom.Title = SheetIndicatorText;
         Zoom.SubTitle = SheetDetailsText;
@@ -829,7 +864,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
                     cellInputs,
                     sheet.WidthPt,
                     sheet.HeightPt,
-                    1600,
+                    targetWidth,
                     filePath ?? string.Empty,
                     darken,
                     grayscale,
@@ -857,6 +892,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
                 {
                     if (Zoom.IsOpen && version == _zoomVersion && CurrentSheet == sheet && !cts.IsCancellationRequested)
                     {
+                        _zoomRenderedWidth = targetWidth;
                         Zoom.Image = avaloniaBmp;
                     }
                 });
