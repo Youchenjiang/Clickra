@@ -15,7 +15,9 @@ internal enum CupsFailureKind
 /// </summary>
 internal static class CupsPrintParser
 {
-    private static readonly string[] DefaultFallbackPaperSizes = ["A4", "Letter", "Legal"];
+    private const string PaperLetter = "Letter";
+    private const string PaperLegal = "Legal";
+    private static readonly string[] DefaultFallbackPaperSizes = ["A4", PaperLetter, PaperLegal];
 
     public static IReadOnlyList<string> ParseInstalledPrinters(string? lpstatEOutput, string? lpstatAOutput)
     {
@@ -207,8 +209,8 @@ internal static class CupsPrintParser
         if (s.Contains("B4", StringComparison.OrdinalIgnoreCase)) return "B4";
         if (s.Contains("B5", StringComparison.OrdinalIgnoreCase)) return "B5";
         if (s.Contains("Tabloid", StringComparison.OrdinalIgnoreCase) || s.Contains("Ledger", StringComparison.OrdinalIgnoreCase)) return "Tabloid";
-        if (s.Contains("Legal", StringComparison.OrdinalIgnoreCase)) return "Legal";
-        if (s.Contains("Letter", StringComparison.OrdinalIgnoreCase)) return "Letter";
+        if (s.Contains(PaperLegal, StringComparison.OrdinalIgnoreCase)) return PaperLegal;
+        if (s.Contains(PaperLetter, StringComparison.OrdinalIgnoreCase)) return PaperLetter;
         if (s.Contains("Executive", StringComparison.OrdinalIgnoreCase)) return "Executive";
         return s;
     }
@@ -220,10 +222,42 @@ internal static class CupsPrintParser
         if (token.Contains("a5", StringComparison.OrdinalIgnoreCase)) return "A5";
         if (token.Contains("b4", StringComparison.OrdinalIgnoreCase)) return "B4";
         if (token.Contains("b5", StringComparison.OrdinalIgnoreCase)) return "B5";
-        if (token.Contains("letter", StringComparison.OrdinalIgnoreCase)) return "Letter";
-        if (token.Contains("legal", StringComparison.OrdinalIgnoreCase)) return "Legal";
+        if (token.Contains("letter", StringComparison.OrdinalIgnoreCase)) return PaperLetter;
+        if (token.Contains("legal", StringComparison.OrdinalIgnoreCase)) return PaperLegal;
         if (token.Contains("tabloid", StringComparison.OrdinalIgnoreCase) || token.Contains("ledger", StringComparison.OrdinalIgnoreCase)) return "Tabloid";
         if (token.Contains("executive", StringComparison.OrdinalIgnoreCase)) return "Executive";
         return token;
+    }
+
+    /// <summary>
+    /// Validates that a printer name is a safe CUPS destination name and not a command option or shell injection.
+    /// </summary>
+    public static bool IsValidPrinterName(string? printerName)
+    {
+        if (string.IsNullOrWhiteSpace(printerName)) return false;
+        string trimmed = printerName.Trim();
+        if (trimmed.StartsWith('-') || trimmed.Length > 127) return false;
+        foreach (char c in trimmed)
+        {
+            if (!char.IsLetterOrDigit(c) && c != '_' && c != '-' && c != '.')
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Validates that a paper size name contains no leading hyphens or control characters.
+    /// </summary>
+    public static bool IsValidPaperSize(string? paperSize)
+    {
+        if (string.IsNullOrWhiteSpace(paperSize)) return false;
+        string trimmed = paperSize.Trim();
+        if (trimmed.StartsWith('-') || trimmed.Length > 64) return false;
+        foreach (char c in trimmed)
+        {
+            if (!char.IsLetterOrDigit(c) && c != '_' && c != '-' && c != '.' && c != '/')
+                return false;
+        }
+        return true;
     }
 }

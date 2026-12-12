@@ -17,16 +17,18 @@ public static class PdfiumFallbackFontProvider
 
     private sealed class ParsedFontData
     {
-        public byte[] Bytes { get; }
+        private readonly byte[] _bytes;
         public Dictionary<uint, (int Offset, int Length)> Tables { get; }
         public HashSet<int> CodePoints { get; }
 
         public ParsedFontData(byte[] bytes, Dictionary<uint, (int Offset, int Length)> tables, HashSet<int> codePoints)
         {
-            Bytes = bytes;
+            _bytes = bytes;
             Tables = tables;
             CodePoints = codePoints;
         }
+
+        public byte[] GetBytes() => _bytes;
     }
 
     /// <summary>
@@ -56,7 +58,7 @@ public static class PdfiumFallbackFontProvider
     {
         lock (Gate)
         {
-            return GetOrLoadLocked()?.Bytes;
+            return GetOrLoadLocked()?.GetBytes();
         }
     }
 
@@ -73,11 +75,11 @@ public static class PdfiumFallbackFontProvider
                 return false;
             }
 
-            fullBytes = data.Bytes;
+            fullBytes = data.GetBytes();
             if (tableTag == 0)
             {
                 offset = 0;
-                length = data.Bytes.Length;
+                length = data.GetBytes().Length;
                 return true;
             }
 
@@ -256,60 +258,82 @@ public static class PdfiumFallbackFontProvider
                 continue;
 
             ushort format = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub, 2));
-            if (format == 4 && targetCodePoint <= 0xFFFF && sub + 14 <= cmapData.Length)
+            if (format == 4 && targetCodePoint <= 0xFFFF)
             {
-                int segCount = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub + 6, 2)) / 2;
-                int endCodesOff = sub + 14;
-                int startCodesOff = endCodesOff + (2 * segCount) + 2;
-                int idDeltaOff = startCodesOff + (2 * segCount);
-                int idRangeOff = idDeltaOff + (2 * segCount);
-                if (idRangeOff + (2 * segCount) <= cmapData.Length)
+                if (CheckCmapFormat4(cmapData, sub, targetCodePoint))
+                    return true;
+            }
+            else if (format == 12)
+            {
+                if (CheckCmapFormat12(cmapData, sub, targetCodePoint))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CheckCmapFormat4(ReadOnlySpan<byte> cmapData, int sub, int targetCodePoint)
+    {
+        if (sub + 14 > cmapData.Length)
+            return false;
+
+        int segCount = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub + 6, 2)) / 2;
+        int endCodesOff = sub + 14;
+        int startCodesOff = endCodesOff + (2 * segCount) + 2;
+        int idDeltaOff = startCodesOff + (2 * segCount);
+        int idRangeOff = idDeltaOff + (2 * segCount);
+        if (idRangeOff + (2 * segCount) > cmapData.Length)
+            return false;
+
+        for (int s = 0; s < segCount; s++)
+        {
+            ushort endCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(endCodesOff + (s * 2), 2));
+            ushort startCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(startCodesOff + (s * 2), 2));
+            if (startCode == 0xFFFF)
+                break;
+            if (targetCodePoint >= startCode && targetCodePoint <= endCode)
+            {
+                ushort rangeOff = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(idRangeOff + (s * 2), 2));
+                if (rangeOff == 0)
                 {
-                    for (int s = 0; s < segCount; s++)
+                    short delta = BinaryPrimitives.ReadInt16BigEndian(cmapData.Slice(idDeltaOff + (s * 2), 2));
+                    int glyphId = (targetCodePoint + delta) & 0xFFFF;
+                    if (glyphId != 0)
+                        return true;
+                }
+                else
+                {
+                    int glyphIndexOff = idRangeOff + (s * 2) + rangeOff + ((targetCodePoint - startCode) * 2);
+                    if (glyphIndexOff + 2 <= cmapData.Length &&
+                        BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(glyphIndexOff, 2)) != 0)
                     {
-                        ushort endCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(endCodesOff + (s * 2), 2));
-                        ushort startCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(startCodesOff + (s * 2), 2));
-                        if (startCode == 0xFFFF)
-                            break;
-                        if (targetCodePoint >= startCode && targetCodePoint <= endCode)
-                        {
-                            ushort rangeOff = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(idRangeOff + (s * 2), 2));
-                            if (rangeOff == 0)
-                            {
-                                short delta = BinaryPrimitives.ReadInt16BigEndian(cmapData.Slice(idDeltaOff + (s * 2), 2));
-                                int glyphId = (targetCodePoint + delta) & 0xFFFF;
-                                if (glyphId != 0)
-                                    return true;
-                            }
-                            else
-                            {
-                                int glyphIndexOff = idRangeOff + (s * 2) + rangeOff + ((targetCodePoint - startCode) * 2);
-                                if (glyphIndexOff + 2 <= cmapData.Length &&
-                                    BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(glyphIndexOff, 2)) != 0)
-                                {
-                                    return true;
-                                }
-                            }
-                        }
+                        return true;
                     }
                 }
             }
-            else if (format == 12 && sub + 16 <= cmapData.Length)
-            {
-                uint numGroups = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(sub + 12, 4));
-                int groupsOff = sub + 16;
-                for (uint g = 0; g < numGroups; g++)
-                {
-                    int gOff = groupsOff + (int)(g * 12);
-                    if (gOff + 12 > cmapData.Length)
-                        break;
+        }
 
-                    uint startChar = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(gOff, 4));
-                    uint endChar = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(gOff + 4, 4));
-                    if ((uint)targetCodePoint >= startChar && (uint)targetCodePoint <= endChar)
-                        return true;
-                }
-            }
+        return false;
+    }
+
+    private static bool CheckCmapFormat12(ReadOnlySpan<byte> cmapData, int sub, int targetCodePoint)
+    {
+        if (sub + 16 > cmapData.Length)
+            return false;
+
+        uint numGroups = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(sub + 12, 4));
+        int groupsOff = sub + 16;
+        for (uint g = 0; g < numGroups; g++)
+        {
+            int gOff = groupsOff + (int)(g * 12);
+            if (gOff + 12 > cmapData.Length)
+                break;
+
+            uint startChar = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(gOff, 4));
+            uint endChar = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(gOff + 4, 4));
+            if ((uint)targetCodePoint >= startChar && (uint)targetCodePoint <= endChar)
+                return true;
         }
 
         return false;

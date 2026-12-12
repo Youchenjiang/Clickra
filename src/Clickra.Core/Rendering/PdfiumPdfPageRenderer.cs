@@ -14,7 +14,8 @@ namespace Clickra.Core.Rendering;
 /// <see cref="PdfiumFallbackFontProvider"/> as a last-resort fallback when system font mapping fails,
 /// and reports missing-glyph diagnostics when neither system nor bundled fonts cover page text.
 /// </summary>
-internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "csharpsquid:S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO struct.")]
+internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
 {
     private const int FPDFBitmap_BGRA = 4;
     private const int FPDF_ANNOT = 0x01;
@@ -201,18 +202,12 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
                     if (ptsW <= 0) ptsW = 595f;
                     if (ptsH <= 0) ptsH = 842f;
 
-                    int width;
-                    int height;
-                    if (useDpi)
-                    {
-                        width = Math.Max(1, (int)Math.Round(ptsW * dpi / 72.0));
-                        height = Math.Max(1, (int)Math.Round(ptsH * dpi / 72.0));
-                    }
-                    else
-                    {
-                        width = Math.Max(1, targetWidth);
-                        height = Math.Max(1, (int)Math.Round(width * (double)ptsH / ptsW));
-                    }
+                    int width = useDpi
+                        ? Math.Max(1, (int)Math.Round(ptsW * dpi / 72.0))
+                        : Math.Max(1, targetWidth);
+                    int height = useDpi
+                        ? Math.Max(1, (int)Math.Round(ptsH * dpi / 72.0))
+                        : Math.Max(1, (int)Math.Round(width * (double)ptsH / ptsW));
 
                     var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
                     var skBitmap = new SKBitmap(info);
@@ -345,15 +340,24 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     private static string? GetCharFontName(IntPtr textPage, int charIndex, byte[] buffer)
     {
         int flags = 0;
-        fixed (byte* ptr = buffer)
+        var handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+        try
         {
-            nuint len = PdfiumNative.FPDFText_GetFontInfo(textPage, charIndex, (IntPtr)ptr, (nuint)buffer.Length, &flags);
+            nuint len = PdfiumNative.FPDFText_GetFontInfo(textPage, charIndex, handle.AddrOfPinnedObject(), (nuint)buffer.Length, out flags);
             if (len <= 1)
             {
                 return null;
             }
             int byteLen = (int)Math.Min(len - 1, (nuint)buffer.Length);
             return Encoding.UTF8.GetString(buffer, 0, byteLen);
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            handle.Free();
         }
     }
 
@@ -487,7 +491,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
     }
 
-    private static void InstallSystemFontWrapperLocked()
+    private static unsafe void InstallSystemFontWrapperLocked()
     {
         _defaultSysFontPtr = PdfiumNative.FPDF_GetDefaultSystemFontInfo();
         if (_defaultSysFontPtr == IntPtr.Zero)
@@ -513,7 +517,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static void OnSysFontRelease(IntPtr pThis)
+    private static unsafe void OnSysFontRelease(IntPtr pThis)
     {
         _ = pThis;
         if (_defaultSysFontPtr != IntPtr.Zero)
@@ -529,7 +533,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static void OnSysFontEnumFonts(IntPtr pThis, IntPtr pMapper)
+    private static unsafe void OnSysFontEnumFonts(IntPtr pThis, IntPtr pMapper)
     {
         _ = pThis;
         if (_defaultSysFontPtr == IntPtr.Zero) return;
@@ -541,7 +545,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static IntPtr OnSysFontMapFont(
+    private static unsafe IntPtr OnSysFontMapFont(
         IntPtr pThis,
         int weight,
         int bItalic,
@@ -588,7 +592,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
         return IntPtr.Zero;
     }
 
-    private static bool MappedFontSupportsCharset(FPDF_SYSFONTINFO* def, IntPtr mappedFont, int charset)
+    private static unsafe bool MappedFontSupportsCharset(FPDF_SYSFONTINFO* def, IntPtr mappedFont, int charset)
     {
         int probeCodePoint = charset switch
         {
@@ -628,7 +632,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static IntPtr OnSysFontGetFont(IntPtr pThis, IntPtr face)
+    private static unsafe IntPtr OnSysFontGetFont(IntPtr pThis, IntPtr face)
     {
         _ = pThis;
         if (_defaultSysFontPtr == IntPtr.Zero) return IntPtr.Zero;
@@ -637,7 +641,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static nuint OnSysFontGetFontData(
+    private static unsafe nuint OnSysFontGetFontData(
         IntPtr pThis,
         IntPtr hFont,
         uint table,
@@ -670,7 +674,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static nuint OnSysFontGetFaceName(
+    private static unsafe nuint OnSysFontGetFaceName(
         IntPtr pThis,
         IntPtr hFont,
         IntPtr buffer,
@@ -697,7 +701,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static int OnSysFontGetFontCharset(IntPtr pThis, IntPtr hFont)
+    private static unsafe int OnSysFontGetFontCharset(IntPtr pThis, IntPtr hFont)
     {
         _ = pThis;
         if (hFont == FallbackFontHandle)
@@ -711,7 +715,7 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static void OnSysFontDeleteFont(IntPtr pThis, IntPtr hFont)
+    private static unsafe void OnSysFontDeleteFont(IntPtr pThis, IntPtr hFont)
     {
         _ = pThis;
         if (hFont == FallbackFontHandle)
@@ -727,8 +731,9 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "csharpsquid:S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO struct.")]
     [StructLayout(LayoutKind.Sequential)]
-    private struct FPDF_SYSFONTINFO
+    private unsafe struct FPDF_SYSFONTINFO
     {
         public int version;
         public delegate* unmanaged[Cdecl]<IntPtr, void> Release;
@@ -744,84 +749,84 @@ internal sealed unsafe class PdfiumPdfPageRenderer : IPdfPageRenderer
     private static class PdfiumNative
     {
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_InitLibrary();
+        private static extern void FPDF_InitLibrary();
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        internal static extern IntPtr FPDF_LoadDocument(
+        private static extern IntPtr FPDF_LoadDocument(
             [MarshalAs(UnmanagedType.LPUTF8Str)] string file_path,
             [MarshalAs(UnmanagedType.LPUTF8Str)] string? password);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern uint FPDF_GetLastError();
+        private static extern uint FPDF_GetLastError();
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_CloseDocument(IntPtr document);
+        private static extern void FPDF_CloseDocument(IntPtr document);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int FPDF_GetPageCount(IntPtr document);
+        private static extern int FPDF_GetPageCount(IntPtr document);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDF_LoadPage(IntPtr document, int page_index);
+        private static extern IntPtr FPDF_LoadPage(IntPtr document, int page_index);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_ClosePage(IntPtr page);
+        private static extern void FPDF_ClosePage(IntPtr page);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern float FPDF_GetPageWidthF(IntPtr page);
+        private static extern float FPDF_GetPageWidthF(IntPtr page);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern float FPDF_GetPageHeightF(IntPtr page);
+        private static extern float FPDF_GetPageHeightF(IntPtr page);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDFBitmap_CreateEx(int width, int height, int format, IntPtr first_scan, int stride);
+        private static extern IntPtr FPDFBitmap_CreateEx(int width, int height, int format, IntPtr first_scan, int stride);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFBitmap_FillRect(IntPtr bitmap, int left, int top, int width, int height, uint color);
+        private static extern void FPDFBitmap_FillRect(IntPtr bitmap, int left, int top, int width, int height, uint color);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_RenderPageBitmap(IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
+        private static extern void FPDF_RenderPageBitmap(IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFBitmap_Destroy(IntPtr bitmap);
+        private static extern void FPDFBitmap_Destroy(IntPtr bitmap);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDFDOC_InitFormFillEnvironment(IntPtr document, IntPtr formInfo);
+        private static extern IntPtr FPDFDOC_InitFormFillEnvironment(IntPtr document, IntPtr formInfo);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFDOC_ExitFormFillEnvironment(IntPtr hHandle);
+        private static extern void FPDFDOC_ExitFormFillEnvironment(IntPtr hHandle);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FORM_OnAfterLoadPage(IntPtr page, IntPtr hHandle);
+        private static extern void FORM_OnAfterLoadPage(IntPtr page, IntPtr hHandle);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FORM_OnBeforeClosePage(IntPtr page, IntPtr hHandle);
+        private static extern void FORM_OnBeforeClosePage(IntPtr page, IntPtr hHandle);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_FFLDraw(IntPtr hHandle, IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
+        private static extern void FPDF_FFLDraw(IntPtr hHandle, IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDF_GetDefaultSystemFontInfo();
+        private static extern IntPtr FPDF_GetDefaultSystemFontInfo();
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_SetSystemFontInfo(IntPtr pFontInfo);
+        private static extern void FPDF_SetSystemFontInfo(IntPtr pFontInfo);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_FreeDefaultSystemFontInfo(IntPtr pFontInfo);
+        private static extern void FPDF_FreeDefaultSystemFontInfo(IntPtr pFontInfo);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDFText_LoadPage(IntPtr page);
+        private static extern IntPtr FPDFText_LoadPage(IntPtr page);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFText_ClosePage(IntPtr text_page);
+        private static extern void FPDFText_ClosePage(IntPtr text_page);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int FPDFText_CountChars(IntPtr text_page);
+        private static extern int FPDFText_CountChars(IntPtr text_page);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern uint FPDFText_GetUnicode(IntPtr text_page, int index);
+        private static extern uint FPDFText_GetUnicode(IntPtr text_page, int index);
 
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern nuint FPDFText_GetFontInfo(IntPtr text_page, int index, IntPtr buffer, nuint buflen, int* flags);
+        private static extern nuint FPDFText_GetFontInfo(IntPtr text_page, int index, IntPtr buffer, nuint buflen, out int flags);
     }
 }
 #endif

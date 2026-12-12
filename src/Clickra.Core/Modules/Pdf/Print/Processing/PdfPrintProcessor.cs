@@ -341,16 +341,39 @@ public static class PdfPrintProcessor
             return true;
         }
 
+        if (!CupsPrintParser.IsValidPrinterName(printerName))
+        {
+            throw new ArgumentException($"Invalid or malicious printer name: '{printerName}'", nameof(printerName));
+        }
+
         progress?.Invoke(
             1,
             sheets.Count,
             ExecutionLocalizationOptions.Text(lang, "core_print_progress_sheet", ("current", 1), ("total", sheets.Count)));
 
-        string tempPdf = Path.Combine(Path.GetTempPath(), $"clickra-print-{Guid.NewGuid():N}.pdf");
+        System.IO.Directory.CreateDirectory(StorageRuntime.PrintTempDirectory);
+        string tempPdf = System.IO.Path.Combine(StorageRuntime.PrintTempDirectory, $"clickra-print-{Guid.NewGuid():N}.pdf");
         try
         {
             CupsVectorPdfBuilder.Build(pdfPath, sheets, portraitWidthPt, portraitHeightPt, options, tempPdf);
+            if (!OperatingSystem.IsWindows() && System.IO.File.Exists(tempPdf))
+            {
+                try
+                {
+                    System.IO.File.SetUnixFileMode(tempPdf, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
+                }
+                catch
+                {
+                    // Best-effort file mode restriction
+                }
+            }
             cancellationToken.ThrowIfCancellationRequested();
+
+            string mappedMedia = CupsPrintParser.MapMediaOption(options.PaperSize);
+            if (!CupsPrintParser.IsValidPaperSize(mappedMedia))
+            {
+                throw new ArgumentException($"Invalid paper size: '{options.PaperSize}'", nameof(options));
+            }
 
             var args = new List<string>
             {
@@ -363,13 +386,14 @@ public static class PdfPrintProcessor
                     PrintDuplexMode.DuplexShortEdge => "sides=two-sided-short-edge",
                     _ => "sides=one-sided",
                 },
-                "-o", $"media={CupsPrintParser.MapMediaOption(options.PaperSize)}",
+                "-o", $"media={mappedMedia}",
             };
             if (options.Grayscale)
             {
                 args.Add("-o");
                 args.Add("print-color-mode=monochrome");
             }
+            args.Add("--");
             args.Add(tempPdf);
 
             var (exitCode, stdout, stderr) = CupsPrinterDiscoveryService.RunCupsCommand("lp", args);

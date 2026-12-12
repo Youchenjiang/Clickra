@@ -138,7 +138,19 @@ internal static partial class PdfUnlockValidator
                 return false;
             }
 
-            File.Move(stagedPath, outputPath, overwrite: true);
+            int moveRetries = 3;
+            while (true)
+            {
+                try
+                {
+                    File.Move(stagedPath, outputPath, overwrite: true);
+                    break;
+                }
+                catch (IOException) when (moveRetries-- > 0)
+                {
+                    Thread.Sleep(50);
+                }
+            }
             ClickraLog.Info(
                 "PdfUnlock",
                 $"PdfPig fallback succeeded (lostFeatures={(lostFeatures == PdfFallbackLostFeatures.None ? "none" : lostFeatures.ToString())}).");

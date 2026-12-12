@@ -99,8 +99,13 @@ public sealed class ZoomPreviewViewModel : ViewModelBase
     public Action? OnClose { get; set; }
     public Action? OnResolutionChanged { get; set; }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "csharpsquid:S2325", Justification = "Avalonia XAML binding requires instance property.")]
     public string ZoomScrollHint => Strings.T(OperatingSystem.IsMacOS() ? "ui_preview_cmd_scroll_zoom" : "ui_preview_ctrl_scroll_zoom");
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "csharpsquid:S2325", Justification = "Avalonia XAML binding requires instance property.")]
     public string ZoomInTooltip => Strings.T(OperatingSystem.IsMacOS() ? "ui_preview_zoom_in_cmd_scroll" : "ui_preview_zoom_in_ctrl_scroll");
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "csharpsquid:S2325", Justification = "Avalonia XAML binding requires instance property.")]
     public string ZoomOutTooltip => Strings.T(OperatingSystem.IsMacOS() ? "ui_preview_zoom_out_cmd_scroll" : "ui_preview_zoom_out_ctrl_scroll");
 
     public void Previous() => OnPrevious?.Invoke();

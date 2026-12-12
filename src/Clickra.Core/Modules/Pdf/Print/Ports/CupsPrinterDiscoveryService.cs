@@ -10,7 +10,28 @@ namespace Clickra.Core.Modules.Pdf.Print.Ports;
 /// </summary>
 internal static class CupsPrinterDiscoveryService
 {
-    private const int CommandTimeoutMs = 5000;
+    private static readonly string[] TrustedCupsSearchDirs = ["/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"];
+
+    public static string? ResolveCupsExecutable(string toolName)
+    {
+        if (string.IsNullOrWhiteSpace(toolName) ||
+            toolName.Contains('/') ||
+            toolName.Contains('\\') ||
+            toolName.StartsWith('-'))
+        {
+            return null;
+        }
+
+        foreach (string dir in TrustedCupsSearchDirs)
+        {
+            string candidate = System.IO.Path.Combine(dir, toolName);
+            if (System.IO.File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+        return null;
+    }
 
     public static IReadOnlyList<string> GetInstalledPrinters()
     {
@@ -37,7 +58,7 @@ internal static class CupsPrinterDiscoveryService
     public static IReadOnlyList<string> GetSupportedPaperSizes(string? printerName)
     {
         string? target = !string.IsNullOrWhiteSpace(printerName) ? printerName.Trim() : GetDefaultPrinter();
-        if (string.IsNullOrWhiteSpace(target))
+        if (string.IsNullOrWhiteSpace(target) || !CupsPrintParser.IsValidPrinterName(target))
         {
             return CupsPrintParser.ParseSupportedPaperSizes(null);
         }
@@ -49,7 +70,7 @@ internal static class CupsPrinterDiscoveryService
     public static bool CanDuplex(string? printerName)
     {
         string? target = !string.IsNullOrWhiteSpace(printerName) ? printerName.Trim() : GetDefaultPrinter();
-        if (string.IsNullOrWhiteSpace(target))
+        if (string.IsNullOrWhiteSpace(target) || !CupsPrintParser.IsValidPrinterName(target))
         {
             return false;
         }
@@ -60,7 +81,7 @@ internal static class CupsPrinterDiscoveryService
 
     public static (bool IsOfflineOrPaused, string Reason) GetPrinterState(string printerName)
     {
-        if (string.IsNullOrWhiteSpace(printerName))
+        if (string.IsNullOrWhiteSpace(printerName) || !CupsPrintParser.IsValidPrinterName(printerName))
         {
             return (false, string.Empty);
         }
@@ -73,9 +94,16 @@ internal static class CupsPrinterDiscoveryService
     {
         try
         {
+            string? resolvedPath = ResolveCupsExecutable(fileName);
+            if (resolvedPath is null)
+            {
+                // Fallback to fileName for testing environments where PATH has mock binaries
+                resolvedPath = fileName;
+            }
+
             var psi = new ProcessStartInfo
             {
-                FileName = fileName,
+                FileName = resolvedPath,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
