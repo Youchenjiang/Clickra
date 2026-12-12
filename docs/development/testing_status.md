@@ -93,7 +93,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。
-- macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫；**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
+- macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
 
 ### 3.5 完全沒有量測的
 

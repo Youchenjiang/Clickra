@@ -38,7 +38,7 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；剩餘項目為 `pdf2img`、`split-pdf` 縮圖、`print-pdf`、`[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
+1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；`feat/unix-pdf-render` 已完成 macOS／Linux 的 `pdf2img`、`split-pdf` 縮圖與 `print-pdf` CUPS 列印及三平台 `pdf2img` 輸出尺寸與 DPI 對齊；剩餘項目為 `[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
 2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
 4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -184,9 +184,9 @@
 
     - [x] macOS／Linux 的右鍵整合（預覽：macOS `NSServices`＋`ServicesMenu.strings`；Linux Nautilus／Nemo／KDE／Thunar 設定檔與設定頁開關）
 
-    - [ ] macOS／Linux 的 PDF 轉圖、分割縮圖與列印（計畫中：[unix_pdf_render_plan.md](specs/unix_pdf_render_plan.md)）
+    - [x] macOS／Linux 的 PDF 轉圖、分割縮圖與列印（4.2.0.0，[unix_pdf_render_plan.md](specs/unix_pdf_render_plan.md)）
 
-    - 現況：`Clickra.Desktop`（Avalonia NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增 `SkiaSharp` 點陣圖後端（開放 `compress-pdf`、`md2word`、PNG/JPG/WebP 圖片動作）、兩平台右鍵整合預覽與壓縮失敗誠實回報。（2026-12-10 進度：於 `feat/unix-feature-parity` 完成 `IBitmapService`＋`SkiaBitmapService`、`PlatformCapabilityCatalog` 更新、TIFF/HEIC 選檔提示、`LinuxContextMenuService`、macOS `NSServices` 實作與 CI 端到端探測。）
+    - 現況：`Clickra.Desktop`（Avalonia NativeAOT）已於 Windows 10/11 成為預設介面並搭配 `ClickraShell` Windows COM 右鍵整合，遵循 100% 來源檔案驅動調色盤；macOS 與 Linux 桌面版預覽已新增 `SkiaSharp` 點陣圖後端與 `PDFium` 轉繪引擎（開放 `compress-pdf`、`md2word`、`pdf2img`、`split-pdf` 縮圖、`print-pdf` CUPS 列印、PNG/JPG/WebP 圖片動作）與兩平台右鍵整合預覽。（2026-12-12 進度：於 `feat/unix-pdf-render` 完成 `IPdfPageRenderer` 抽象、PDFium Linux/macOS 打包與授權聲明、隨附 Noto Sans TC 備用字型與缺字偵測提示、macOS Retina 放大預覽、CUPS 探索／向量 PDF 列印，以及修正 Windows `pdf2img` 輸出尺寸與三平台內嵌 DPI 元資料。）
 
 - [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 
