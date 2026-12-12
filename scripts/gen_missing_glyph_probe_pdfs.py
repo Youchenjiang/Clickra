@@ -5,6 +5,10 @@ import argparse
 from pathlib import Path
 
 
+CATALOG_DICT = b"<< /Type /Catalog /Pages 2 0 R >>"
+HELVETICA_FONT_DICT = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+
+
 def write_minimal_pdf(path: Path, objects: dict[int, bytes]) -> None:
     chunks: list[bytes] = [b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"]
     offsets: dict[int, int] = {}
@@ -39,10 +43,10 @@ def create_tc_jp_nonembedded(path: Path) -> None:
     write_minimal_pdf(
         path,
         {
-            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            1: CATALOG_DICT,
             2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 7 0 R >> >> /Contents 9 0 R >>",
-            4: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            4: HELVETICA_FONT_DICT,
             5: b"<< /Type /Font /Subtype /Type0 /BaseFont /MSung-Light /Encoding /UniCNS-UTF16-H /DescendantFonts [6 0 R] >>",
             6: b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /MSung-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (CNS1) /Supplement 0 >> >>",
             7: b"<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiMin-W3 /Encoding /UniJIS-UTF16-H /DescendantFonts [8 0 R] >>",
@@ -63,10 +67,10 @@ def create_ko_sc_nonembedded(path: Path) -> None:
     write_minimal_pdf(
         path,
         {
-            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            1: CATALOG_DICT,
             2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 7 0 R >> >> /Contents 9 0 R >>",
-            4: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            4: HELVETICA_FONT_DICT,
             5: b"<< /Type /Font /Subtype /Type0 /BaseFont /HYGoThic-Medium /Encoding /UniKS-UTF16-H /DescendantFonts [6 0 R] >>",
             6: b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HYGoThic-Medium /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 0 >> >>",
             7: b"<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /UniGB-UTF16-H /DescendantFonts [8 0 R] >>",
@@ -83,12 +87,12 @@ def create_multipage_desktop_sample(path: Path) -> None:
     write_minimal_pdf(
         path,
         {
-            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            1: CATALOG_DICT,
             2: b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>",
             3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents 7 0 R >>",
             4: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents 8 0 R >>",
             5: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents 9 0 R >>",
-            6: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            6: HELVETICA_FONT_DICT,
             7: f"<< /Length {len(p1)} >>\nstream\n".encode("ascii") + p1 + b"endstream",
             8: f"<< /Length {len(p2)} >>\nstream\n".encode("ascii") + p2 + b"endstream",
             9: f"<< /Length {len(p3)} >>\nstream\n".encode("ascii") + p3 + b"endstream",
