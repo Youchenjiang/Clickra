@@ -685,6 +685,133 @@ static partial class TestSuite
                 if (File.Exists(outPdf)) File.Delete(outPdf);
             }
         });
+
+        runner.Run("PDF print: CUPS vector builder preserves vector text across simplex, range, N-up, landscape, Letter, and /Rotate", () =>
+        {
+            string srcPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_vec_{Guid.NewGuid():N}.pdf");
+            string rotPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_rot_{Guid.NewGuid():N}.pdf");
+            var outFiles = new List<string>();
+            try
+            {
+                var font = new PdfSharp.Drawing.XFont("Arial", 16, PdfSharp.Drawing.XFontStyleEx.Regular);
+                using (var doc = new PdfSharp.Pdf.PdfDocument())
+                {
+                    for (int i = 1; i <= 16; i++)
+                    {
+                        var page = doc.AddPage();
+                        page.Width = PdfSharp.Drawing.XUnit.FromPoint(595.28);
+                        page.Height = PdfSharp.Drawing.XUnit.FromPoint(841.89);
+                        using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                        gfx.DrawString($"CLICKRA-VECTOR-PAGE-{i}", font, PdfSharp.Drawing.XBrushes.Black, 60, 100);
+                    }
+                    doc.Save(srcPdf);
+                }
+
+                // 1. Simplex 4 pages (A4)
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_s4_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = Enumerable.Range(1, 4).Select(i => new PrintPageSize(i, 595.28f, 841.89f)).ToList();
+                    var opts = new PrintPdfOptions { PaperSize = "A4", PagesPerSheet = 1 };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(4, pig.NumberOfPages);
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        var p = pig.GetPage(i);
+                        Assert.True(Math.Abs(p.Width - 595.28) < 2.0 && Math.Abs(p.Height - 841.89) < 2.0, $"A4 size mismatch on p{i}");
+                        Assert.True(p.Text.Contains($"CLICKRA-VECTOR-PAGE-{i}", StringComparison.Ordinal), $"Missing vector text on p{i}");
+                    }
+                }
+
+                // 2. Page range 1-2 (Letter)
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_r12_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = PrintLayoutPlanner.ResolvePageNumbers("1-2", 4).Select(i => new PrintPageSize(i, 595.28f, 841.89f)).ToList();
+                    var opts = new PrintPdfOptions { PaperSize = "Letter", PageRange = "1-2", Copies = 2 };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 612f, 792f, opts);
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 612f, 792f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(2, pig.NumberOfPages);
+                    Assert.True(Math.Abs(pig.GetPage(1).Width - 612.0) < 2.0 && Math.Abs(pig.GetPage(1).Height - 792.0) < 2.0, "Letter size mismatch");
+                    Assert.True(pig.GetPage(1).Text.Contains("CLICKRA-VECTOR-PAGE-1", StringComparison.Ordinal), "Missing vector text on range p1");
+                    Assert.True(pig.GetPage(2).Text.Contains("CLICKRA-VECTOR-PAGE-2", StringComparison.Ordinal), "Missing vector text on range p2");
+                }
+
+                // 3. Landscape orientation
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_land_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = new List<PrintPageSize> { new(1, 595.28f, 841.89f) };
+                    var opts = new PrintPdfOptions { PaperSize = "A4", Orientation = PrintOrientation.Landscape };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    Assert.True(sheets[0].Landscape, "Expected landscape sheet");
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(1, pig.NumberOfPages);
+                    Assert.True(pig.GetPage(1).Width > pig.GetPage(1).Height, "Expected landscape output page");
+                    Assert.True(pig.GetPage(1).Text.Contains("CLICKRA-VECTOR-PAGE-1", StringComparison.Ordinal), "Missing vector text on landscape p1");
+                }
+
+                // 4. N-up: 4-up, 6-up, 9-up, 16-up
+                foreach (int nup in new[] { 4, 6, 9, 16 })
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_{nup}up_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var pages = Enumerable.Range(1, nup).Select(i => new PrintPageSize(i, 595.28f, 841.89f)).ToList();
+                    var opts = new PrintPdfOptions { PaperSize = "A4", PagesPerSheet = nup, PageBorder = true };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    Assert.Equal(1, sheets.Count);
+                    Assert.Equal(nup, sheets[0].Cells.Count);
+                    CupsVectorPdfBuilder.Build(srcPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(1, pig.NumberOfPages);
+                    string text = pig.GetPage(1).Text;
+                    for (int i = 1; i <= nup; i++)
+                    {
+                        Assert.True(text.Contains($"CLICKRA-VECTOR-PAGE-{i}", StringComparison.Ordinal),
+                            $"{nup}-up missing vector text for page {i}");
+                    }
+                }
+
+                // 5. PDF with /Rotate 90
+                using (var doc = new PdfSharp.Pdf.PdfDocument())
+                {
+                    var page = doc.AddPage();
+                    page.Width = PdfSharp.Drawing.XUnit.FromPoint(595.28);
+                    page.Height = PdfSharp.Drawing.XUnit.FromPoint(841.89);
+                    page.Elements.SetInteger("/Rotate", 90);
+                    using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                    gfx.DrawString("CLICKRA-ROTATE-90", font, PdfSharp.Drawing.XBrushes.Black, 60, 100);
+                    doc.Save(rotPdf);
+                }
+                {
+                    string outPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_rotout_{Guid.NewGuid():N}.pdf");
+                    outFiles.Add(outPdf);
+                    var dims = PdfPrintProcessor.ReadPageDimensions(rotPdf, [1]);
+                    var pages = new List<PrintPageSize> { new(1, dims[1].widthPt, dims[1].heightPt) };
+                    var opts = new PrintPdfOptions { PaperSize = "A4", Orientation = PrintOrientation.Auto };
+                    var sheets = PrintLayoutPlanner.Plan(pages, 595.28f, 841.89f, opts);
+                    Assert.True(sheets[0].Landscape, "Rotated 90 page should auto-select landscape sheet");
+                    CupsVectorPdfBuilder.Build(rotPdf, sheets, 595.28f, 841.89f, opts, outPdf);
+                    using var pig = UglyToad.PdfPig.PdfDocument.Open(outPdf);
+                    Assert.Equal(1, pig.NumberOfPages);
+                    Assert.True(pig.GetPage(1).Width > pig.GetPage(1).Height, "Rotated output sheet must be landscape");
+                    Assert.True(pig.GetPage(1).Text.Contains("CLICKRA-ROTATE-90", StringComparison.Ordinal), "Missing vector text on /Rotate 90 page");
+                }
+            }
+            finally
+            {
+                if (File.Exists(srcPdf)) File.Delete(srcPdf);
+                if (File.Exists(rotPdf)) File.Delete(rotPdf);
+                foreach (string f in outFiles)
+                {
+                    if (File.Exists(f)) File.Delete(f);
+                }
+            }
+        });
     }
 
     private static string CreateTwoPagePdf((float w, float h) page1, (float w, float h) page2)
