@@ -652,19 +652,17 @@ static partial class TestSuite
             Assert.False(CupsPrintParser.IsValidPrinterName("--option"), "Option --option must be rejected");
             Assert.False(CupsPrintParser.IsValidPrinterName("-P 1"), "Option -P 1 must be rejected");
 
-            // Reject shell metacharacters and path traversal
-            Assert.False(CupsPrintParser.IsValidPrinterName("printer;rm -rf /"), "Semicolon must be rejected");
-            Assert.False(CupsPrintParser.IsValidPrinterName("../../printer"), "Path traversal must be rejected");
-            Assert.False(CupsPrintParser.IsValidPrinterName("printer|cat"), "Pipe must be rejected");
-            Assert.False(CupsPrintParser.IsValidPrinterName("printer&cat"), "Ampersand must be rejected");
-            Assert.False(CupsPrintParser.IsValidPrinterName("printer`id`"), "Backtick must be rejected");
-            Assert.False(CupsPrintParser.IsValidPrinterName("pr$inter"), "Dollar sign must be rejected");
+            // Reject CUPS-prohibited characters (space, '/', '#', control chars, leading '-')
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer;rm -rf /"), "Slash and space must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("../../printer"), "Path traversal slashes must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer#1"), "Pound sign # must be rejected");
             Assert.False(CupsPrintParser.IsValidPrinterName("printer name with spaces"), "Spaces must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer\tname"), "Control characters must be rejected");
             Assert.False(CupsPrintParser.IsValidPrinterName(null), "Null printer name must be rejected");
             Assert.False(CupsPrintParser.IsValidPrinterName(string.Empty), "Empty printer name must be rejected");
             Assert.False(CupsPrintParser.IsValidPrinterName("   "), "Whitespace printer name must be rejected");
 
-            // Accept standard valid CUPS printer identifiers (including '+', '@', '(', ')', and instances)
+            // Accept standard valid CUPS printer identifiers (printable non-space chars safe via ArgumentList and --)
             Assert.True(CupsPrintParser.IsValidPrinterName("CUPS_PDF"), "CUPS_PDF should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("Office_Laser-1"), "Office_Laser-1 should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("printer.dept_a"), "printer.dept_a should be accepted");
@@ -672,6 +670,10 @@ static partial class TestSuite
             Assert.True(CupsPrintParser.IsValidPrinterName("Clickra+Office@Virtual"), "Printer name with + and @ should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("HP_LaserJet(Desk)"), "Printer name with parentheses should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("printer/instance"), "Printer with instance should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer|cat"), "Pipe character is safe in ArgumentList and accepted by CUPS");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer&cat"), "Ampersand character is safe in ArgumentList and accepted by CUPS");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer`id`"), "Backtick character is safe in ArgumentList and accepted by CUPS");
+            Assert.True(CupsPrintParser.IsValidPrinterName("pr$inter"), "Dollar character is safe in ArgumentList and accepted by CUPS");
 
             // Reject invalid CUPS printer syntax
             Assert.False(CupsPrintParser.IsValidPrinterName("printer#1"), "Pound sign # must be rejected");
