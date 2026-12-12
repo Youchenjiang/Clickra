@@ -678,7 +678,7 @@ static partial class TestSuite
             Assert.False(CupsPrintParser.IsValidPaperSize("   "), "Whitespace paper size must be rejected");
 
             Assert.True(CupsPrintParser.IsValidPaperSize("A4"), "A4 should be accepted");
-            Assert.True(CupsPrintParser.IsValidPaperSize("Letter"), "Letter should be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize(LetterPaper), "Letter should be accepted");
             Assert.True(CupsPrintParser.IsValidPaperSize("Custom.210x297mm"), "Custom.210x297mm should be accepted");
             Assert.True(CupsPrintParser.IsValidPaperSize("iso_a4_210x297mm"), "iso_a4_210x297mm should be accepted");
         });
