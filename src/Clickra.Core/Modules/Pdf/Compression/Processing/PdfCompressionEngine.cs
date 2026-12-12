@@ -108,11 +108,20 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             void ReportLosslessProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0 || !losslessProgress.TryAdvance(completed))
+                if (onProgress == null || total <= 0)
                     return;
 
-                int progress = 85 + (int)(completed * 10.0 / total);
-                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+                lock (progressLock)
+                {
+                    if (!losslessProgress.TryAdvance(completed))
+                        return;
+
+                    int progress = 85 + (int)(completed * 10.0 / total);
+                    if (progress < lastProgress)
+                        return;
+                    lastProgress = progress;
+                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+                }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
