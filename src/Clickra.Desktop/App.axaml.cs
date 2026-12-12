@@ -195,7 +195,20 @@ public partial class App : Application
                     }
                     else if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
                     {
-                        vm.Convert.PrintPreview.OpenZoom();
+                        _ = System.Threading.Tasks.Task.Run(async () =>
+                        {
+                            for (int i = 0; i < 30; i++)
+                            {
+                                bool opened = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                                {
+                                    if (vm.Convert.PrintPreview.CurrentSheet is null) return false;
+                                    vm.Convert.PrintPreview.OpenZoom();
+                                    return true;
+                                });
+                                if (opened) break;
+                                await System.Threading.Tasks.Task.Delay(150).ConfigureAwait(false);
+                            }
+                        });
                     }
                     else if (probePage.Equals("print-submit", StringComparison.OrdinalIgnoreCase))
                     {
