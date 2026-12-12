@@ -1,4 +1,6 @@
-﻿using System.Drawing.Printing;
+﻿#if WINDOWS
+using System.Drawing.Printing;
+#endif
 
 namespace Clickra.Core.Modules.Pdf.Print.Ports;
 
@@ -107,6 +109,7 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
             }
 
             var list = new List<string>();
+#if WINDOWS
             foreach (string printer in PrinterSettings.InstalledPrinters)
             {
                 if (!string.IsNullOrWhiteSpace(printer))
@@ -114,6 +117,9 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
                     list.Add(printer);
                 }
             }
+#else
+            list.AddRange(CupsPrinterDiscoveryService.GetInstalledPrinters());
+#endif
             CacheHolder.SetInstalledPrinters(list);
             return list;
         }
@@ -128,8 +134,12 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
 
         try
         {
+#if WINDOWS
             var settings = new PrinterSettings();
             string? name = settings.IsValid ? settings.PrinterName : null;
+#else
+            string? name = CupsPrinterDiscoveryService.GetDefaultPrinter();
+#endif
             CacheHolder.SetDefaultPrinter(name);
             return name;
         }
@@ -159,6 +169,7 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
 
     private static IReadOnlyList<string> QuerySupportedPaperSizes(string key)
     {
+#if WINDOWS
         try
         {
             var settings = new PrinterSettings();
@@ -184,10 +195,14 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
         {
             return Array.Empty<string>();
         }
+#else
+        return CupsPrinterDiscoveryService.GetSupportedPaperSizes(key);
+#endif
     }
 
     private static bool QueryCanDuplex(string key)
     {
+#if WINDOWS
         try
         {
             var settings = new PrinterSettings();
@@ -201,5 +216,8 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
         {
             return false;
         }
+#else
+        return CupsPrinterDiscoveryService.CanDuplex(key);
+#endif
     }
 }
