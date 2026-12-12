@@ -19,8 +19,8 @@ internal static partial class Program
 {
     private const double ProbeDpi = 150.0;
     private const double PerfDpi = 300.0;
-    private static readonly string ProbeSessionToken = Guid.NewGuid().ToString("N");
-    private static readonly string ProbeOwnerToken = Guid.NewGuid().ToString("N");
+    private static readonly string ProbeSessionToken = Guid.NewGuid().ToString("N")[..16];
+    private static readonly string ProbeOwnerToken = Guid.NewGuid().ToString("N")[..16];
 
     public static int Main(string[] args)
     {
@@ -713,16 +713,13 @@ internal static partial class Program
                 return false;
             }
 
-            IntPtr formHandle = IntPtr.Zero;
-            byte[] formInfo = new byte[512];
-            BitConverter.GetBytes(1).CopyTo(formInfo, 0);
+            IntPtr formInfoPtr = Marshal.AllocHGlobal(512);
             unsafe
             {
-                fixed (byte* fiPtr = formInfo)
-                {
-                    formHandle = PdfiumNative.FPDFDOC_InitFormFillEnvironment(doc, (IntPtr)fiPtr);
-                }
+                NativeMemory.Clear((void*)formInfoPtr, 512);
             }
+            Marshal.WriteInt32(formInfoPtr, 1); // FPDF_FORMFILLINFO.version = 1
+            IntPtr formHandle = PdfiumNative.FPDFDOC_InitFormFillEnvironment(doc, formInfoPtr);
 
             try
             {
@@ -788,6 +785,7 @@ internal static partial class Program
             {
                 if (formHandle != IntPtr.Zero)
                     PdfiumNative.FPDFDOC_ExitFormFillEnvironment(formHandle);
+                Marshal.FreeHGlobal(formInfoPtr);
                 PdfiumNative.FPDF_CloseDocument(doc);
             }
         }
