@@ -12,5 +12,10 @@ public static class PdfPageRendererProvider
         internal set => _current = value;
     }
 
-    private static IPdfPageRenderer CreateDefault() => WindowsPdfPageRenderer.Instance;
+    private static IPdfPageRenderer CreateDefault() =>
+#if WINDOWS
+        WindowsPdfPageRenderer.Instance;
+#else
+        OperatingSystem.IsWindows() ? WindowsPdfPageRenderer.Instance : PdfiumPdfPageRenderer.Instance;
+#endif
 }
