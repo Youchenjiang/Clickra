@@ -34,6 +34,7 @@ public static class PlatformCapabilityCatalog
 {
     public const string ReasonWindowsOnlyKey = "ui_capability_windows_only";
     public const string ReasonRequiresLibreOfficeKey = "ui_capability_requires_libreoffice";
+    public const string ReasonPdfImageFormatUnavailableKey = "ui_capability_pdf_image_format_unavailable";
 
     /// <summary>All 18 primary actions displayed in the desktop action catalog.</summary>
     public static IReadOnlyList<string> AllCatalogCommands { get; } =
@@ -86,6 +87,9 @@ public static class PlatformCapabilityCatalog
         ["img-to-jpg"] = ActionAvailability.Available,
         ["img-to-webp"] = ActionAvailability.Available,
         ["pdf2img"] = ActionAvailability.Available,
+        ["pdf2img-png"] = ActionAvailability.Available,
+        ["pdf2img-jpg"] = ActionAvailability.Available,
+        ["pdf2img-webp"] = ActionAvailability.Available,
         ["print-pdf"] = ActionAvailability.Available,
 
         // Office conversions require LibreOffice on macOS/Linux (3)
@@ -97,6 +101,41 @@ public static class PlatformCapabilityCatalog
         ["img-to-gif"] = ActionAvailability.Unavailable,
         ["img-to-heic"] = ActionAvailability.Unavailable,
     };
+
+    private static readonly Dictionary<(string Command, DesktopPlatform Platform), PlatformActionCapability> TestOverrides = new();
+    private static readonly object OverrideLock = new();
+
+    /// <summary>Allows tests to temporarily override capability lookups for specific commands.</summary>
+    public static IDisposable SetTestOverride(string command, DesktopPlatform platform, ActionAvailability availability, string? reasonKey = null)
+    {
+        var key = (command ?? string.Empty, platform);
+        var cap = new PlatformActionCapability(command ?? string.Empty, availability, reasonKey ?? (availability switch
+        {
+            ActionAvailability.Available => null,
+            ActionAvailability.RequiresLibreOffice => ReasonRequiresLibreOfficeKey,
+            _ => (command != null && command.StartsWith("pdf2img-", StringComparison.OrdinalIgnoreCase))
+                ? ReasonPdfImageFormatUnavailableKey
+                : ReasonWindowsOnlyKey,
+        }));
+
+        lock (OverrideLock)
+        {
+            TestOverrides[key] = cap;
+        }
+
+        return new OverrideScope(key);
+    }
+
+    private sealed class OverrideScope((string Command, DesktopPlatform Platform) key) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (OverrideLock)
+            {
+                TestOverrides.Remove(key);
+            }
+        }
+    }
 
     /// <summary>Returns the current host OS as a <see cref="DesktopPlatform"/> value.</summary>
     public static DesktopPlatform GetCurrentPlatform()
@@ -110,8 +149,16 @@ public static class PlatformCapabilityCatalog
     /// <summary>Looks up the capability of <paramref name="command"/> on <paramref name="platform"/>.</summary>
     public static PlatformActionCapability GetCapability(string command, DesktopPlatform platform)
     {
+        lock (OverrideLock)
+        {
+            if (TestOverrides.TryGetValue((command ?? string.Empty, platform), out var overridden))
+            {
+                return overridden;
+            }
+        }
+
         if (platform == DesktopPlatform.Windows)
-            return new PlatformActionCapability(command, ActionAvailability.Available, null);
+            return new PlatformActionCapability(command ?? string.Empty, ActionAvailability.Available, null);
 
         if (!NonWindowsCapabilities.TryGetValue(command ?? string.Empty, out ActionAvailability availability))
             availability = ActionAvailability.Unavailable;
@@ -120,7 +167,9 @@ public static class PlatformCapabilityCatalog
         {
             ActionAvailability.Available => null,
             ActionAvailability.RequiresLibreOffice => ReasonRequiresLibreOfficeKey,
-            _ => ReasonWindowsOnlyKey,
+            _ => command != null && command.StartsWith("pdf2img-", StringComparison.OrdinalIgnoreCase)
+                ? ReasonPdfImageFormatUnavailableKey
+                : ReasonWindowsOnlyKey,
         };
 
         return new PlatformActionCapability(command ?? string.Empty, availability, reasonKey);

@@ -21,6 +21,7 @@ namespace Clickra.Desktop.ViewModels;
 public sealed class ActionOptionsViewModel : ViewModelBase
 {
     private const string ImageFormatPrefix = "img-to-";
+    private const string PdfImageFormatPrefix = "pdf2img-";
 
     private string _command = "";
 
@@ -247,7 +248,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         bool[] allowed = new bool[PdfImageFormats.Length];
         for (int i = 0; i < PdfImageFormats.Length; i++)
         {
-            string cmd = ImageFormatPrefix + PdfImageFormats[i].ToLowerInvariant();
+            string cmd = PdfImageFormatPrefix + PdfImageFormats[i].ToLowerInvariant();
             var cap = Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCapability(cmd, platform);
             allowed[i] = cap.Availability == Clickra.Core.Modules.Sys.Settings.Application.ActionAvailability.Available;
         }
@@ -964,7 +965,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         if (IsImageFormat && _imageFormat < 0) return Strings.T("ui_img_format_choose_a_format_first");
         if (IsPrint) return GetPrintBlockingText();
         if (IsTranslate && AiIncomplete) return Strings.T("ui_translate_enter_the_ai_service_url");
-        if (IsPdfToImage && !HasAllowedPdfImageFormat) return Strings.T("ui_capability_windows_only");
+        if (IsPdfToImage && !HasAllowedPdfImageFormat) return Strings.T(Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey);
         return "";
     }
 
