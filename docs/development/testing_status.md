@@ -40,6 +40,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 選項對應到執行參數：壓縮、圖片壓縮、PDF 轉圖片、翻譯、解密、圖片轉格式、Markdown、分割、批次改名。
 - 分割、批次改名、合併排序、列印預覽的工作區（74%～89%）。
 - 跨平台動作能力表（`PlatformCapabilityCatalog`）：18 個動作在 Windows／macOS／Linux 的可用性與停用原因鍵（以參數注入平台測試，不依賴執行環境）。
+- PDF 轉圖片（`pdf2img`）跨平台像素尺寸與 DPI 詮釋資料一致性（2026-12-12 PR #280）：已全面修正 Windows 路徑之 1/96 英吋與螢幕縮放倍率偏差，達成跨平台統一公式 `round(pt * dpi / 72)`。於 Windows 實機（螢幕縮放 150%、144 DPI 環境）實測 27 種組合（A4／Letter／100×100 pt 於 72／150／300 DPI 下輸出 PNG、JPEG、WebP）與 150 DPI 雙頁長圖拼接（208×416），NativeAOT CLI 與 Desktop 主介面／安靜模式輸出共 37/37 項 100% 符合理論尺寸與內嵌解析度（PNG `pHYs`、JPEG `JFIF`、WebP `EXIF`）。
 - PDF 壓縮品質與回歸（`TestSuite.PdfCompression`、`PdfCompressionBenchmark`）：涵蓋 7 份合成樣本＋6 份公開真實樣本，驗證輸出不膨脹、PdfPig 逐頁解析、`ZLibStream` 全串流完整解碼（含 `/SMask`、內容串流、字型串流與 `/DecodeParms` `/Predictor` 原樣保留；已全面移除 PDFsharp `FlateDecode.Encode` `BestCompression`——該編碼自 `v3.6.0.0` 起於內容串流產生缺少結尾檢查碼的不完整 zlib，雖多數閱讀器仍能容錯顯示但嚴格 `zlib` 解壓會失敗，自 `v3.10.0.0` 起於 `/SMask` 則會導致 `Windows.Data.Pdf` 與 `PyMuPDF` 均繪出黑塊與雜訊）、CTM 繪製 DPI 計算與 `4×`/`128 px` 保護、反鋸齒截圖 top-16 `>= 70%` 無損分流、1 通道灰階 JPEG（含 `WicGrayscaleJpegEncoder` `1×1`/奇數寬/大圖與 NativeAOT CLI 實測）、`high` 相對 `save_only` 零像素差異、未加密/加密輸出解鎖與壓不動原因五語訊息。
 - 右鍵精簡視窗的主要狀態切換與四種選項畫面的「取消＝不執行、不寫歷史」。
 
@@ -92,7 +93,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
-- 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。
+- 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。**多螢幕混合縮放情境**：本機若僅有單一主要顯示器或無法動態切換多螢幕 Per-Monitor DPI，跨螢幕拖曳視窗時的 Avalonia RenderScaling 動態重繪屬於無法在本機環境完整自動覆蓋的限制，需仰賴實機多螢幕驗證。
 - macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
 
 ### 3.5 完全沒有量測的

@@ -610,6 +610,10 @@
 | D19 | ⚪ | `ManagedPixelResizer` `S107`×3（L106 13 參數、L149 9 參數、L205 10 參數） | `src/Clickra.Core/Rendering/ManagedPixelResizer.cs` | 2026-12-12 補錄（PR #279）：可於後續重構為 `ResampleSpanPlan` readonly struct 封裝軸向權重參數 |
 | D20 | ⚪ | `fetch_pdf_public_samples.py` `python:S1192`×2（L20 `"CC BY-SA 4.0"`×3、L28 `"CC BY 4.0"`×3，CRITICAL） | `scripts/fetch_pdf_public_samples.py` | 2026-12-12 補錄（PR #279）：抽出授權字串常數即可 |
 | D21 | ⚪ | 測試專案 SonarQube 項目：`PdfCompressionBenchmark`（`S3776`×4、`S107`×2、`S3267`×2）、`Program.cs`（`S3776` 20/15）、`TestSuite.BitmapService.cs`（L25 `S3776` 24/15）、`TestSuite.PdfCompression.cs`（L34 `S3776` 45/15、`S1192`×12） | `tests/Clickra.Core.Tests/` | 2026-12-12 補錄（PR #279）：與 D13／D14 併入後續測試架構整併處理 |
+| D22 | ⚪ | `TestSuite.PdfPrint.cs` SonarQube `S3776`（L381 圈複雜度 35/15）、`S1199` 巢狀程式碼區塊（L711/729/744/790 等） | `tests/Clickra.Core.Tests/TestSuite.PdfPrint.cs` | 2026-12-12 補錄（PR #280）：屬端到端列印與虛擬印表機整合測試輔助函式，待後續測試架構整併時抽離子輔助方法 |
+| D23 | ✅ | `PdfiumFallbackFontProvider.cs` `CmapContainsCodePoint` 圈複雜度過高（DeepSource CS-R1081 / `jnvlkxded`） | `src/Clickra.Core/Rendering/PdfiumFallbackFontProvider.cs` | 2026-12-12 已處理（PR #280）：拆分為 `CheckCmapFormat4` 與 `CheckCmapFormat12` 獨立方法，降低圈複雜度至合規標準 |
+| D24 | ⚪ | `CupsPrinterDiscoveryService.cs` / `CupsPrintParser.cs`：外部 CUPS CLI 工具鏈呼叫 | `src/Clickra.Core/Modules/Pdf/Print/Ports/` | 2026-12-12 補錄（PR #280）：已加入參數陣列、嚴格白名單與 `--` 防注入防護；後續若支援進階雙向印表機狀態可評估引進純 C# IPP 用戶端封裝 |
+| D25 | ⚪ | `PdfiumPdfPageRenderer.cs`：LP64 C 結構體（`FPDF_SYSFONTINFO`）與回呼函式指標互通宣告 | `src/Clickra.Core/Rendering/PdfiumPdfPageRenderer.cs` | 2026-12-12 補錄（PR #280）：已加安全屬性宣告與邊界檢查；類別層級已移除 unsafe 關鍵字，待未來的 .NET NativeAOT 原始碼產生器進一步簡化 unmanaged delegate* 宣告 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
