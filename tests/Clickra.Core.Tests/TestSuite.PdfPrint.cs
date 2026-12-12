@@ -664,11 +664,20 @@ static partial class TestSuite
             Assert.False(CupsPrintParser.IsValidPrinterName(string.Empty), "Empty printer name must be rejected");
             Assert.False(CupsPrintParser.IsValidPrinterName("   "), "Whitespace printer name must be rejected");
 
-            // Accept standard valid CUPS printer identifiers
+            // Accept standard valid CUPS printer identifiers (including '+', '@', '(', ')', and instances)
             Assert.True(CupsPrintParser.IsValidPrinterName("CUPS_PDF"), "CUPS_PDF should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("Office_Laser-1"), "Office_Laser-1 should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("printer.dept_a"), "printer.dept_a should be accepted");
             Assert.True(CupsPrintParser.IsValidPrinterName("HP_Color_LaserJet_Pro_M452dn"), "HP_Color_LaserJet_Pro_M452dn should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("Clickra+Office@Virtual"), "Printer name with + and @ should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("HP_LaserJet(Desk)"), "Printer name with parentheses should be accepted");
+            Assert.True(CupsPrintParser.IsValidPrinterName("printer/instance"), "Printer with instance should be accepted");
+
+            // Reject invalid CUPS printer syntax
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer#1"), "Pound sign # must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer/a/b"), "Multiple slashes must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("printer/"), "Empty instance must be rejected");
+            Assert.False(CupsPrintParser.IsValidPrinterName("/instance"), "Empty printer before instance must be rejected");
 
             // Paper size option injection validation
             Assert.False(CupsPrintParser.IsValidPaperSize("-o malicious"), "Option -o malicious must be rejected");
@@ -681,6 +690,13 @@ static partial class TestSuite
             Assert.True(CupsPrintParser.IsValidPaperSize(LetterPaper), "Letter should be accepted");
             Assert.True(CupsPrintParser.IsValidPaperSize("Custom.210x297mm"), "Custom.210x297mm should be accepted");
             Assert.True(CupsPrintParser.IsValidPaperSize("iso_a4_210x297mm"), "iso_a4_210x297mm should be accepted");
+
+            // Paper size capability whitelist verification
+            string[] supportedList = ["A4", LetterPaper];
+            Assert.True(CupsPrintParser.IsValidPaperSize("A4", supportedList), "A4 in supported list must be accepted");
+            Assert.True(CupsPrintParser.IsValidPaperSize(LetterPaper, supportedList), "Letter in supported list must be accepted");
+            Assert.False(CupsPrintParser.IsValidPaperSize("Legal", supportedList), "Paper size not in supported list must be rejected");
+            Assert.False(CupsPrintParser.IsValidPaperSize("-o malicious", supportedList), "Malicious paper size in supported check must be rejected");
         });
 
         runner.Run("PDF print: CUPS vector layout PDF preserves page count, paper size, and vector XForm", () =>
