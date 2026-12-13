@@ -160,18 +160,21 @@ public static class PrintPreviewQuery
         return outcome;
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S107", Justification = "Preview rendering requires sheet geometry, options, and missing-script output.")]
+    public sealed record PrintSheetRenderRequest(
+        IReadOnlyList<(int PageNumber, PrintRect Cell, PrintRect Page)> Cells,
+        float SheetWidthPt,
+        float SheetHeightPt,
+        int TargetWidthPx,
+        string FilePath,
+        bool Darken,
+        bool Grayscale,
+        bool PageBorder);
+
     public static IBitmapImage? RenderSheetImage(
-        IReadOnlyList<(int PageNumber, PrintRect Cell, PrintRect Page)> cells,
-        float sheetWidthPt,
-        float sheetHeightPt,
-        int targetWidthPx,
-        string filePath,
-        bool darken,
-        bool grayscale,
-        bool pageBorder,
+        PrintSheetRenderRequest request,
         out IReadOnlySet<MissingGlyphScript> missingScripts)
     {
+        var (cells, sheetWidthPt, sheetHeightPt, targetWidthPx, filePath, darken, grayscale, pageBorder) = request;
         var missing = new HashSet<MissingGlyphScript>();
         missingScripts = missing;
         if (sheetWidthPt <= 0 || sheetHeightPt <= 0 || targetWidthPx <= 0)

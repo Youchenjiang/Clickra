@@ -858,14 +858,15 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
                 var cellInputs = sheet.Cells.Select(c => (c.PageNumber, c.Cell, c.Page)).ToList();
                 using Clickra.Core.Rendering.IBitmapImage? img = PrintPreviewQuery.RenderSheetImage(
-                    cellInputs,
-                    sheet.WidthPt,
-                    sheet.HeightPt,
-                    targetWidth,
-                    filePath ?? string.Empty,
-                    darken,
-                    grayscale,
-                    sheet.PageBorder && sheet.PagesPerSheet > 1,
+                    new PrintPreviewQuery.PrintSheetRenderRequest(
+                        cellInputs,
+                        sheet.WidthPt,
+                        sheet.HeightPt,
+                        targetWidth,
+                        filePath ?? string.Empty,
+                        darken,
+                        grayscale,
+                        sheet.PageBorder && sheet.PagesPerSheet > 1),
                     out var missingScripts);
                 if (missingScripts.Count > 0)
                 {
