@@ -77,20 +77,26 @@ public partial class CompactProgressWindow : Window
             {
                 PositionBottomRightStaggered();
             }
-            vm.PropertyChanged += (_, args) =>
+            AttachViewModelHandlers(vm);
+        }
+    }
+
+    private void AttachViewModelHandlers(CompactProgressViewModel vm)
+    {
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(CompactProgressViewModel.IsZoomOpen))
             {
-                if (args.PropertyName == nameof(CompactProgressViewModel.IsZoomOpen))
+                if (vm.IsZoomOpen)
                 {
-                    if (vm.IsZoomOpen)
-                    {
-                        ResizeKeepingCenter(Math.Max(vm.ExpandedWidth, 880), Math.Max(vm.ExpandedHeight, 640));
-                    }
-                    else if (vm.IsOptions)
-                    {
-                        ResizeKeepingCenter(vm.ExpandedWidth, vm.ExpandedHeight);
-                    }
+                    ResizeKeepingCenter(Math.Max(vm.ExpandedWidth, 880), Math.Max(vm.ExpandedHeight, 640));
                 }
-            };
+                else if (vm.IsOptions)
+                {
+                    ResizeKeepingCenter(vm.ExpandedWidth, vm.ExpandedHeight);
+                }
+            }
+        };
             vm.OptionsConfirmed += (_, _) =>
             {
                 OptionsContentHost.Children.Clear();
@@ -115,7 +121,6 @@ public partial class CompactProgressWindow : Window
                     CloseHandler.ConfirmClose();
                 }
             };
-        }
     }
 
     public void CloseForHandoff()
