@@ -715,7 +715,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     public void AddFiles(IEnumerable<string> paths)
     {
-        var validPaths = ExpandFolders(paths).ToList();
+        var nonEmpty = paths.Where(p => !string.IsNullOrWhiteSpace(p));
+        var validPaths = ExpandFolders(nonEmpty).ToList();
         if (validPaths.Count == 0) return;
 
         if (State is ConvertWorkflowState.Executing or ConvertWorkflowState.Completed)

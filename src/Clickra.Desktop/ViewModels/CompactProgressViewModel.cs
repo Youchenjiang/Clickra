@@ -75,8 +75,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public CompactProgressViewModel(string command, IReadOnlyList<string> files)
     {
         Command = command;
-        Files = files;
-        _currentFileName = files.Count > 0 ? Path.GetFileName(files[0]) : string.Empty;
+        var filtered = files.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+        Files = filtered;
+        _currentFileName = filtered.Count > 0 ? Path.GetFileName(filtered[0]) : string.Empty;
         FeatureIcon = FeatureIcons.Get(command);
         Execution = new ConversionExecutionSession();
         Execution.PropertyChanged += (_, e) =>
