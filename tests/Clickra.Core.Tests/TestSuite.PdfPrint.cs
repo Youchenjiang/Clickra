@@ -381,6 +381,7 @@ static partial class TestSuite
 
     private static void RegisterProcessorAndOrientationTests(TestRunner runner)
     {
+        RegisterProcessorOptionsTests(runner);
         RegisterPaperSizeRegistryTests(runner);
     }
 
