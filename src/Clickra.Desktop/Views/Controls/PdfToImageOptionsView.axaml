@@ -22,6 +22,7 @@
                 <ComboBox ItemsSource="{Binding DpiChoices}"
                           SelectedIndex="{Binding PdfImageDpiIndex, Mode=TwoWay}"
                           HorizontalAlignment="Stretch" />
+                <TextBlock Text="{l:T ui_pdf2img_resolution_hint}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
         </controls:OptionRow>
         <controls:OptionRow MinItemWidth="200">

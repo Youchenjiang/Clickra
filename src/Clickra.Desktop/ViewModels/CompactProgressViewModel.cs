@@ -612,8 +612,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             ? Path.GetFileName(Files[0])
             : Strings.Count("ui_files_count_files", Files.Count);
         EnterOptions(
-            560,
-            360,
+            620,
+            420,
             fileHeader,
             GetCompactOutputSummaryText(),
             GetStartText(),

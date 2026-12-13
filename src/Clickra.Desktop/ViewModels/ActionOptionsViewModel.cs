@@ -44,7 +44,15 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public static readonly string[] PdfLevelHints = [Strings.T("ui_pdf_compress_smallest_file_images_lose_quality"), Strings.T("ui_pdf_compress_good_for_sharing"), Strings.T("ui_pdf_compress_images_look_almost_the_same")];
     public static readonly string[] ImageLevelNames = [Strings.T("ui_img_compress_smallest"), Strings.T("ui_pdf_compress_small_file"), Strings.T("ui_img_compress_standard"), Strings.T("ui_pdf_compress_high_quality")];
     public static readonly int[] DpiValues = [72, 96, 150, 200, 300, 600];
-    public static readonly string[] DpiLabels = [Strings.T("ui_pdf2img_72_screen"), "96", Strings.T("ui_pdf2img_150_recommended"), "200", Strings.T("ui_pdf2img_300_print"), "600"];
+    public static string[] GetDpiLabels() =>
+    [
+        Strings.T("ui_pdf2img_72_screen"),
+        Strings.T("ui_pdf2img_96_screen"),
+        Strings.T("ui_pdf2img_150_recommended"),
+        Strings.T("ui_pdf2img_200_small_text"),
+        Strings.T("ui_pdf2img_300_print"),
+        Strings.T("ui_pdf2img_600_fine")
+    ];
     private static readonly string[] PdfImageFormats = ["png", "jpg", "webp"];
     public static readonly string[] TranslateLanguageCodes = ["zh-TW", "zh-CN", "en", "ja", "ko"];
     public static readonly string[] TranslateLanguageNames = [Strings.T("ui_lang_zh_tw"), Strings.T("ui_lang_zh_cn"), "English", Strings.T("ui_lang_ja"), Strings.T("ui_lang_ko")];
@@ -61,8 +69,8 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
     public IReadOnlyList<string> ImageLevelSteps => ImageLevelNames;
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
-    public IReadOnlyList<string> DpiChoices => DpiLabels;
-    public static IReadOnlyList<string> DpiLabelsPublic => DpiLabels;
+    public IReadOnlyList<string> DpiChoices => GetDpiLabels();
+    public static IReadOnlyList<string> DpiLabelsPublic => GetDpiLabels();
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
     public IReadOnlyList<string> TranslateChoices => TranslateLanguageNames;
 
