@@ -17,6 +17,7 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S1075", Justification = "Avalonia avares:// embedded asset URI.")]
     public override void OnFrameworkInitializationCompleted()
     {
         if (!OperatingSystem.IsWindows())
@@ -164,6 +165,7 @@ public partial class App : Application
         return sharedVm;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Startup window initialization and action routing.")]
     private static void OpenNormalMainWindow(
         IClassicDesktopStyleApplicationLifetime desktop,
         StartupArguments startup)

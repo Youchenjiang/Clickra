@@ -447,6 +447,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     }
 
     /// <summary>Thumbnails are rendered one by one in the background (spec 4.6: only this area scrolls).</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Async thumbnail loading pipeline.")]
     private void LoadThumbnails(string file)
     {
         var cts = new CancellationTokenSource();
@@ -473,12 +474,7 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
                 }
                 if (outcome.HasMissingGlyphs)
                 {
-                    bool added = false;
-                    foreach (var script in outcome.MissingScripts)
-                    {
-                        if (accumulatedMissing.Add(script)) added = true;
-                    }
-                    if (added)
+                    if (outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
                     {
                         string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
                             Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,

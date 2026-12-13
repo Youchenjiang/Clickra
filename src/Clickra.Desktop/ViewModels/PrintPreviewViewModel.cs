@@ -688,6 +688,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         return needRendering;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Async thumbnail rendering pipeline.")]
     private void RenderAndCacheCellThumbnail(
         string filePath,
         PrintCellViewModel cell,
@@ -712,12 +713,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
             if (outcome.HasMissingGlyphs)
             {
-                bool added = false;
-                foreach (var script in outcome.MissingScripts)
-                {
-                    if (accumulatedMissing.Add(script)) added = true;
-                }
-                if (added)
+                if (outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
                 {
                     string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
                         Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
@@ -825,6 +821,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Async zoom preview rendering pipeline.")]
     private void RefreshZoom(bool preserveExistingImage = false)
     {
         var sheet = CurrentSheet;
