@@ -416,11 +416,9 @@ static partial class TestSuite
             Assert.True(optsSimplex.Duplex == PrintDuplexMode.Simplex, "Expected Simplex");
         });
     }
-    }
 
     private static void RegisterProcessorOptionsTests(TestRunner runner)
     {
-
         runner.Run("PDF print: paper size registry resolves known and fallback dimensions correctly", () =>
         {
             var a4 = PaperSizeRegistry.GetDimensions("A4");
