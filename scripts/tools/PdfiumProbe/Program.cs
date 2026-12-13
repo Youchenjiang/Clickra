@@ -238,6 +238,7 @@ internal static partial class Program
         return 0;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Diagnostic probe runner.")]
     private static int RunRender(string outDir)
     {
         string samplesDir = Path.Combine(outDir, "samples");
@@ -468,6 +469,7 @@ internal static partial class Program
     /// cells and verifies (1) each cell has ink pixels (not blank) and (2) distinct characters
     /// produce distinct ink patterns (not identical tofu '□' boxes).
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Diagnostic CJK glyph verification.")]
     private static (bool Ok, string Detail) CheckCjkGlyphsDeterministic(byte[] bgra, int width, int height)
     {
         // Characters are placed at y=80pt from top (page height 842pt), x=60, 110, 160, 210, 260 pt, font size 32pt.
@@ -819,6 +821,7 @@ internal static partial class Program
 
     private interface IProbeRenderer : IDisposable
     {
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S107", Justification = "Probe renderer interface returns image buffer, dimensions, and error.")]
         bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out byte[] bgra, out int width, out int height, out string? error);
     }
 
