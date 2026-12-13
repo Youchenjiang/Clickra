@@ -858,41 +858,51 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         bool darken = _darkenText;
         bool grayscale = _grayscale;
 
-        Task.Run(() =>
-        {
-            try
-            {
-                if (cts.IsCancellationRequested) return;
+        Task.Run(() => RenderZoomSheetInBackground(sheet, filePath, targetWidth, darken, grayscale, version, cts), cts.Token);
+    }
 
-                var cellInputs = sheet.Cells.Select(c => (c.PageNumber, c.Cell, c.Page)).ToList();
-                using Clickra.Core.Rendering.IBitmapImage? img = PrintPreviewQuery.RenderSheetImage(
-                    new PrintPreviewQuery.PrintSheetRenderRequest(
-                        cellInputs,
-                        sheet.WidthPt,
-                        sheet.HeightPt,
-                        targetWidth,
-                        filePath ?? string.Empty,
-                        darken,
-                        grayscale,
-                        sheet.PageBorder && sheet.PagesPerSheet > 1),
-                    out var missingScripts);
-                if (missingScripts.Count > 0)
+    private void RenderZoomSheetInBackground(
+        PrintSheetViewModel sheet,
+        string? filePath,
+        int targetWidth,
+        bool darken,
+        bool grayscale,
+        int version,
+        CancellationTokenSource cts)
+    {
+        try
+        {
+            if (cts.IsCancellationRequested) return;
+
+            var cellInputs = sheet.Cells.Select(c => (c.PageNumber, c.Cell, c.Page)).ToList();
+            using Clickra.Core.Rendering.IBitmapImage? img = PrintPreviewQuery.RenderSheetImage(
+                new PrintPreviewQuery.PrintSheetRenderRequest(
+                    cellInputs,
+                    sheet.WidthPt,
+                    sheet.HeightPt,
+                    targetWidth,
+                    filePath ?? string.Empty,
+                    darken,
+                    grayscale,
+                    sheet.PageBorder && sheet.PagesPerSheet > 1),
+                out var missingScripts);
+            if (missingScripts.Count > 0)
+            {
+                string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+                    Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+                    missingScripts);
+                Dispatcher.UIThread.Post(() =>
                 {
-                    string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
-                        Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
-                        missingScripts);
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
-                    });
-                }
-                if (img is null || cts.IsCancellationRequested) return;
-                using var ms = new MemoryStream();
-                Clickra.Core.Rendering.BitmapServiceProvider.Current.SaveToStream(
-                    img,
-                    ms,
-                    Clickra.Core.Rendering.ClickraImageFormat.Png);
-                ms.Position = 0;
+                    if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
+                });
+            }
+            if (img is null || cts.IsCancellationRequested) return;
+            using var ms = new MemoryStream();
+            Clickra.Core.Rendering.BitmapServiceProvider.Current.SaveToStream(
+                img,
+                ms,
+                Clickra.Core.Rendering.ClickraImageFormat.Png);
+            ms.Position = 0;
                 var avaloniaBmp = new Avalonia.Media.Imaging.Bitmap(ms);
                 Dispatcher.UIThread.Post(() =>
                 {
