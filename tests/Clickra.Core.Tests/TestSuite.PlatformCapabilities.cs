@@ -95,14 +95,14 @@ internal static class PlatformCapabilityTests
                    unmappedPdfImgCap.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
                 $"{unixPlatform} expected ReasonPdfImageFormatUnavailableKey for 'pdf2img-tiff'.");
 
-            using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-png", unixPlatform, ActionAvailability.Unavailable))
+            using (PlatformCapabilityCatalog.SetTestOverride(pdf2ImgPngCmd, unixPlatform, ActionAvailability.Unavailable))
             {
-                var overridden = PlatformCapabilityCatalog.GetCapability("pdf2img-png", unixPlatform);
+                var overridden = PlatformCapabilityCatalog.GetCapability(pdf2ImgPngCmd, unixPlatform);
                 Assert(overridden.Availability == ActionAvailability.Unavailable &&
                        overridden.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
                     "Overridden capability must report Unavailable with ReasonPdfImageFormatUnavailableKey.");
             }
-            var restored = PlatformCapabilityCatalog.GetCapability("pdf2img-png", unixPlatform);
+            var restored = PlatformCapabilityCatalog.GetCapability(pdf2ImgPngCmd, unixPlatform);
             Assert(restored.Availability == ActionAvailability.Available && restored.ReasonKey is null,
                 "Restored capability must report Available after disposing override scope.");
         }

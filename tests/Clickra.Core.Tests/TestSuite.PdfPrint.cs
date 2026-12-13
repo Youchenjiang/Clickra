@@ -411,6 +411,12 @@ static partial class TestSuite
             var optsSimplex = PrintPdfOptions.FromDictionary(dictSimplex);
             Assert.True(optsSimplex.Duplex == PrintDuplexMode.Simplex, "Expected Simplex");
         });
+
+        RegisterPaperSizeRegistryTests(runner);
+    }
+
+    private static void RegisterPaperSizeRegistryTests(TestRunner runner)
+    {
     }
 
     private static void RegisterProcessorOptionsTests(TestRunner runner)

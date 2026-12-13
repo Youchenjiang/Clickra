@@ -72,7 +72,7 @@ static partial class TestSuite
     private static void TestCompactOptionsMarkdownAndSplit()
     {
         string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("Repository root not found.");
+        if (root is null) throw new TestSkippedException(RepoRootNotFound);
 
         var mdVm = new CompactProgressViewModel("md2pdf", [Path.Combine(root, "README.md")]);
         mdVm.PrepareMarkdownOptions();
@@ -210,7 +210,7 @@ static partial class TestSuite
     private static void TestCompactOptionsPdfToImage()
     {
         string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("Repository root not found.");
+        if (root is null) throw new TestSkippedException(RepoRootNotFound);
 
         string samplePdf = Path.Combine(root, "README.md");
         var vm = new CompactProgressViewModel("pdf2img", [samplePdf]);
@@ -345,7 +345,7 @@ static partial class TestSuite
     private static void TestPrintOptionsNumericUpDownLayout()
     {
         string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("Repository root not found.");
+        if (root is null) throw new TestSkippedException(RepoRootNotFound);
         string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
         if (!File.Exists(samplePdf)) throw new TestSkippedException($"Sample PDF not found at {samplePdf}.");
 
@@ -386,7 +386,7 @@ static partial class TestSuite
     private static void TestZoomOverlayLayoutAcrossLocales()
     {
         string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("Repository root not found.");
+        if (root is null) throw new TestSkippedException(RepoRootNotFound);
         string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
         if (!File.Exists(samplePdf))
         {
