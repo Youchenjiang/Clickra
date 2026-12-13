@@ -917,7 +917,5 @@ public sealed class PrintPreviewViewModel : ViewModelBase
             {
                 // Ignore rendering failures
             }
-        }, cts.Token);
-    }
-
+        }
 }
