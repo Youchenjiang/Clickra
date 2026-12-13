@@ -458,33 +458,53 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
             var accumulatedMissing = new HashSet<Clickra.Core.Rendering.MissingGlyphScript>();
             foreach (SplitPageViewModel page in pages)
             {
-                if (cts.IsCancellationRequested) return;
-                // Like the 3.x splitter: draw at 660 px (the word overlay needs room for readable text, at 160 px
-                // the words shrink to 3 px and run into each other), then scale down to the tile.
-                IImage? image = Render(file, page.Number, ThumbnailRenderWidth, ThumbnailDecodeHeight, out var outcome);
-                if (outcome.Status == Clickra.Core.Rendering.PdfRenderStatus.RendererUnavailable)
+                if (cts.IsCancellationRequested || !LoadSingleThumbnail(file, page, accumulatedMissing, cts))
                 {
-                    string unavailableMsg = Strings.T("ui_pdf_renderer_unavailable");
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        if (!cts.IsCancellationRequested) MissingGlyphWarningText = unavailableMsg;
-                    });
                     return;
                 }
-                if (outcome.HasMissingGlyphs && outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
-                {
-                    string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
-                        Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
-                        accumulatedMissing);
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
-                    });
-                }
-                if (image is null) return; // rendering is not available here: keep the numbered tiles
-                Dispatcher.UIThread.Post(() => page.Thumbnail = image);
             }
         }, cts.Token);
+    }
+
+    private bool LoadSingleThumbnail(
+        string file,
+        SplitPageViewModel page,
+        HashSet<Clickra.Core.Rendering.MissingGlyphScript> accumulatedMissing,
+        CancellationTokenSource cts)
+    {
+        IImage? image = Render(file, page.Number, ThumbnailRenderWidth, ThumbnailDecodeHeight, out var outcome);
+        if (outcome.Status == Clickra.Core.Rendering.PdfRenderStatus.RendererUnavailable)
+        {
+            string unavailableMsg = Strings.T("ui_pdf_renderer_unavailable");
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!cts.IsCancellationRequested) MissingGlyphWarningText = unavailableMsg;
+            });
+            return false;
+        }
+        if (outcome.HasMissingGlyphs)
+        {
+            bool added = false;
+            foreach (var script in outcome.MissingScripts)
+            {
+                added |= accumulatedMissing.Add(script);
+            }
+            if (added)
+            {
+                string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+                    Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+                    accumulatedMissing);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
+                });
+            }
+        }
+        if (image is not null)
+        {
+            Dispatcher.UIThread.Post(() => page.Thumbnail = image);
+        }
+        return true;
     }
 
     private const int ThumbnailRenderWidth = 660;

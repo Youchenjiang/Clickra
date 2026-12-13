@@ -721,9 +721,17 @@ public sealed class PrintPreviewViewModel : ViewModelBase
                 return;
             }
 
-            if (outcome.HasMissingGlyphs && outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
+            if (outcome.HasMissingGlyphs)
             {
-                PostMissingGlyphWarning(accumulatedMissing, token);
+                bool added = false;
+                foreach (var script in outcome.MissingScripts)
+                {
+                    added |= accumulatedMissing.Add(script);
+                }
+                if (added)
+                {
+                    PostMissingGlyphWarning(accumulatedMissing, token);
+                }
             }
 
             using Clickra.Core.Rendering.IBitmapImage? img = outcome.Image;

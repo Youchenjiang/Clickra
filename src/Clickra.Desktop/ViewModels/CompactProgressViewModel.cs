@@ -472,7 +472,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         if (options.BlockingText.Length > 0) return options.BlockingText;
         if (!preview.CanPrint && !string.IsNullOrEmpty(preview.BlockingText)) return preview.BlockingText;
-        return Strings.F("ui_start_bar_start_action", ("action", Strings.T("ui_catalog_print")));
+        return Strings.F("ui_start_bar_start_action", (ActionParamKey, Strings.T("ui_catalog_print")));
     }
 
     private static bool IsPrintPreviewAffectingOption(string? propertyName) =>
@@ -567,7 +567,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         string actionName = Strings.T(optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf");
         string GetStartText() => options.BlockingText.Length > 0
             ? options.BlockingText
-            : Strings.F("ui_start_bar_start_action", ("action", actionName));
+            : Strings.F("ui_start_bar_start_action", (ActionParamKey, actionName));
 
         options.PropertyChanged += (_, e) =>
         {
@@ -579,7 +579,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Options = options;
         string fileHeader = Files.Count == 1
             ? Path.GetFileName(Files[0])
-            : Strings.Count("ui_files_count_files", Files.Count);
+            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
             720,
             500,
@@ -602,7 +602,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         string actionName = Strings.T("ui_catalog_convert_to_images");
         string GetStartText() => options.BlockingText.Length > 0
             ? options.BlockingText
-            : Strings.F("ui_start_bar_start_action", ("action", actionName));
+            : Strings.F("ui_start_bar_start_action", (ActionParamKey, actionName));
 
         options.PropertyChanged += (_, e) =>
         {
@@ -614,7 +614,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Options = options;
         string fileHeader = Files.Count == 1
             ? Path.GetFileName(Files[0])
-            : Strings.Count("ui_files_count_files", Files.Count);
+            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
             620,
             420,
@@ -658,7 +658,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Rename = rename;
         string fileHeader = Files.Count == 1
             ? Path.GetFileName(Files[0])
-            : Strings.Count("ui_files_count_files", Files.Count);
+            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
             720,
             520,
