@@ -165,7 +165,6 @@ public partial class App : Application
         return sharedVm;
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Startup window initialization and action routing.")]
     private static void OpenNormalMainWindow(
         IClassicDesktopStyleApplicationLifetime desktop,
         StartupArguments startup)
@@ -194,61 +193,11 @@ public partial class App : Application
                     vm.Convert.SelectAction(action);
                     if (probePage.Equals("split-zoom", StringComparison.OrdinalIgnoreCase))
                     {
-                        _ = System.Threading.Tasks.Task.Run(async () =>
-                        {
-                            for (int i = 0; i < 40; i++)
-                            {
-                                await System.Threading.Tasks.Task.Delay(100).ConfigureAwait(false);
-                                bool opened = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-                                {
-                                    if (desktop.MainWindow is not { } win) return false;
-                                    var border = Avalonia.VisualTree.VisualExtensions
-                                        .GetVisualDescendants(win)
-                                        .OfType<Avalonia.Controls.Border>()
-                                        .FirstOrDefault(b => b.DataContext is SplitPageViewModel);
-                                    if (border is null) return false;
-                                    var pointer = new Avalonia.Input.Pointer(1, Avalonia.Input.PointerType.Mouse, true);
-                                    var pressedArgs = new Avalonia.Input.PointerPressedEventArgs(
-                                        border, pointer, border, new Point(20, 20),
-                                        (ulong)Environment.TickCount64,
-                                        new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.LeftButtonPressed),
-                                        Avalonia.Input.KeyModifiers.None,
-                                        clickCount: 2);
-                                    border.RaiseEvent(pressedArgs);
-                                    border.RaiseEvent(new Avalonia.Input.TappedEventArgs(Avalonia.Input.InputElement.DoubleTappedEvent, pressedArgs));
-                                    return vm.Convert.IsZoomPreviewOpen;
-                                });
-                                if (opened) break;
-                            }
-                        });
+                        ScheduleProbeZoomOpen(desktop, vm, isPrint: false);
                     }
                     else if (probePage.Equals("print-zoom", StringComparison.OrdinalIgnoreCase))
                     {
-                        _ = System.Threading.Tasks.Task.Run(async () =>
-                        {
-                            for (int i = 0; i < 40; i++)
-                            {
-                                await System.Threading.Tasks.Task.Delay(100).ConfigureAwait(false);
-                                bool opened = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-                                {
-                                    if (desktop.MainWindow is not { } win) return false;
-                                    var sheetCtrl = Avalonia.VisualTree.VisualExtensions
-                                        .GetVisualDescendants(win)
-                                        .OfType<Controls.PrintSheetControl>()
-                                        .FirstOrDefault();
-                                    if (sheetCtrl is null || vm.Convert.PrintPreview.CurrentSheet is null) return false;
-                                    var pointer = new Avalonia.Input.Pointer(1, Avalonia.Input.PointerType.Mouse, true);
-                                    sheetCtrl.RaiseEvent(new Avalonia.Input.PointerPressedEventArgs(
-                                        sheetCtrl, pointer, sheetCtrl, new Point(20, 20),
-                                        (ulong)Environment.TickCount64,
-                                        new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.LeftButtonPressed),
-                                        Avalonia.Input.KeyModifiers.None,
-                                        clickCount: 2));
-                                    return vm.Convert.IsZoomPreviewOpen;
-                                });
-                                if (opened) break;
-                            }
-                        });
+                        ScheduleProbeZoomOpen(desktop, vm, isPrint: true);
                     }
                     else if (probePage.Equals("print-submit", StringComparison.OrdinalIgnoreCase))
                     {
@@ -309,5 +258,48 @@ public partial class App : Application
                 // Best-effort path refresh on Linux launch.
             }
         }
+    }
+
+    private static void ScheduleProbeZoomOpen(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        MainWindowViewModel vm,
+        bool isPrint)
+    {
+        _ = System.Threading.Tasks.Task.Run(async () =>
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                await System.Threading.Tasks.Task.Delay(100).ConfigureAwait(false);
+                bool opened = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                    TryOpenProbeZoom(desktop, vm, isPrint));
+                if (opened) break;
+            }
+        });
+    }
+
+    private static bool TryOpenProbeZoom(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        MainWindowViewModel vm,
+        bool isPrint)
+    {
+        if (desktop.MainWindow is not { } win) return false;
+        Avalonia.Input.InputElement? target = isPrint
+            ? Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win).OfType<Controls.PrintSheetControl>().FirstOrDefault()
+            : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win).OfType<Avalonia.Controls.Border>().FirstOrDefault(b => b.DataContext is SplitPageViewModel);
+        if (target is null || (isPrint && vm.Convert.PrintPreview.CurrentSheet is null)) return false;
+
+        var pointer = new Avalonia.Input.Pointer(1, Avalonia.Input.PointerType.Mouse, true);
+        var pressedArgs = new Avalonia.Input.PointerPressedEventArgs(
+            target, pointer, target, new Point(20, 20),
+            (ulong)Environment.TickCount64,
+            new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.LeftButtonPressed),
+            Avalonia.Input.KeyModifiers.None,
+            clickCount: 2);
+        target.RaiseEvent(pressedArgs);
+        if (!isPrint)
+        {
+            target.RaiseEvent(new Avalonia.Input.TappedEventArgs(Avalonia.Input.InputElement.DoubleTappedEvent, pressedArgs));
+        }
+        return vm.Convert.IsZoomPreviewOpen;
     }
 }

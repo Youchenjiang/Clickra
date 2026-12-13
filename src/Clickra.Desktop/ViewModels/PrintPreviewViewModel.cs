@@ -688,7 +688,17 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         return needRendering;
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Async thumbnail rendering pipeline.")]
+    private void PostMissingGlyphWarning(HashSet<Clickra.Core.Rendering.MissingGlyphScript> scripts, CancellationToken token)
+    {
+        string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+            scripts);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!token.IsCancellationRequested) MissingGlyphWarningText = warning;
+        });
+    }
+
     private void RenderAndCacheCellThumbnail(
         string filePath,
         PrintCellViewModel cell,
@@ -711,18 +721,9 @@ public sealed class PrintPreviewViewModel : ViewModelBase
                 return;
             }
 
-            if (outcome.HasMissingGlyphs)
+            if (outcome.HasMissingGlyphs && outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
             {
-                if (outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
-                {
-                    string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
-                        Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
-                        accumulatedMissing);
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        if (!token.IsCancellationRequested) MissingGlyphWarningText = warning;
-                    });
-                }
+                PostMissingGlyphWarning(accumulatedMissing, token);
             }
 
             using Clickra.Core.Rendering.IBitmapImage? img = outcome.Image;
@@ -821,7 +822,6 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Async zoom preview rendering pipeline.")]
     private void RefreshZoom(bool preserveExistingImage = false)
     {
         var sheet = CurrentSheet;

@@ -447,7 +447,6 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
     }
 
     /// <summary>Thumbnails are rendered one by one in the background (spec 4.6: only this area scrolls).</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Async thumbnail loading pipeline.")]
     private void LoadThumbnails(string file)
     {
         var cts = new CancellationTokenSource();
@@ -472,18 +471,15 @@ public sealed class SplitWorkspaceViewModel : ViewModelBase
                     });
                     return;
                 }
-                if (outcome.HasMissingGlyphs)
+                if (outcome.HasMissingGlyphs && outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
                 {
-                    if (outcome.MissingScripts.Count(accumulatedMissing.Add) > 0)
+                    string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
+                        Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
+                        accumulatedMissing);
+                    Dispatcher.UIThread.Post(() =>
                     {
-                        string warning = Clickra.Core.Rendering.MissingGlyphWarningFormatter.FormatUiWarning(
-                            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language,
-                            accumulatedMissing);
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
-                        });
-                    }
+                        if (!cts.IsCancellationRequested) MissingGlyphWarningText = warning;
+                    });
                 }
                 if (image is null) return; // rendering is not available here: keep the numbered tiles
                 Dispatcher.UIThread.Post(() => page.Thumbnail = image);
