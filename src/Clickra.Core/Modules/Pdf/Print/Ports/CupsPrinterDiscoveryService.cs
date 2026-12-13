@@ -34,14 +34,16 @@ internal static class CupsPrinterDiscoveryService
         return null;
     }
 
+    private const string LpstatCommand = "lpstat";
+
     public static IReadOnlyList<string> GetInstalledPrinters()
     {
-        var (exitE, outE, _) = RunCupsCommand("lpstat", ["-e"]);
+        var (exitE, outE, _) = RunCupsCommand(LpstatCommand, ["-e"]);
         string? eOut = exitE == 0 ? outE : null;
         string? aOut = null;
         if (string.IsNullOrWhiteSpace(eOut))
         {
-            var (exitA, outA, _) = RunCupsCommand("lpstat", ["-a"]);
+            var (exitA, outA, _) = RunCupsCommand(LpstatCommand, ["-a"]);
             if (exitA == 0)
             {
                 aOut = outA;
@@ -52,7 +54,7 @@ internal static class CupsPrinterDiscoveryService
 
     public static string? GetDefaultPrinter()
     {
-        var (exit, stdout, _) = RunCupsCommand("lpstat", ["-d"]);
+        var (exit, stdout, _) = RunCupsCommand(LpstatCommand, ["-d"]);
         return exit == 0 ? CupsPrintParser.ParseDefaultPrinter(stdout) : null;
     }
 

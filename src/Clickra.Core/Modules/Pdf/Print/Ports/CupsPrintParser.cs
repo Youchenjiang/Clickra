@@ -38,22 +38,27 @@ internal static class CupsPrintParser
 
         if (list.Count == 0 && !string.IsNullOrWhiteSpace(lpstatAOutput))
         {
-            foreach (string rawLine in lpstatAOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-            {
-                string trimmed = rawLine.Trim();
-                int spaceIdx = trimmed.IndexOf(' ');
-                string name = spaceIdx > 0 ? trimmed[..spaceIdx] : trimmed;
-                if (!string.IsNullOrEmpty(name) &&
-                    !name.Equals("lpstat:", StringComparison.OrdinalIgnoreCase) &&
-                    IsValidPrinterName(name) &&
-                    seen.Add(name))
-                {
-                    list.Add(name);
-                }
-            }
+            ParseLpstatAOutput(lpstatAOutput, list, seen);
         }
 
         return list;
+    }
+
+    private static void ParseLpstatAOutput(string lpstatAOutput, List<string> list, HashSet<string> seen)
+    {
+        foreach (string rawLine in lpstatAOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            string trimmed = rawLine.Trim();
+            int spaceIdx = trimmed.IndexOf(' ');
+            string name = spaceIdx > 0 ? trimmed[..spaceIdx] : trimmed;
+            if (!string.IsNullOrEmpty(name) &&
+                !name.Equals("lpstat:", StringComparison.OrdinalIgnoreCase) &&
+                IsValidPrinterName(name) &&
+                seen.Add(name))
+            {
+                list.Add(name);
+            }
+        }
     }
 
     public static string? ParseDefaultPrinter(string? lpstatDOutput)
@@ -104,20 +109,36 @@ internal static class CupsPrintParser
             }
 
             string valuesPart = line[(colonIdx + 1)..];
-            string[] tokens = valuesPart.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var list = new List<string>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return ParsePageSizeTokens(valuesPart.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        }
 
-            foreach (string rawToken in tokens)
+        return DefaultFallbackPaperSizes;
+    }
+
+    private static List<string> ParsePageSizeTokens(string[] tokens)
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string rawToken in tokens)
+        {
+            string token = rawToken.TrimStart('*').Trim();
+            if (string.IsNullOrEmpty(token) ||
+                token.StartsWith("Custom.", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("custom_min", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("custom_max", StringComparison.OrdinalIgnoreCase))
             {
-                string token = rawToken.TrimStart('*').Trim();
-                if (string.IsNullOrEmpty(token) ||
-                    token.StartsWith("Custom.", StringComparison.OrdinalIgnoreCase) ||
-                    token.Equals("custom_min", StringComparison.OrdinalIgnoreCase) ||
-                    token.Equals("custom_max", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
+                continue;
+            }
+
+            if (seen.Add(token))
+            {
+                list.Add(token);
+            }
+        }
+
+        return list;
+    }
 
                 string normalized = NormalizePaperDisplayName(token);
                 if (seen.Add(normalized))
@@ -250,12 +271,9 @@ internal static class CupsPrintParser
             {
                 return false;
             }
-            foreach (char c in part)
+            if (part.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '#' or '"' or '\''))
             {
-                if (char.IsControl(c) || char.IsWhiteSpace(c) || c is '#' or '"' or '\'')
-                {
-                    return false;
-                }
+                return false;
             }
         }
         return true;
@@ -269,26 +287,17 @@ internal static class CupsPrintParser
         if (string.IsNullOrWhiteSpace(paperSize)) return false;
         string trimmed = paperSize.Trim();
         if (trimmed.StartsWith('-') || trimmed.Length > 64) return false;
-        foreach (char c in trimmed)
+        if (trimmed.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '#' or '"' or '\'' or ';' or '&' or '|' or '`' or '$'))
         {
-            if (char.IsControl(c) || char.IsWhiteSpace(c) || c is '#' or '"' or '\'' or ';' or '&' or '|' or '`' or '$')
-            {
-                return false;
-            }
+            return false;
         }
 
         if (supportedSizes is { Count: > 0 })
         {
             string normalizedInput = NormalizePaperDisplayName(trimmed);
-            foreach (string supported in supportedSizes)
-            {
-                if (string.Equals(supported, trimmed, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(NormalizePaperDisplayName(supported), normalizedInput, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return supportedSizes.Any(supported =>
+                string.Equals(supported, trimmed, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(NormalizePaperDisplayName(supported), normalizedInput, StringComparison.OrdinalIgnoreCase));
         }
 
         return true;

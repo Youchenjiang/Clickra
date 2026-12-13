@@ -356,17 +356,7 @@ public static class PdfPrintProcessor
         try
         {
             CupsVectorPdfBuilder.Build(pdfPath, sheets, portraitWidthPt, portraitHeightPt, options, tempPdf);
-            if (!OperatingSystem.IsWindows() && System.IO.File.Exists(tempPdf))
-            {
-                try
-                {
-                    System.IO.File.SetUnixFileMode(tempPdf, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
-                }
-                catch
-                {
-                    // Best-effort file mode restriction
-                }
-            }
+            RestrictUnixTempFilePermissions(tempPdf);
             cancellationToken.ThrowIfCancellationRequested();
 
             string mappedMedia = CupsPrintParser.MapMediaOption(options.PaperSize);
@@ -477,4 +467,20 @@ public static class PdfPrintProcessor
     /// </summary>
     public static List<int> ResolvePageNumbers(string? pageRange, int totalPages) =>
         PrintLayoutPlanner.ResolvePageNumbers(pageRange, totalPages);
+
+    private static void RestrictUnixTempFilePermissions(string path)
+    {
+        if (OperatingSystem.IsWindows() || !System.IO.File.Exists(path))
+        {
+            return;
+        }
+        try
+        {
+            System.IO.File.SetUnixFileMode(path, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
+        }
+        catch
+        {
+            // Best-effort file mode restriction
+        }
+    }
 }

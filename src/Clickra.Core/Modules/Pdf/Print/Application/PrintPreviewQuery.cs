@@ -160,6 +160,7 @@ public static class PrintPreviewQuery
         return outcome;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S107", Justification = "Preview rendering requires sheet geometry, options, and missing-script output.")]
     public static IBitmapImage? RenderSheetImage(
         IReadOnlyList<(int PageNumber, PrintRect Cell, PrintRect Page)> cells,
         float sheetWidthPt,
