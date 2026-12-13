@@ -365,6 +365,8 @@
   "ui_files_count_word": "{count} Word documents",
   "ui_files_count_word_one": "1 Word document",
   "ui_files_manage_files": "Manage files",
+  "ui_history_missing_filename": "(No file name)",
+  "ui_history_no_file_received": "No file was received",
   "ui_history_all": "All",
   "ui_history_clear_clear": "Clear",
   "ui_history_clear_clear_all_history": "Clear all history?",

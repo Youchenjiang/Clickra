@@ -365,6 +365,8 @@
   "ui_files_count_word": "Word 문서 {count}개",
   "ui_files_count_word_one": "Word 문서 {count}개",
   "ui_files_manage_files": "파일 관리",
+  "ui_history_missing_filename": "(파일 이름 없음)",
+  "ui_history_no_file_received": "파일을 받지 못했습니다",
   "ui_history_all": "전체",
   "ui_history_clear_clear": "지우기",
   "ui_history_clear_clear_all_history": "모든 기록을 지울까요?",

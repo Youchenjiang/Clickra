@@ -365,6 +365,8 @@
   "ui_files_count_word": "Word 文書 {count} 件",
   "ui_files_count_word_one": "Word 文書 {count} 件",
   "ui_files_manage_files": "ファイルを管理",
+  "ui_history_missing_filename": "（ファイル名なし）",
+  "ui_history_no_file_received": "ファイルが渡されませんでした",
   "ui_history_all": "すべて",
   "ui_history_clear_clear": "消去",
   "ui_history_clear_clear_all_history": "すべての履歴を消去しますか？",

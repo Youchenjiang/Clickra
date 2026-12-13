@@ -365,6 +365,8 @@
   "ui_files_count_word": "{count} 個 Word 文件",
   "ui_files_count_word_one": "{count} 個 Word 文件",
   "ui_files_manage_files": "管理檔案",
+  "ui_history_missing_filename": "（沒有檔案名稱）",
+  "ui_history_no_file_received": "沒有收到檔案",
   "ui_history_all": "全部",
   "ui_history_clear_clear": "清除",
   "ui_history_clear_clear_all_history": "清除全部歷史？",
