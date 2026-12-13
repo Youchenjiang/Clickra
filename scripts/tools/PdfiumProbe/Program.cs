@@ -213,14 +213,15 @@ internal static partial class Program
         var sheets = Clickra.Core.Modules.Pdf.Print.Application.PrintLayoutPlanner.Plan(pageSizes, 595.28f, 841.89f, opts);
         var previewCells = sheets[0].Cells.Select(c => (c.PageNumber, c.Cell, c.Page)).ToList();
         using var previewBmp = Clickra.Core.Modules.Pdf.Print.Application.PrintPreviewQuery.RenderSheetImage(
-            previewCells,
-            595.28f,
-            841.89f,
-            w,
-            srcPdf,
-            darken: false,
-            grayscale: false,
-            pageBorder: true,
+            new Clickra.Core.Modules.Pdf.Print.Application.PrintPreviewQuery.PrintSheetRenderRequest(
+                previewCells,
+                595.28f,
+                841.89f,
+                cupsRes.Width,
+                srcPdf,
+                Darken: false,
+                Grayscale: false,
+                PageBorder: true),
             out _);
         string previewPng = Path.Combine(outDir, "print-4up-preview.png");
         if (previewBmp is not null)
@@ -845,7 +846,6 @@ internal static partial class Program
         public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error)
         {
             result = new ProbeRenderResult(Array.Empty<byte>(), 0, 0);
-            byte[] bgra;
             int width = 0;
             int height = 0;
             error = null;
@@ -879,7 +879,7 @@ internal static partial class Program
                 width = img.Width;
                 height = img.Height;
                 byte[] rgb = BitmapServiceProvider.Current.EncodeRawPixels(img, 3);
-                bgra = new byte[width * height * 4];
+                byte[] bgra = new byte[width * height * 4];
                 for (int i = 0, j = 0; j < rgb.Length; i += 4, j += 3)
                 {
                     bgra[i] = rgb[j + 2];
@@ -913,7 +913,6 @@ internal static partial class Program
         public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error)
         {
             result = new ProbeRenderResult(Array.Empty<byte>(), 0, 0);
-            byte[] bgra;
             int width = 0;
             int height = 0;
             error = null;
@@ -957,7 +956,7 @@ internal static partial class Program
                     width = Math.Max(1, (int)Math.Round(ptsW * dpi / 72.0));
                     height = Math.Max(1, (int)Math.Round(ptsH * dpi / 72.0));
                     int stride = width * 4;
-                    bgra = new byte[height * stride];
+                    byte[] bgra = new byte[height * stride];
 
                     var handle = GCHandle.Alloc(bgra, GCHandleType.Pinned);
                     try
