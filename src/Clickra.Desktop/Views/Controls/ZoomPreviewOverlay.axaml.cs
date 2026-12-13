@@ -14,9 +14,10 @@ public partial class ZoomPreviewOverlay : UserControl
     public ZoomPreviewOverlay()
     {
         InitializeComponent();
+        ToolbarGrid.SizeChanged += (_, _) => UpdateToolbarLayout();
         SplitPreviewScroll.SizeChanged += (_, _) => UpdateViewport();
         SplitPreviewScroll.AddHandler(PointerWheelChangedEvent, OnPreviewWheel, RoutingStrategies.Tunnel);
-        DataContextChanged += (_, _) => UpdateViewport();
+        DataContextChanged += (_, _) => { UpdateViewport(); UpdateToolbarLayout(); };
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
         PropertyChanged += (_, change) =>
@@ -24,8 +25,62 @@ public partial class ZoomPreviewOverlay : UserControl
             if (change.Property == IsVisibleProperty && IsVisible)
             {
                 UpdateViewport();
+                UpdateToolbarLayout();
             }
         };
+    }
+
+    private void UpdateToolbarLayout()
+    {
+        double width = ToolbarGrid.Bounds.Width;
+        if (width <= 0) return;
+
+        var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        BackButton.Measure(inf);
+        PageNavPanel.Measure(inf);
+        ZoomPanel.Measure(inf);
+        double needed = BackButton.DesiredSize.Width + PageNavPanel.DesiredSize.Width + ZoomPanel.DesiredSize.Width + 48;
+        if (CustomActionPanel.IsVisible)
+        {
+            CustomActionPanel.Measure(inf);
+            needed += CustomActionPanel.DesiredSize.Width + 12;
+        }
+
+        bool singleRow = width >= needed;
+        if (singleRow)
+        {
+            Grid.SetRow(PageNavPanel, 0);
+            Grid.SetColumn(PageNavPanel, 2);
+            Grid.SetColumnSpan(PageNavPanel, 1);
+            PageNavPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+
+            Grid.SetRow(ZoomPanel, 0);
+            Grid.SetColumn(ZoomPanel, 4);
+            Grid.SetColumnSpan(ZoomPanel, 1);
+            ZoomPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+
+            Grid.SetRow(CustomActionPanel, 0);
+            Grid.SetColumn(CustomActionPanel, 5);
+            Grid.SetColumnSpan(CustomActionPanel, 1);
+            CustomActionPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        }
+        else
+        {
+            Grid.SetRow(PageNavPanel, 0);
+            Grid.SetColumn(PageNavPanel, 2);
+            Grid.SetColumnSpan(PageNavPanel, 4);
+            PageNavPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+
+            Grid.SetRow(ZoomPanel, 1);
+            Grid.SetColumn(ZoomPanel, 0);
+            Grid.SetColumnSpan(ZoomPanel, 3);
+            ZoomPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+
+            Grid.SetRow(CustomActionPanel, 1);
+            Grid.SetColumn(CustomActionPanel, 3);
+            Grid.SetColumnSpan(CustomActionPanel, 3);
+            CustomActionPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+        }
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
