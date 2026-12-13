@@ -42,7 +42,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 跨平台動作能力表（`PlatformCapabilityCatalog`）：18 個動作在 Windows／macOS／Linux 的可用性與停用原因鍵（以參數注入平台測試，不依賴執行環境）。
 - PDF 轉圖片（`pdf2img`）跨平台像素尺寸與 DPI 詮釋資料一致性（2026-12-12 PR #280）：已全面修正 Windows 路徑之 1/96 英吋與螢幕縮放倍率偏差，達成跨平台統一公式 `round(pt * dpi / 72)`。於 Windows 實機（螢幕縮放 150%、144 DPI 環境）實測 27 種組合（A4／Letter／100×100 pt 於 72／150／300 DPI 下輸出 PNG、JPEG、WebP）與 150 DPI 雙頁長圖拼接（208×416），NativeAOT CLI 與 Desktop 主介面／安靜模式輸出共 37/37 項 100% 符合理論尺寸與內嵌解析度（PNG `pHYs`、JPEG `JFIF`、WebP `EXIF`）。
 - PDF 壓縮品質與回歸（`TestSuite.PdfCompression`、`PdfCompressionBenchmark`）：涵蓋 7 份合成樣本＋6 份公開真實樣本，驗證輸出不膨脹、PdfPig 逐頁解析、`ZLibStream` 全串流完整解碼（含 `/SMask`、內容串流、字型串流與 `/DecodeParms` `/Predictor` 原樣保留；已全面移除 PDFsharp `FlateDecode.Encode` `BestCompression`——該編碼自 `v3.6.0.0` 起於內容串流產生缺少結尾檢查碼的不完整 zlib，雖多數閱讀器仍能容錯顯示但嚴格 `zlib` 解壓會失敗，自 `v3.10.0.0` 起於 `/SMask` 則會導致 `Windows.Data.Pdf` 與 `PyMuPDF` 均繪出黑塊與雜訊）、CTM 繪製 DPI 計算與 `4×`/`128 px` 保護、反鋸齒截圖 top-16 `>= 70%` 無損分流、1 通道灰階 JPEG（含 `WicGrayscaleJpegEncoder` `1×1`/奇數寬/大圖與 NativeAOT CLI 實測）、`high` 相對 `save_only` 零像素差異、未加密/加密輸出解鎖與壓不動原因五語訊息。針對 4.1.3.0 既有之無損串流進度回呼並行競爭（`ReportLosslessProgress` 在多串流並行處理時缺少鎖保護，導致回報進度倒退或並行呼叫監聽器），已在 `NativePdfCompressionEngine` 加入 `progressLock` 序列化並強制單調遞增（commit `8f05b4fe`）。
-- 右鍵精簡視窗的主要狀態切換與五種選項畫面（分割、列印、批次重新命名、Markdown、PDF 轉圖片 560×360）的「取消＝不執行、不寫歷史」；補齊右鍵 pdf2img 選項展開、記憶預設值存回、JPG 與 WebP 輸出檔案格式與 magic bytes 內容驗證測試。
+- 右鍵精簡視窗的主要狀態切換與五種選項畫面（分割、列印、批次重新命名、Markdown、PDF 轉圖片 560×360）的「取消＝不執行、不寫歷史」；補齊右鍵 pdf2img 選項展開、記憶預設值存回、JPG 與 WebP 輸出檔案格式與 magic bytes 內容驗證測試；以及五語系（`zh-TW`、`zh-CN`、`en`、`ja`、`ko`）下主視窗與精簡視窗之分割／列印雙擊放大預覽工具列邊界、視窗暫時放大（880×640）與關閉還原尺寸驗證。
 
 ## 3. 還缺的（依風險排序）
 
