@@ -274,8 +274,8 @@ static partial class TestSuite
 
                 Assert.True(vm.IsOptions, "Must enter Options state.");
                 Assert.True(vm.IsPdfToImageOptions, "Must report IsPdfToImageOptions == true.");
-                AssertDimension(vm.ExpandedWidth, 560.0, "ExpandedWidth must be 560.");
-                AssertDimension(vm.ExpandedHeight, 360.0, "ExpandedHeight must be 360.");
+                AssertDimension(vm.ExpandedWidth, 620.0, "ExpandedWidth must be 620.");
+                AssertDimension(vm.ExpandedHeight, 420.0, "ExpandedHeight must be 420.");
                 Assert.True(vm.Options is not null, "ActionOptionsViewModel must be initialized.");
                 Assert.True(vm.CanStartOptions, "CanStartOptions must be true.");
                 Assert.Equal(0, vm.Options!.PdfImageFormatIndex); // 0 is PNG

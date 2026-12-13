@@ -211,8 +211,8 @@ static partial class TestSuite
 
         Assert.True(vm.IsOptions, "IsOptions must be true after PreparePdfToImageOptions.");
         Assert.True(vm.IsPdfToImageOptions, "IsPdfToImageOptions must be true.");
-        AssertDimension(vm.ExpandedWidth, 560.0, "ExpandedWidth must be 560.");
-        AssertDimension(vm.ExpandedHeight, 360.0, "ExpandedHeight must be 360.");
+        AssertDimension(vm.ExpandedWidth, 620.0, "ExpandedWidth must be 620.");
+        AssertDimension(vm.ExpandedHeight, 420.0, "ExpandedHeight must be 420.");
         Assert.True(vm.CanStartOptions, "CanStartOptions must be true by default.");
 
         bool cancelled = false;
@@ -220,6 +220,36 @@ static partial class TestSuite
         vm.CancelOptions();
         Assert.True(cancelled, "CancelOptions must raise OptionsCancelled.");
         Assert.True(vm.IsOptions, "CancelOptions must not transition into Processing.");
+
+        // Verify 5-locale DPI labels, hint, and 72/300 DPI option mapping
+        var prevLang = Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language;
+        try
+        {
+            foreach (string loc in new[] { "zh-TW", "zh-CN", "en", "ja", "ko" })
+            {
+                Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language = loc;
+                var choices = ActionOptionsViewModel.GetDpiLabels();
+                Assert.Equal(6, choices.Length, $"[{loc}] Expected 6 DPI choices.");
+                Assert.True(choices.All(c => !string.IsNullOrWhiteSpace(c)), $"[{loc}] All DPI choices must be non-empty.");
+                Assert.True(!string.IsNullOrWhiteSpace(Clickra.Desktop.L10n.Strings.T("ui_pdf2img_resolution")), $"[{loc}] Resolution label must be non-empty.");
+                Assert.True(!string.IsNullOrWhiteSpace(Clickra.Desktop.L10n.Strings.T("ui_pdf2img_resolution_hint")), $"[{loc}] Resolution hint must be non-empty.");
+            }
+        }
+        finally
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language = prevLang;
+        }
+
+        foreach (int dpiIdx in new[] { 0, 4 }) // 72 DPI and 300 DPI
+        {
+            int expectedDpi = ActionOptionsViewModel.DpiValues[dpiIdx];
+            var optVm = new ActionOptionsViewModel();
+            optVm.Reset("pdf2img");
+            optVm.PdfImageFormatIndex = 0; // PNG
+            optVm.PdfImageDpiIndex = dpiIdx;
+            var built = optVm.Build();
+            Assert.Equal(expectedDpi, (int)built[Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageOptions.DpiOptionKey]);
+        }
     }
 
     private static void AssertDimension(double actual, double expected, string message) =>
