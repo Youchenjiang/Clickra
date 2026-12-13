@@ -381,7 +381,11 @@ static partial class TestSuite
 
     private static void RegisterProcessorAndOrientationTests(TestRunner runner)
     {
-        RegisterProcessorOptionsTests(runner);
+        RegisterPaperSizeRegistryTests(runner);
+    }
+
+    private static void RegisterPaperSizeRegistryTests(TestRunner runner)
+    {
         runner.Run("PDF print: options parse and serialize duplex and paper size correctly", () =>
         {
             var dict = new Dictionary<string, object>
@@ -411,12 +415,7 @@ static partial class TestSuite
             var optsSimplex = PrintPdfOptions.FromDictionary(dictSimplex);
             Assert.True(optsSimplex.Duplex == PrintDuplexMode.Simplex, "Expected Simplex");
         });
-
-        RegisterPaperSizeRegistryTests(runner);
     }
-
-    private static void RegisterPaperSizeRegistryTests(TestRunner runner)
-    {
     }
 
     private static void RegisterProcessorOptionsTests(TestRunner runner)
