@@ -19,6 +19,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: compact options state for Markdown 680x500 and Split 680x480", TestCompactOptionsMarkdownAndSplit);
         runner.Run("Context-menu mode: compact options state for pdf2img 560x360 lifecycle", TestCompactOptionsPdfToImage);
         runner.Run("Zoom preview overlay: toolbar bounds and window sizing across all 5 locales", TestZoomOverlayLayoutAcrossLocales);
+        runner.Run("Empty path guard and history fallback: 3 entry points, 5-locale HistoryRowView, and real data isolation", TestEmptyPathGuardAndHistoryFallback);
     }
 
     private static string? FindRepoRoot()
@@ -254,6 +255,84 @@ static partial class TestSuite
 
     private static void AssertDimension(double actual, double expected, string message) =>
         Assert.True(Math.Abs(actual - expected) < 0.001, message);
+
+    private static void TestEmptyPathGuardAndHistoryFallback()
+    {
+        // 1. Guard: real user history.log and settings.conf must remain untouched
+        string realDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clickra");
+        string realHistory = Path.Combine(realDir, "history.log");
+        string realSettings = Path.Combine(realDir, "settings.conf");
+        DateTime? histWriteBefore = File.Exists(realHistory) ? File.GetLastWriteTimeUtc(realHistory) : null;
+        DateTime? setWriteBefore = File.Exists(realSettings) ? File.GetLastWriteTimeUtc(realSettings) : null;
+
+        // 2. Right-click (CompactProgressViewModel) with empty/whitespace paths
+        var compactEmpty = new CompactProgressViewModel("pdf2img", ["", "   "]);
+        Assert.Equal(0, compactEmpty.Files.Count, "CompactProgressViewModel must filter empty/whitespace paths.");
+        compactEmpty.StartAsync().GetAwaiter().GetResult();
+        Assert.True(compactEmpty.IsHasFailed, "CompactProgressViewModel with no valid files must transition to HasFailed.");
+        Assert.Equal(Clickra.Desktop.L10n.Strings.T("ui_history_no_file_received"), compactEmpty.Execution.ResultDetail);
+
+        // 3. MainWindow (ConvertViewModel) with empty/whitespace paths
+        var convertVm = new ConvertViewModel();
+        convertVm.AddFiles(["", "   "]);
+        Assert.True(!convertVm.HasFiles, "ConvertViewModel must ignore empty/whitespace paths.");
+        Assert.Equal(ConvertWorkflowState.DropZone, convertVm.State, "ConvertViewModel must remain in DropZone.");
+
+        // 4. HistoryRowView with no file paths across all 5 locales
+        var prevLang = Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language;
+        try
+        {
+            foreach (string loc in new[] { "zh-TW", "zh-CN", "en", "ja", "ko" })
+            {
+                Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language = loc;
+                string histFile = Path.Combine(Environment.GetEnvironmentVariable("CLICKRA_DATA_DIR")!, "history.log");
+                File.WriteAllText(histFile, $"2026-12-12 06:16:39|pdf2img|0|Failed|找不到這個檔案，可能已經被移動或刪除了。|2026-12-12 06:16:39|0||\n");
+                var histVm = new HistoryViewModel();
+                histVm.Refresh();
+                var rowVm = histVm.Groups.SelectMany(g => g.Rows).First();
+                Assert.Equal(Clickra.Desktop.L10n.Strings.T("ui_history_missing_filename"), rowVm.FullName, $"[{loc}] FullName must use fallback.");
+                Assert.Equal(Clickra.Desktop.L10n.Strings.T("ui_history_missing_filename"), rowVm.InputText, $"[{loc}] InputText must use fallback.");
+                Assert.Equal(Clickra.Desktop.L10n.Strings.T("ui_history_no_file_received"), rowVm.ErrorDetail, $"[{loc}] ErrorDetail must use ui_history_no_file_received.");
+                Assert.True(!rowVm.HasInputPaths, $"[{loc}] HasInputPaths must be false.");
+
+                var rowView = new HistoryRowView { DataContext = rowVm };
+                var hostWin = new Window { Content = rowView, Width = 600, Height = 200 };
+                hostWin.Show();
+                try
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    hostWin.UpdateLayout();
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var rowButtons = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(rowView)
+                        .OfType<Button>()
+                        .Where(b => b.Classes.Contains("rowIcon") && b.IsVisible)
+                        .ToList();
+                    Assert.True(rowButtons.Count >= 2, $"[{loc}] Expected at least 2 rowIcon buttons.");
+                    Assert.True(rowButtons.All(b => !b.IsEnabled), $"[{loc}] OpenFolder and Rerun buttons must be disabled when HasInputPaths is false.");
+                }
+                finally { hostWin.Close(); }
+            }
+        }
+        finally
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language = prevLang;
+        }
+
+        if (histWriteBefore is not null) Assert.Equal(histWriteBefore.Value, File.GetLastWriteTimeUtc(realHistory), "Real history.log must not be modified by tests.");
+        if (setWriteBefore is not null) Assert.Equal(setWriteBefore.Value, File.GetLastWriteTimeUtc(realSettings), "Real settings.conf must not be modified by tests.");
+    }
+
+    private sealed class StubHistoryRowHost : IHistoryRowHost
+    {
+        public void OpenFolder(HistoryRowViewModel row) { }
+        public void Rerun(HistoryRowViewModel row) { }
+        public void Resume(HistoryRowViewModel row) { }
+        public void Pause(HistoryRowViewModel row) { }
+        public void Stop(HistoryRowViewModel row) { }
+        public void ToggleExpand(HistoryRowViewModel row) { }
+        public bool CanPauseRow(HistoryRowViewModel row) => false;
+        public bool CanStopRow(HistoryRowViewModel row) => false;
+    }
 
     private static void TestZoomOverlayLayoutAcrossLocales()
     {

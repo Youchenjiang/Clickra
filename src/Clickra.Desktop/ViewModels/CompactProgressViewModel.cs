@@ -722,7 +722,14 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public async Task StartAsync(Dictionary<string, object>? explicitOptions)
     {
-        if (_started || Files.Count == 0) return;
+        if (_started) return;
+        if (Files.Count == 0)
+        {
+            _started = true;
+            Execution.ResultDetail = Strings.T("ui_history_no_file_received");
+            State = CompactWindowState.HasFailed;
+            return;
+        }
         _started = true;
 
         var prepared = await PrepareRunAsync();

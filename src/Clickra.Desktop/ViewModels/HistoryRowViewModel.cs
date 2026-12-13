@@ -154,6 +154,8 @@ public sealed class HistoryRowViewModel : ViewModelBase
 
     public IReadOnlyList<string> InputPaths { get; }
     public bool HasInputPaths => InputPaths.Count > 0;
+    public string OpenFolderTip => HasInputPaths ? FolderButtonLabel : Strings.T("ui_history_no_file_received");
+    public string RerunTip => HasInputPaths ? Strings.T("ui_history_row_run_again") : Strings.T("ui_history_no_file_received");
     public string InputText => InputPaths.Count == 0 ? Strings.T("ui_history_missing_filename") : string.Join(Environment.NewLine, InputPaths);
     public string OutputPath => Item.Entry.OutputPath ?? "";
     public bool HasOutput => !string.IsNullOrWhiteSpace(OutputPath);

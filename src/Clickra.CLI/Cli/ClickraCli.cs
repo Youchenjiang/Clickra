@@ -334,14 +334,12 @@ partial class ClickraCli
         /// <summary>Runs the pdf2img command in quiet mode.</summary>
         private static void HandlePdf2ImgQuiet(List<string> files, DispatchOptions cliOptions)
         {
-            var validFiles = files.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
-            RequireMinFiles(validFiles, PdfToImageUseCase.CommandName, 1, quiet: true);
             var planOptions = new Dictionary<string, object>();
             if (!string.IsNullOrEmpty(cliOptions.PagesOption))
             {
                 planOptions[PdfToImageOptions.PagesOptionKey] = cliOptions.PagesOption;
             }
-            RunQuietUseCase(PdfToImageUseCase.CommandName, validFiles, planOptions, cliOptions.OutputDir);
+            RunQuietUseCase(PdfToImageUseCase.CommandName, files, planOptions, cliOptions.OutputDir);
         }
 
         /// <summary>Handles image conversion, merge and stitching commands.</summary>
@@ -459,9 +457,11 @@ partial class ClickraCli
 
             try
             {
+                var validFiles = files.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+                RequireMinFiles(validFiles, command, 1, quiet: true);
                 ConversionResult result = ExecuteUseCase(
                     command,
-                    files,
+                    validFiles,
                     options,
                     outputDir,
                     progress,
