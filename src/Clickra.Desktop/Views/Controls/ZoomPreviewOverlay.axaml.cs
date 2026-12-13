@@ -30,6 +30,7 @@ public partial class ZoomPreviewOverlay : UserControl
         };
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325", Justification = "Accesses XAML controls")]
     private void UpdateToolbarLayout()
     {
         double width = ToolbarGrid.Bounds.Width;

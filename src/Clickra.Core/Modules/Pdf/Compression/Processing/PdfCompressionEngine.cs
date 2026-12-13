@@ -85,53 +85,44 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             var imageProgress = new MonotonicProgressCounter();
             var losslessProgress = new MonotonicProgressCounter();
-            object progressLock = new();
             int lastProgress = 0;
 
             void ReportImageProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0)
+                if (onProgress == null || total <= 0 || !imageProgress.TryAdvance(completed))
                     return;
 
-                int progress = 0;
-                bool shouldReport = false;
-                lock (progressLock)
+                int progress = 20 + (int)(completed * 65.0 / total);
+                int prev = Volatile.Read(ref lastProgress);
+                while (progress >= prev)
                 {
-                    if (imageProgress.TryAdvance(completed))
+                    int witnessed = Interlocked.CompareExchange(ref lastProgress, progress, prev);
+                    if (witnessed == prev)
                     {
-                        progress = 20 + (int)(completed * 65.0 / total);
-                        if (progress >= lastProgress)
-                        {
-                            lastProgress = progress;
-                            shouldReport = true;
-                        }
+                        onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+                        return;
                     }
+                    prev = witnessed;
                 }
-                if (shouldReport)
-                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
             }
 
             void ReportLosslessProgress(int completed, int total)
             {
-                if (onProgress == null || total <= 0)
+                if (onProgress == null || total <= 0 || !losslessProgress.TryAdvance(completed))
                     return;
 
-                int progress = 0;
-                bool shouldReport = false;
-                lock (progressLock)
+                int progress = 85 + (int)(completed * 10.0 / total);
+                int prev = Volatile.Read(ref lastProgress);
+                while (progress >= prev)
                 {
-                    if (losslessProgress.TryAdvance(completed))
+                    int witnessed = Interlocked.CompareExchange(ref lastProgress, progress, prev);
+                    if (witnessed == prev)
                     {
-                        progress = 85 + (int)(completed * 10.0 / total);
-                        if (progress >= lastProgress)
-                        {
-                            lastProgress = progress;
-                            shouldReport = true;
-                        }
+                        onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+                        return;
                     }
+                    prev = witnessed;
                 }
-                if (shouldReport)
-                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
