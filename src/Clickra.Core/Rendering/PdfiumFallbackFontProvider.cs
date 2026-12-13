@@ -164,14 +164,8 @@ public static class PdfiumFallbackFontProvider
             ushort platformId = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(recOff, 2));
             ushort encodingId = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(recOff + 2, 2));
             uint subOff = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(recOff + 4, 4));
-
-            bool isUnicode = (platformId == 3 && (encodingId == 1 || encodingId == 10)) ||
-                             (platformId == 0 && (encodingId == 3 || encodingId == 4));
-            if (!isUnicode)
-                continue;
-
             int sub = cmapOff + (int)subOff;
-            if (sub + 2 > data.Length)
+            if (!IsUnicodeCmapSubtable(platformId, encodingId) || sub + 2 > data.Length)
                 continue;
 
             ushort format = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(sub, 2));
@@ -247,10 +241,7 @@ public static class PdfiumFallbackFontProvider
             ushort platformId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff, 2));
             ushort encodingId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff + 2, 2));
             uint subOff = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(recOff + 4, 4));
-
-            bool isUnicode = (platformId == 3 && (encodingId == 1 || encodingId == 10)) ||
-                             (platformId == 0 && (encodingId == 3 || encodingId == 4));
-            if (!isUnicode || subOff > (uint)cmapData.Length)
+            if (!IsUnicodeCmapSubtable(platformId, encodingId) || subOff > (uint)cmapData.Length)
                 continue;
 
             int sub = (int)subOff;
@@ -258,20 +249,22 @@ public static class PdfiumFallbackFontProvider
                 continue;
 
             ushort format = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub, 2));
-            if (format == 4 && targetCodePoint <= 0xFFFF)
+            if (format == 4 && targetCodePoint <= 0xFFFF && CheckCmapFormat4(cmapData, sub, targetCodePoint))
             {
-                if (CheckCmapFormat4(cmapData, sub, targetCodePoint))
-                    return true;
+                return true;
             }
-            else if (format == 12)
+            if (format == 12 && CheckCmapFormat12(cmapData, sub, targetCodePoint))
             {
-                if (CheckCmapFormat12(cmapData, sub, targetCodePoint))
-                    return true;
+                return true;
             }
         }
 
         return false;
     }
+
+    private static bool IsUnicodeCmapSubtable(ushort platformId, ushort encodingId) =>
+        (platformId == 3 && (encodingId == 1 || encodingId == 10)) ||
+        (platformId == 0 && (encodingId == 3 || encodingId == 4));
 
     private static bool CheckCmapFormat4(ReadOnlySpan<byte> cmapData, int sub, int targetCodePoint)
     {

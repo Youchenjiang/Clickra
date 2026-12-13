@@ -395,10 +395,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         if (bitmaps.Count == 1)
         {
             var single = new Bitmap(bitmaps[0]);
-            if (bitmaps[0].HorizontalResolution > 0 && bitmaps[0].VerticalResolution > 0)
-            {
-                single.SetResolution(bitmaps[0].HorizontalResolution, bitmaps[0].VerticalResolution);
-            }
+            CopyBitmapResolution(bitmaps[0], single);
             return single;
         }
 
@@ -409,10 +406,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         int targetHeight = scale < 1.0 ? MaxStitchedHeight : (int)totalHeight;
 
         var stitched = new Bitmap(targetWidth, targetHeight);
-        if (bitmaps[0].HorizontalResolution > 0 && bitmaps[0].VerticalResolution > 0)
-        {
-            stitched.SetResolution(bitmaps[0].HorizontalResolution, bitmaps[0].VerticalResolution);
-        }
+        CopyBitmapResolution(bitmaps[0], stitched);
         using var g = Graphics.FromImage(stitched);
         g.Clear(Color.White);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -428,6 +422,14 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             currentY += h;
         }
         return stitched;
+    }
+
+    private static void CopyBitmapResolution(Bitmap source, Bitmap target)
+    {
+        if (source.HorizontalResolution > 0 && source.VerticalResolution > 0)
+        {
+            target.SetResolution(source.HorizontalResolution, source.VerticalResolution);
+        }
     }
 
     /// <summary>Saves a Bitmap to the target path according to the resolved format.</summary>

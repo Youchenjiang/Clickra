@@ -99,42 +99,10 @@ internal static class ImageDpiMetadataHelper
         ushort xDensity = (ushort)Math.Clamp(Math.Round(horizontalDpi), 1, 65535);
         ushort yDensity = (ushort)Math.Clamp(Math.Round(verticalDpi), 1, 65535);
 
-        int i = 2;
-        while (i + 4 <= jpegBytes.Length)
+        byte[]? updated = TryUpdateExistingJfif(jpegBytes, xDensity, yDensity);
+        if (updated is not null)
         {
-            if (jpegBytes[i] != 0xFF)
-            {
-                break;
-            }
-
-            byte marker = jpegBytes[i + 1];
-            if (marker is 0xD8 or 0xD9 or 0xDA)
-            {
-                break;
-            }
-
-            if (marker == 0x00 || marker == 0xFF)
-            {
-                i++;
-                continue;
-            }
-
-            int segLen = BinaryPrimitives.ReadUInt16BigEndian(jpegBytes.AsSpan(i + 2, 2));
-            if (segLen < 2 || i + 2 + segLen > jpegBytes.Length)
-            {
-                break;
-            }
-
-            if (marker == 0xE0 && segLen >= 16 && jpegBytes.AsSpan(i + 4, 5).SequenceEqual("JFIF\0"u8))
-            {
-                byte[] updated = (byte[])jpegBytes.Clone();
-                updated[i + 11] = 1; // dots per inch
-                BinaryPrimitives.WriteUInt16BigEndian(updated.AsSpan(i + 12, 2), xDensity);
-                BinaryPrimitives.WriteUInt16BigEndian(updated.AsSpan(i + 14, 2), yDensity);
-                return updated;
-            }
-
-            i += 2 + segLen;
+            return updated;
         }
 
         // Insert APP0 JFIF segment immediately after SOI (0xFF 0xD8).
@@ -172,42 +140,7 @@ internal static class ImageDpiMetadataHelper
         int paddedExifLen = exifPayload.Length + (exifPayload.Length & 1);
 
         bool hasVp8X = webpBytes.AsSpan(12, 4).SequenceEqual("VP8X"u8) && webpBytes.Length >= 30;
-        bool hasExif = false;
-        int width = 0;
-        int height = 0;
-        bool hasAlpha = false;
-
-        int pos = 12;
-        while (pos + 8 <= webpBytes.Length)
-        {
-            ReadOnlySpan<byte> fourCc = webpBytes.AsSpan(pos, 4);
-            uint chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(webpBytes.AsSpan(pos + 4, 4));
-            int paddedSize = (int)chunkSize + ((int)chunkSize & 1);
-            if (pos + 8 + (long)chunkSize > webpBytes.Length)
-            {
-                break;
-            }
-
-            if (fourCc.SequenceEqual("EXIF"u8))
-            {
-                hasExif = true;
-            }
-            else if (fourCc.SequenceEqual("ALPH"u8))
-            {
-                hasAlpha = true;
-            }
-            else if (fourCc.SequenceEqual("VP8 "u8) && chunkSize >= 10 && width == 0)
-            {
-                ReadSpanVp8Dimensions(webpBytes.AsSpan(pos + 8, 10), out width, out height);
-            }
-            else if (fourCc.SequenceEqual("VP8L"u8) && chunkSize >= 5 && width == 0)
-            {
-                ReadSpanVp8LDimensions(webpBytes.AsSpan(pos + 8, 5), out width, out height, out bool vp8lAlpha);
-                hasAlpha |= vp8lAlpha;
-            }
-
-            pos += 8 + paddedSize;
-        }
+        ScanWebpChunks(webpBytes, out bool hasExif, out int width, out int height, out bool hasAlpha);
 
         if (hasExif)
         {
@@ -354,5 +287,88 @@ internal static class ImageDpiMetadataHelper
             }
         }
         return crc ^ 0xFFFFFFFFu;
+    }
+
+    private static byte[]? TryUpdateExistingJfif(byte[] jpegBytes, ushort xDensity, ushort yDensity)
+    {
+        int i = 2;
+        while (i + 4 <= jpegBytes.Length)
+        {
+            if (jpegBytes[i] != 0xFF)
+            {
+                break;
+            }
+
+            byte marker = jpegBytes[i + 1];
+            if (marker is 0xD8 or 0xD9 or 0xDA)
+            {
+                break;
+            }
+
+            if (marker == 0x00 || marker == 0xFF)
+            {
+                i++;
+                continue;
+            }
+
+            int segLen = BinaryPrimitives.ReadUInt16BigEndian(jpegBytes.AsSpan(i + 2, 2));
+            if (segLen < 2 || i + 2 + segLen > jpegBytes.Length)
+            {
+                break;
+            }
+
+            if (marker == 0xE0 && segLen >= 16 && jpegBytes.AsSpan(i + 4, 5).SequenceEqual("JFIF\0"u8))
+            {
+                byte[] updated = (byte[])jpegBytes.Clone();
+                updated[i + 11] = 1; // dots per inch
+                BinaryPrimitives.WriteUInt16BigEndian(updated.AsSpan(i + 12, 2), xDensity);
+                BinaryPrimitives.WriteUInt16BigEndian(updated.AsSpan(i + 14, 2), yDensity);
+                return updated;
+            }
+
+            i += 2 + segLen;
+        }
+
+        return null;
+    }
+
+    private static void ScanWebpChunks(byte[] webpBytes, out bool hasExif, out int width, out int height, out bool hasAlpha)
+    {
+        hasExif = false;
+        width = 0;
+        height = 0;
+        hasAlpha = false;
+
+        int pos = 12;
+        while (pos + 8 <= webpBytes.Length)
+        {
+            ReadOnlySpan<byte> fourCc = webpBytes.AsSpan(pos, 4);
+            uint chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(webpBytes.AsSpan(pos + 4, 4));
+            int paddedSize = (int)chunkSize + ((int)chunkSize & 1);
+            if (pos + 8 + (long)chunkSize > webpBytes.Length)
+            {
+                break;
+            }
+
+            if (fourCc.SequenceEqual("EXIF"u8))
+            {
+                hasExif = true;
+            }
+            else if (fourCc.SequenceEqual("ALPH"u8))
+            {
+                hasAlpha = true;
+            }
+            else if (fourCc.SequenceEqual("VP8 "u8) && chunkSize >= 10 && width == 0)
+            {
+                ReadSpanVp8Dimensions(webpBytes.AsSpan(pos + 8, 10), out width, out height);
+            }
+            else if (fourCc.SequenceEqual("VP8L"u8) && chunkSize >= 5 && width == 0)
+            {
+                ReadSpanVp8LDimensions(webpBytes.AsSpan(pos + 8, 5), out width, out height, out bool vp8lAlpha);
+                hasAlpha |= vp8lAlpha;
+            }
+
+            pos += 8 + paddedSize;
+        }
     }
 }

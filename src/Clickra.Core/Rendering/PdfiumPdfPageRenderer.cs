@@ -1,5 +1,5 @@
 #if !WINDOWS
-#pragma warning disable S6640 // PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO
+#pragma warning disable S6640 // PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -15,8 +15,8 @@ namespace Clickra.Core.Rendering;
 /// <see cref="PdfiumFallbackFontProvider"/> as a last-resort fallback when system font mapping fails,
 /// and reports missing-glyph diagnostics when neither system nor bundled fonts cover page text.
 /// </summary>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO struct.")]
-[System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO struct.")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo struct.")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo struct.")]
 internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
 {
     private const int FPDFBitmap_BGRA = 4;
@@ -35,6 +35,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     private static string? _unavailableReason;
 
     private static IntPtr _defaultSysFontPtr;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S1450", Justification = "Retains unmanaged wrapper struct pointer for lifetime of PDFium process.")]
     private static IntPtr _wrapperSysFontPtr;
     private static readonly List<(string Face, int Charset)> UnmappedFonts = new();
     private static bool _usedFallbackFont;
@@ -121,6 +122,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
             password);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium native interop rendering pipeline.")]
     private static PdfPageRenderOutcome RenderCore(
         string filePath,
         int pageNumber1Based,
@@ -283,6 +285,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium glyph inspection loop.")]
     private static (HashSet<MissingGlyphScript> Scripts, int Count) DetectMissingGlyphsLocked(IntPtr page)
     {
         var scripts = new HashSet<MissingGlyphScript>();
@@ -387,6 +390,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         return -1;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Unicode range classification for unmapped charsets.")]
     private static int InferUnmappedCharsetFromCodePoint(int codePoint)
     {
         if (codePoint is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F))
@@ -426,6 +430,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         return false;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Unicode range classification for missing scripts.")]
     private static MissingGlyphScript ClassifyMissingScript(int codePoint, int charset)
     {
         if (codePoint is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F))
@@ -493,6 +498,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     private static unsafe void InstallSystemFontWrapperLocked()
@@ -506,7 +512,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         // LP64 struct layout: int version (4 + 4 pad) + 8 function pointers = 72 bytes.
         _wrapperSysFontPtr = Marshal.AllocHGlobal(72);
         Marshal.Copy(new byte[72], 0, _wrapperSysFontPtr, 72);
-        var sysFont = (FPDF_SYSFONTINFO*)_wrapperSysFontPtr;
+        var sysFont = (FpdfSysFontInfo*)_wrapperSysFontPtr;
         sysFont->version = 1;
         sysFont->Release = &OnSysFontRelease;
         sysFont->EnumFonts = &OnSysFontEnumFonts;
@@ -520,6 +526,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         PdfiumNative.FPDF_SetSystemFontInfo(_wrapperSysFontPtr);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -528,7 +535,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         _ = pThis;
         if (_defaultSysFontPtr != IntPtr.Zero)
         {
-            var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+            var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
             if (def->Release != null)
             {
                 def->Release(_defaultSysFontPtr);
@@ -538,6 +545,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -545,13 +553,14 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     {
         _ = pThis;
         if (_defaultSysFontPtr == IntPtr.Zero) return;
-        var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
         if (def->EnumFonts != null)
         {
             def->EnumFonts(_defaultSysFontPtr, pMapper);
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -567,7 +576,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         _ = pThis;
         if (_defaultSysFontPtr != IntPtr.Zero)
         {
-            var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+            var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
             if (def->MapFont != null)
             {
                 IntPtr mapped = def->MapFont(_defaultSysFontPtr, weight, bItalic, charset, pitchFamily, face, bExact);
@@ -602,9 +611,10 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         return IntPtr.Zero;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
-    private static unsafe bool MappedFontSupportsCharset(FPDF_SYSFONTINFO* def, IntPtr mappedFont, int charset)
+    private static unsafe bool MappedFontSupportsCharset(FpdfSysFontInfo* def, IntPtr mappedFont, int charset)
     {
         int probeCodePoint = charset switch
         {
@@ -643,6 +653,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -650,10 +661,11 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     {
         _ = pThis;
         if (_defaultSysFontPtr == IntPtr.Zero) return IntPtr.Zero;
-        var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
         return def->GetFont != null ? def->GetFont(_defaultSysFontPtr, face) : IntPtr.Zero;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -683,12 +695,13 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
 
         if (_defaultSysFontPtr == IntPtr.Zero) return 0;
-        var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
         return def->GetFontData != null
             ? def->GetFontData(_defaultSysFontPtr, hFont, table, buffer, bufSize)
             : 0;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -712,12 +725,13 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
 
         if (_defaultSysFontPtr == IntPtr.Zero) return 0;
-        var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
         return def->GetFaceName != null
             ? def->GetFaceName(_defaultSysFontPtr, hFont, buffer, bufSize)
             : 0;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -730,10 +744,11 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
 
         if (_defaultSysFontPtr == IntPtr.Zero) return 0;
-        var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
         return def->GetFontCharset != null ? def->GetFontCharset(_defaultSysFontPtr, hFont) : 0;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -746,17 +761,17 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
 
         if (_defaultSysFontPtr == IntPtr.Zero) return;
-        var def = (FPDF_SYSFONTINFO*)_defaultSysFontPtr;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
         if (def->DeleteFont != null)
         {
             def->DeleteFont(_defaultSysFontPtr, hFont);
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO struct.")]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FPDF_SYSFONTINFO struct.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo struct.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo struct.")]
     [StructLayout(LayoutKind.Sequential)]
-    private unsafe struct FPDF_SYSFONTINFO
+    private unsafe struct FpdfSysFontInfo
     {
         public int version;
         public delegate* unmanaged[Cdecl]<IntPtr, void> Release;

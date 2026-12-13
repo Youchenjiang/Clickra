@@ -282,57 +282,66 @@ static partial class TestSuite
     private static (int Width, int Height, double HorizontalDpi, double VerticalDpi) ReadImageDimensionsAndEmbeddedDpi(string path, string format)
     {
         byte[] data = File.ReadAllBytes(path);
-        if (format == "png")
+        return format switch
         {
-            int w = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(16, 4));
-            int h = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(20, 4));
-            double hDpi = 0, vDpi = 0;
-            int pos = 8;
-            while (pos + 12 <= data.Length)
-            {
-                int len = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(pos, 4));
-                if (data.AsSpan(pos + 4, 4).SequenceEqual("pHYs"u8) && len == 9)
-                {
-                    uint px = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 8, 4));
-                    uint py = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 12, 4));
-                    byte unit = data[pos + 16];
-                    if (unit == 1)
-                    {
-                        hDpi = px / 39.37007874;
-                        vDpi = py / 39.37007874;
-                    }
-                    break;
-                }
-                pos += 12 + len;
-            }
-            return (w, h, hDpi, vDpi);
-        }
+            "png" => ReadPngDimensionsAndDpi(data),
+            "jpg" => ReadJpgDimensionsAndDpi(data),
+            _ => ReadWebpDimensionsAndDpi(data),
+        };
+    }
 
-        if (format == "jpg")
+    private static (int Width, int Height, double HorizontalDpi, double VerticalDpi) ReadPngDimensionsAndDpi(byte[] data)
+    {
+        int w = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(16, 4));
+        int h = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(20, 4));
+        double hDpi = 0, vDpi = 0;
+        int pos = 8;
+        while (pos + 12 <= data.Length)
         {
-            int w = 0, h = 0;
-            double hDpi = 0, vDpi = 0;
-            int i = 2;
-            while (i + 4 <= data.Length && data[i] == 0xFF)
+            int len = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(pos, 4));
+            if (data.AsSpan(pos + 4, 4).SequenceEqual("pHYs"u8) && len == 9)
             {
-                byte m = data[i + 1];
-                if (m is 0xD8 or 0xD9 or 0xDA) break;
-                int segLen = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 2, 2));
-                if (m == 0xE0 && segLen >= 16 && data.AsSpan(i + 4, 5).SequenceEqual("JFIF\0"u8) && data[i + 11] == 1)
+                uint px = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 8, 4));
+                uint py = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 12, 4));
+                if (data[pos + 16] == 1)
                 {
-                    hDpi = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 12, 2));
-                    vDpi = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 14, 2));
+                    hDpi = px / 39.37007874;
+                    vDpi = py / 39.37007874;
                 }
-                else if (m is 0xC0 or 0xC2 && i + 9 <= data.Length)
-                {
-                    h = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 5, 2));
-                    w = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 7, 2));
-                }
-                i += 2 + segLen;
+                break;
             }
-            return (w, h, hDpi, vDpi);
+            pos += 12 + len;
         }
+        return (w, h, hDpi, vDpi);
+    }
 
+    private static (int Width, int Height, double HorizontalDpi, double VerticalDpi) ReadJpgDimensionsAndDpi(byte[] data)
+    {
+        int w = 0, h = 0;
+        double hDpi = 0, vDpi = 0;
+        int i = 2;
+        while (i + 4 <= data.Length && data[i] == 0xFF)
+        {
+            byte m = data[i + 1];
+            if (m is 0xD8 or 0xD9 or 0xDA) break;
+            int segLen = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 2, 2));
+            if (m == 0xE0 && segLen >= 16 && data.AsSpan(i + 4, 5).SequenceEqual("JFIF\0"u8) && data[i + 11] == 1)
+            {
+                hDpi = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 12, 2));
+                vDpi = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 14, 2));
+            }
+            else if (m is 0xC0 or 0xC2 && i + 9 <= data.Length)
+            {
+                h = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 5, 2));
+                w = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(i + 7, 2));
+            }
+            i += 2 + segLen;
+        }
+        return (w, h, hDpi, vDpi);
+    }
+
+    private static (int Width, int Height, double HorizontalDpi, double VerticalDpi) ReadWebpDimensionsAndDpi(byte[] data)
+    {
         // WebP (RIFF/WEBP with VP8X + EXIF)
         int webpW = 0, webpH = 0;
         double whDpi = 0, wvDpi = 0;
