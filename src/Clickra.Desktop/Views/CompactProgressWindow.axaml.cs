@@ -77,6 +77,20 @@ public partial class CompactProgressWindow : Window
                 Height = vm.ExpandedHeight;
                 ShowActivated = true;
             }
+            vm.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(CompactProgressViewModel.IsZoomOpen))
+                {
+                    if (vm.IsZoomOpen)
+                    {
+                        ResizeKeepingCenter(Math.Max(vm.ExpandedWidth, 880), Math.Max(vm.ExpandedHeight, 640));
+                    }
+                    else if (vm.IsOptions)
+                    {
+                        ResizeKeepingCenter(vm.ExpandedWidth, vm.ExpandedHeight);
+                    }
+                }
+            };
             vm.OptionsConfirmed += (_, _) =>
             {
                 OptionsContentHost.Children.Clear();
@@ -153,6 +167,35 @@ public partial class CompactProgressWindow : Window
 
         x = Math.Clamp(x, area.X + margin, Math.Max(area.X, area.Right - w - margin));
         y = Math.Clamp(y, area.Y + margin, Math.Max(area.Y, area.Bottom - h - margin));
+        Position = new PixelPoint(x, y);
+    }
+
+    private void ResizeKeepingCenter(double targetWidth, double targetHeight)
+    {
+        double oldWidth = Width > 0 ? Width : targetWidth;
+        double oldHeight = Height > 0 ? Height : targetHeight;
+
+        Screen? screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+        {
+            Width = targetWidth;
+            Height = targetHeight;
+            return;
+        }
+
+        double scale = screen.Scaling;
+        PixelRect area = screen.WorkingArea;
+        int oldW = (int)Math.Round(oldWidth * scale);
+        int oldH = (int)Math.Round(oldHeight * scale);
+        int centerX = Position.X + oldW / 2;
+        int centerY = Position.Y + oldH / 2;
+
+        Width = targetWidth;
+        Height = targetHeight;
+        (int newW, int newH) = ClampToWorkingArea(area, scale);
+
+        int x = Math.Clamp(centerX - newW / 2, area.X, Math.Max(area.X, area.Right - newW));
+        int y = Math.Clamp(centerY - newH / 2, area.Y, Math.Max(area.Y, area.Bottom - newH));
         Position = new PixelPoint(x, y);
     }
 
