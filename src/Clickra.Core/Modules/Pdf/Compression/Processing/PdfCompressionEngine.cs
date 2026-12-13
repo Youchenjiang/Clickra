@@ -85,7 +85,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
 
             var imageProgress = new MonotonicProgressCounter();
             var losslessProgress = new MonotonicProgressCounter();
-            int lastProgress = 0;
+            var progressReporter = new MonotonicProgressReporter(onProgress);
 
             void ReportImageProgress(int completed, int total)
             {
@@ -93,17 +93,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                     return;
 
                 int progress = 20 + (int)(completed * 65.0 / total);
-                int prev = Volatile.Read(ref lastProgress);
-                while (progress >= prev)
-                {
-                    int witnessed = Interlocked.CompareExchange(ref lastProgress, progress, prev);
-                    if (witnessed == prev)
-                    {
-                        onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
-                        return;
-                    }
-                    prev = witnessed;
-                }
+                progressReporter.Report(progress, () => ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
             }
 
             void ReportLosslessProgress(int completed, int total)
@@ -112,17 +102,7 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                     return;
 
                 int progress = 85 + (int)(completed * 10.0 / total);
-                int prev = Volatile.Read(ref lastProgress);
-                while (progress >= prev)
-                {
-                    int witnessed = Interlocked.CompareExchange(ref lastProgress, progress, prev);
-                    if (witnessed == prev)
-                    {
-                        onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
-                        return;
-                    }
-                    prev = witnessed;
-                }
+                progressReporter.Report(progress, () => ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -289,6 +269,23 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                     return false;
                 if (Interlocked.CompareExchange(ref _max, value, current) == current)
                     return true;
+            }
+        }
+    }
+
+    private sealed class MonotonicProgressReporter(Action<int, int, string>? onProgress)
+    {
+        private readonly object _gate = new();
+        private int _lastProgress;
+
+        public void Report(int progress, Func<string> messageFactory)
+        {
+            if (onProgress == null) return;
+            lock (_gate)
+            {
+                if (progress < _lastProgress) return;
+                _lastProgress = progress;
+                onProgress(progress, 100, messageFactory());
             }
         }
     }
