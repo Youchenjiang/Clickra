@@ -49,7 +49,12 @@ if (clean)
     var (dirs, files) = TestSuite.CleanStaleArtifacts(testDataDir);
     Console.WriteLine($"[Clean] Cleaned {dirs} stale directory(s) and {files} leftover artifact file(s).");
 }
-var runner = new TestRunner(requireFixtures, filterMode);
+int filterIdx = Array.FindIndex(args, a => a.Equals("--filter", StringComparison.OrdinalIgnoreCase));
+string? nameFilter = filterIdx >= 0 && filterIdx + 1 < args.Length ? args[filterIdx + 1] : null;
+int repeatIdx = Array.FindIndex(args, a => a.Equals("--repeat", StringComparison.OrdinalIgnoreCase));
+int repeatCount = repeatIdx >= 0 && repeatIdx + 1 < args.Length && int.TryParse(args[repeatIdx + 1], out int r) ? Math.Max(1, r) : 1;
+
+var runner = new TestRunner(requireFixtures, filterMode, nameFilter, repeatCount);
 
 TestSuite.RegisterPentestGrayPromptTests(runner);
 TestSuite.RegisterFinalProjectTests(runner);

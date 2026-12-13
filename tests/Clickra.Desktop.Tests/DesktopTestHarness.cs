@@ -79,10 +79,12 @@ static class HeadlessHost
     }
 }
 
-sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All)
+sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All, string? nameFilter = null, int repeatCount = 1)
 {
     private readonly int[] _guardCounts = new int[3];
     private readonly int[] _functionalCounts = new int[3];
+    private readonly string? _normalizedFilter = string.IsNullOrWhiteSpace(nameFilter) ? null : nameFilter.Trim();
+    private readonly int _effectiveRepeat = Math.Max(1, repeatCount);
 
     public int Passed => _guardCounts[0] + _functionalCounts[0];
     public int Failures => _guardCounts[1] + _functionalCounts[1];
@@ -100,22 +102,28 @@ sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, Test
         {
             return;
         }
+        if (_normalizedFilter is not null && !name.Contains(_normalizedFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         string tag = category == TestCategory.Guard ? " [GUARD]" : "";
         int[] bucket = category == TestCategory.Guard ? _guardCounts : _functionalCounts;
-        var savedCulture = CultureInfo.CurrentCulture;
-        var savedUiCulture = CultureInfo.CurrentUICulture;
-
-        try
+        for (int iter = 0; iter < _effectiveRepeat; iter++)
         {
-            ResetSuiteDataDirectory();
-            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-            CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+            var savedCulture = CultureInfo.CurrentCulture;
+            var savedUiCulture = CultureInfo.CurrentUICulture;
 
-            test();
-            bucket[0]++;
-            Console.WriteLine($"PASS{tag} {name}");
-        }
+            try
+            {
+                ResetSuiteDataDirectory();
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+
+                test();
+                bucket[0]++;
+                Console.WriteLine($"PASS{tag} {name}");
+            }
         catch (TestSkippedException ex)
         {
             if (requireFixtures)
@@ -136,11 +144,12 @@ sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, Test
             Console.WriteLine($"FAIL{tag} {name}");
             Console.WriteLine(ex.Message);
         }
-        finally
-        {
-            CultureInfo.CurrentCulture = savedCulture;
-            CultureInfo.CurrentUICulture = savedUiCulture;
-            ResetSuiteDataDirectory();
+            finally
+            {
+                CultureInfo.CurrentCulture = savedCulture;
+                CultureInfo.CurrentUICulture = savedUiCulture;
+                ResetSuiteDataDirectory();
+            }
         }
     }
 
