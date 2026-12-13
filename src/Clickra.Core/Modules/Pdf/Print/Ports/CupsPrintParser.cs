@@ -109,7 +109,11 @@ internal static class CupsPrintParser
             }
 
             string valuesPart = line[(colonIdx + 1)..];
-            return ParsePageSizeTokens(valuesPart.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            var parsed = ParsePageSizeTokens(valuesPart.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            if (parsed.Count > 0)
+            {
+                return parsed;
+            }
         }
 
         return DefaultFallbackPaperSizes;
@@ -131,29 +135,14 @@ internal static class CupsPrintParser
                 continue;
             }
 
-            if (seen.Add(token))
+            string normalized = NormalizePaperDisplayName(token);
+            if (seen.Add(normalized))
             {
-                list.Add(token);
+                list.Add(normalized);
             }
         }
 
         return list;
-    }
-
-                string normalized = NormalizePaperDisplayName(token);
-                if (seen.Add(normalized))
-                {
-                    list.Add(normalized);
-                }
-            }
-
-            if (list.Count > 0)
-            {
-                return list;
-            }
-        }
-
-        return DefaultFallbackPaperSizes;
     }
 
     public static bool ParseCanDuplex(string? lpoptionsLOutput)
