@@ -193,14 +193,14 @@ internal static partial class Program
         }
 
         using var renderer = CreateRenderer();
-        if (!renderer.TryRenderPage(cups4UpPdf, 0, ProbeDpi, null, out byte[] bgra, out int w, out int h, out string? err))
+        if (!renderer.TryRenderPage(cups4UpPdf, 0, ProbeDpi, null, out var cupsRes, out string? err))
         {
             Console.Error.WriteLine($"print-4up-compare: PDFium render failed: {err}");
             return 1;
         }
         string cupsPng = Path.Combine(outDir, "print-4up-cups.png");
-        SaveBgraAsPng(bgra, w, h, cupsPng);
-        Console.WriteLine($"  rendered CUPS 4-up -> {cupsPng} ({w}x{h})");
+        SaveBgraAsPng(cupsRes.Bgra, cupsRes.Width, cupsRes.Height, cupsPng);
+        Console.WriteLine($"  rendered CUPS 4-up -> {cupsPng} ({cupsRes.Width}x{cupsRes.Height})");
 
         var opts = new Clickra.Core.Modules.Pdf.Print.Application.PrintPdfOptions
         {
@@ -238,7 +238,6 @@ internal static partial class Program
         return 0;
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Diagnostic probe runner.")]
     private static int RunRender(string outDir)
     {
         string samplesDir = Path.Combine(outDir, "samples");
@@ -261,13 +260,13 @@ internal static partial class Program
 
             if (name == "11_encrypted")
             {
-                bool wrongRejected = !renderer.TryRenderPage(pdfPath, 0, ProbeDpi, ProbeSessionToken + "-bad", out _, out _, out _, out string? err);
+                bool wrongRejected = !renderer.TryRenderPage(pdfPath, 0, ProbeDpi, ProbeSessionToken + "-bad", out _, out string? err);
                 report.AppendLine($"[{name}] wrong-password rejected={wrongRejected} ({err})");
                 if (!wrongRejected) allOk = false;
             }
 
             var sw = Stopwatch.StartNew();
-            if (!renderer.TryRenderPage(pdfPath, 0, ProbeDpi, password, out byte[] bgra, out int w, out int h, out string? renderErr))
+            if (!renderer.TryRenderPage(pdfPath, 0, ProbeDpi, password, out var renderRes, out string? renderErr))
             {
                 report.AppendLine($"[{name}] FAILED: {renderErr}");
                 allOk = false;
@@ -275,6 +274,9 @@ internal static partial class Program
             }
             sw.Stop();
 
+            byte[] bgra = renderRes.Bgra;
+            int w = renderRes.Width;
+            int h = renderRes.Height;
             string pngPath = Path.Combine(pngDir, $"{name}.png");
             SaveBgraAsPng(bgra, w, h, pngPath);
             report.AppendLine($"[{name}] OK {w}x{h} ({sw.ElapsedMilliseconds} ms) -> {pngPath}");
@@ -324,11 +326,14 @@ internal static partial class Program
 
         for (int p = 0; p < 50; p++)
         {
-            if (!renderer.TryRenderPage(pdfPath, p, PerfDpi, null, out byte[] bgra, out int w, out int h, out string? err))
+            if (!renderer.TryRenderPage(pdfPath, p, PerfDpi, null, out var perfRes, out string? err))
             {
                 Console.Error.WriteLine($"Perf ({normalizedKind}) page {p} failed: {err}");
                 return 1;
             }
+            byte[] bgra = perfRes.Bgra;
+            int w = perfRes.Width;
+            int h = perfRes.Height;
             pagesRendered++;
             totalBytes += bgra.Length;
             if (p == 0)
@@ -469,7 +474,6 @@ internal static partial class Program
     /// cells and verifies (1) each cell has ink pixels (not blank) and (2) distinct characters
     /// produce distinct ink patterns (not identical tofu '□' boxes).
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Diagnostic CJK glyph verification.")]
     private static (bool Ok, string Detail) CheckCjkGlyphsDeterministic(byte[] bgra, int width, int height)
     {
         // Characters are placed at y=80pt from top (page height 842pt), x=60, 110, 160, 210, 260 pt, font size 32pt.
@@ -819,10 +823,11 @@ internal static partial class Program
         public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic) => new FontResolverInfo(NotoSansTCProbeFont);
     }
 
+    private readonly record struct ProbeRenderResult(byte[] Bgra, int Width, int Height);
+
     private interface IProbeRenderer : IDisposable
     {
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S107", Justification = "Probe renderer interface returns image buffer, dimensions, and error.")]
-        bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out byte[] bgra, out int width, out int height, out string? error);
+        bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error);
     }
 
     private static IProbeRenderer CreateRenderer()
@@ -837,11 +842,12 @@ internal static partial class Program
 #if WINDOWS
     private sealed class WindowsPdfProbeRenderer : IProbeRenderer
     {
-        public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out byte[] bgra, out int width, out int height, out string? error)
+        public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error)
         {
-            bgra = Array.Empty<byte>();
-            width = 0;
-            height = 0;
+            result = new ProbeRenderResult(Array.Empty<byte>(), 0, 0);
+            byte[] bgra = Array.Empty<byte>();
+            int width = 0;
+            int height = 0;
             error = null;
             try
             {
@@ -881,6 +887,7 @@ internal static partial class Program
                     bgra[i + 2] = rgb[j];
                     bgra[i + 3] = 255;
                 }
+                result = new ProbeRenderResult(bgra, width, height);
                 return true;
             }
             catch (Exception ex)
@@ -903,11 +910,12 @@ internal static partial class Program
             PdfiumNative.FPDF_InitLibrary();
         }
 
-        public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out byte[] bgra, out int width, out int height, out string? error)
+        public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error)
         {
-            bgra = Array.Empty<byte>();
-            width = 0;
-            height = 0;
+            result = new ProbeRenderResult(Array.Empty<byte>(), 0, 0);
+            byte[] bgra = Array.Empty<byte>();
+            int width = 0;
+            int height = 0;
             error = null;
 
             IntPtr doc = PdfiumNative.FPDF_LoadDocument(filePath, password);
@@ -976,6 +984,7 @@ internal static partial class Program
                     {
                         handle.Free();
                     }
+                    result = new ProbeRenderResult(bgra, width, height);
                     return true;
                 }
                 finally
