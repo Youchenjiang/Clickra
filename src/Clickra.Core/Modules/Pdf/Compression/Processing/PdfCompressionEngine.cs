@@ -93,18 +93,22 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 if (onProgress == null || total <= 0)
                     return;
 
-                int progress;
+                int progress = 0;
+                bool shouldReport = false;
                 lock (progressLock)
                 {
-                    if (!imageProgress.TryAdvance(completed))
-                        return;
-
-                    progress = 20 + (int)(completed * 65.0 / total);
-                    if (progress < lastProgress)
-                        return;
-                    lastProgress = progress;
+                    if (imageProgress.TryAdvance(completed))
+                    {
+                        progress = 20 + (int)(completed * 65.0 / total);
+                        if (progress >= lastProgress)
+                        {
+                            lastProgress = progress;
+                            shouldReport = true;
+                        }
+                    }
                 }
-                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+                if (shouldReport)
+                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
             }
 
             void ReportLosslessProgress(int completed, int total)
@@ -112,18 +116,22 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 if (onProgress == null || total <= 0)
                     return;
 
-                int progress;
+                int progress = 0;
+                bool shouldReport = false;
                 lock (progressLock)
                 {
-                    if (!losslessProgress.TryAdvance(completed))
-                        return;
-
-                    progress = 85 + (int)(completed * 10.0 / total);
-                    if (progress < lastProgress)
-                        return;
-                    lastProgress = progress;
+                    if (losslessProgress.TryAdvance(completed))
+                    {
+                        progress = 85 + (int)(completed * 10.0 / total);
+                        if (progress >= lastProgress)
+                        {
+                            lastProgress = progress;
+                            shouldReport = true;
+                        }
+                    }
                 }
-                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+                if (shouldReport)
+                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
