@@ -93,17 +93,18 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 if (onProgress == null || total <= 0)
                     return;
 
+                int progress;
                 lock (progressLock)
                 {
                     if (!imageProgress.TryAdvance(completed))
                         return;
 
-                    int progress = 20 + (int)(completed * 65.0 / total);
+                    progress = 20 + (int)(completed * 65.0 / total);
                     if (progress < lastProgress)
                         return;
                     lastProgress = progress;
-                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
                 }
+                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
             }
 
             void ReportLosslessProgress(int completed, int total)
@@ -111,17 +112,18 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
                 if (onProgress == null || total <= 0)
                     return;
 
+                int progress;
                 lock (progressLock)
                 {
                     if (!losslessProgress.TryAdvance(completed))
                         return;
 
-                    int progress = 85 + (int)(completed * 10.0 / total);
+                    progress = 85 + (int)(completed * 10.0 / total);
                     if (progress < lastProgress)
                         return;
                     lastProgress = progress;
-                    onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
                 }
+                onProgress(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
