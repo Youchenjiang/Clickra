@@ -8,6 +8,7 @@
         Title="Clickra"
         Icon="avares://Clickra.Desktop/Assets/clickra-64.png"
         Width="440" Height="200"
+        WindowStartupLocation="Manual"
         CanResize="False"
         ShowActivated="False"
         WindowDecorationsTheme="{StaticResource Clk.WindowDecorationsTheme}"

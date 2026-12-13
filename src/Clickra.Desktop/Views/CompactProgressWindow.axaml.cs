@@ -57,12 +57,7 @@ public partial class CompactProgressWindow : Window
         base.OnOpened(e);
         if (DataContext is CompactProgressViewModel { IsOptions: true })
         {
-            PositionCenteredOnCursorScreen();
             Activate();
-        }
-        else
-        {
-            PositionBottomRightStaggered();
         }
     }
 
@@ -76,6 +71,11 @@ public partial class CompactProgressWindow : Window
                 Width = vm.ExpandedWidth;
                 Height = vm.ExpandedHeight;
                 ShowActivated = true;
+                PositionCenteredOnCursorScreen();
+            }
+            else
+            {
+                PositionBottomRightStaggered();
             }
             vm.PropertyChanged += (_, args) =>
             {
@@ -154,6 +154,13 @@ public partial class CompactProgressWindow : Window
         double scale = screen.Scaling;
         PixelRect area = screen.WorkingArea;
         (int w, int h) = ClampToWorkingArea(area, scale);
+        Position = CalculateBottomRightStaggeredPosition(area, scale, w / scale, h / scale, _activeCountAtLaunch);
+    }
+
+    public static PixelPoint CalculateBottomRightStaggeredPosition(PixelRect area, double scale, double width, double height, int activeCount)
+    {
+        int w = (int)Math.Round(width * scale);
+        int h = (int)Math.Round(height * scale);
         int margin = (int)(ScreenMarginPx * scale);
         int step = (int)(StaggerStepPx * scale);
 
@@ -161,13 +168,13 @@ public partial class CompactProgressWindow : Window
         int baseY = area.Bottom - h - margin;
 
         // Stagger down-right by 28 px per active task; wrap back to start if exceeding working area.
-        int offsetIndex = _activeCountAtLaunch % 5;
+        int offsetIndex = activeCount % 5;
         int x = baseX - (4 - offsetIndex) * step;
         int y = baseY - (4 - offsetIndex) * step;
 
         x = Math.Clamp(x, area.X + margin, Math.Max(area.X, area.Right - w - margin));
         y = Math.Clamp(y, area.Y + margin, Math.Max(area.Y, area.Bottom - h - margin));
-        Position = new PixelPoint(x, y);
+        return new PixelPoint(x, y);
     }
 
     private void ResizeKeepingCenter(double targetWidth, double targetHeight)
@@ -212,12 +219,19 @@ public partial class CompactProgressWindow : Window
         double scale = screen.Scaling;
         PixelRect area = screen.WorkingArea;
         (int w, int h) = ClampToWorkingArea(area, scale);
+        Position = CalculateCenteredPosition(area, scale, w / scale, h / scale);
+    }
+
+    public static PixelPoint CalculateCenteredPosition(PixelRect area, double scale, double width, double height)
+    {
+        int w = (int)Math.Round(width * scale);
+        int h = (int)Math.Round(height * scale);
         int x = area.X + (area.Width - w) / 2;
         int y = area.Y + (area.Height - h) / 2;
 
         x = Math.Clamp(x, area.X, Math.Max(area.X, area.Right - w));
         y = Math.Clamp(y, area.Y, Math.Max(area.Y, area.Bottom - h));
-        Position = new PixelPoint(x, y);
+        return new PixelPoint(x, y);
     }
 
     private (int WidthPx, int HeightPx) ClampToWorkingArea(PixelRect area, double scale)
