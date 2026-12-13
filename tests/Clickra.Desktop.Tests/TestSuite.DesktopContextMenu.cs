@@ -18,6 +18,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: compact options state and batch-rename 720x520 lifecycle", TestCompactOptionsStateAndBatchRename);
         runner.Run("Context-menu mode: compact options state for Markdown 680x500 and Split 680x480", TestCompactOptionsMarkdownAndSplit);
         runner.Run("Context-menu mode: compact options state for pdf2img 560x360 lifecycle", TestCompactOptionsPdfToImage);
+        runner.Run("Zoom preview overlay: toolbar bounds and window sizing across all 5 locales", TestZoomOverlayLayoutAcrossLocales);
     }
 
     private static string? FindRepoRoot()
@@ -223,4 +224,218 @@ static partial class TestSuite
 
     private static void AssertDimension(double actual, double expected, string message) =>
         Assert.True(Math.Abs(actual - expected) < 0.001, message);
+
+    private static void TestZoomOverlayLayoutAcrossLocales()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("Repository root not found.");
+        string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
+        if (!File.Exists(samplePdf))
+        {
+            throw new TestSkippedException($"Sample PDF not found at {samplePdf}.");
+        }
+
+        var prevLang = Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language;
+        try
+        {
+            string[] locales = ["zh-TW", "zh-CN", "en", "ja", "ko"];
+            foreach (string locale in locales)
+            {
+                Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language = locale;
+                TestZoomOverlayLayoutForLocale(samplePdf, locale);
+            }
+        }
+        finally
+        {
+            Clickra.Core.Modules.Sys.Settings.Application.SettingsController.Language = prevLang;
+        }
+    }
+
+    private static void TestZoomOverlayLayoutForLocale(string samplePdf, string locale)
+    {
+        // 1. CompactProgressWindow Split (680x480 -> 880x640 -> 680x480)
+        var splitVm = new CompactProgressViewModel("split-pdf", [samplePdf]);
+        splitVm.PrepareSplitOptions();
+        var splitWin = new CompactProgressWindow { DataContext = splitVm, Width = 680, Height = 480 };
+        splitWin.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            splitWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            // Move window away from screen center to verify zoom preserves user-dragged center
+            var screen = splitWin.Screens.ScreenFromWindow(splitWin) ?? splitWin.Screens.Primary;
+            int offsetX = 120;
+            int offsetY = 80;
+            splitWin.Position = new PixelPoint(splitWin.Position.X + offsetX, splitWin.Position.Y + offsetY);
+            double scale = screen?.Scaling ?? 1.0;
+            int origCenterX = splitWin.Position.X + (int)Math.Round(splitWin.Width * scale) / 2;
+            int origCenterY = splitWin.Position.Y + (int)Math.Round(splitWin.Height * scale) / 2;
+
+            var tile = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(splitWin)
+                .OfType<Border>().FirstOrDefault(b => b.DataContext is SplitPageViewModel);
+            if (tile is not Border tileBorder) throw new InvalidOperationException($"[{locale}] Compact Split tile must exist.");
+            Point pt = tileBorder.TranslatePoint(new Point(tileBorder.Bounds.Width / 2, tileBorder.Bounds.Height / 2), splitWin) ?? new Point(100, 100);
+            splitWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            splitWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            splitWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            splitWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            splitWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(splitVm.IsZoomOpen, $"[{locale}] Compact Split zoom must open.");
+            AssertDimension(splitWin.Width, 880.0, $"[{locale}] Compact Split zoom Width must expand to 880.");
+            AssertDimension(splitWin.Height, 640.0, $"[{locale}] Compact Split zoom Height must expand to 640.");
+            if (screen is not null)
+            {
+                int zoomCenterX = splitWin.Position.X + (int)Math.Round(splitWin.Width * scale) / 2;
+                int zoomCenterY = splitWin.Position.Y + (int)Math.Round(splitWin.Height * scale) / 2;
+                Assert.True(Math.Abs(zoomCenterX - origCenterX) <= 2 && Math.Abs(zoomCenterY - origCenterY) <= 2,
+                    $"[{locale}] Compact Split zoom must preserve window center ({origCenterX},{origCenterY}), got ({zoomCenterX},{zoomCenterY}).");
+            }
+            AssertZoomOverlayWithinWindowBounds(splitWin, $"[{locale}] Compact Split");
+
+            splitVm.ActiveZoomPreview?.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            AssertDimension(splitWin.Width, 680.0, $"[{locale}] Compact Split Width must restore to 680.");
+            AssertDimension(splitWin.Height, 480.0, $"[{locale}] Compact Split Height must restore to 480.");
+            if (screen is not null)
+            {
+                int restoredCenterX = splitWin.Position.X + (int)Math.Round(splitWin.Width * scale) / 2;
+                int restoredCenterY = splitWin.Position.Y + (int)Math.Round(splitWin.Height * scale) / 2;
+                Assert.True(Math.Abs(restoredCenterX - origCenterX) <= 2 && Math.Abs(restoredCenterY - origCenterY) <= 2,
+                    $"[{locale}] Compact Split close must preserve window center ({origCenterX},{origCenterY}), got ({restoredCenterX},{restoredCenterY}).");
+            }
+        }
+        finally { splitWin.Close(); }
+
+        // 2. CompactProgressWindow Print (760x620 -> 880x640 -> 760x620)
+        var printVm = new CompactProgressViewModel("print-pdf", [samplePdf]);
+        printVm.PreparePrintOptions();
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (printVm.PrintPreview.CurrentSheet is null && DateTime.UtcNow < deadline)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            System.Threading.Thread.Sleep(20);
+        }
+        var printWin = new CompactProgressWindow { DataContext = printVm, Width = 760, Height = 620 };
+        printWin.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            printWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            var sheet = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(printWin)
+                .OfType<PrintSheetControl>().FirstOrDefault();
+            if (sheet is not PrintSheetControl sheetCtrl) throw new InvalidOperationException($"[{locale}] Compact Print sheet must exist.");
+            Point pt = sheetCtrl.TranslatePoint(new Point(sheetCtrl.Bounds.Width / 2, sheetCtrl.Bounds.Height / 2), printWin) ?? new Point(200, 200);
+            printWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            printWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            printWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            printWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            printWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(printVm.IsZoomOpen, $"[{locale}] Compact Print zoom must open.");
+            AssertDimension(printWin.Width, 880.0, $"[{locale}] Compact Print zoom Width must expand to 880.");
+            AssertDimension(printWin.Height, 640.0, $"[{locale}] Compact Print zoom Height must expand to 640.");
+            AssertZoomOverlayWithinWindowBounds(printWin, $"[{locale}] Compact Print");
+
+            printVm.ActiveZoomPreview?.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            AssertDimension(printWin.Width, 760.0, $"[{locale}] Compact Print Width must restore to 760.");
+            AssertDimension(printWin.Height, 620.0, $"[{locale}] Compact Print Height must restore to 620.");
+        }
+        finally { printWin.Close(); }
+
+        // 3. MainWindow Split & Print (960x660)
+        foreach (string cmd in new[] { "split-pdf", "print-pdf" })
+        {
+            var mainVm = new MainWindowViewModel();
+            var mainWin = new Views.MainWindow { DataContext = mainVm, Width = 960, Height = 660 };
+            mainWin.Show();
+            try
+            {
+                mainVm.CurrentPage = MainPage.Convert;
+                mainVm.Convert.AddFiles([samplePdf]);
+                var action = mainVm.Convert.AvailableActions.FirstOrDefault(a => a.Command == cmd);
+                Assert.True(action is not null, $"[{locale}] {cmd} action must be available.");
+                mainVm.Convert.SelectAction(action!);
+
+                var waitDeadline = DateTime.UtcNow.AddSeconds(5);
+                while ((cmd == "split-pdf" ? mainVm.Convert.Split.Pages.Count < 2 : mainVm.Convert.PrintPreview.CurrentSheet is null)
+                       && DateTime.UtcNow < waitDeadline)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    System.Threading.Thread.Sleep(20);
+                }
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                mainWin.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Control? target = cmd == "split-pdf"
+                    ? Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin).OfType<Border>().FirstOrDefault(b => b.DataContext is SplitPageViewModel)
+                    : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin).OfType<PrintSheetControl>().FirstOrDefault();
+                if (target is not Control targetCtrl) throw new InvalidOperationException($"[{locale}] MainWindow {cmd} target must exist.");
+                Point pt = targetCtrl.TranslatePoint(new Point(targetCtrl.Bounds.Width / 2, targetCtrl.Bounds.Height / 2), mainWin) ?? new Point(200, 200);
+                mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+                mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+                mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+                mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                mainWin.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Assert.True(mainVm.Convert.IsZoomPreviewOpen, $"[{locale}] MainWindow {cmd} zoom must open.");
+                AssertZoomOverlayWithinWindowBounds(mainWin, $"[{locale}] MainWindow {cmd}");
+
+                mainVm.Convert.ActiveZoomPreview?.Close();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.True(!mainVm.Convert.IsZoomPreviewOpen, $"[{locale}] MainWindow {cmd} zoom must close.");
+            }
+            finally { mainWin.Close(); }
+        }
+    }
+
+    private static void AssertZoomOverlayWithinWindowBounds(Window win, string context)
+    {
+        var overlay = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win)
+            .OfType<ZoomPreviewOverlay>()
+            .FirstOrDefault(o => o.IsEffectivelyVisible);
+        if (overlay is not ZoomPreviewOverlay zoomOverlay) throw new InvalidOperationException($"{context}: Visible ZoomPreviewOverlay must exist.");
+
+        Point topLeft = zoomOverlay.TranslatePoint(new Point(0, 0), win) ?? new Point(-1, -1);
+        double leftMargin = topLeft.X;
+        double rightMargin = win.Bounds.Width - (topLeft.X + zoomOverlay.Bounds.Width);
+        Assert.True(leftMargin >= -0.5, $"{context}: Left margin ({leftMargin:F1}) must be >= 0.");
+        Assert.True(rightMargin >= -0.5, $"{context}: Right margin ({rightMargin:F1}) must be >= 0.");
+        Assert.True(Math.Abs(leftMargin - rightMargin) <= 1.5,
+            $"{context}: Left ({leftMargin:F1}) and right ({rightMargin:F1}) margins must be equal.");
+
+        var toolbarGrid = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(overlay)
+            .OfType<Grid>().FirstOrDefault(g => g.Name == "ToolbarGrid");
+        Assert.True(toolbarGrid is not null, $"{context}: ToolbarGrid must exist.");
+        foreach (Control child in toolbarGrid!.Children)
+        {
+            if (!child.IsEffectivelyVisible || child.Bounds.Width <= 0) continue;
+            Point p0 = child.TranslatePoint(new Point(0, 0), win) ?? new Point(-1, -1);
+            Point p1 = child.TranslatePoint(new Point(child.Bounds.Width, child.Bounds.Height), win) ?? new Point(-1, -1);
+            Assert.True(p0.X >= -0.5 && p0.Y >= -0.5 && p1.X <= win.Bounds.Width + 0.5 && p1.Y <= win.Bounds.Height + 0.5,
+                $"{context}: Toolbar control {child.GetType().Name} out of bounds ({p0.X:F1},{p0.Y:F1}..{p1.X:F1},{p1.Y:F1}) vs window ({win.Bounds.Width}x{win.Bounds.Height}).");
+        }
+
+        var bottomGrid = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(overlay)
+            .OfType<Grid>().LastOrDefault();
+        if (bottomGrid is not null && bottomGrid.IsEffectivelyVisible)
+        {
+            Point bp0 = bottomGrid.TranslatePoint(new Point(0, 0), win) ?? new Point(-1, -1);
+            Point bp1 = bottomGrid.TranslatePoint(new Point(bottomGrid.Bounds.Width, bottomGrid.Bounds.Height), win) ?? new Point(-1, -1);
+            Assert.True(bp0.X >= -0.5 && bp0.Y >= -0.5 && bp1.X <= win.Bounds.Width + 0.5 && bp1.Y <= win.Bounds.Height + 0.5,
+                $"{context}: Bottom hint bar out of bounds ({bp0.X:F1},{bp0.Y:F1}..{bp1.X:F1},{bp1.Y:F1}) vs window ({win.Bounds.Width}x{win.Bounds.Height}).");
+        }
+    }
 }
