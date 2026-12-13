@@ -62,9 +62,11 @@ static class HeadlessHost
                 return;
             }
 
+            Environment.SetEnvironmentVariable("CLICKRA_REDUCE_MOTION", "1");
+
             if (Avalonia.Application.Current is null)
             {
-                AppBuilder.Configure<Avalonia.Application>()
+                AppBuilder.Configure<Clickra.Desktop.App>()
                     .UseHeadless(new AvaloniaHeadlessPlatformOptions
                     {
                         UseHeadlessDrawing = true

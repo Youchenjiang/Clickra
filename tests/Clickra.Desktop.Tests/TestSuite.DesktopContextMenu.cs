@@ -1,6 +1,13 @@
 using System;
 using System.IO;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Headless;
+using Clickra.Desktop.Controls;
 using Clickra.Desktop.ViewModels;
+using Clickra.Desktop.Views;
+using Clickra.Desktop.Views.Controls;
 
 namespace Clickra.Desktop.Tests;
 
@@ -89,23 +96,107 @@ static partial class TestSuite
             throw new TestSkippedException($"Expected at least 2 pages in {samplePdf}, found {pages.Count}.");
         }
 
-        pages[0].OpenPreview();
-        Assert.True(splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be true after OpenPreview.");
+        // Real double-click simulation on SplitPage tile via Headless Window input API (MouseDown / MouseUp x2)
+        var splitWin = new CompactProgressWindow
+        {
+            DataContext = splitVm,
+            Width = 680,
+            Height = 480
+        };
+        splitWin.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            splitWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        var zoom = splitVm.ActiveZoomPreview!;
-        string title1 = zoom.Title;
-        zoom.Next();
-        string title2 = zoom.Title;
-        Assert.True(!string.Equals(title1, title2, StringComparison.Ordinal), "Zoom Next must advance page title.");
+            var tileBorder = Avalonia.VisualTree.VisualExtensions
+                .GetVisualDescendants(splitWin)
+                .OfType<Border>()
+                .FirstOrDefault(b => b.DataContext is SplitPageViewModel);
+            Assert.True(tileBorder is not null, "SplitPage tile border must be present in visual tree.");
+            var border = tileBorder!;
+            Point pt = border.TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), splitWin)
+                ?? new Point(100, 100);
 
-        zoom.Close();
-        Assert.True(!splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be false after Close.");
+            // Double click via Headless Window input API
+            splitWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            splitWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            splitWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            splitWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be true after window double-click.");
+            Assert.True(splitVm.IsZoomOpen, "IsZoomOpen must be true after window double-click for XAML binding.");
+
+            var zoom = splitVm.ActiveZoomPreview!;
+            string title1 = zoom.Title;
+            zoom.Next();
+            string title2 = zoom.Title;
+            Assert.True(!string.Equals(title1, title2, StringComparison.Ordinal), "Zoom Next must advance page title.");
+
+            zoom.Close();
+            Assert.True(!splitVm.IsSplitZoomOpen, "IsSplitZoomOpen must be false after Close.");
+            Assert.True(!splitVm.IsZoomOpen, "IsZoomOpen must be false after Close for XAML binding.");
+        }
+        finally
+        {
+            splitWin.Close();
+        }
 
         var printVm = new CompactProgressViewModel("print-pdf", [samplePdf]);
         printVm.PreparePrintOptions();
         Assert.True(printVm.IsPrintOptions, "IsPrintOptions must be true.");
         AssertDimension(printVm.ExpandedWidth, 760.0, "Print ExpandedWidth must be 760.");
         AssertDimension(printVm.ExpandedHeight, 620.0, "Print ExpandedHeight must be 620.");
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (printVm.PrintPreview.CurrentSheet is null && DateTime.UtcNow < deadline)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            System.Threading.Thread.Sleep(20);
+        }
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        // Real double-click simulation on PrintSheetControl via Headless Window input API in compact window
+        var printWin = new CompactProgressWindow
+        {
+            DataContext = printVm,
+            Width = 760,
+            Height = 620
+        };
+        printWin.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            printWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            var sheetCtrl = Avalonia.VisualTree.VisualExtensions
+                .GetVisualDescendants(printWin)
+                .OfType<PrintSheetControl>()
+                .FirstOrDefault();
+            Assert.True(sheetCtrl is not null, "PrintSheetControl must be present in visual tree.");
+            var sheet = sheetCtrl!;
+            Point pt = sheet.TranslatePoint(new Point(sheet.Bounds.Width / 2, sheet.Bounds.Height / 2), printWin)
+                ?? new Point(200, 200);
+
+            // Double click via Headless Window input API
+            printWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            printWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            printWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            printWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(printVm.IsZoomOpen, "IsZoomOpen must be true after Print double-click for XAML binding.");
+
+            printVm.ActiveZoomPreview?.Close();
+            Assert.True(!printVm.IsZoomOpen, "IsZoomOpen must be false after Print zoom Close.");
+        }
+        finally
+        {
+            printWin.Close();
+        }
     }
 
     private static void TestCompactOptionsPdfToImage()

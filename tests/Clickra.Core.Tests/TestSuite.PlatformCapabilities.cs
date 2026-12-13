@@ -46,6 +46,9 @@ internal static class PlatformCapabilityTests
             "img-to-jpg",
             "img-to-webp",
             "pdf2img",
+            "pdf2img-png",
+            "pdf2img-jpg",
+            "pdf2img-webp",
             "print-pdf",
         ];
         string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
@@ -85,6 +88,22 @@ internal static class PlatformCapabilityTests
                        cap.ReasonKey == PlatformCapabilityCatalog.ReasonWindowsOnlyKey,
                     $"{unixPlatform} expected Unavailable for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
             }
+
+            var unmappedPdfImgCap = PlatformCapabilityCatalog.GetCapability("pdf2img-tiff", unixPlatform);
+            Assert(unmappedPdfImgCap.Availability == ActionAvailability.Unavailable &&
+                   unmappedPdfImgCap.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
+                $"{unixPlatform} expected ReasonPdfImageFormatUnavailableKey for 'pdf2img-tiff'.");
+
+            using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-png", unixPlatform, ActionAvailability.Unavailable))
+            {
+                var overridden = PlatformCapabilityCatalog.GetCapability("pdf2img-png", unixPlatform);
+                Assert(overridden.Availability == ActionAvailability.Unavailable &&
+                       overridden.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
+                    "Overridden capability must report Unavailable with ReasonPdfImageFormatUnavailableKey.");
+            }
+            var restored = PlatformCapabilityCatalog.GetCapability("pdf2img-png", unixPlatform);
+            Assert(restored.Availability == ActionAvailability.Available && restored.ReasonKey is null,
+                "Restored capability must report Available after disposing override scope.");
         }
     }
 

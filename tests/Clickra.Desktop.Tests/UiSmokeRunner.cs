@@ -227,6 +227,7 @@ internal static class UiSmokeRunner
         count += CaptureCompactOptionsScreen(themeDir, "compact_options_rename", "batch-rename", [samplePdf], vm => vm.PrepareBatchRenameOptions(), 720, 520);
         count += CaptureCompactOptionsScreen(themeDir, "compact_options_markdown", "md2pdf", [samplePdf], vm => vm.PrepareMarkdownOptions(), 720, 500);
         count += CaptureCompactOptionsScreen(themeDir, "compact_options_split", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
+        count += CaptureCompactOptionsScreen(themeDir, "compact_options_pdf2img", "pdf2img", [samplePdf], vm => vm.PreparePdfToImageOptions(), 560, 360);
 
         count += CaptureCompactOptionsScreen(themeDir, "compact_state_options", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
 
