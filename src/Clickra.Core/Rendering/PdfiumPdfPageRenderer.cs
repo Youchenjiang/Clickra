@@ -398,31 +398,32 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         return -1;
     }
 
+    private static bool IsHangulCodePoint(int cp) =>
+        cp is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F);
+
+    private static bool IsKanaCodePoint(int cp) =>
+        cp is (>= 0x3040 and <= 0x309F) or (>= 0x30A0 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF);
+
+    private static bool IsCjkUnifiedCodePoint(int cp) =>
+        cp is (>= 0x4E00 and <= 0x9FFF) or (>= 0x3400 and <= 0x4DBF) or (>= 0x20000 and <= 0x2A6DF);
+
+    private static int FindFirstCjkUnmappedCharset()
+    {
+        int[] candidates = [FXFONT_GB2312_CHARSET, FXFONT_CHINESEBIG5_CHARSET, FXFONT_SHIFTJIS_CHARSET, FXFONT_HANGEUL_CHARSET];
+        return candidates.FirstOrDefault(HasUnmappedCharset, -1);
+    }
+
     private static int InferUnmappedCharsetFromCodePoint(int codePoint)
     {
-        if (codePoint is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F))
+        if (IsHangulCodePoint(codePoint))
         {
             return HasUnmappedCharset(FXFONT_HANGEUL_CHARSET) ? FXFONT_HANGEUL_CHARSET : -1;
         }
-
-        if (codePoint is (>= 0x3040 and <= 0x309F) or (>= 0x30A0 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF))
+        if (IsKanaCodePoint(codePoint))
         {
             return HasUnmappedCharset(FXFONT_SHIFTJIS_CHARSET) ? FXFONT_SHIFTJIS_CHARSET : -1;
         }
-
-        if (codePoint is (>= 0x4E00 and <= 0x9FFF) or (>= 0x3400 and <= 0x4DBF) or (>= 0x20000 and <= 0x2A6DF))
-        {
-            if (HasUnmappedCharset(FXFONT_GB2312_CHARSET))
-                return FXFONT_GB2312_CHARSET;
-            if (HasUnmappedCharset(FXFONT_CHINESEBIG5_CHARSET))
-                return FXFONT_CHINESEBIG5_CHARSET;
-            if (HasUnmappedCharset(FXFONT_SHIFTJIS_CHARSET))
-                return FXFONT_SHIFTJIS_CHARSET;
-            if (HasUnmappedCharset(FXFONT_HANGEUL_CHARSET))
-                return FXFONT_HANGEUL_CHARSET;
-        }
-
-        return -1;
+        return IsCjkUnifiedCodePoint(codePoint) ? FindFirstCjkUnmappedCharset() : -1;
     }
 
     private static bool HasUnmappedCharset(int charset)
@@ -439,7 +440,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
 
     private static MissingGlyphScript ClassifyMissingScript(int codePoint, int charset)
     {
-        if (codePoint is (>= 0xAC00 and <= 0xD7AF) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F))
+        if (IsHangulCodePoint(codePoint))
         {
             return MissingGlyphScript.Korean;
         }
