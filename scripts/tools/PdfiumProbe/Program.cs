@@ -845,7 +845,7 @@ internal static partial class Program
         public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error)
         {
             result = new ProbeRenderResult(Array.Empty<byte>(), 0, 0);
-            byte[] bgra = Array.Empty<byte>();
+            byte[] bgra;
             int width = 0;
             int height = 0;
             error = null;
@@ -913,7 +913,7 @@ internal static partial class Program
         public bool TryRenderPage(string filePath, int pageIndex, double dpi, string? password, out ProbeRenderResult result, out string? error)
         {
             result = new ProbeRenderResult(Array.Empty<byte>(), 0, 0);
-            byte[] bgra = Array.Empty<byte>();
+            byte[] bgra;
             int width = 0;
             int height = 0;
             error = null;
