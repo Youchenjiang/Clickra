@@ -189,7 +189,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
             return string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase)
                 ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
-                : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
+                : Strings.F("ui_compact_processing_title", (ActionParamKey, actionName), ("name", CurrentFileName));
         }
     }
 
@@ -537,11 +537,14 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             });
     }
 
+    private const string ActionParamKey = "action";
+    private const string FilesCountKey = "ui_files_count_files";
+
     private string FormatFileHeader(int totalPages)
     {
         if (Files.Count != 1)
         {
-            return Strings.Count("ui_files_count_files", Files.Count);
+            return Strings.Count(FilesCountKey, Files.Count);
         }
         string fileName = Path.GetFileName(Files[0]);
         if (totalPages > 0)

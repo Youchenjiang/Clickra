@@ -38,10 +38,14 @@ static partial class TestSuite
         return null;
     }
 
+    private const string RepoRootNotFound = "Repository root not found.";
+    private const string SplitPdfCmd = "split-pdf";
+    private const string PrintPdfCmd = "print-pdf";
+
     private static void TestCompactOptionsStateAndBatchRename()
     {
         string? root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("Repository root not found.");
+        if (root is null) throw new TestSkippedException(RepoRootNotFound);
 
         var vm = new CompactProgressViewModel("batch-rename", [Path.Combine(root, "README.md")]);
         vm.PrepareBatchRenameOptions();
@@ -407,8 +411,18 @@ static partial class TestSuite
 
     private static void TestZoomOverlayLayoutForLocale(string samplePdf, string locale)
     {
+        TestCompactSplitZoomLayout(samplePdf, locale);
+        TestCompactPrintZoomLayout(samplePdf, locale);
+        foreach (string cmd in new[] { SplitPdfCmd, PrintPdfCmd })
+        {
+            TestMainWindowZoomLayout(samplePdf, locale, cmd);
+        }
+    }
+
+    private static void TestCompactSplitZoomLayout(string samplePdf, string locale)
+    {
         // 1. CompactProgressWindow Split (680x480 -> 880x640 -> 680x480)
-        var splitVm = new CompactProgressViewModel("split-pdf", [samplePdf]);
+        var splitVm = new CompactProgressViewModel(SplitPdfCmd, [samplePdf]);
         splitVm.PrepareSplitOptions();
         var splitWin = new CompactProgressWindow { DataContext = splitVm, Width = 680, Height = 480 };
         splitWin.Show();
@@ -464,9 +478,12 @@ static partial class TestSuite
             }
         }
         finally { splitWin.Close(); }
+    }
 
+    private static void TestCompactPrintZoomLayout(string samplePdf, string locale)
+    {
         // 2. CompactProgressWindow Print (760x620 -> 880x640 -> 760x620)
-        var printVm = new CompactProgressViewModel("print-pdf", [samplePdf]);
+        var printVm = new CompactProgressViewModel(PrintPdfCmd, [samplePdf]);
         printVm.PreparePrintOptions();
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (printVm.PrintPreview.CurrentSheet is null && DateTime.UtcNow < deadline)
@@ -505,54 +522,54 @@ static partial class TestSuite
             AssertDimension(printWin.Height, 620.0, $"[{locale}] Compact Print Height must restore to 620.");
         }
         finally { printWin.Close(); }
+    }
 
+    private static void TestMainWindowZoomLayout(string samplePdf, string locale, string cmd)
+    {
         // 3. MainWindow Split & Print (960x660)
-        foreach (string cmd in new[] { "split-pdf", "print-pdf" })
+        var mainVm = new MainWindowViewModel();
+        var mainWin = new Views.MainWindow { DataContext = mainVm, Width = 960, Height = 660 };
+        mainWin.Show();
+        try
         {
-            var mainVm = new MainWindowViewModel();
-            var mainWin = new Views.MainWindow { DataContext = mainVm, Width = 960, Height = 660 };
-            mainWin.Show();
-            try
+            mainVm.CurrentPage = MainPage.Convert;
+            mainVm.Convert.AddFiles([samplePdf]);
+            var action = mainVm.Convert.AvailableActions.FirstOrDefault(a => a.Command == cmd);
+            Assert.True(action is not null, $"[{locale}] {cmd} action must be available.");
+            mainVm.Convert.SelectAction(action!);
+
+            var waitDeadline = DateTime.UtcNow.AddSeconds(5);
+            while ((cmd == SplitPdfCmd ? mainVm.Convert.Split.Pages.Count < 2 : mainVm.Convert.PrintPreview.CurrentSheet is null)
+                   && DateTime.UtcNow < waitDeadline)
             {
-                mainVm.CurrentPage = MainPage.Convert;
-                mainVm.Convert.AddFiles([samplePdf]);
-                var action = mainVm.Convert.AvailableActions.FirstOrDefault(a => a.Command == cmd);
-                Assert.True(action is not null, $"[{locale}] {cmd} action must be available.");
-                mainVm.Convert.SelectAction(action!);
-
-                var waitDeadline = DateTime.UtcNow.AddSeconds(5);
-                while ((cmd == "split-pdf" ? mainVm.Convert.Split.Pages.Count < 2 : mainVm.Convert.PrintPreview.CurrentSheet is null)
-                       && DateTime.UtcNow < waitDeadline)
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                    System.Threading.Thread.Sleep(20);
-                }
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                mainWin.UpdateLayout();
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-                Control? target = cmd == "split-pdf"
-                    ? Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin).OfType<Border>().FirstOrDefault(b => b.DataContext is SplitPageViewModel)
-                    : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin).OfType<PrintSheetControl>().FirstOrDefault();
-                if (target is not Control targetCtrl) throw new InvalidOperationException($"[{locale}] MainWindow {cmd} target must exist.");
-                Point pt = targetCtrl.TranslatePoint(new Point(targetCtrl.Bounds.Width / 2, targetCtrl.Bounds.Height / 2), mainWin) ?? new Point(200, 200);
-                mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
-                mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
-                mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
-                mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                mainWin.UpdateLayout();
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-                Assert.True(mainVm.Convert.IsZoomPreviewOpen, $"[{locale}] MainWindow {cmd} zoom must open.");
-                AssertZoomOverlayWithinWindowBounds(mainWin, $"[{locale}] MainWindow {cmd}");
-
-                mainVm.Convert.ActiveZoomPreview?.Close();
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Assert.True(!mainVm.Convert.IsZoomPreviewOpen, $"[{locale}] MainWindow {cmd} zoom must close.");
+                System.Threading.Thread.Sleep(20);
             }
-            finally { mainWin.Close(); }
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            mainWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Control? target = cmd == SplitPdfCmd
+                ? Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin).OfType<Border>().FirstOrDefault(b => b.DataContext is SplitPageViewModel)
+                : Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin).OfType<PrintSheetControl>().FirstOrDefault();
+            if (target is not Control targetCtrl) throw new InvalidOperationException($"[{locale}] MainWindow {cmd} target must exist.");
+            Point pt = targetCtrl.TranslatePoint(new Point(targetCtrl.Bounds.Width / 2, targetCtrl.Bounds.Height / 2), mainWin) ?? new Point(200, 200);
+            mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+            mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            mainWin.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            Assert.True(mainVm.Convert.IsZoomPreviewOpen, $"[{locale}] MainWindow {cmd} zoom must open.");
+            AssertZoomOverlayWithinWindowBounds(mainWin, $"[{locale}] MainWindow {cmd}");
+
+            mainVm.Convert.ActiveZoomPreview?.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(!mainVm.Convert.IsZoomPreviewOpen, $"[{locale}] MainWindow {cmd} zoom must close.");
         }
+        finally { mainWin.Close(); }
     }
 
     private static void AssertZoomOverlayWithinWindowBounds(Window win, string context)

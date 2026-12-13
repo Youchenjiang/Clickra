@@ -28,6 +28,7 @@ internal static class PlatformCapabilityTests
                 $"Windows must support '{cmd}' without a disabled reason.");
         }
 
+        const string pdf2ImgPngCmd = "pdf2img-png";
         string[] availableUnix =
         [
             "merge-pdf",
@@ -46,7 +47,7 @@ internal static class PlatformCapabilityTests
             "img-to-jpg",
             "img-to-webp",
             "pdf2img",
-            "pdf2img-png",
+            pdf2ImgPngCmd,
             "pdf2img-jpg",
             "pdf2img-webp",
             "print-pdf",
