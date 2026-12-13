@@ -238,28 +238,29 @@ public static class PdfiumFallbackFontProvider
             if (recOff + 8 > cmapData.Length)
                 break;
 
-            ushort platformId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff, 2));
-            ushort encodingId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff + 2, 2));
-            uint subOff = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(recOff + 4, 4));
-            if (!IsUnicodeCmapSubtable(platformId, encodingId) || subOff > (uint)cmapData.Length)
-                continue;
-
-            int sub = (int)subOff;
-            if (sub + 2 > cmapData.Length)
-                continue;
-
-            ushort format = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub, 2));
-            if (format == 4 && targetCodePoint <= 0xFFFF && CheckCmapFormat4(cmapData, sub, targetCodePoint))
-            {
+            if (TryMatchCmapSubtable(cmapData, recOff, targetCodePoint))
                 return true;
-            }
-            if (format == 12 && CheckCmapFormat12(cmapData, sub, targetCodePoint))
-            {
-                return true;
-            }
         }
 
         return false;
+    }
+
+    private static bool TryMatchCmapSubtable(ReadOnlySpan<byte> cmapData, int recOff, int targetCodePoint)
+    {
+        ushort platformId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff, 2));
+        ushort encodingId = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(recOff + 2, 2));
+        uint subOff = BinaryPrimitives.ReadUInt32BigEndian(cmapData.Slice(recOff + 4, 4));
+        if (!IsUnicodeCmapSubtable(platformId, encodingId) || subOff > (uint)cmapData.Length)
+            return false;
+
+        int sub = (int)subOff;
+        if (sub + 2 > cmapData.Length)
+            return false;
+
+        ushort format = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(sub, 2));
+        if (format == 4 && targetCodePoint <= 0xFFFF)
+            return CheckCmapFormat4(cmapData, sub, targetCodePoint);
+        return format == 12 && CheckCmapFormat12(cmapData, sub, targetCodePoint);
     }
 
     private static bool IsUnicodeCmapSubtable(ushort platformId, ushort encodingId) =>
