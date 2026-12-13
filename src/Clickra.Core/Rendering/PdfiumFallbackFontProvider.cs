@@ -286,29 +286,34 @@ public static class PdfiumFallbackFontProvider
             ushort startCode = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(startCodesOff + (s * 2), 2));
             if (startCode == 0xFFFF)
                 break;
-            if (targetCodePoint >= startCode && targetCodePoint <= endCode)
+            if (targetCodePoint >= startCode && targetCodePoint <= endCode &&
+                CheckFormat4Segment(cmapData, s, targetCodePoint, startCode, idDeltaOff, idRangeOff))
             {
-                ushort rangeOff = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(idRangeOff + (s * 2), 2));
-                if (rangeOff == 0)
-                {
-                    short delta = BinaryPrimitives.ReadInt16BigEndian(cmapData.Slice(idDeltaOff + (s * 2), 2));
-                    int glyphId = (targetCodePoint + delta) & 0xFFFF;
-                    if (glyphId != 0)
-                        return true;
-                }
-                else
-                {
-                    int glyphIndexOff = idRangeOff + (s * 2) + rangeOff + ((targetCodePoint - startCode) * 2);
-                    if (glyphIndexOff + 2 <= cmapData.Length &&
-                        BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(glyphIndexOff, 2)) != 0)
-                    {
-                        return true;
-                    }
-                }
+                return true;
             }
         }
 
         return false;
+    }
+
+    private static bool CheckFormat4Segment(
+        ReadOnlySpan<byte> cmapData,
+        int segmentIndex,
+        int targetCodePoint,
+        ushort startCode,
+        int idDeltaOff,
+        int idRangeOff)
+    {
+        ushort rangeOff = BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(idRangeOff + (segmentIndex * 2), 2));
+        if (rangeOff == 0)
+        {
+            short delta = BinaryPrimitives.ReadInt16BigEndian(cmapData.Slice(idDeltaOff + (segmentIndex * 2), 2));
+            return ((targetCodePoint + delta) & 0xFFFF) != 0;
+        }
+
+        int glyphIndexOff = idRangeOff + (segmentIndex * 2) + rangeOff + ((targetCodePoint - startCode) * 2);
+        return glyphIndexOff + 2 <= cmapData.Length &&
+               BinaryPrimitives.ReadUInt16BigEndian(cmapData.Slice(glyphIndexOff, 2)) != 0;
     }
 
     private static bool CheckCmapFormat12(ReadOnlySpan<byte> cmapData, int sub, int targetCodePoint)
