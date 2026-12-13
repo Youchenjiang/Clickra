@@ -21,6 +21,7 @@ static partial class TestSuite
         runner.Run("Zoom preview overlay: toolbar bounds and window sizing across all 5 locales", TestZoomOverlayLayoutAcrossLocales);
         runner.Run("Empty path guard and history fallback: 3 entry points, 5-locale HistoryRowView, and real data isolation", TestEmptyPathGuardAndHistoryFallback);
         runner.Run("Multi-monitor positioning: CompactProgressWindow places on right screen before Show", TestMultiMonitorCompactPositioning);
+        runner.Run("Print options layout: NumericUpDown matches ComboBox height and vertical centering", TestPrintOptionsNumericUpDownLayout);
     }
 
     private static string? FindRepoRoot()
@@ -335,6 +336,35 @@ static partial class TestSuite
         PixelPoint staggered = CompactProgressWindow.CalculateBottomRightStaggeredPosition(rightScreenArea, 1.0, 440, 200, 0);
         Assert.True(staggered.X >= 1920 && staggered.X + 440 <= 3840, $"Staggered X ({staggered.X}) must be on right screen.");
         Assert.True(staggered.Y >= 0 && staggered.Y + 200 <= 1040, $"Staggered Y ({staggered.Y}) must be within right screen.");
+    }
+
+    private static void TestPrintOptionsNumericUpDownLayout()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("Repository root not found.");
+        string samplePdf = Path.Combine(root, "tmp", "acceptance", "fixtures", "Merged_PDF.pdf");
+        if (!File.Exists(samplePdf)) throw new TestSkippedException($"Sample PDF not found at {samplePdf}.");
+
+        var printVm = new CompactProgressViewModel("print-pdf", [samplePdf]);
+        printVm.PreparePrintOptions();
+        var win = new CompactProgressWindow { DataContext = printVm, Width = 760, Height = 620 };
+        win.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            win.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            var numeric = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win)
+                .OfType<NumericUpDown>().FirstOrDefault(n => n.IsEffectivelyVisible);
+            var combo = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win)
+                .OfType<ComboBox>().FirstOrDefault(c => c.IsEffectivelyVisible);
+            Assert.True(numeric is not null && combo is not null, "PrintOptionsView must render NumericUpDown and ComboBox.");
+            Assert.True(Math.Abs(numeric!.Bounds.Height - combo!.Bounds.Height) <= 1.0,
+                $"NumericUpDown height ({numeric.Bounds.Height:F1}) must match ComboBox height ({combo.Bounds.Height:F1}).");
+            Assert.Equal(Avalonia.Layout.VerticalAlignment.Center, numeric.VerticalContentAlignment);
+        }
+        finally { win.Close(); }
     }
 
     private sealed class StubHistoryRowHost : IHistoryRowHost
