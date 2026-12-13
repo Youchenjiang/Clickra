@@ -145,6 +145,8 @@ public sealed class HistoryRowViewModel : ViewModelBase
     private string GetErrorDetail()
     {
         if (State != HistoryRowState.Failed) return "";
+        if (InputPaths.Count == 0)
+            return Strings.T("ui_history_no_file_received");
         if (string.Equals(Item.Entry.ErrorMessage, "Abandoned", StringComparison.OrdinalIgnoreCase))
             return Strings.T("ui_history_row_interrupted_before_finishing");
         return Clickra.Core.Application.ConversionUserErrorMapper.ToUserFacingMessage(Item.ErrorMessage, Strings.Language);
