@@ -167,7 +167,7 @@ public static class PlatformCapabilityCatalog
         {
             ActionAvailability.Available => null,
             ActionAvailability.RequiresLibreOffice => ReasonRequiresLibreOfficeKey,
-            _ => command != null && command.StartsWith("pdf2img-", StringComparison.OrdinalIgnoreCase)
+            _ => command?.StartsWith("pdf2img-", StringComparison.OrdinalIgnoreCase) == true
                 ? ReasonPdfImageFormatUnavailableKey
                 : ReasonWindowsOnlyKey,
         };
