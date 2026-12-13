@@ -20,6 +20,7 @@ static partial class TestSuite
         runner.Run("Context-menu mode: compact options state for pdf2img 560x360 lifecycle", TestCompactOptionsPdfToImage);
         runner.Run("Zoom preview overlay: toolbar bounds and window sizing across all 5 locales", TestZoomOverlayLayoutAcrossLocales);
         runner.Run("Empty path guard and history fallback: 3 entry points, 5-locale HistoryRowView, and real data isolation", TestEmptyPathGuardAndHistoryFallback);
+        runner.Run("Multi-monitor positioning: CompactProgressWindow places on right screen before Show", TestMultiMonitorCompactPositioning);
     }
 
     private static string? FindRepoRoot()
@@ -320,6 +321,20 @@ static partial class TestSuite
 
         if (histWriteBefore is not null) Assert.Equal(histWriteBefore.Value, File.GetLastWriteTimeUtc(realHistory), "Real history.log must not be modified by tests.");
         if (setWriteBefore is not null) Assert.Equal(setWriteBefore.Value, File.GetLastWriteTimeUtc(realSettings), "Real settings.conf must not be modified by tests.");
+    }
+
+    private static void TestMultiMonitorCompactPositioning()
+    {
+        // Primary screen on left (0,0,1920,1040), secondary screen on right (1920,0,1920,1040)
+        var rightScreenArea = new PixelRect(1920, 0, 1920, 1040);
+        PixelPoint centered = CompactProgressWindow.CalculateCenteredPosition(rightScreenArea, 1.0, 620, 420);
+        Assert.True(centered.X >= 1920 && centered.X + 620 <= 3840, $"Centered X ({centered.X}) must be on right screen.");
+        Assert.Equal(1920 + (1920 - 620) / 2, centered.X);
+        Assert.Equal((1040 - 420) / 2, centered.Y);
+
+        PixelPoint staggered = CompactProgressWindow.CalculateBottomRightStaggeredPosition(rightScreenArea, 1.0, 440, 200, 0);
+        Assert.True(staggered.X >= 1920 && staggered.X + 440 <= 3840, $"Staggered X ({staggered.X}) must be on right screen.");
+        Assert.True(staggered.Y >= 0 && staggered.Y + 200 <= 1040, $"Staggered Y ({staggered.Y}) must be within right screen.");
     }
 
     private sealed class StubHistoryRowHost : IHistoryRowHost
