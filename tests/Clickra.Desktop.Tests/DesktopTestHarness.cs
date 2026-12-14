@@ -111,19 +111,25 @@ sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, Test
         int[] bucket = category == TestCategory.Guard ? _guardCounts : _functionalCounts;
         for (int iter = 0; iter < _effectiveRepeat; iter++)
         {
-            var savedCulture = CultureInfo.CurrentCulture;
-            var savedUiCulture = CultureInfo.CurrentUICulture;
+            RunSingleIteration(name, test, tag, bucket);
+        }
+    }
 
-            try
-            {
-                ResetSuiteDataDirectory();
-                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-                CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+    private void RunSingleIteration(string name, Action test, string tag, int[] bucket)
+    {
+        var savedCulture = CultureInfo.CurrentCulture;
+        var savedUiCulture = CultureInfo.CurrentUICulture;
 
-                test();
-                bucket[0]++;
-                Console.WriteLine($"PASS{tag} {name}");
-            }
+        try
+        {
+            ResetSuiteDataDirectory();
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+
+            test();
+            bucket[0]++;
+            Console.WriteLine($"PASS{tag} {name}");
+        }
         catch (TestSkippedException ex)
         {
             if (requireFixtures)
@@ -144,12 +150,11 @@ sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, Test
             Console.WriteLine($"FAIL{tag} {name}");
             Console.WriteLine(ex.Message);
         }
-            finally
-            {
-                CultureInfo.CurrentCulture = savedCulture;
-                CultureInfo.CurrentUICulture = savedUiCulture;
-                ResetSuiteDataDirectory();
-            }
+        finally
+        {
+            CultureInfo.CurrentCulture = savedCulture;
+            CultureInfo.CurrentUICulture = savedUiCulture;
+            ResetSuiteDataDirectory();
         }
     }
 
