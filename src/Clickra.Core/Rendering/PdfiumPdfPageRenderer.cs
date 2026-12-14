@@ -122,6 +122,27 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
             password);
     }
 
+    private static IntPtr LoadDocumentLocked(string filePath, string? password, out PdfPageRenderOutcome? failure)
+    {
+        IntPtr doc = PdfiumNative.FPDF_LoadDocument(filePath, password);
+        if (doc != IntPtr.Zero)
+        {
+            failure = null;
+            return doc;
+        }
+
+        uint err = PdfiumNative.FPDF_GetLastError();
+        PdfRenderStatus status = err == FPDF_ERR_PASSWORD
+            ? PdfRenderStatus.PasswordRequiredOrInvalid
+            : PdfRenderStatus.Failed;
+        failure = new PdfPageRenderOutcome(
+            null,
+            status,
+            Array.Empty<MissingGlyphScript>().ToHashSet(),
+            ErrorMessage: $"FPDF_LoadDocument failed (err={err})");
+        return IntPtr.Zero;
+    }
+
     private static PdfPageRenderOutcome RenderCore(
         string filePath,
         int pageNumber1Based,
@@ -152,18 +173,10 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
             UnmappedFonts.Clear();
             _usedFallbackFont = false;
 
-            IntPtr doc = PdfiumNative.FPDF_LoadDocument(filePath, password);
-            if (doc == IntPtr.Zero)
+            IntPtr doc = LoadDocumentLocked(filePath, password, out PdfPageRenderOutcome? loadFailure);
+            if (loadFailure is not null)
             {
-                uint err = PdfiumNative.FPDF_GetLastError();
-                PdfRenderStatus status = err == FPDF_ERR_PASSWORD
-                    ? PdfRenderStatus.PasswordRequiredOrInvalid
-                    : PdfRenderStatus.Failed;
-                return new PdfPageRenderOutcome(
-                    null,
-                    status,
-                    Array.Empty<MissingGlyphScript>().ToHashSet(),
-                    ErrorMessage: $"FPDF_LoadDocument failed (err={err})");
+                return loadFailure;
             }
 
             IntPtr formInfoPtr = Marshal.AllocHGlobal(512);
