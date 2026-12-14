@@ -83,9 +83,9 @@ internal static class ImageDpiMetadataHelper
         }
 
         byte[] result = new byte[pngBytes.Length + chunk.Length];
-        Buffer.BlockCopy(pngBytes, 0, result, 0, insertPos);
-        Buffer.BlockCopy(chunk, 0, result, insertPos, chunk.Length);
-        Buffer.BlockCopy(pngBytes, insertPos, result, insertPos + chunk.Length, pngBytes.Length - insertPos);
+        pngBytes.AsSpan(0, insertPos).CopyTo(result);
+        chunk.AsSpan().CopyTo(result.AsSpan(insertPos));
+        pngBytes.AsSpan(insertPos).CopyTo(result.AsSpan(insertPos + chunk.Length));
         return result;
     }
 
@@ -122,8 +122,8 @@ internal static class ImageDpiMetadataHelper
         byte[] result = new byte[jpegBytes.Length + app0.Length];
         result[0] = jpegBytes[0];
         result[1] = jpegBytes[1];
-        Buffer.BlockCopy(app0, 0, result, 2, app0.Length);
-        Buffer.BlockCopy(jpegBytes, 2, result, 2 + app0.Length, jpegBytes.Length - 2);
+        app0.AsSpan().CopyTo(result.AsSpan(2));
+        jpegBytes.AsSpan(2).CopyTo(result.AsSpan(2 + app0.Length));
         return result;
     }
 
