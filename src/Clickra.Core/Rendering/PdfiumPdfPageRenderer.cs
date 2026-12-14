@@ -558,10 +558,6 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     private static unsafe IntPtr TryMapDefaultSysFont(
         int weight,
         int bItalic,
@@ -585,6 +581,8 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         return IntPtr.Zero;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static unsafe IntPtr OnSysFontMapFont(
         IntPtr pThis,
         int weight,
