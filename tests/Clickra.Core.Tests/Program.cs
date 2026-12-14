@@ -105,6 +105,22 @@ TestSuite.RegisterBatch4ExternalToolsTests(runner);
 TestSuite.RegisterPlatformCapabilityTests(runner);
 TestSuite.RegisterBitmapServiceTests(runner);
 TestSuite.RegisterLinuxContextMenuTests(runner);
+runner.RunGuard("All TestSuite Register* methods are invoked", () =>
+{
+    string? testDir = TestSuite.FindRepoRoot() is { } root ? Path.Combine(root, "tests", "Clickra.Core.Tests") : null;
+    if (testDir is null || !Directory.Exists(testDir)) return;
+    string allSource = string.Join("\n", Directory.EnumerateFiles(testDir, "*.cs").Select(File.ReadAllText));
+    var registerMethods = typeof(TestSuite)
+        .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+        .Where(m => m.Name.StartsWith("Register", StringComparison.Ordinal) &&
+                    m.GetParameters().Length == 1 &&
+                    m.GetParameters()[0].ParameterType == typeof(TestRunner))
+        .Select(m => m.Name)
+        .Distinct(StringComparer.Ordinal);
+    var uncalled = registerMethods.Where(name =>
+        System.Text.RegularExpressions.Regex.Matches(allSource, $@"\b{System.Text.RegularExpressions.Regex.Escape(name)}\s*\(").Count < 2).ToList();
+    Assert.True(uncalled.Count == 0, $"Uncalled TestSuite Register* methods: {string.Join(", ", uncalled)}");
+});
 
 // Print an explicit summary so CI logs show the actual executed test count
 // instead of only a build-success signal. Skipped counts fixture-dependent

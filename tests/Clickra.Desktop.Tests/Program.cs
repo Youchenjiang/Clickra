@@ -53,6 +53,25 @@ TestSuite.RegisterCompactProgressTests(runner);
 TestSuite.RegisterBatch3HistoryTests(runner);
 TestSuite.RegisterBatch3SettingsAndMainWindowTests(runner);
 TestSuite.RegisterBatch3OrderAndPrintPreviewTests(runner);
+runner.RunGuard("All TestSuite Register* methods are invoked", () =>
+{
+    string? dir = AppContext.BaseDirectory;
+    while (dir is not null && !Directory.Exists(Path.Combine(dir, "tests", "Clickra.Desktop.Tests")))
+        dir = Directory.GetParent(dir)?.FullName;
+    if (dir is null) return;
+    string testDir = Path.Combine(dir, "tests", "Clickra.Desktop.Tests");
+    string allSource = string.Join("\n", Directory.EnumerateFiles(testDir, "*.cs").Select(File.ReadAllText));
+    var registerMethods = typeof(TestSuite)
+        .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+        .Where(m => m.Name.StartsWith("Register", StringComparison.Ordinal) &&
+                    m.GetParameters().Length == 1 &&
+                    m.GetParameters()[0].ParameterType == typeof(TestRunner))
+        .Select(m => m.Name)
+        .Distinct(StringComparer.Ordinal);
+    var uncalled = registerMethods.Where(name =>
+        System.Text.RegularExpressions.Regex.Matches(allSource, $@"\b{System.Text.RegularExpressions.Regex.Escape(name)}\s*\(").Count < 2).ToList();
+    Assert.True(uncalled.Count == 0, $"Uncalled TestSuite Register* methods: {string.Join(", ", uncalled)}");
+});
 
 runner.PrintSummary();
 
