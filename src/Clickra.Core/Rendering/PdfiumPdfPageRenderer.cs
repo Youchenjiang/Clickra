@@ -444,30 +444,23 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         {
             return MissingGlyphScript.Korean;
         }
-
-        if (codePoint is (>= 0x3040 and <= 0x309F) or (>= 0x30A0 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF))
+        if (IsKanaCodePoint(codePoint))
         {
             return MissingGlyphScript.Japanese;
         }
-
-        if (codePoint is (>= 0x4E00 and <= 0x9FFF) or (>= 0x3400 and <= 0x4DBF) or (>= 0x20000 and <= 0x2A6DF))
-        {
-            if (charset == FXFONT_GB2312_CHARSET)
-                return MissingGlyphScript.SimplifiedChinese;
-            if (charset == FXFONT_HANGEUL_CHARSET)
-                return MissingGlyphScript.Korean;
-            if (charset == FXFONT_SHIFTJIS_CHARSET)
-                return MissingGlyphScript.Japanese;
-            if (charset == FXFONT_CHINESEBIG5_CHARSET)
-                return MissingGlyphScript.TraditionalChinese;
-
-            // Since NotoSansTC-Regular.ttf already includes common Traditional Chinese and Kanji,
-            // missing CJK ideographs when fallback is active are predominantly Simplified Chinese.
-            return _usedFallbackFont ? MissingGlyphScript.SimplifiedChinese : MissingGlyphScript.TraditionalChinese;
-        }
-
-        return MissingGlyphScript.Other;
+        return IsCjkUnifiedCodePoint(codePoint)
+            ? ClassifyCjkUnifiedByCharset(charset)
+            : MissingGlyphScript.Other;
     }
+
+    private static MissingGlyphScript ClassifyCjkUnifiedByCharset(int charset) => charset switch
+    {
+        FXFONT_GB2312_CHARSET => MissingGlyphScript.SimplifiedChinese,
+        FXFONT_HANGEUL_CHARSET => MissingGlyphScript.Korean,
+        FXFONT_SHIFTJIS_CHARSET => MissingGlyphScript.Japanese,
+        FXFONT_CHINESEBIG5_CHARSET => MissingGlyphScript.TraditionalChinese,
+        _ => _usedFallbackFont ? MissingGlyphScript.SimplifiedChinese : MissingGlyphScript.TraditionalChinese,
+    };
 
     private static bool EnsureInitializedLocked()
     {
@@ -567,6 +560,30 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
+    private static unsafe IntPtr TryMapDefaultSysFont(
+        int weight,
+        int bItalic,
+        int charset,
+        int pitchFamily,
+        IntPtr face,
+        IntPtr bExact)
+    {
+        if (_defaultSysFontPtr == IntPtr.Zero) return IntPtr.Zero;
+        var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
+        if (def->MapFont == null) return IntPtr.Zero;
+
+        IntPtr mapped = def->MapFont(_defaultSysFontPtr, weight, bItalic, charset, pitchFamily, face, bExact);
+        if (mapped == IntPtr.Zero) return IntPtr.Zero;
+        if (MappedFontSupportsCharset(def, mapped, charset)) return mapped;
+
+        if (def->DeleteFont != null)
+        {
+            def->DeleteFont(_defaultSysFontPtr, mapped);
+        }
+        return IntPtr.Zero;
+    }
+
     private static unsafe IntPtr OnSysFontMapFont(
         IntPtr pThis,
         int weight,
@@ -577,25 +594,10 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         IntPtr bExact)
     {
         _ = pThis;
-        if (_defaultSysFontPtr != IntPtr.Zero)
+        IntPtr defaultMapped = TryMapDefaultSysFont(weight, bItalic, charset, pitchFamily, face, bExact);
+        if (defaultMapped != IntPtr.Zero)
         {
-            var def = (FpdfSysFontInfo*)_defaultSysFontPtr;
-            if (def->MapFont != null)
-            {
-                IntPtr mapped = def->MapFont(_defaultSysFontPtr, weight, bItalic, charset, pitchFamily, face, bExact);
-                if (mapped != IntPtr.Zero)
-                {
-                    if (MappedFontSupportsCharset(def, mapped, charset))
-                    {
-                        return mapped;
-                    }
-
-                    if (def->DeleteFont != null)
-                    {
-                        def->DeleteFont(_defaultSysFontPtr, mapped);
-                    }
-                }
-            }
+            return defaultMapped;
         }
 
         string faceName = Marshal.PtrToStringUTF8(face) ?? string.Empty;
