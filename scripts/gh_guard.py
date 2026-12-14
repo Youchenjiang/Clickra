@@ -175,7 +175,32 @@ def _validate_gh_tail(args, allowed_flags):
     return None
 
 
+_READONLY_API_PATH_RE = re.compile(
+    r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:commits/[0-9a-fA-F]{7,40}/check-runs|check-runs/\d+/annotations)(?:\?.*)?$"
+)
+
+
+def _validate_api_args(tail):
+    if not tail:
+        return "only allowlisted read-only gh commands are permitted"
+    endpoint = tail[0]
+    if endpoint.startswith("-") or not _READONLY_API_PATH_RE.match(endpoint):
+        return "only allowlisted read-only gh api check-run endpoints are permitted"
+    idx = 1
+    while idx < len(tail):
+        flag = tail[idx]
+        if flag == "--paginate":
+            idx += 1
+        elif flag == "--jq" and idx + 1 < len(tail):
+            idx += 2
+        else:
+            return f"disallowed flag for read-only gh api: {flag}"
+    return None
+
+
 def validate_gh_args(args):
+    if len(args) >= 2 and args[0] == "api":
+        return _validate_api_args(args[1:])
     if len(args) < 2 or tuple(args[:2]) not in SAFE_COMMANDS:
         return "only allowlisted read-only gh commands are permitted"
     return _validate_gh_tail(args[2:], SAFE_FLAGS[tuple(args[:2])])
