@@ -795,6 +795,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         public delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> DeleteFont;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("DeepSource", "CS-W1059", Justification = "PdfiumNative is a private nested class; P/Invoke declarations are not exposed outside PdfiumPdfPageRenderer.")]
     private static class PdfiumNative
     {
         [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
