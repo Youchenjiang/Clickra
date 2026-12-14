@@ -590,6 +590,11 @@ static partial class TestSuite
             Assert.Equal(15, fallbackTotal);
         });
 
+        RegisterCupsAndRotationTests(runner);
+    }
+
+    private static void RegisterCupsAndRotationTests(TestRunner runner)
+    {
         runner.Run("PDF print: a portrait page rotated 90 degrees prints as landscape at its displayed size", () =>
         {
             // Forms exported by iText often store an A4 portrait MediaBox with /Rotate 90.
