@@ -299,24 +299,29 @@ public partial class App : Application
             for (int i = 0; i < 30; i++)
             {
                 bool done = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (!vm.Convert.Options.HasPrinters) return false;
-                    if (vm.Convert.Options.CanDuplex)
-                        vm.Convert.Options.DuplexIndex = 1;
-                    if (desktop.MainWindow is { } mainWin)
-                    {
-                        var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin)
-                            .OfType<Views.Controls.PrintOptionsView>()
-                            .SelectMany(v => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<Avalonia.Controls.ScrollViewer>())
-                            .FirstOrDefault();
-                        if (sv is not null)
-                            sv.Offset = new Avalonia.Vector(0, 140);
-                    }
-                    return true;
-                });
+                    ApplyProbePrintDuplex(desktop, vm));
                 if (done) break;
                 await System.Threading.Tasks.Task.Delay(150).ConfigureAwait(false);
             }
         });
+    }
+
+    private static bool ApplyProbePrintDuplex(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        MainWindowViewModel vm)
+    {
+        if (!vm.Convert.Options.HasPrinters) return false;
+        if (vm.Convert.Options.CanDuplex)
+            vm.Convert.Options.DuplexIndex = 1;
+        if (desktop.MainWindow is { } mainWin)
+        {
+            var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(mainWin)
+                .OfType<Views.Controls.PrintOptionsView>()
+                .SelectMany(v => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<Avalonia.Controls.ScrollViewer>())
+                .FirstOrDefault();
+            if (sv is not null)
+                sv.Offset = new Avalonia.Vector(0, 140);
+        }
+        return true;
     }
 }
