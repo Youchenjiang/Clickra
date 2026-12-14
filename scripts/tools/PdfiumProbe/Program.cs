@@ -475,6 +475,27 @@ internal static partial class Program
     /// cells and verifies (1) each cell has ink pixels (not blank) and (2) distinct characters
     /// produce distinct ink patterns (not identical tofu '□' boxes).
     /// </summary>
+    private static (bool[] Mask, int Ink) ExtractCellInkMask(
+        byte[] bgra, int width, int height, int xPt, int topY, double scale, int cellSize)
+    {
+        int x0 = Math.Clamp((int)Math.Round(xPt * scale), 0, Math.Max(0, width - cellSize));
+        int y0 = Math.Clamp(topY, 0, Math.Max(0, height - cellSize));
+        bool[] mask = new bool[cellSize * cellSize];
+        int ink = 0;
+        for (int dy = 0; dy < cellSize; dy++)
+        {
+            int row = (y0 + dy) * width * 4;
+            for (int dx = 0; dx < cellSize; dx++)
+            {
+                int idx = row + (x0 + dx) * 4;
+                bool isInk = bgra[idx] < 220 || bgra[idx + 1] < 220 || bgra[idx + 2] < 220;
+                mask[dy * cellSize + dx] = isInk;
+                if (isInk) ink++;
+            }
+        }
+        return (mask, ink);
+    }
+
     private static (bool Ok, string Detail) CheckCjkGlyphsDeterministic(byte[] bgra, int width, int height)
     {
         // Characters are placed at y=80pt from top (page height 842pt), x=60, 110, 160, 210, 260 pt, font size 32pt.
@@ -487,21 +508,7 @@ internal static partial class Program
         var inkCounts = new List<int>();
         foreach (int xPt in xs)
         {
-            int x0 = Math.Clamp((int)Math.Round(xPt * scale), 0, Math.Max(0, width - cellSize));
-            int y0 = Math.Clamp(topY, 0, Math.Max(0, height - cellSize));
-            bool[] mask = new bool[cellSize * cellSize];
-            int ink = 0;
-            for (int dy = 0; dy < cellSize; dy++)
-            {
-                int row = (y0 + dy) * width * 4;
-                for (int dx = 0; dx < cellSize; dx++)
-                {
-                    int idx = row + (x0 + dx) * 4;
-                    bool isInk = bgra[idx] < 220 || bgra[idx + 1] < 220 || bgra[idx + 2] < 220;
-                    mask[dy * cellSize + dx] = isInk;
-                    if (isInk) ink++;
-                }
-            }
+            (bool[] mask, int ink) = ExtractCellInkMask(bgra, width, height, xPt, topY, scale, cellSize);
             cellMasks.Add(mask);
             inkCounts.Add(ink);
         }
