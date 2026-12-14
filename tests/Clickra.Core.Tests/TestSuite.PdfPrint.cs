@@ -483,6 +483,11 @@ static partial class TestSuite
             Assert.True(PrintPdfOptions.ParseOrientation("unknown") == PrintOrientation.Auto, "Unknown must resolve to Auto");
         });
 
+        RegisterPrintLayoutTests(runner);
+    }
+
+    private static void RegisterPrintLayoutTests(TestRunner runner)
+    {
         runner.Run("PDF print: processor correctly detects per-page landscape orientation", () =>
         {
             string tempPdf = CreateTwoPagePdf((800, 600), (600, 800));
