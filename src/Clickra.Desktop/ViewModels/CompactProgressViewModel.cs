@@ -562,44 +562,33 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             "md-to-docx" => "md2word",
             _ => Command.ToLowerInvariant(),
         };
-        var options = new ActionOptionsViewModel();
-        options.Reset(optCmd);
-        string actionName = Strings.T(optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf");
-        string GetStartText() => options.BlockingText.Length > 0
-            ? options.BlockingText
-            : Strings.F("ui_start_bar_start_action", (ActionParamKey, actionName));
-
-        options.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText))
-            {
-                UpdateOptionsActionState(GetStartText(), options.IsReady);
-            }
-        };
-        Options = options;
-        string fileHeader = Files.Count == 1
-            ? Path.GetFileName(Files[0])
-            : Strings.Count(FilesCountKey, Files.Count);
-        EnterOptions(
+        EnterActionOptions(
+            optCmd,
+            optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf",
             720,
-            500,
-            fileHeader,
-            GetCompactOutputSummaryText(),
-            GetStartText(),
-            options.IsReady,
-            () =>
-            {
-                Dictionary<string, object> built = options.Build();
-                Options = null;
-                return built;
-            });
+            500);
     }
 
     public void PreparePdfToImageOptions()
     {
+        EnterActionOptions(
+            "pdf2img",
+            "ui_catalog_convert_to_images",
+            620,
+            420,
+            static options => options.SavePdfImageDefault());
+    }
+
+    private void EnterActionOptions(
+        string command,
+        string actionNameKey,
+        int width,
+        int height,
+        Action<ActionOptionsViewModel>? beforeBuild = null)
+    {
         var options = new ActionOptionsViewModel();
-        options.Reset("pdf2img");
-        string actionName = Strings.T("ui_catalog_convert_to_images");
+        options.Reset(command);
+        string actionName = Strings.T(actionNameKey);
         string GetStartText() => options.BlockingText.Length > 0
             ? options.BlockingText
             : Strings.F("ui_start_bar_start_action", (ActionParamKey, actionName));
@@ -616,15 +605,15 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             ? Path.GetFileName(Files[0])
             : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
-            620,
-            420,
+            width,
+            height,
             fileHeader,
             GetCompactOutputSummaryText(),
             GetStartText(),
             options.IsReady,
             () =>
             {
-                options.SavePdfImageDefault();
+                beforeBuild?.Invoke(options);
                 Dictionary<string, object> built = options.Build();
                 Options = null;
                 return built;

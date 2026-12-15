@@ -311,25 +311,7 @@ internal sealed class SkiaBitmapService : IBitmapService
         byte[] row = new byte[rowBytes];
         for (int y = 0; y < height; y++)
         {
-            int srcRow = y * width * channels;
-            for (int x = 0; x < width; x++)
-            {
-                int dst = x * 4;
-                int src = srcRow + x * channels;
-                if (channels == 1)
-                {
-                    byte g = pixels[src];
-                    row[dst] = g; row[dst + 1] = g; row[dst + 2] = g; row[dst + 3] = 255;
-                }
-                else if (channels == 3)
-                {
-                    row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = 255;
-                }
-                else
-                {
-                    row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = pixels[src + 3];
-                }
-            }
+            BitmapPixelHelper.PackRowToBgra32(pixels, y * width * channels, width, channels, row);
             System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(dstPtr, y * bitmap.RowBytes), rowBytes);
         }
         return new SkiaBitmapImage(bitmap);
@@ -405,21 +387,7 @@ internal sealed class SkiaBitmapService : IBitmapService
             {
                 System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(ptr, y * bgra.RowBytes), row, 0, rowBytes);
                 int dstRow = y * bgra.Width * channels;
-                for (int x = 0; x < bgra.Width; x++)
-                {
-                    int off = x * 4;
-                    if (channels == 1)
-                    {
-                        output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
-                    }
-                    else
-                    {
-                        int dst = dstRow + x * 3;
-                        output[dst] = row[off + 2];
-                        output[dst + 1] = row[off + 1];
-                        output[dst + 2] = row[off];
-                    }
-                }
+                BitmapPixelHelper.UnpackBgra32Row(row, output, dstRow, bgra.Width, channels);
             }
             return output;
         }
