@@ -28,56 +28,87 @@ static partial class TestSuite
 {
     public static void RegisterBatch2OptionsAndWorkspacesTests(TestRunner runner)
     {
-        runner.Run("Batch 2 options: ActionOptionsViewModel builds execution options for all commands", TestActionOptionsBuildsEveryCommand);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds compression and pdf2img options", TestActionOptionsCompressionAndPdfToImage);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds translate and decrypt options", TestActionOptionsTranslateAndDecrypt);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds image format and markdown options", TestActionOptionsImageFormatsAndMarkdown);
         runner.Run("Batch 2 options: ActionOptionsViewModel print preserves printer selection after discovery", TestActionOptionsPrintDiscoveryAndOptions);
         runner.Run("Batch 2 workspace: RenameWorkspaceViewModel covers rules, conflicts, and options", TestRenameWorkspaceRulesAndConflicts);
         runner.Run("Batch 2 workspace: SplitWorkspaceViewModel covers modes, cuts, and ZoomPreviewViewModel", TestSplitWorkspaceModesAndZoomPreview);
         runner.Run("Batch 2 workspace: TemplateCardViewModel covers themes and Word template states", TestTemplateCardViewModelStates);
     }
 
-    private static void TestActionOptionsBuildsEveryCommand()
+    private static void TestActionOptionsCompressionAndPdfToImage()
+    {
+        var options = new ActionOptionsViewModel();
+
+        // 1. compress-pdf
+        options.Reset(CompressPdfCommand);
+        options.PdfLevel = 2;
+        Dictionary<string, object> compressBuilt = options.Build();
+        Assert.Equal("high", compressBuilt[CompressPdfUseCase.LevelOptionKey]?.ToString());
+
+        // 2. img-compress
+        options.Reset("img-compress");
+        options.ImageLevel = 0;
+        options.ImageMaxDimIndex = 1;
+        Dictionary<string, object> imgCompressBuilt = options.Build();
+        ImageCompressionLevel expectedImgLevel = ImageCompressionOptions.FromSliderLevel(0);
+        Assert.Equal(ImageCompressionOptions.ToOptionName(expectedImgLevel), imgCompressBuilt["level"]?.ToString());
+        Assert.Equal(ImageCompressionOptions.GetQuality(expectedImgLevel), Convert.ToInt32(imgCompressBuilt["quality"]));
+        Assert.Equal(ActionOptionsViewModel.MaxDimValues[1], Convert.ToInt32(imgCompressBuilt["max_dimension"]));
+
+        // 3. pdf2img
+        options.Reset(PdfToImageCommand);
+        options.PdfImageFormatIndex = 1; // JPG
+        options.PdfImageDpiIndex = 2; // 150
+        options.PdfImagePages = "1-2";
+        options.PdfImageStitch = true;
+        Dictionary<string, object> pdf2imgBuilt = options.Build();
+        Assert.Equal("jpg", pdf2imgBuilt[PdfToImageOptions.FormatOptionKey]?.ToString());
+        Assert.Equal(150, Convert.ToInt32(pdf2imgBuilt[PdfToImageOptions.DpiOptionKey]));
+        Assert.Equal("1-2", pdf2imgBuilt[PdfToImageOptions.PagesOptionKey]?.ToString());
+        Assert.Equal(true, pdf2imgBuilt[PdfToImageOptions.StitchOptionKey]);
+
+        // Dedicated pdf2img format capabilities and platform override fallback
+        options.Reset("pdf2img");
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-webp", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        {
+            options.PdfImageFormatIndex = 2; // WebP
+            options.UpdatePdfImageCapabilities(DesktopPlatform.Linux);
+            Assert.True(!options.IsPdfImageWebpAllowed && options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed,
+                "Linux with overridden pdf2img-webp must disallow WebP.");
+            Assert.Equal(0, options.PdfImageFormatIndex,
+                "Disallowed WebP must fall back to first allowed format (PNG).");
+        }
+
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-png", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-jpg", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-webp", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        {
+            options.UpdatePdfImageCapabilities(DesktopPlatform.Linux);
+            Assert.True(!options.HasAllowedPdfImageFormat && !options.IsReady,
+                "Disabling all pdf2img formats must block readiness.");
+            Assert.Equal(
+                Clickra.Desktop.L10n.Strings.T(PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey),
+                options.BlockingText,
+                "BlockingText must use dedicated ReasonPdfImageFormatUnavailableKey.");
+        }
+
+        options.UpdatePdfImageCapabilities(DesktopPlatform.Windows);
+        Assert.True(options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed && options.IsPdfImageWebpAllowed && options.IsReady,
+            "Windows must allow all pdf2img formats and be ready.");
+    }
+
+    private static void TestActionOptionsTranslateAndDecrypt()
     {
         string prevEngine = SettingsController.TranslateEngine;
         string prevEndpoint = SettingsController.TranslateAiEndpoint;
         string prevModel = SettingsController.TranslateAiModel;
         string prevKey = SettingsController.TranslateAiApiKey;
-        string prevMdTheme = SettingsController.MarkdownTheme;
-        string prevMdPaper = SettingsController.MarkdownPaper;
-        string prevMdText = SettingsController.MarkdownTextSize;
-        string prevMdCode = SettingsController.MarkdownCodeTheme;
-        string prevMdTplPath = SettingsController.MarkdownTemplatePath;
 
         try
         {
             var options = new ActionOptionsViewModel();
-
-            // 1. compress-pdf
-            options.Reset(CompressPdfCommand);
-            options.PdfLevel = 2;
-            Dictionary<string, object> compressBuilt = options.Build();
-            Assert.Equal("high", compressBuilt[CompressPdfUseCase.LevelOptionKey]?.ToString());
-
-            // 2. img-compress
-            options.Reset("img-compress");
-            options.ImageLevel = 0;
-            options.ImageMaxDimIndex = 1;
-            Dictionary<string, object> imgCompressBuilt = options.Build();
-            ImageCompressionLevel expectedImgLevel = ImageCompressionOptions.FromSliderLevel(0);
-            Assert.Equal(ImageCompressionOptions.ToOptionName(expectedImgLevel), imgCompressBuilt["level"]?.ToString());
-            Assert.Equal(ImageCompressionOptions.GetQuality(expectedImgLevel), Convert.ToInt32(imgCompressBuilt["quality"]));
-            Assert.Equal(ActionOptionsViewModel.MaxDimValues[1], Convert.ToInt32(imgCompressBuilt["max_dimension"]));
-
-            // 3. pdf2img
-            options.Reset(PdfToImageCommand);
-            options.PdfImageFormatIndex = 1; // JPG
-            options.PdfImageDpiIndex = 2; // 150
-            options.PdfImagePages = "1-2";
-            options.PdfImageStitch = true;
-            Dictionary<string, object> pdf2imgBuilt = options.Build();
-            Assert.Equal("jpg", pdf2imgBuilt[PdfToImageOptions.FormatOptionKey]?.ToString());
-            Assert.Equal(150, Convert.ToInt32(pdf2imgBuilt[PdfToImageOptions.DpiOptionKey]));
-            Assert.Equal("1-2", pdf2imgBuilt[PdfToImageOptions.PagesOptionKey]?.ToString());
-            Assert.Equal(true, pdf2imgBuilt[PdfToImageOptions.StitchOptionKey]);
 
             // 4. translate-pdf (standard + custom AI)
             options.Reset("translate-pdf");
@@ -102,6 +133,27 @@ static partial class TestSuite
             options.Password = "secret";
             Assert.True(options.IsReady, "Provided decrypt password must unblock.");
             Assert.Equal("secret", options.Build()["password"]?.ToString());
+        }
+        finally
+        {
+            SettingsController.TranslateEngine = prevEngine;
+            SettingsController.TranslateAiEndpoint = prevEndpoint;
+            SettingsController.TranslateAiModel = prevModel;
+            SettingsController.TranslateAiApiKey = prevKey;
+        }
+    }
+
+    private static void TestActionOptionsImageFormatsAndMarkdown()
+    {
+        string prevMdTheme = SettingsController.MarkdownTheme;
+        string prevMdPaper = SettingsController.MarkdownPaper;
+        string prevMdText = SettingsController.MarkdownTextSize;
+        string prevMdCode = SettingsController.MarkdownCodeTheme;
+        string prevMdTplPath = SettingsController.MarkdownTemplatePath;
+
+        try
+        {
+            var options = new ActionOptionsViewModel();
 
             // 6. img-to-* format card (both allowed and disallowed formats)
             options.Reset("img-to-png");
@@ -123,35 +175,6 @@ static partial class TestSuite
             options.SetAllowedImageFormats(_ => true, DesktopPlatform.Windows);
             Assert.True(!options.HasPlatformDisabledImageFormats && options.ImageFormatAllowed[3] && options.ImageFormatAllowed[4],
                 "Windows must allow all output image formats.");
-
-            // Dedicated pdf2img format capabilities and platform override fallback
-            options.Reset("pdf2img");
-            using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-webp", DesktopPlatform.Linux, ActionAvailability.Unavailable))
-            {
-                options.PdfImageFormatIndex = 2; // WebP
-                options.UpdatePdfImageCapabilities(DesktopPlatform.Linux);
-                Assert.True(!options.IsPdfImageWebpAllowed && options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed,
-                    "Linux with overridden pdf2img-webp must disallow WebP.");
-                Assert.Equal(0, options.PdfImageFormatIndex,
-                    "Disallowed WebP must fall back to first allowed format (PNG).");
-            }
-
-            using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-png", DesktopPlatform.Linux, ActionAvailability.Unavailable))
-            using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-jpg", DesktopPlatform.Linux, ActionAvailability.Unavailable))
-            using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-webp", DesktopPlatform.Linux, ActionAvailability.Unavailable))
-            {
-                options.UpdatePdfImageCapabilities(DesktopPlatform.Linux);
-                Assert.True(!options.HasAllowedPdfImageFormat && !options.IsReady,
-                    "Disabling all pdf2img formats must block readiness.");
-                Assert.Equal(
-                    Clickra.Desktop.L10n.Strings.T(PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey),
-                    options.BlockingText,
-                    "BlockingText must use dedicated ReasonPdfImageFormatUnavailableKey.");
-            }
-
-            options.UpdatePdfImageCapabilities(DesktopPlatform.Windows);
-            Assert.True(options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed && options.IsPdfImageWebpAllowed && options.IsReady,
-                "Windows must allow all pdf2img formats and be ready.");
 
             // ConvertViewModel context-menu intro properties
             Assert.True(ConvertViewModel.IsContextMenuSupported
@@ -178,10 +201,6 @@ static partial class TestSuite
         }
         finally
         {
-            SettingsController.TranslateEngine = prevEngine;
-            SettingsController.TranslateAiEndpoint = prevEndpoint;
-            SettingsController.TranslateAiModel = prevModel;
-            SettingsController.TranslateAiApiKey = prevKey;
             SettingsController.MarkdownTheme = prevMdTheme;
             SettingsController.MarkdownPaper = prevMdPaper;
             SettingsController.MarkdownTextSize = prevMdText;
