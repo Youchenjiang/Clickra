@@ -277,7 +277,7 @@ def _print_provider_reports(selected, mode, fetch):
             print(f"  Report unavailable: {safe_terminal(exc)}")
 
 
-def diagnose(repo, number, run=command, reports="failed", fetch=fetch_report):
+def diagnose(repo, number, run=command, reports="failed", fetch=fetch_report, fetch_deepsource=None):
     """Read failing check logs and review feedback; never mutate GitHub state."""
     pr = inspect(repo, number, run)
     head_sha = pr.get("headRefOid")
@@ -292,18 +292,21 @@ def diagnose(repo, number, run=command, reports="failed", fetch=fetch_report):
     for item in failed:
         _print_failed_check(item, repo, details.get(item.get("name") or item.get("context")) or {}, run)
     _print_provider_reports(failed if reports == "failed" else checks, reports, fetch)
-    _print_deepsource_diagnostics(failed)
+    if fetch_deepsource is None and fetch is fetch_report:
+        fetch_deepsource = fetch_deepsource_issues
+    if fetch_deepsource is not None:
+        _print_deepsource_diagnostics(failed, fetch_deepsource)
     _print_sonar_diagnostics(repo, number)
     return failed, _review_feedback(repo, number, passed, run)
 
 
-def _print_deepsource_diagnostics(failed_checks):
+def _print_deepsource_diagnostics(failed_checks, fetch_deepsource=fetch_deepsource_issues):
     for item in failed_checks:
         url = str(item.get("detailsUrl") or item.get("targetUrl") or "")
         if not url.startswith("https://app.deepsource.com/"):
             continue
         name = item.get("name") or item.get("context") or "DeepSource"
-        res = fetch_deepsource_issues(url)
+        res = fetch_deepsource(url)
         issues = res.get("issues") or []
         print(f"\n{safe_terminal(name)}: {res.get('total_count', len(issues))} issue(s)")
         for issue in issues:
@@ -585,7 +588,7 @@ def _execute_pr_action(args, run, repo, number):
         audit(repo, number, run, args.json, args.sonar)
     elif args.action == "sonar":
         _show_sonar(args, repo, number)
-    if args.action == "diagnose":
+    elif args.action == "diagnose":
         diagnose(repo, number, run, reports=args.reports)
     elif args.action == "verify":
         return _verify_pr(run, repo, number)
