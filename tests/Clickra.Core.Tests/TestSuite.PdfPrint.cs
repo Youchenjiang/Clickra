@@ -763,6 +763,11 @@ static partial class TestSuite
             }
         });
 
+        RegisterCupsVectorTests(runner);
+    }
+
+    private static void RegisterCupsVectorTests(TestRunner runner)
+    {
         runner.Run("PDF print: CUPS vector builder preserves vector text across simplex, range, N-up, landscape, Letter, and /Rotate", () =>
         {
             string srcPdf = Path.Combine(Path.GetTempPath(), $"clickra_cups_vec_{Guid.NewGuid():N}.pdf");
