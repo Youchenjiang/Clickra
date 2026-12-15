@@ -26,7 +26,7 @@ from sonar_audit import quality_metrics
 from pr_publication import push as guarded_push, remote_head, sync_main as guarded_sync
 from pr_creation import create as guarded_create
 from pr_verification import summarize
-from pr_reports import fetch_report
+from pr_reports import fetch_deepsource_issues, fetch_report
 
 SONAR_HOST_DEFAULT = "https://sonarcloud.io"
 
@@ -292,8 +292,27 @@ def diagnose(repo, number, run=command, reports="failed", fetch=fetch_report):
     for item in failed:
         _print_failed_check(item, repo, details.get(item.get("name") or item.get("context")) or {}, run)
     _print_provider_reports(failed if reports == "failed" else checks, reports, fetch)
+    _print_deepsource_diagnostics(failed)
     _print_sonar_diagnostics(repo, number)
     return failed, _review_feedback(repo, number, passed, run)
+
+
+def _print_deepsource_diagnostics(failed_checks):
+    for item in failed_checks:
+        url = str(item.get("detailsUrl") or item.get("targetUrl") or "")
+        if not url.startswith("https://app.deepsource.com/"):
+            continue
+        name = item.get("name") or item.get("context") or "DeepSource"
+        res = fetch_deepsource_issues(url)
+        issues = res.get("issues") or []
+        print(f"\n{safe_terminal(name)}: {res.get('total_count', len(issues))} issue(s)")
+        for issue in issues:
+            print(
+                f"  - [{safe_terminal(issue.get('severity', ''))}] "
+                f"{safe_terminal(issue.get('rule', ''))} "
+                f"{safe_terminal(issue.get('path', ''))}:{issue.get('line')} - "
+                f"{safe_terminal(issue.get('message', ''))}"
+            )
 
 
 def _print_sonar_diagnostics(repo, number):
@@ -506,6 +525,17 @@ def _execute_action(args, run):
             )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
+    if args.action == "deepsource":
+        res = fetch_deepsource_issues(args.url)
+        print(f"DeepSource: {res.get('total_count', len(res.get('issues', [])))} issue(s)")
+        for issue in res.get("issues") or []:
+            print(
+                f"  - [{safe_terminal(issue.get('severity', ''))}] "
+                f"{safe_terminal(issue.get('rule', ''))} "
+                f"{safe_terminal(issue.get('path', ''))}:{issue.get('line')} - "
+                f"{safe_terminal(issue.get('message', ''))}"
+            )
+        return 0
     number = pr_number(args.pr, repo, branch, run)
     return _execute_pr_action(args, run, repo, number)
 
@@ -555,7 +585,7 @@ def _execute_pr_action(args, run, repo, number):
         audit(repo, number, run, args.json, args.sonar)
     elif args.action == "sonar":
         _show_sonar(args, repo, number)
-    elif args.action == "diagnose":
+    if args.action == "diagnose":
         diagnose(repo, number, run, reports=args.reports)
     elif args.action == "verify":
         return _verify_pr(run, repo, number)
@@ -594,6 +624,8 @@ def main(argv=None, run=command):
     sonar = sub.add_parser("sonar", help="Read open/confirmed SonarQube Cloud PR issues")
     sonar.add_argument("pr", nargs="?")
     sonar.add_argument("--json", action="store_true")
+    ds = sub.add_parser("deepsource", help="Read all issues from a DeepSource run URL via headless browser")
+    ds.add_argument("url")
     ready = sub.add_parser("ready", help="Execute local pre-push gate without pushing")
     ready.add_argument("--body-file", required=True)
     prepare = sub.add_parser("prepare", help="Run quick PR policy checks without full build/NativeAOT")

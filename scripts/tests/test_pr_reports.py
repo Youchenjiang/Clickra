@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pr_reports import fetch_report
+from pr_reports import fetch_report, parse_deepsource_graphql_response
 
 
 class Response(io.BytesIO):
@@ -43,6 +43,37 @@ class ReportTests(unittest.TestCase):
         html = f"<html><body><p>{payload}</p></body></html>".encode("utf-8")
         report = fetch_report(url, lambda *_args, **_kwargs: Response(html, url))
         self.assertEqual(len(report["text"]), 7500)
+
+    def test_parse_deepsource_graphql_response(self):
+        sample = {
+            "data": {
+                "check": {
+                    "id": "Q2hlY2s6bGx4cWVkamU=",
+                    "allIssues": {
+                        "totalCount": 27,
+                        "pageInfo": {"hasNextPage": True, "endCursor": "YXJyYXljb25uZWN0aW9uOjE0"},
+                        "edges": [
+                            {
+                                "node": {
+                                    "shortcode": "CS-W1059",
+                                    "severity": "MAJOR",
+                                    "category": "BUG_RISK",
+                                    "path": "src/Clickra.Core/Rendering/PdfiumPdfPageRenderer.cs",
+                                    "beginLine": 800,
+                                    "text": "Externally declared unmanaged entity is exposed",
+                                }
+                            }
+                        ],
+                    },
+                }
+            }
+        }
+        parsed = parse_deepsource_graphql_response(sample)
+        self.assertEqual(parsed["total_count"], 27)
+        self.assertTrue(parsed["has_next_page"])
+        self.assertEqual(len(parsed["issues"]), 1)
+        self.assertEqual(parsed["issues"][0]["rule"], "CS-W1059")
+        self.assertEqual(parsed["issues"][0]["line"], 800)
 
 
 if __name__ == "__main__":
