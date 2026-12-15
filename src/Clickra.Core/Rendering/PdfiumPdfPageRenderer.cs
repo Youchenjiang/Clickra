@@ -143,6 +143,39 @@ internal sealed partial class PdfiumPdfPageRenderer : IPdfPageRenderer
         return IntPtr.Zero;
     }
 
+    private static IntPtr LoadPageLocked(IntPtr doc, int pageNumber1Based, IntPtr formHandle, out PdfPageRenderOutcome? failure)
+    {
+        int pageCount = FPDF_GetPageCount(doc);
+        if (pageNumber1Based < 1 || pageNumber1Based > pageCount)
+        {
+            failure = new PdfPageRenderOutcome(
+                null,
+                PdfRenderStatus.Failed,
+                Array.Empty<MissingGlyphScript>().ToHashSet(),
+                ErrorMessage: $"Page {pageNumber1Based} out of range ({pageCount})");
+            return IntPtr.Zero;
+        }
+
+        IntPtr page = FPDF_LoadPage(doc, pageNumber1Based - 1);
+        if (page == IntPtr.Zero)
+        {
+            failure = new PdfPageRenderOutcome(
+                null,
+                PdfRenderStatus.Failed,
+                Array.Empty<MissingGlyphScript>().ToHashSet(),
+                ErrorMessage: $"FPDF_LoadPage failed (err={FPDF_GetLastError()})");
+            return IntPtr.Zero;
+        }
+
+        if (formHandle != IntPtr.Zero)
+        {
+            FORM_OnAfterLoadPage(page, formHandle);
+        }
+
+        failure = null;
+        return page;
+    }
+
     private static PdfPageRenderOutcome RenderCore(
         string filePath,
         int pageNumber1Based,
@@ -186,29 +219,10 @@ internal sealed partial class PdfiumPdfPageRenderer : IPdfPageRenderer
 
             try
             {
-                int pageCount = FPDF_GetPageCount(doc);
-                if (pageNumber1Based < 1 || pageNumber1Based > pageCount)
+                IntPtr page = LoadPageLocked(doc, pageNumber1Based, formHandle, out PdfPageRenderOutcome? pageFailure);
+                if (pageFailure is not null)
                 {
-                    return new PdfPageRenderOutcome(
-                        null,
-                        PdfRenderStatus.Failed,
-                        Array.Empty<MissingGlyphScript>().ToHashSet(),
-                        ErrorMessage: $"Page {pageNumber1Based} out of range ({pageCount})");
-                }
-
-                IntPtr page = FPDF_LoadPage(doc, pageNumber1Based - 1);
-                if (page == IntPtr.Zero)
-                {
-                    return new PdfPageRenderOutcome(
-                        null,
-                        PdfRenderStatus.Failed,
-                        Array.Empty<MissingGlyphScript>().ToHashSet(),
-                        ErrorMessage: $"FPDF_LoadPage failed (err={FPDF_GetLastError()})");
-                }
-
-                if (formHandle != IntPtr.Zero)
-                {
-                    FORM_OnAfterLoadPage(page, formHandle);
+                    return pageFailure;
                 }
 
                 try
