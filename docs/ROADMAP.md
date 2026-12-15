@@ -614,8 +614,8 @@
 | D23 | ✅ | 已於 PR #280 解決：拆出 `TryMatchCmapSubtable`、`CheckFormat4Segment` 降低 `PdfiumFallbackFontProvider` 複雜度 | `src/Clickra.Core/Rendering/PdfiumFallbackFontProvider.cs` | 2026-12-15 已結案（PR #280） |
 | D24 | ✅ | 已於 PR #280 解決：拆出 `CupsPrintParser`、`CupsVectorPdfBuilder`、`PdfPrintProcessor` 輔助函式並引入 `PrintSheetRenderRequest` | `src/Clickra.Core/Modules/Pdf/Print/` | 2026-12-15 已結案（PR #280） |
 | D25 | ✅ | 已於 PR #280 解決：拆出 `LoadDocumentLocked`、`TryDetectMissingChar`、`ClassifyCjkUnifiedByCharset`、`TryMapDefaultSysFont` 並集中標註 `PdfiumNative` | `src/Clickra.Core/Rendering/PdfiumPdfPageRenderer.cs` | 2026-12-15 已結案（PR #280） |
-| D26 | ⚪ | 圖片渲染與 DPI 解析度中繼資料輔助函式複雜度：`ImageDpiMetadataHelper.cs`（L92 `S3776` 17/15、L162 `S3776` 23/15）、`PdfToImageProcessor.cs`（L389 `S3776` 16/15） | `src/Clickra.Core/Rendering/`、`src/Clickra.Core/Modules/Pdf/ToImage/` | 2026-12-12 補錄（PR #280）：待圖片模組重構時將 PNG chunk 與 JFIF 注入器抽為獨立 struct/writer |
-| D27 | ⚪ | Desktop 桌面端 ViewModel 與 App 生命週期複雜度：`App.axaml.cs`（L27 `S1075` 硬編碼 URI、L165 `S3776` 94/15 視窗生命週期）、`PrintPreviewViewModel.cs`（L691 `S3776` 22/15、L716 `S3267` LINQ Where、L828 `S3776` 21/15）、`SplitWorkspaceViewModel.cs`（L450 `S3776` 38/15、L477 `S3267` LINQ Where）、`ZoomPreviewViewModel.cs`（L103/106/109 `S2325` static 屬性） | `src/Clickra.Desktop/` | 2026-12-12 補錄（PR #280）：待桌面端 UI 生命週期重構時抽離路由器與子 ViewModel；XAML 繫結需保留執行個體屬性 |
+| D26 | ✅ | 已於 PR #280 解決：拆出 `ImageDpiMetadataHelper` 與 `PdfToImageProcessor` 輔助函式 | `src/Clickra.Core/Rendering/`、`src/Clickra.Core/Modules/Pdf/ToImage/` | 2026-12-15 已結案（PR #280） |
+| D27 | ✅ | 已於 PR #280 解決：拆出 `App.axaml.cs`、`PrintPreviewViewModel.cs`、`SplitWorkspaceViewModel.cs`、`ZoomPreviewViewModel.cs` 輔助函式並修正靜態/LINQ 問題 | `src/Clickra.Desktop/` | 2026-12-15 已結案（PR #280） |
 | D28 | ✅ | CI 工作流與樣本生成腳本代碼氣味：`.github/workflows/ci.yml`（L323, L337 `S7677` stderr 重定向）、`scripts/gen_missing_glyph_probe_pdfs.py`（L42, L45 `S1192` 字典字面量重複） | `.github/workflows/`、`scripts/` | 2026-12-12 已處理（PR #280）：重定向 stderr 並抽出模組常數 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
