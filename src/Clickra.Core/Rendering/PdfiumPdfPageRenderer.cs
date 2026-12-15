@@ -17,7 +17,7 @@ namespace Clickra.Core.Rendering;
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo struct.")]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook interop requires unmanaged function pointers in FpdfSysFontInfo struct.")]
-internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
+internal sealed partial class PdfiumPdfPageRenderer : IPdfPageRenderer
 {
     private const int FPDFBitmap_BGRA = 4;
     private const int FPDF_ANNOT = 0x01;
@@ -124,14 +124,14 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
 
     private static IntPtr LoadDocumentLocked(string filePath, string? password, out PdfPageRenderOutcome? failure)
     {
-        IntPtr doc = PdfiumNative.FPDF_LoadDocument(filePath, password);
+        IntPtr doc = FPDF_LoadDocument(filePath, password);
         if (doc != IntPtr.Zero)
         {
             failure = null;
             return doc;
         }
 
-        uint err = PdfiumNative.FPDF_GetLastError();
+        uint err = FPDF_GetLastError();
         PdfRenderStatus status = err == FPDF_ERR_PASSWORD
             ? PdfRenderStatus.PasswordRequiredOrInvalid
             : PdfRenderStatus.Failed;
@@ -182,11 +182,11 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
             IntPtr formInfoPtr = Marshal.AllocHGlobal(512);
             Marshal.Copy(new byte[512], 0, formInfoPtr, 512);
             Marshal.WriteInt32(formInfoPtr, 1); // FPDF_FORMFILLINFO.version = 1
-            IntPtr formHandle = PdfiumNative.FPDFDOC_InitFormFillEnvironment(doc, formInfoPtr);
+            IntPtr formHandle = FPDFDOC_InitFormFillEnvironment(doc, formInfoPtr);
 
             try
             {
-                int pageCount = PdfiumNative.FPDF_GetPageCount(doc);
+                int pageCount = FPDF_GetPageCount(doc);
                 if (pageNumber1Based < 1 || pageNumber1Based > pageCount)
                 {
                     return new PdfPageRenderOutcome(
@@ -196,25 +196,25 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
                         ErrorMessage: $"Page {pageNumber1Based} out of range ({pageCount})");
                 }
 
-                IntPtr page = PdfiumNative.FPDF_LoadPage(doc, pageNumber1Based - 1);
+                IntPtr page = FPDF_LoadPage(doc, pageNumber1Based - 1);
                 if (page == IntPtr.Zero)
                 {
                     return new PdfPageRenderOutcome(
                         null,
                         PdfRenderStatus.Failed,
                         Array.Empty<MissingGlyphScript>().ToHashSet(),
-                        ErrorMessage: $"FPDF_LoadPage failed (err={PdfiumNative.FPDF_GetLastError()})");
+                        ErrorMessage: $"FPDF_LoadPage failed (err={FPDF_GetLastError()})");
                 }
 
                 if (formHandle != IntPtr.Zero)
                 {
-                    PdfiumNative.FORM_OnAfterLoadPage(page, formHandle);
+                    FORM_OnAfterLoadPage(page, formHandle);
                 }
 
                 try
                 {
-                    float ptsW = PdfiumNative.FPDF_GetPageWidthF(page);
-                    float ptsH = PdfiumNative.FPDF_GetPageHeightF(page);
+                    float ptsW = FPDF_GetPageWidthF(page);
+                    float ptsH = FPDF_GetPageHeightF(page);
                     if (ptsW <= 0) ptsW = 595f;
                     if (ptsH <= 0) ptsH = 842f;
 
@@ -233,7 +233,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
                     {
                         IntPtr pixels = skBitmap.GetPixels();
                         int stride = skBitmap.RowBytes;
-                        IntPtr fpdfBmp = PdfiumNative.FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, pixels, stride);
+                        IntPtr fpdfBmp = FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, pixels, stride);
                         if (fpdfBmp == IntPtr.Zero)
                         {
                             return new PdfPageRenderOutcome(
@@ -245,16 +245,16 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
 
                         try
                         {
-                            PdfiumNative.FPDFBitmap_FillRect(fpdfBmp, 0, 0, width, height, 0xFFFFFFFF);
-                            PdfiumNative.FPDF_RenderPageBitmap(fpdfBmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
+                            FPDFBitmap_FillRect(fpdfBmp, 0, 0, width, height, 0xFFFFFFFF);
+                            FPDF_RenderPageBitmap(fpdfBmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
                             if (formHandle != IntPtr.Zero)
                             {
-                                PdfiumNative.FPDF_FFLDraw(formHandle, fpdfBmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
+                                FPDF_FFLDraw(formHandle, fpdfBmp, page, 0, 0, width, height, 0, FPDF_ANNOT);
                             }
                         }
                         finally
                         {
-                            PdfiumNative.FPDFBitmap_Destroy(fpdfBmp);
+                            FPDFBitmap_Destroy(fpdfBmp);
                         }
 
                         (HashSet<MissingGlyphScript> missingScripts, int missingCount) = DetectMissingGlyphsLocked(page);
@@ -280,19 +280,19 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
                 {
                     if (formHandle != IntPtr.Zero)
                     {
-                        PdfiumNative.FORM_OnBeforeClosePage(page, formHandle);
+                        FORM_OnBeforeClosePage(page, formHandle);
                     }
-                    PdfiumNative.FPDF_ClosePage(page);
+                    FPDF_ClosePage(page);
                 }
             }
             finally
             {
                 if (formHandle != IntPtr.Zero)
                 {
-                    PdfiumNative.FPDFDOC_ExitFormFillEnvironment(formHandle);
+                    FPDFDOC_ExitFormFillEnvironment(formHandle);
                 }
                 Marshal.FreeHGlobal(formInfoPtr);
-                PdfiumNative.FPDF_CloseDocument(doc);
+                FPDF_CloseDocument(doc);
             }
         }
     }
@@ -305,7 +305,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
             return (scripts, 0);
         }
 
-        IntPtr textPage = PdfiumNative.FPDFText_LoadPage(page);
+        IntPtr textPage = FPDFText_LoadPage(page);
         if (textPage == IntPtr.Zero)
         {
             return (scripts, 0);
@@ -314,7 +314,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         int missingCount = 0;
         try
         {
-            int charCount = PdfiumNative.FPDFText_CountChars(textPage);
+            int charCount = FPDFText_CountChars(textPage);
             byte[] fontNameBuf = new byte[256];
 
             for (int i = 0; i < charCount; i++)
@@ -328,7 +328,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         }
         finally
         {
-            PdfiumNative.FPDFText_ClosePage(textPage);
+            FPDFText_ClosePage(textPage);
         }
 
         return (scripts, missingCount);
@@ -337,7 +337,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     private static bool TryDetectMissingChar(IntPtr textPage, int charIndex, byte[] fontNameBuf, out MissingGlyphScript script)
     {
         script = default;
-        uint cp = PdfiumNative.FPDFText_GetUnicode(textPage, charIndex);
+        uint cp = FPDFText_GetUnicode(textPage, charIndex);
         if (cp <= 0x20 || (cp <= 0xFFFF && char.IsWhiteSpace((char)cp)))
         {
             return false;
@@ -369,7 +369,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         var handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
         try
         {
-            nuint len = PdfiumNative.FPDFText_GetFontInfo(textPage, charIndex, handle.AddrOfPinnedObject(), (nuint)buffer.Length, out flags);
+            nuint len = FPDFText_GetFontInfo(textPage, charIndex, handle.AddrOfPinnedObject(), (nuint)buffer.Length, out flags);
             if (len <= 1)
             {
                 return null;
@@ -485,7 +485,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         _initAttempted = true;
         try
         {
-            PdfiumNative.FPDF_InitLibrary();
+            FPDF_InitLibrary();
             InstallSystemFontWrapperLocked();
             _isAvailable = true;
             _unavailableReason = null;
@@ -515,7 +515,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
     [System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "PDFium font hook callback interop.")]
     private static unsafe void InstallSystemFontWrapperLocked()
     {
-        _defaultSysFontPtr = PdfiumNative.FPDF_GetDefaultSystemFontInfo();
+        _defaultSysFontPtr = FPDF_GetDefaultSystemFontInfo();
         if (_defaultSysFontPtr == IntPtr.Zero)
         {
             return;
@@ -535,7 +535,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         sysFont->GetFontCharset = &OnSysFontGetFontCharset;
         sysFont->DeleteFont = &OnSysFontDeleteFont;
 
-        PdfiumNative.FPDF_SetSystemFontInfo(_wrapperSysFontPtr);
+        FPDF_SetSystemFontInfo(_wrapperSysFontPtr);
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "PDFium font hook callback interop.")]
@@ -551,7 +551,7 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
             {
                 def->Release(_defaultSysFontPtr);
             }
-            PdfiumNative.FPDF_FreeDefaultSystemFontInfo(_defaultSysFontPtr);
+            FPDF_FreeDefaultSystemFontInfo(_defaultSysFontPtr);
             _defaultSysFontPtr = IntPtr.Zero;
         }
     }
@@ -793,90 +793,6 @@ internal sealed class PdfiumPdfPageRenderer : IPdfPageRenderer
         public delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, nuint, nuint> GetFaceName;
         public delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int> GetFontCharset;
         public delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void> DeleteFont;
-    }
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("DeepSource", "CS-W1059", Justification = "PdfiumNative is a private nested class; P/Invoke declarations are not exposed outside PdfiumPdfPageRenderer.")]
-    private static class PdfiumNative
-    {
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_InitLibrary();
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        internal static extern IntPtr FPDF_LoadDocument(
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string file_path,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string? password);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern uint FPDF_GetLastError();
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_CloseDocument(IntPtr document);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int FPDF_GetPageCount(IntPtr document);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDF_LoadPage(IntPtr document, int page_index);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_ClosePage(IntPtr page);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern float FPDF_GetPageWidthF(IntPtr page);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern float FPDF_GetPageHeightF(IntPtr page);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDFBitmap_CreateEx(int width, int height, int format, IntPtr first_scan, int stride);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFBitmap_FillRect(IntPtr bitmap, int left, int top, int width, int height, uint color);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_RenderPageBitmap(IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFBitmap_Destroy(IntPtr bitmap);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDFDOC_InitFormFillEnvironment(IntPtr document, IntPtr formInfo);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFDOC_ExitFormFillEnvironment(IntPtr hHandle);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FORM_OnAfterLoadPage(IntPtr page, IntPtr hHandle);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FORM_OnBeforeClosePage(IntPtr page, IntPtr hHandle);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_FFLDraw(IntPtr hHandle, IntPtr bitmap, IntPtr page, int start_x, int start_y, int size_x, int size_y, int rotate, int flags);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDF_GetDefaultSystemFontInfo();
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_SetSystemFontInfo(IntPtr pFontInfo);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDF_FreeDefaultSystemFontInfo(IntPtr pFontInfo);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr FPDFText_LoadPage(IntPtr page);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void FPDFText_ClosePage(IntPtr text_page);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int FPDFText_CountChars(IntPtr text_page);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern uint FPDFText_GetUnicode(IntPtr text_page, int index);
-
-        [DllImport("pdfium", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern nuint FPDFText_GetFontInfo(IntPtr text_page, int index, IntPtr buffer, nuint buflen, out int flags);
     }
 }
 #endif
