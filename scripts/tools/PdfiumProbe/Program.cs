@@ -239,6 +239,43 @@ internal static partial class Program
         return 0;
     }
 
+    private static bool RenderSampleAndRecord(IProbeRenderer renderer, string pdfPath, string pngDir, StringBuilder report)
+    {
+        bool ok = true;
+        string name = Path.GetFileNameWithoutExtension(pdfPath);
+        string? password = name == "11_encrypted" ? ProbeSessionToken : null;
+
+        if (name == "11_encrypted")
+        {
+            bool wrongRejected = !renderer.TryRenderPage(pdfPath, 0, ProbeDpi, ProbeSessionToken + "-bad", out _, out string? err);
+            report.AppendLine($"[{name}] wrong-password rejected={wrongRejected} ({err})");
+            if (!wrongRejected) ok = false;
+        }
+
+        var sw = Stopwatch.StartNew();
+        if (!renderer.TryRenderPage(pdfPath, 0, ProbeDpi, password, out var renderRes, out string? renderErr))
+        {
+            report.AppendLine($"[{name}] FAILED: {renderErr}");
+            return false;
+        }
+        sw.Stop();
+
+        string pngPath = Path.Combine(pngDir, $"{name}.png");
+        SaveBgraAsPng(renderRes.Bgra, renderRes.Width, renderRes.Height, pngPath);
+        report.AppendLine($"[{name}] OK {renderRes.Width}x{renderRes.Height} ({sw.ElapsedMilliseconds} ms) -> {pngPath}");
+
+        if (name is "08_cjk_embedded" or "09_cjk_nonembedded")
+        {
+            (bool glyphOk, string glyphDetail) = CheckCjkGlyphsDeterministic(renderRes.Bgra, renderRes.Width, renderRes.Height);
+            report.AppendLine($"  CJK-glyph-check ({name}): {(glyphOk ? "PASS" : "FAIL")} | {glyphDetail}");
+            if (!glyphOk && name == "08_cjk_embedded")
+            {
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
     private static int RunRender(string outDir)
     {
         string samplesDir = Path.Combine(outDir, "samples");
@@ -256,41 +293,7 @@ internal static partial class Program
 
         foreach (string pdfPath in pdfs)
         {
-            string name = Path.GetFileNameWithoutExtension(pdfPath);
-            string? password = name == "11_encrypted" ? ProbeSessionToken : null;
-
-            if (name == "11_encrypted")
-            {
-                bool wrongRejected = !renderer.TryRenderPage(pdfPath, 0, ProbeDpi, ProbeSessionToken + "-bad", out _, out string? err);
-                report.AppendLine($"[{name}] wrong-password rejected={wrongRejected} ({err})");
-                if (!wrongRejected) allOk = false;
-            }
-
-            var sw = Stopwatch.StartNew();
-            if (!renderer.TryRenderPage(pdfPath, 0, ProbeDpi, password, out var renderRes, out string? renderErr))
-            {
-                report.AppendLine($"[{name}] FAILED: {renderErr}");
-                allOk = false;
-                continue;
-            }
-            sw.Stop();
-
-            byte[] bgra = renderRes.Bgra;
-            int w = renderRes.Width;
-            int h = renderRes.Height;
-            string pngPath = Path.Combine(pngDir, $"{name}.png");
-            SaveBgraAsPng(bgra, w, h, pngPath);
-            report.AppendLine($"[{name}] OK {w}x{h} ({sw.ElapsedMilliseconds} ms) -> {pngPath}");
-
-            if (name is "08_cjk_embedded" or "09_cjk_nonembedded")
-            {
-                (bool glyphOk, string glyphDetail) = CheckCjkGlyphsDeterministic(bgra, w, h);
-                report.AppendLine($"  CJK-glyph-check ({name}): {(glyphOk ? "PASS" : "FAIL")} | {glyphDetail}");
-                if (!glyphOk && name == "08_cjk_embedded")
-                {
-                    allOk = false;
-                }
-            }
+            allOk &= RenderSampleAndRecord(renderer, pdfPath, pngDir, report);
         }
 
         string reportPath = Path.Combine(outDir, "render_report.txt");
