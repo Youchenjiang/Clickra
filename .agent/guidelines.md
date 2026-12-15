@@ -87,6 +87,7 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 - **靜態分析抑制規範（No Abuse of SuppressMessage）**：嚴禁為了繞過靜態分析門禁而對可重構的程式碼（例如 `S3776` 認知複雜度、`S107` 參數過多、`S1192` 重複字串）加上 `[SuppressMessage]` 或 `#pragma warning disable`；這類問題必須透過拆出輔助函式、參數物件（record/struct）或常數實際重構解決。只有明確屬於工具誤報或框架／Native Interop 結構限制（例如 Avalonia XAML 繫結必須使用執行個體屬性 `S2325`、`avares://` 內嵌資源 URI `S1075`、Native Interop `unsafe`/生命週期指標 `S6640`/`S1450`），才允許加上 `[SuppressMessage]` 並註明具體理由。
 - **PR 靜態分析與審查留言清零（Zero Leftover Debt per PR）**：每個 PR 必須在合併前清完自己引入的所有靜態分析問題、重複程式碼與審查留言，不得以登記技術債的方式延後；確實無法在該 PR 解決者，須先取得使用者明確同意。
 - **分析工具問題清單完整性**：回報任何分析工具（SonarCloud、DeepSource 等）的問題清單時，必須完整取得全部項目（含分頁）後才能回報，不得以「只看得到前幾筆」作結。
+- **外部分析服務統一入口與真實瀏覽器原則**：外部分析服務的結果一律透過 `pr_tool` 取得；工具取不到時先修工具，不得以未經驗證的理由（例如「需要登入」）回報無法取得。讀取第三方網站時只能由真實瀏覽器載入頁面，不得偽造請求、標頭、Cookie 或 CSRF 權杖。
 
 ## 3. 命名規範
 - **方法命名**：遵循 verb-noun 模式，如 `GetLogicalWidth`、`ProcessFile`、`ValidateExtensions`。
