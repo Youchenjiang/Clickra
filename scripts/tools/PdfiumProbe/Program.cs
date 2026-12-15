@@ -691,20 +691,7 @@ internal static partial class Program
                 rgb[idx + 2] = (byte)Math.Clamp(v - (ink ? 0 : 4), 0, 255);
             }
         }
-        using IBitmapImage img = BitmapServiceProvider.Current.LoadFromRawPixels(imgW, imgH, 3, rgb);
-        byte[] jpg = BitmapServiceProvider.Current.EncodeJpeg(img, 3, 82);
-
-        for (int p = 0; p < 50; p++)
-        {
-            var page = doc.AddPage();
-            page.Width = XUnit.FromPoint(595);
-            page.Height = XUnit.FromPoint(842);
-            using var ms = new MemoryStream(jpg, writable: false);
-            using var ximg = XImage.FromStream(ms);
-            using var gfx = XGraphics.FromPdfPage(page);
-            gfx.DrawImage(ximg, 0, 0, 595, 842);
-        }
-        doc.Save(path);
+        Save50PageImagePdf(doc, path, imgW, imgH, rgb, 82, 0, 0, 595, 842);
     }
 
     private static void CreatePerf50PageVectorDensePdf(string path)
@@ -769,8 +756,15 @@ internal static partial class Program
                 rgb[idx + 2] = (byte)(((x + y) * 127) / (imgW + imgH));
             }
         }
+        Save50PageImagePdf(doc, path, imgW, imgH, rgb, 85, 40, 40, 515, 762);
+    }
+
+    private static void Save50PageImagePdf(
+        PdfDocument doc, string path, int imgW, int imgH, byte[] rgb, int quality,
+        double drawX, double drawY, double drawW, double drawH)
+    {
         using IBitmapImage img = BitmapServiceProvider.Current.LoadFromRawPixels(imgW, imgH, 3, rgb);
-        byte[] jpg = BitmapServiceProvider.Current.EncodeJpeg(img, 3, 85);
+        byte[] jpg = BitmapServiceProvider.Current.EncodeJpeg(img, 3, quality);
 
         for (int p = 0; p < 50; p++)
         {
@@ -780,7 +774,7 @@ internal static partial class Program
             using var ms = new MemoryStream(jpg, writable: false);
             using var ximg = XImage.FromStream(ms);
             using var gfx = XGraphics.FromPdfPage(page);
-            gfx.DrawImage(ximg, 40, 40, 515, 762);
+            gfx.DrawImage(ximg, drawX, drawY, drawW, drawH);
         }
         doc.Save(path);
     }
