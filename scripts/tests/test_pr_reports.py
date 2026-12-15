@@ -37,6 +37,13 @@ class ReportTests(unittest.TestCase):
             fetch_report("https://sonarcloud.io/project", lambda *_args, **_kwargs:
                          Response(b"<html></html>", "https://untrusted.example/"))
 
+    def test_does_not_truncate_long_report_text(self):
+        url = "https://app.deepsource.com/gh/owner/repo/run/id/csharp/"
+        payload = "x" * 7500
+        html = f"<html><body><p>{payload}</p></body></html>".encode("utf-8")
+        report = fetch_report(url, lambda *_args, **_kwargs: Response(html, url))
+        self.assertEqual(len(report["text"]), 7500)
+
 
 if __name__ == "__main__":
     unittest.main()

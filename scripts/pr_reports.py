@@ -51,5 +51,5 @@ def fetch_report(url, opener=urlopen):
     # DeepSource embeds its issue inventory in Nuxt SSR even when it is not
     # included in human-visible HTML or in GitHub review comments.
     issue_count = len(re.findall(r"allIssuesNodes:\[\{", html)) if parts.hostname == "app.deepsource.com" else 0
-    return {"text": re.sub(r"\s+", " ", text)[:6000], "has_ssr_issues": issue_count > 0,
+    return {"text": re.sub(r"\s+", " ", text), "has_ssr_issues": issue_count > 0,
             "bytes": len(raw)}
