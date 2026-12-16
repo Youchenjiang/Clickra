@@ -277,25 +277,33 @@ def _print_provider_reports(selected, mode, fetch):
             print(f"  Report unavailable: {safe_terminal(exc)}")
 
 
+def _partition_checks(checks):
+    failed = []
+    passed = set()
+    for item in checks:
+        state = str(item.get("conclusion") or item.get("state") or "").upper()
+        if state in ("FAILURE", "FAILED", "ERROR", "TIMED_OUT", "ACTION_REQUIRED"):
+            failed.append(item)
+        elif state in ("SUCCESS", "PASS", "PASSED"):
+            passed.add(str(item.get("name") or item.get("context") or "").lower())
+    return failed, passed
+
+
 def diagnose(repo, number, run=command, reports="failed", fetch=fetch_report, fetch_deepsource=None):
     """Read failing check logs and review feedback; never mutate GitHub state."""
     pr = inspect(repo, number, run)
     head_sha = pr.get("headRefOid")
     print(f"PR #{number} HEAD: {safe_terminal(head_sha or 'unknown')}")
     checks = pr.get("statusCheckRollup") or []
-    failed = [item for item in checks if str(item.get("conclusion") or item.get("state") or "").upper() in
-              ("FAILURE", "FAILED", "ERROR", "TIMED_OUT", "ACTION_REQUIRED")]
-    passed = {str(item.get("name") or item.get("context") or "").lower()
-              for item in checks if str(item.get("conclusion") or item.get("state") or "").upper() in ("SUCCESS", "PASS", "PASSED")}
+    failed, passed = _partition_checks(checks)
     details = _check_run_details(repo, head_sha, run)
     print(f"Current reported checks: {len(failed)} failed")
     for item in failed:
         _print_failed_check(item, repo, details.get(item.get("name") or item.get("context")) or {}, run)
     _print_provider_reports(failed if reports == "failed" else checks, reports, fetch)
-    if fetch_deepsource is None and fetch is fetch_report:
-        fetch_deepsource = fetch_deepsource_issues
-    if fetch_deepsource is not None:
-        _print_deepsource_diagnostics(failed, fetch_deepsource)
+    ds_fetcher = fetch_deepsource_issues if (fetch_deepsource is None and fetch is fetch_report) else fetch_deepsource
+    if ds_fetcher is not None:
+        _print_deepsource_diagnostics(failed, ds_fetcher)
     _print_sonar_diagnostics(repo, number)
     return failed, _review_feedback(repo, number, passed, run)
 

@@ -44,7 +44,47 @@ class ReportTests(unittest.TestCase):
         report = fetch_report(url, lambda *_args, **_kwargs: Response(html, url))
         self.assertEqual(len(report["text"]), 7500)
 
-    def test_parse_deepsource_graphql_response(self):
+    def test_parse_deepsource_graphql_response_single_page(self):
+        sample = {
+            "data": {
+                "check": {
+                    "id": "Q2hlY2s6cHl0aG9u",
+                    "allIssues": {
+                        "totalCount": 2,
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                        "edges": [
+                            {
+                                "node": {
+                                    "shortcode": "PY-R1000",
+                                    "severity": "MINOR",
+                                    "category": "ANTI_PATTERN",
+                                    "path": "scripts/pr_reports.py",
+                                    "beginLine": 96,
+                                    "text": "fetch_deepsource_issues has a cyclomatic complexity of 21",
+                                }
+                            },
+                            {
+                                "node": {
+                                    "shortcode": "PY-R1000",
+                                    "severity": "MINOR",
+                                    "category": "ANTI_PATTERN",
+                                    "path": "scripts/pr_tool.py",
+                                    "beginLine": 280,
+                                    "text": "diagnose has a cyclomatic complexity of 18",
+                                }
+                            },
+                        ],
+                    },
+                }
+            }
+        }
+        parsed = parse_deepsource_graphql_response(sample)
+        self.assertEqual(parsed["total_count"], 2)
+        self.assertFalse(parsed["has_next_page"])
+        self.assertEqual(len(parsed["issues"]), 2)
+        self.assertEqual(parsed["issues"][0]["rule"], "PY-R1000")
+
+    def test_parse_deepsource_graphql_response_paginated(self):
         sample = {
             "data": {
                 "check": {
