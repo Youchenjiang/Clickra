@@ -27,6 +27,7 @@ Welcome to the technical design specifications and RFC directory. This folder co
 | :--- | :--- | :--- | :--- |
 | **[unix_desktop_plan.md](unix_desktop_plan.md)** | `[F1-17]` macOS / Linux Desktop | 計畫中 | Compile, test, package, and add Finder/Nautilus quick actions for `Clickra.Desktop` on macOS and Linux. |
 | **[unix_feature_parity_plan.md](unix_feature_parity_plan.md)** | `[F1-17]` macOS / Linux Feature Parity & Context Menu | 計畫中 | Replace System.Drawing/WIC dependencies with SkiaSharp on Unix and add Finder/Nautilus context menu integration. |
+| **[unix_pdf_render_plan.md](unix_pdf_render_plan.md)** | `[F1-17]` macOS / Linux PDF Render, Split Thumbnails & Print | 計畫中 | Render PDF pages via PDFium (P/Invoke) and print via CUPS on macOS/Linux without changing Windows output or bundle size. |
 | **[office_com_direct_plan.md](office_com_direct_plan.md)** | Office → PDF (`Clickra.Core`) | 計畫中 | Call Word/Excel/PowerPoint via NativeAOT-compatible COM instead of PowerShell scripts. |
 | **[feature_icon_recognition_plan.md](feature_icon_recognition_plan.md)** | Feature icons (context menu + Desktop) | 計畫中 | Improve 16 px and dark-background icon distinguishability across all actions. |
 | **[collage_layout_plan.md](collage_layout_plan.md)** | Collage onto a sized canvas | 計畫中 | Lay out mixed images and PDF pages onto a sized canvas. |

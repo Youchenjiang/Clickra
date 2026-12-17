@@ -142,7 +142,7 @@ internal sealed class SkiaBitmapService : IBitmapService
                 canvas.DrawBitmap(bmp, x, currentY);
                 currentY += bmp.Height;
             }
-            return new SkiaBitmapImage(stitched);
+            return new SkiaBitmapImage(stitched, images[0].HorizontalDpi, images[0].VerticalDpi);
         }
         catch
         {
@@ -209,7 +209,7 @@ internal sealed class SkiaBitmapService : IBitmapService
 
     public void SaveToStream(IBitmapImage image, Stream output, ClickraImageFormat format, int quality = 90, string language = "")
     {
-        SKBitmap bmp = Unwrap(image, out _, out _);
+        SKBitmap bmp = Unwrap(image, out double hDpi, out double vDpi);
         SKEncodedImageFormat skFormat = format switch
         {
             ClickraImageFormat.Png => SKEncodedImageFormat.Png,
@@ -223,7 +223,14 @@ internal sealed class SkiaBitmapService : IBitmapService
         using var data = skImage.Encode(skFormat, effectiveQuality);
         if (data is null)
             throw new NotSupportedException($"SkiaSharp cannot encode image as {format}.");
-        data.SaveTo(output);
+
+        byte[] encoded = data.ToArray();
+        if (hDpi > 0 && vDpi > 0)
+        {
+            encoded = ImageDpiMetadataHelper.ApplyDpiMetadata(encoded, format, hDpi, vDpi);
+        }
+
+        output.Write(encoded, 0, encoded.Length);
     }
 
     private static SKBitmap Unwrap(IBitmapImage image, out double horizontalDpi, out double verticalDpi)
@@ -304,25 +311,7 @@ internal sealed class SkiaBitmapService : IBitmapService
         byte[] row = new byte[rowBytes];
         for (int y = 0; y < height; y++)
         {
-            int srcRow = y * width * channels;
-            for (int x = 0; x < width; x++)
-            {
-                int dst = x * 4;
-                int src = srcRow + x * channels;
-                if (channels == 1)
-                {
-                    byte g = pixels[src];
-                    row[dst] = g; row[dst + 1] = g; row[dst + 2] = g; row[dst + 3] = 255;
-                }
-                else if (channels == 3)
-                {
-                    row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = 255;
-                }
-                else
-                {
-                    row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = pixels[src + 3];
-                }
-            }
+            BitmapPixelHelper.PackRowToBgra32(pixels, y * width * channels, width, channels, row);
             System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(dstPtr, y * bitmap.RowBytes), rowBytes);
         }
         return new SkiaBitmapImage(bitmap);
@@ -398,21 +387,7 @@ internal sealed class SkiaBitmapService : IBitmapService
             {
                 System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(ptr, y * bgra.RowBytes), row, 0, rowBytes);
                 int dstRow = y * bgra.Width * channels;
-                for (int x = 0; x < bgra.Width; x++)
-                {
-                    int off = x * 4;
-                    if (channels == 1)
-                    {
-                        output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
-                    }
-                    else
-                    {
-                        int dst = dstRow + x * 3;
-                        output[dst] = row[off + 2];
-                        output[dst + 1] = row[off + 1];
-                        output[dst + 2] = row[off];
-                    }
-                }
+                BitmapPixelHelper.UnpackBgra32Row(row, output, dstRow, bgra.Width, channels);
             }
             return output;
         }

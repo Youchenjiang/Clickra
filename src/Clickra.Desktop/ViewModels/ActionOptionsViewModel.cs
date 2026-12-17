@@ -21,6 +21,7 @@ namespace Clickra.Desktop.ViewModels;
 public sealed class ActionOptionsViewModel : ViewModelBase
 {
     private const string ImageFormatPrefix = "img-to-";
+    private const string PdfImageFormatPrefix = "pdf2img-";
 
     private string _command = "";
 
@@ -43,7 +44,15 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public static readonly string[] PdfLevelHints = [Strings.T("ui_pdf_compress_smallest_file_images_lose_quality"), Strings.T("ui_pdf_compress_good_for_sharing"), Strings.T("ui_pdf_compress_images_look_almost_the_same")];
     public static readonly string[] ImageLevelNames = [Strings.T("ui_img_compress_smallest"), Strings.T("ui_pdf_compress_small_file"), Strings.T("ui_img_compress_standard"), Strings.T("ui_pdf_compress_high_quality")];
     public static readonly int[] DpiValues = [72, 96, 150, 200, 300, 600];
-    public static readonly string[] DpiLabels = [Strings.T("ui_pdf2img_72_screen"), "96", Strings.T("ui_pdf2img_150_recommended"), "200", Strings.T("ui_pdf2img_300_print"), "600"];
+    public static string[] GetDpiLabels() =>
+    [
+        Strings.T("ui_pdf2img_72_screen"),
+        Strings.T("ui_pdf2img_96_screen"),
+        Strings.T("ui_pdf2img_150_recommended"),
+        Strings.T("ui_pdf2img_200_small_text"),
+        Strings.T("ui_pdf2img_300_print"),
+        Strings.T("ui_pdf2img_600_fine")
+    ];
     private static readonly string[] PdfImageFormats = ["png", "jpg", "webp"];
     public static readonly string[] TranslateLanguageCodes = ["zh-TW", "zh-CN", "en", "ja", "ko"];
     public static readonly string[] TranslateLanguageNames = [Strings.T("ui_lang_zh_tw"), Strings.T("ui_lang_zh_cn"), "English", Strings.T("ui_lang_ja"), Strings.T("ui_lang_ko")];
@@ -60,8 +69,8 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
     public IReadOnlyList<string> ImageLevelSteps => ImageLevelNames;
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
-    public IReadOnlyList<string> DpiChoices => DpiLabels;
-    public static IReadOnlyList<string> DpiLabelsPublic => DpiLabels;
+    public IReadOnlyList<string> DpiChoices => GetDpiLabels();
+    public static IReadOnlyList<string> DpiLabelsPublic => GetDpiLabels();
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S2325:Methods and properties that don't access instance data should be static", Justification = "Required for XAML compiled binding")]
     public IReadOnlyList<string> TranslateChoices => TranslateLanguageNames;
 
@@ -76,6 +85,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         _pdfImageDpi = DpiIndexOf(SettingsController.PdfToImageDpi);
         _pdfImagePages = "";
         _pdfImageStitch = SettingsController.PdfToImageStitch;
+        UpdatePdfImageCapabilities();
         _imageMaxDim = MaxDimIndexOf(SettingsController.ImageCompressionMaxDimension);
         _translateLanguage = Math.Max(0, Array.FindIndex(TranslateLanguageCodes,
             c => c.Equals(SettingsController.TranslationTargetLanguage, StringComparison.OrdinalIgnoreCase)));
@@ -233,7 +243,50 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     }
 
     // ----- PDF → images -----
-    public int PdfImageFormatIndex { get => _pdfImageFormat; set { _pdfImageFormat = Math.Clamp(value, 0, 2); Changed(nameof(PdfImageFormatIndex), nameof(PdfImageIsDefault)); } }
+    private bool[] _pdfImageFormatAllowed = [true, true, true];
+    public IReadOnlyList<bool> PdfImageFormatAllowed => _pdfImageFormatAllowed;
+    public bool IsPdfImagePngAllowed => _pdfImageFormatAllowed.Length > 0 && _pdfImageFormatAllowed[0];
+    public bool IsPdfImageJpgAllowed => _pdfImageFormatAllowed.Length > 1 && _pdfImageFormatAllowed[1];
+    public bool IsPdfImageWebpAllowed => _pdfImageFormatAllowed.Length > 2 && _pdfImageFormatAllowed[2];
+    public bool HasAllowedPdfImageFormat => Array.IndexOf(_pdfImageFormatAllowed, true) >= 0;
+
+    public void UpdatePdfImageCapabilities(Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform? platformOverride = null)
+    {
+        var platform = platformOverride ?? Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
+        bool[] allowed = new bool[PdfImageFormats.Length];
+        for (int i = 0; i < PdfImageFormats.Length; i++)
+        {
+            string cmd = PdfImageFormatPrefix + PdfImageFormats[i].ToLowerInvariant();
+            var cap = Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCapability(cmd, platform);
+            allowed[i] = cap.Availability == Clickra.Core.Modules.Sys.Settings.Application.ActionAvailability.Available;
+        }
+        _pdfImageFormatAllowed = allowed;
+        if (_pdfImageFormat >= 0 && _pdfImageFormat < allowed.Length && !allowed[_pdfImageFormat])
+        {
+            int firstAllowed = Array.IndexOf(allowed, true);
+            if (firstAllowed >= 0) _pdfImageFormat = firstAllowed;
+        }
+        Changed(
+            nameof(PdfImageFormatAllowed),
+            nameof(PdfImageFormatIndex),
+            nameof(IsPdfImagePngAllowed),
+            nameof(IsPdfImageJpgAllowed),
+            nameof(IsPdfImageWebpAllowed),
+            nameof(IsReady),
+            nameof(BlockingText));
+    }
+
+    public int PdfImageFormatIndex
+    {
+        get => _pdfImageFormat;
+        set
+        {
+            int clamped = Math.Clamp(value, 0, 2);
+            if (clamped >= 0 && clamped < _pdfImageFormatAllowed.Length && !_pdfImageFormatAllowed[clamped]) return;
+            _pdfImageFormat = clamped;
+            Changed(nameof(PdfImageFormatIndex), nameof(PdfImageIsDefault));
+        }
+    }
     /// <summary>Everything but the page range (that belongs to this file) has a feature default.</summary>
     public bool PdfImageIsDefault =>
         PdfImageFormats[_pdfImageFormat] == SettingsController.PdfToImageFormat &&
@@ -908,7 +961,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
 
     // ----- start button -----
     /// <summary>False while a required choice is missing (spec 4.1: 必選選項).</summary>
-    public bool IsReady => !(IsMarkdown && UsesWordTemplate && HasTemplateError) && !(IsDecrypt && _decryptNeedsPassword && _password.Length == 0) && !(IsImageFormat && _imageFormat < 0) && !(IsPrint && (_isLoadingPrinters || _printerIndex < 0)) && !(IsTranslate && AiIncomplete);
+    public bool IsReady => !(IsMarkdown && UsesWordTemplate && HasTemplateError) && !(IsDecrypt && _decryptNeedsPassword && _password.Length == 0) && !(IsImageFormat && _imageFormat < 0) && !(IsPrint && (_isLoadingPrinters || _printerIndex < 0)) && !(IsTranslate && AiIncomplete) && !(IsPdfToImage && !HasAllowedPdfImageFormat);
 
     /// <summary>What the start button says while it is disabled.</summary>
     public string BlockingText => GetBlockingText();
@@ -920,6 +973,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         if (IsImageFormat && _imageFormat < 0) return Strings.T("ui_img_format_choose_a_format_first");
         if (IsPrint) return GetPrintBlockingText();
         if (IsTranslate && AiIncomplete) return Strings.T("ui_translate_enter_the_ai_service_url");
+        if (IsPdfToImage && !HasAllowedPdfImageFormat) return Strings.T(Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey);
         return "";
     }
 

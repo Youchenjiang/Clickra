@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Clickra.Core.Tests\TestRegistrationGuard.cs" Link="TestRegistrationGuard.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Clickra.Desktop\Clickra.Desktop.csproj" />
     <ProjectReference Include="..\..\src\Clickra.Core\Clickra.Core.csproj" />
   </ItemGroup>

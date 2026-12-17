@@ -156,7 +156,7 @@
             </ScrollViewer>
 
             <!-- Right Column (Print Preview) -->
-            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" ClipToBounds="True">
+            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8" ClipToBounds="True">
                 <!-- 1. Header -->
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBlock Grid.Column="0" Text="{l:T ui_print_preview_title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -196,15 +196,23 @@
                     </Grid>
                 </Border>
 
-                <!-- 3. Paper View: PrintSheetControl -->
-                <Border Grid.Row="2" Background="{DynamicResource Clk.Card}" CornerRadius="8" Padding="10"
+                <!-- 3. Missing-glyph warning -->
+                <Border Grid.Row="2" IsVisible="{Binding PrintPreview.HasMissingGlyphWarning}"
+                        Background="{DynamicResource Clk.Paper}" BorderBrush="{DynamicResource Clk.Warning}"
+                        BorderThickness="1" CornerRadius="6" Padding="10,6">
+                    <TextBlock Text="{Binding PrintPreview.MissingGlyphWarningText}" Foreground="{DynamicResource Clk.Warning}"
+                               FontSize="12" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- 4. Paper View: PrintSheetControl -->
+                <Border Grid.Row="3" Background="{DynamicResource Clk.Card}" CornerRadius="8" Padding="10"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True">
                     <controls:PrintSheetControl Sheet="{Binding PrintPreview.CurrentSheet}"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                 </Border>
 
-                <!-- 4. Paging Footer -->
-                <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
+                <!-- 5. Paging Footer -->
+                <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
                     <Button Grid.Column="0" Classes="subtle" Width="28" Height="28" Padding="0"
                             Command="{Binding PrintPreview.PreviousSheet}" IsEnabled="{Binding PrintPreview.CanPreviousSheet}"
                             ToolTip.Tip="{l:T ui_print_previous_sheet}">

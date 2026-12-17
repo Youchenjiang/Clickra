@@ -63,7 +63,7 @@ public static class ConvertCommandMetadata
         ["decrypt-pdf"] = new("pdf", PdfExtensions, 1, "cmd_decrypt_pdf"),
         ["split-pdf"] = new("pdf", PdfExtensions, 1, "cmd_split_pdf", OpensOptionsBeforeContextMenu: true),
         ["print-pdf"] = new("pdf", PdfExtensions, 1, "cmd_print_pdf", OpensOptionsBeforeContextMenu: true),
-        ["pdf2img"] = new("pdf", PdfExtensions, 1, "cmd_pdf_to_img"),
+        ["pdf2img"] = new("pdf", PdfExtensions, 1, "cmd_pdf_to_img", OpensOptionsBeforeContextMenu: true),
         [CmdImg2Pdf] = new(FileTypeImage, ImageExtensions, 1, "cmd_img_to_pdf"),
         [CmdImgMerge] = new(FileTypeImage, ImageExtensions, 2, "cmd_merge_img"),
         ["img-stitch"] = new(FileTypeImage, ImageExtensions, 2, "cmd_stitch_img"),

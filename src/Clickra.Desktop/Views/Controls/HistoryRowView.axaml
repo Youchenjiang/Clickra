@@ -94,12 +94,12 @@
 
                 <!-- Right end: the same two positions in every section (spec 4.2). -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <Button Classes="rowIcon" IsVisible="{Binding IsCompleted}" Command="{Binding OpenFolder}"
-                            ToolTip.Tip="{Binding FolderButtonLabel}" AutomationProperties.Name="{Binding FolderButtonLabel}">
+                    <Button Classes="rowIcon" IsVisible="{Binding IsCompleted}" IsEnabled="{Binding HasInputPaths}" Command="{Binding OpenFolder}"
+                            ToolTip.Tip="{Binding OpenFolderTip}" AutomationProperties.Name="{Binding FolderButtonLabel}">
                         <Viewbox Classes="ic" Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z" /></Canvas></Viewbox>
                     </Button>
-                    <Button Classes="rowIcon" IsVisible="{Binding IsCompleted}" Command="{Binding Rerun}"
-                            ToolTip.Tip="{l:T ui_history_row_run_again}" AutomationProperties.Name="{l:T ui_history_row_run_again}">
+                    <Button Classes="rowIcon" IsVisible="{Binding IsCompleted}" IsEnabled="{Binding HasInputPaths}" Command="{Binding Rerun}"
+                            ToolTip.Tip="{Binding RerunTip}" AutomationProperties.Name="{l:T ui_history_row_run_again}">
                         <Viewbox Classes="ic" Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M20,12 A8,8 0 1 1 17.66,6.34 M20,4 V9 H15" /></Canvas></Viewbox>
                     </Button>
                     <Button Classes="rowIcon" IsVisible="{Binding IsParked}" Command="{Binding Resume}"

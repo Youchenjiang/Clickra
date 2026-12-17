@@ -15,6 +15,8 @@ namespace Clickra.Core.Rendering;
 /// <summary>Decoded bitmap wrapper backed by <see cref="System.Drawing.Bitmap"/> on Windows.</summary>
 internal sealed class WindowsBitmapImage : IBitmapImage
 {
+    private bool _detached;
+
     public WindowsBitmapImage(Bitmap bitmap)
     {
         Bitmap = bitmap ?? throw new ArgumentNullException(nameof(bitmap));
@@ -26,7 +28,19 @@ internal sealed class WindowsBitmapImage : IBitmapImage
     public double HorizontalDpi => Bitmap.HorizontalResolution;
     public double VerticalDpi => Bitmap.VerticalResolution;
 
-    public void Dispose() => Bitmap.Dispose();
+    internal Bitmap DetachBitmap()
+    {
+        _detached = true;
+        return Bitmap;
+    }
+
+    public void Dispose()
+    {
+        if (!_detached)
+        {
+            Bitmap.Dispose();
+        }
+    }
 }
 
 /// <summary>Windows bitmap implementation wrapping GDI+, WIC/WinRT, and Imazen.WebP.</summary>
@@ -446,25 +460,7 @@ internal sealed class WindowsBitmapService : IBitmapService
             byte[] row = new byte[stride];
             for (int y = 0; y < height; y++)
             {
-                int srcRow = y * width * channels;
-                for (int x = 0; x < width; x++)
-                {
-                    int dst = x * 4;
-                    int src = srcRow + x * channels;
-                    if (channels == 1)
-                    {
-                        byte g = pixels[src];
-                        row[dst] = g; row[dst + 1] = g; row[dst + 2] = g; row[dst + 3] = 255;
-                    }
-                    else if (channels == 3)
-                    {
-                        row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = 255;
-                    }
-                    else
-                    {
-                        row[dst] = pixels[src + 2]; row[dst + 1] = pixels[src + 1]; row[dst + 2] = pixels[src]; row[dst + 3] = pixels[src + 3];
-                    }
-                }
+                BitmapPixelHelper.PackRowToBgra32(pixels, y * width * channels, width, channels, row);
                 Marshal.Copy(row, 0, GetRowPointer(data, y, height), stride);
             }
         }
@@ -584,21 +580,7 @@ internal sealed class WindowsBitmapService : IBitmapService
                     {
                         Marshal.Copy(GetRowPointer(data, y, owned.Height), row, 0, rowBytes);
                         int dstRow = y * owned.Width * channels;
-                        for (int x = 0; x < owned.Width; x++)
-                        {
-                            int off = x * 4;
-                            if (channels == 1)
-                            {
-                                output[dstRow + x] = (byte)((row[off + 2] * 299 + row[off + 1] * 587 + row[off] * 114 + 500) / 1000);
-                            }
-                            else
-                            {
-                                int dst = dstRow + x * 3;
-                                output[dst] = row[off + 2];
-                                output[dst + 1] = row[off + 1];
-                                output[dst + 2] = row[off];
-                            }
-                        }
+                        BitmapPixelHelper.UnpackBgra32Row(row, output, dstRow, owned.Width, channels);
                     }
                     return output;
                 }

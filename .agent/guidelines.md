@@ -84,6 +84,10 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 - **測試現況同步**：新增功能、修復 bug 或調整 CI 覆蓋率門檻時，必須同步更新 [docs/development/testing_status.md](../docs/development/testing_status.md)。
 - **ROADMAP 功能帳本規則**：[docs/ROADMAP.md](../docs/ROADMAP.md)（見開頭「文件角色」與「里程碑規則」）為單一功能帳本，每個功能一個固定編號（`F1` 介面／操作、`F2` 轉檔／處理能力、`F3` 診斷／維護／引擎、`F4` PDF 無障礙、`R1` 重構／測試／工具），記錄完成版本與各階段狀態；已完成或已移除的功能不刪除（已移除者加註移除版本）、編號不重用、不跳號；精簡只縮短敘述、不減少項目。除 `docs`/`chore`/`release`/`hotfix`/`deps` 標籤外，每個 PR 必須掛一個存在於 `ROADMAP.md` 的里程碑（PR 標題不寫編號），且該里程碑未完成時必須在同一個 PR 更新 `ROADMAP.md`；新編號須符合三條件並先提議獲使用者同意後才使用。
 - **品質問題立即記錄**：發現品質/效能問題（靜態分析如圈複雜度、誤報、指標異常）但本次不改程式碼時，必須立即記錄到 `docs/ROADMAP.md` 的技術債清單並隨當次改動一起提交。條目須載明受影響檔案/方法、目前複雜度或發現細節、日期與延後原因，讓下次開分支可直接接手；工具誤報（如對 `volatile` 或執行期變動欄位建議 `readonly`）如實標記，不得為遷就工具而改寫可用程式碼。
+- **靜態分析抑制規範（No Abuse of SuppressMessage）**：嚴禁為了繞過靜態分析門禁而對可重構的程式碼（例如 `S3776` 認知複雜度、`S107` 參數過多、`S1192` 重複字串）加上 `[SuppressMessage]` 或 `#pragma warning disable`；這類問題必須透過拆出輔助函式、參數物件（record/struct）或常數實際重構解決。只有明確屬於工具誤報或框架／Native Interop 結構限制（例如 Avalonia XAML 繫結必須使用執行個體屬性 `S2325`、`avares://` 內嵌資源 URI `S1075`、Native Interop `unsafe`/生命週期指標 `S6640`/`S1450`），才允許加上 `[SuppressMessage]` 並註明具體理由。
+- **PR 靜態分析與審查留言清零（Zero Leftover Debt per PR）**：每個 PR 必須在合併前清完自己引入的所有靜態分析問題、重複程式碼與審查留言，不得以登記技術債的方式延後；確實無法在該 PR 解決者，須先取得使用者明確同意。
+- **分析工具問題清單完整性**：回報任何分析工具（SonarCloud、DeepSource 等）的問題清單時，必須完整取得全部項目（含分頁）後才能回報，不得以「只看得到前幾筆」作結。
+- **外部分析服務統一入口與真實瀏覽器原則**：外部分析服務的結果一律透過 `pr_tool` 取得；工具取不到時先修工具，不得以未經驗證的理由（例如「需要登入」）回報無法取得。讀取第三方網站時只能由真實瀏覽器載入頁面，不得偽造請求、標頭、Cookie 或 CSRF 權杖。
 
 ## 3. 命名規範
 - **方法命名**：遵循 verb-noun 模式，如 `GetLogicalWidth`、`ProcessFile`、`ValidateExtensions`。

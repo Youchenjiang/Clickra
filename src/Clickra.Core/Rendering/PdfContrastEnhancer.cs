@@ -20,19 +20,30 @@ public static class PdfContrastEnhancer
     /// </summary>
     public static void Enhance(Bitmap bitmap, double gamma = DefaultGamma)
     {
-        Mutate32bppPixels(bitmap, (buffer, width, height, stride) =>
+        Mutate32bppPixels(bitmap, (buffer, width, height, stride) => EnhanceBuffer(buffer, width, height, stride, gamma));
+    }
+
+    /// <summary>
+    /// Enhances a platform-neutral <see cref="IBitmapImage"/> in-place with adaptive background bleaching
+    /// and handwriting darkening.
+    /// </summary>
+    public static void Enhance(IBitmapImage image, double gamma = DefaultGamma)
+    {
+        Mutate32bppPixels(image, (buffer, width, height, stride) => EnhanceBuffer(buffer, width, height, stride, gamma));
+    }
+
+    private static void EnhanceBuffer(byte[] buffer, int width, int height, int stride, double gamma)
+    {
+        int totalPixels = width * height;
+        int[] hist = BuildLuminanceHistogram(buffer, width, height, stride);
+
+        if (!TryCalculateCutoffs(hist, totalPixels, out float blackPt, out float whitePt))
         {
-            int totalPixels = width * height;
-            int[] hist = BuildLuminanceHistogram(buffer, width, height, stride);
+            return;
+        }
 
-            if (!TryCalculateCutoffs(hist, totalPixels, out float blackPt, out float whitePt))
-            {
-                return;
-            }
-
-            byte[] lut = BuildGammaLut(blackPt, whitePt, gamma);
-            ApplyLut(buffer, width, height, stride, lut);
-        });
+        byte[] lut = BuildGammaLut(blackPt, whitePt, gamma);
+        ApplyLut(buffer, width, height, stride, lut);
     }
 
     private static int[] BuildLuminanceHistogram(byte[] buffer, int width, int height, int stride)
@@ -145,24 +156,64 @@ public static class PdfContrastEnhancer
     /// </summary>
     public static void ConvertToGrayscale(Bitmap bitmap)
     {
-        Mutate32bppPixels(bitmap, (buffer, width, height, stride) =>
+        Mutate32bppPixels(bitmap, ConvertBufferToGrayscale);
+    }
+
+    /// <summary>
+    /// Converts a platform-neutral <see cref="IBitmapImage"/> in-place to grayscale.
+    /// </summary>
+    public static void ConvertToGrayscale(IBitmapImage image)
+    {
+        Mutate32bppPixels(image, ConvertBufferToGrayscale);
+    }
+
+    private static void ConvertBufferToGrayscale(byte[] buffer, int width, int height, int stride)
+    {
+        for (int y = 0; y < height; y++)
         {
-            for (int y = 0; y < height; y++)
+            int rowOffset = y * stride;
+            for (int x = 0; x < width; x++)
             {
-                int rowOffset = y * stride;
-                for (int x = 0; x < width; x++)
-                {
-                    int idx = rowOffset + (x * 4);
-                    byte b = buffer[idx];
-                    byte g = buffer[idx + 1];
-                    byte r = buffer[idx + 2];
-                    byte gray = (byte)Math.Clamp((int)Math.Round((0.299f * r) + (0.587f * g) + (0.114f * b)), 0, 255);
-                    buffer[idx] = gray;
-                    buffer[idx + 1] = gray;
-                    buffer[idx + 2] = gray;
-                }
+                int idx = rowOffset + (x * 4);
+                byte b = buffer[idx];
+                byte g = buffer[idx + 1];
+                byte r = buffer[idx + 2];
+                byte gray = (byte)Math.Clamp((int)Math.Round((0.299f * r) + (0.587f * g) + (0.114f * b)), 0, 255);
+                buffer[idx] = gray;
+                buffer[idx + 1] = gray;
+                buffer[idx + 2] = gray;
             }
-        });
+        }
+    }
+
+    private static void Mutate32bppPixels(IBitmapImage? image, Action<byte[], int, int, int> mutate)
+    {
+        if (image is null) return;
+        if (image is WindowsBitmapImage winImg)
+        {
+            Mutate32bppPixels(winImg.Bitmap, mutate);
+            return;
+        }
+#if !WINDOWS || SKIA_BITMAP_TEST
+        if (image is SkiaBitmapImage skiaImg)
+        {
+            SkiaSharp.SKBitmap skBmp = skiaImg.Bitmap;
+            int width = skBmp.Width;
+            int height = skBmp.Height;
+            if (width <= 0 || height <= 0) return;
+            IntPtr pixels = skBmp.GetPixels();
+            if (pixels == IntPtr.Zero) return;
+            int stride = skBmp.RowBytes;
+            int totalBytes = stride * height;
+            byte[] buffer = new byte[totalBytes];
+            Marshal.Copy(pixels, buffer, 0, totalBytes);
+            mutate(buffer, width, height, stride);
+            Marshal.Copy(buffer, 0, pixels, totalBytes);
+            skBmp.NotifyPixelsChanged();
+        }
+#else
+        _ = mutate;
+#endif
     }
 
     private static void Mutate32bppPixels(Bitmap? bitmap, Action<byte[], int, int, int> mutate)

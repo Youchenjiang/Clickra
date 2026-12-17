@@ -75,8 +75,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public CompactProgressViewModel(string command, IReadOnlyList<string> files)
     {
         Command = command;
-        Files = files;
-        _currentFileName = files.Count > 0 ? Path.GetFileName(files[0]) : string.Empty;
+        var filtered = files.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+        Files = filtered;
+        _currentFileName = filtered.Count > 0 ? Path.GetFileName(filtered[0]) : string.Empty;
         FeatureIcon = FeatureIcons.Get(command);
         Execution = new ConversionExecutionSession();
         Execution.PropertyChanged += (_, e) =>
@@ -128,6 +129,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             OnPropertyChanged(nameof(IsMarkdownOptions));
             OnPropertyChanged(nameof(IsSplitOptions));
             OnPropertyChanged(nameof(IsPrintOptions));
+            OnPropertyChanged(nameof(IsPdfToImageOptions));
             OnPropertyChanged(nameof(IsSplitZoomOpen));
             OnPropertyChanged(nameof(IsZoomOpen));
             OnPropertyChanged(nameof(IsProcessing));
@@ -187,7 +189,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
             return string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase)
                 ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
-                : Strings.F("ui_compact_processing_title", ("action", actionName), ("name", CurrentFileName));
+                : Strings.F("ui_compact_processing_title", (ActionParamKey, actionName), ("name", CurrentFileName));
         }
     }
 
@@ -395,8 +397,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool CanStartOptions { get => _canStartOptions; private set { _canStartOptions = value; OnPropertyChanged(); } }
     public RenameWorkspaceViewModel? Rename { get => _rename; private set { _rename = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsRenameOptions)); } }
     public bool IsRenameOptions => IsOptions && _rename is not null;
-    public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); } }
+    public ActionOptionsViewModel? Options { get => _options; private set { _options = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsMarkdownOptions)); OnPropertyChanged(nameof(IsPdfToImageOptions)); } }
     public bool IsMarkdownOptions => IsOptions && _options is { IsMarkdown: true };
+    public bool IsPdfToImageOptions => IsOptions && _options is { IsPdfToImage: true };
     public SplitWorkspaceViewModel? Split { get => _split; private set { _split = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsSplitOptions)); OnPropertyChanged(nameof(IsSplitZoomOpen)); OnPropertyChanged(nameof(IsZoomOpen)); OnPropertyChanged(nameof(ActiveZoomPreview)); } }
     public bool IsSplitOptions => IsOptions && _split is not null;
     public bool IsPrintOptions => IsOptions && _options is { IsPrint: true };
@@ -469,7 +472,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         if (options.BlockingText.Length > 0) return options.BlockingText;
         if (!preview.CanPrint && !string.IsNullOrEmpty(preview.BlockingText)) return preview.BlockingText;
-        return Strings.F("ui_start_bar_start_action", ("action", Strings.T("ui_catalog_print")));
+        return Strings.F("ui_start_bar_start_action", (ActionParamKey, Strings.T("ui_catalog_print")));
     }
 
     private static bool IsPrintPreviewAffectingOption(string? propertyName) =>
@@ -500,6 +503,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             if (e.PropertyName == nameof(ZoomPreviewViewModel.IsOpen))
             {
                 OnPropertyChanged(nameof(IsSplitZoomOpen));
+                OnPropertyChanged(nameof(IsZoomOpen));
                 OnPropertyChanged(nameof(ActiveZoomPreview));
             }
         };
@@ -533,11 +537,14 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             });
     }
 
+    private const string ActionParamKey = "action";
+    private const string FilesCountKey = "ui_files_count_files";
+
     private string FormatFileHeader(int totalPages)
     {
         if (Files.Count != 1)
         {
-            return Strings.Count("ui_files_count_files", Files.Count);
+            return Strings.Count(FilesCountKey, Files.Count);
         }
         string fileName = Path.GetFileName(Files[0]);
         if (totalPages > 0)
@@ -555,12 +562,36 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             "md-to-docx" => "md2word",
             _ => Command.ToLowerInvariant(),
         };
+        EnterActionOptions(
+            optCmd,
+            optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf",
+            720,
+            500);
+    }
+
+    public void PreparePdfToImageOptions()
+    {
+        EnterActionOptions(
+            "pdf2img",
+            "ui_catalog_convert_to_images",
+            620,
+            420,
+            static options => options.SavePdfImageDefault());
+    }
+
+    private void EnterActionOptions(
+        string command,
+        string actionNameKey,
+        int width,
+        int height,
+        Action<ActionOptionsViewModel>? beforeBuild = null)
+    {
         var options = new ActionOptionsViewModel();
-        options.Reset(optCmd);
-        string actionName = Strings.T(optCmd == "md2word" ? "ui_catalog_convert_to_word" : "ui_catalog_convert_to_pdf");
+        options.Reset(command);
+        string actionName = Strings.T(actionNameKey);
         string GetStartText() => options.BlockingText.Length > 0
             ? options.BlockingText
-            : Strings.F("ui_start_bar_start_action", ("action", actionName));
+            : Strings.F("ui_start_bar_start_action", (ActionParamKey, actionName));
 
         options.PropertyChanged += (_, e) =>
         {
@@ -572,16 +603,17 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Options = options;
         string fileHeader = Files.Count == 1
             ? Path.GetFileName(Files[0])
-            : Strings.Count("ui_files_count_files", Files.Count);
+            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
-            720,
-            500,
+            width,
+            height,
             fileHeader,
             GetCompactOutputSummaryText(),
             GetStartText(),
             options.IsReady,
             () =>
             {
+                beforeBuild?.Invoke(options);
                 Dictionary<string, object> built = options.Build();
                 Options = null;
                 return built;
@@ -615,7 +647,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Rename = rename;
         string fileHeader = Files.Count == 1
             ? Path.GetFileName(Files[0])
-            : Strings.Count("ui_files_count_files", Files.Count);
+            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
             720,
             520,
@@ -682,7 +714,14 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public async Task StartAsync(Dictionary<string, object>? explicitOptions)
     {
-        if (_started || Files.Count == 0) return;
+        if (_started) return;
+        if (Files.Count == 0)
+        {
+            _started = true;
+            Execution.ResultDetail = Strings.T("ui_history_no_file_received");
+            State = CompactWindowState.HasFailed;
+            return;
+        }
         _started = true;
 
         var prepared = await PrepareRunAsync();

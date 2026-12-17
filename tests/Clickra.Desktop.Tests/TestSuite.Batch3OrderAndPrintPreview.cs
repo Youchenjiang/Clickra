@@ -110,9 +110,24 @@ static partial class TestSuite
                     Assert.Equal(2, preview.CurrentFile!.SelectedPagesCount);
                     Assert.True(preview.CurrentSheet!.Landscape, "Landscape orientation must update PrintSheetViewModel.Landscape.");
 
-                    // Open zoom preview and close
+                    // Open zoom preview, exercise Retina viewport + zoom stepping, and close
                     preview.OpenZoom();
                     Assert.True(preview.IsPreviewOpen, "OpenZoom must open Zoom.");
+                    preview.Zoom.SetViewport(900, 700, 2.0);
+                    Assert.True(preview.Zoom.NeededRenderWidth >= preview.Zoom.PageWidth * 1.9,
+                        "NeededRenderWidth must account for 2x RenderScaling.");
+                    preview.Zoom.SetZoom(2.0);
+                    Assert.Equal("200%", preview.Zoom.ZoomText);
+                    preview.Zoom.ZoomIn();
+                    Assert.True(preview.Zoom.PageWidth > 1, "ZoomIn must keep PageWidth positive.");
+                    preview.Zoom.ZoomOut();
+                    preview.Zoom.ToggleFit();
+                    preview.Zoom.SetViewport(1000, 750, 1.5);
+                    _ = preview.Zoom.ZoomScrollHint;
+                    _ = preview.Zoom.ZoomInTooltip;
+                    _ = preview.Zoom.ZoomOutTooltip;
+                    preview.Zoom.Next();
+                    preview.Zoom.Previous();
                     preview.Zoom.Close();
                     Assert.True(!preview.IsPreviewOpen, "Zoom.Close must close PrintPreview zoom.");
                 }

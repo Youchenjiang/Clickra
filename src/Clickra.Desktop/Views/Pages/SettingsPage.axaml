@@ -278,7 +278,10 @@
                                 <Border Classes="rowLine" />
                                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                                     <TextBlock Text="{l:T ui_pdf2img_resolution}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DpiChoices}" SelectedIndex="{Binding PdfImageDpiIndex, Mode=TwoWay}" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <ComboBox ItemsSource="{Binding DpiChoices}" SelectedIndex="{Binding PdfImageDpiIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                        <TextBlock Text="{l:T ui_pdf2img_resolution_hint}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </Grid>
                                 <Border Classes="rowLine" />
                                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">

@@ -26,6 +26,7 @@ internal static class StorageRuntime
         TasksDirectory = Path.Combine(DataDirectory, "tasks");
         LogsDirectory = Path.Combine(DataDirectory, "logs");
         UnlockTempDirectory = Path.Combine(DataDirectory, "temp", "unlock");
+        PrintTempDirectory = Path.Combine(DataDirectory, "temp", "print");
 
         try
         {
@@ -43,6 +44,7 @@ internal static class StorageRuntime
     internal static string TasksDirectory { get; }
     internal static string LogsDirectory { get; }
     internal static string UnlockTempDirectory { get; }
+    internal static string PrintTempDirectory { get; }
 
     internal static void RunWithMutex(Action action)
     {

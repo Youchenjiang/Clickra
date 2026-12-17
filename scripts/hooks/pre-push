@@ -168,6 +168,16 @@ if [ "$publish_status" -ne 0 ]; then
   exit "$publish_status"
 fi
 
+echo "[pre-push] Building tool projects under scripts/tools..."
+for tool_proj in scripts/tools/*/*.csproj; do
+  if [ -f "$tool_proj" ]; then
+    dotnet build "$tool_proj" -c Release -warnaserror || {
+      echo "[pre-push] ERROR: Tool project build failed: $tool_proj" >&2
+      exit 1
+    }
+  fi
+done
+
 if python scripts/pdf_fixture_scope.py --base origin/main; then
   echo "[pre-push] Running public PDF identity translation regression (three pinned sources)..."
   python tests/PdfRegression/test_public_translation_identity.py

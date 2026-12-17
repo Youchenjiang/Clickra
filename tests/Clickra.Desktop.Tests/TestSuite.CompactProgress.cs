@@ -17,6 +17,7 @@ static partial class TestSuite
         runner.Run("Batch 2 compact: corrupted PDF transitions to HasFailed without auto-close", TestCompactProgressFailureAndNoAutoClose);
         runner.Run("Batch 2 compact: password-protected PDFs support wrong-then-right unlock and skip", TestCompactProgressPasswordSkipAndRetry);
         runner.Run("Batch 2 compact: print options 760x620, split confirm execution, and cancel history", TestCompactProgressOptionsConfirmAndCancel);
+        runner.Run("Batch 2 compact: pdf2img options lifecycle, format selection, and output content validation", TestCompactProgressPdfToImageOptionsAndFormats);
     }
 
     private static void TestCompactProgressPdfToImageAndAutoClose()
@@ -236,5 +237,101 @@ static partial class TestSuite
         Assert.True(cancelled && vm.IsOptions, "CancelOptions must raise OptionsCancelled without leaving Options state.");
         Assert.Equal(0, Directory.GetFiles(outDir).Length);
         Assert.Equal(initialHistoryCount, HistoryFeed.Load(SettingsController.Language, completedLimit: 100).Items.Count);
+    }
+
+    private static void TestCompactProgressPdfToImageOptionsAndFormats()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "clickra_cpdf2img_opts_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        string pdfPath = CreateValidPdf(Path.Combine(dir, "document.pdf"), pages: 2);
+
+        var prevOut = SettingsController.OutputDirectory;
+        string prevFmt = SettingsController.PdfToImageFormat;
+        int prevDpi = SettingsController.PdfToImageDpi;
+        bool prevStitch = SettingsController.PdfToImageStitch;
+
+        try
+        {
+            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
+
+            // 1. Verify ConvertCommandMetadata & QuietContextMenuRunner entry points
+            Assert.True(ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(PdfToImageCommand),
+                "pdf2img must require options before context menu execution.");
+            var startup = new StartupArguments(true, PdfToImageCommand, true, [pdfPath]);
+            Assert.True(!QuietContextMenuRunner.ShouldRunHeadless(startup, quietSetting: true),
+                "pdf2img must never run headless in context-menu mode.");
+
+            RunOnUiThread(async ct =>
+            {
+                // 2. PreparePdfToImageOptions sets 560x360 and initializes from saved settings
+                SettingsController.PdfToImageFormat = "png";
+                SettingsController.PdfToImageDpi = 150;
+                SettingsController.PdfToImageStitch = false;
+
+                var vm = new CompactProgressViewModel(PdfToImageCommand, [pdfPath]);
+                vm.PreparePdfToImageOptions();
+
+                Assert.True(vm.IsOptions, "Must enter Options state.");
+                Assert.True(vm.IsPdfToImageOptions, "Must report IsPdfToImageOptions == true.");
+                AssertDimension(vm.ExpandedWidth, 620.0, "ExpandedWidth must be 620.");
+                AssertDimension(vm.ExpandedHeight, 420.0, "ExpandedHeight must be 420.");
+                Assert.True(vm.Options is not null, "ActionOptionsViewModel must be initialized.");
+                Assert.True(vm.CanStartOptions, "CanStartOptions must be true.");
+                Assert.Equal(0, vm.Options!.PdfImageFormatIndex); // 0 is PNG
+
+                // 3. Select JPG, ConfirmOptions, verify execution and output
+                vm.Options.PdfImageFormatIndex = 1; // JPG
+                vm.ConfirmOptions();
+
+                await WaitUntilAsync(() => vm.IsSucceeded, ct);
+                Assert.Equal("jpg", SettingsController.PdfToImageFormat);
+
+                string[] jpgs = Directory.GetFiles(outDir, "*.jpg", SearchOption.AllDirectories);
+                Assert.Equal(2, jpgs.Length);
+                foreach (string jpg in jpgs)
+                {
+                    byte[] bytes = File.ReadAllBytes(jpg);
+                    Assert.True(bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+                        $"File {jpg} must have JPEG SOI magic bytes.");
+                    AssertValidDecodedImage(jpg, SKEncodedImageFormat.Jpeg);
+                }
+
+                // 4. Run second time: default is now saved JPG, switch to WebP
+                string outDir2 = Path.Combine(dir, "out2");
+                Directory.CreateDirectory(outDir2);
+                SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir2);
+
+                var vm2 = new CompactProgressViewModel(PdfToImageCommand, [pdfPath]);
+                vm2.PreparePdfToImageOptions();
+                Assert.Equal(1, vm2.Options!.PdfImageFormatIndex); // Verified saved default is JPG!
+
+                vm2.Options.PdfImageFormatIndex = 2; // WebP
+                vm2.ConfirmOptions();
+
+                await WaitUntilAsync(() => vm2.IsSucceeded, ct);
+                Assert.Equal("webp", SettingsController.PdfToImageFormat);
+
+                string[] webps = Directory.GetFiles(outDir2, "*.webp", SearchOption.AllDirectories);
+                Assert.Equal(2, webps.Length);
+                foreach (string webp in webps)
+                {
+                    byte[] bytes = File.ReadAllBytes(webp);
+                    Assert.True(bytes.Length >= 12 &&
+                        bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'F' &&
+                        bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P',
+                        $"File {webp} must have WebP RIFF/WEBP magic bytes.");
+                    AssertValidDecodedImage(webp, SKEncodedImageFormat.Webp);
+                }
+            });
+        }
+        finally
+        {
+            SettingsController.OutputDirectory = prevOut;
+            SettingsController.PdfToImageFormat = prevFmt;
+            SettingsController.PdfToImageDpi = prevDpi;
+            SettingsController.PdfToImageStitch = prevStitch;
+            TryDeleteDir(dir);
+        }
     }
 }

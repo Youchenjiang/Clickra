@@ -58,7 +58,7 @@
 
 ## 安裝說明
 
-> **平台支援說明**：桌面介面與右鍵選單目前只支援 **Windows**；**macOS** 與 **Linux** 提供命令列。
+> **平台支援說明**：**Windows** 提供完整簽章正式版（桌面介面與檔案總管右鍵選單）；**macOS（Apple Silicon）** 與 **Linux（x64 GNOME）** 提供未簽章桌面端預覽與命令列工具（`Clickra.CLI`），已支援 PDF 壓縮、合併、分割縮圖、轉圖片、CUPS 列印、解密、翻譯、Markdown 轉檔、PNG/JPG/WebP 圖片處理與批次改名（GIF/HEIC 輸出與 TIFF/HEIC/HEIF 圖片輸入仍僅支援 Windows）。
 
 ### 推薦：Microsoft Store（自動更新）
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)

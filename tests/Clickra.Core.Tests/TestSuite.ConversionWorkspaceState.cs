@@ -122,7 +122,7 @@ static partial class TestSuite
 
     private static void TestContextMenuRequiresOptionsFlag()
     {
-        string[] requiresOptions = ["print-pdf", "split-pdf", "batch-rename", "md2pdf", "md2word"];
+        string[] requiresOptions = ["print-pdf", "split-pdf", "batch-rename", "md2pdf", "md2word", "pdf2img"];
         foreach (string cmd in requiresOptions)
         {
             Assert.True(Clickra.Core.Application.ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(cmd),
@@ -130,7 +130,7 @@ static partial class TestSuite
         }
 
         string[] directRun = [
-            "compress-pdf", "merge-pdf", "pdf2img", "decrypt-pdf", "translate-pdf",
+            "compress-pdf", "merge-pdf", "decrypt-pdf", "translate-pdf",
             "ppt2pdf", "word2pdf", "excel2pdf",
             "img2pdf", "img-merge", "img-stitch", "img-compress",
             "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic"

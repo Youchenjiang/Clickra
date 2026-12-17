@@ -61,6 +61,7 @@ public sealed class HistoryRowViewModel : ViewModelBase
 
         InputPaths = SplitPaths(item.Entry.InputPaths);
         string first = InputPaths.Count > 0 ? Path.GetFileName(InputPaths[0]) : item.FirstFileName;
+        if (string.IsNullOrWhiteSpace(first)) first = Strings.T("ui_history_missing_filename");
         (NameHead, NameTail) = SplitForMiddleTrim(first);
         FullName = first;
         MoreText = item.FileCount > 1 ? Strings.F("ui_history_row_more_files", ("count", item.FileCount)) : "";
@@ -144,13 +145,18 @@ public sealed class HistoryRowViewModel : ViewModelBase
     private string GetErrorDetail()
     {
         if (State != HistoryRowState.Failed) return "";
+        if (InputPaths.Count == 0)
+            return Strings.T("ui_history_no_file_received");
         if (string.Equals(Item.Entry.ErrorMessage, "Abandoned", StringComparison.OrdinalIgnoreCase))
             return Strings.T("ui_history_row_interrupted_before_finishing");
         return Clickra.Core.Application.ConversionUserErrorMapper.ToUserFacingMessage(Item.ErrorMessage, Strings.Language);
     }
 
     public IReadOnlyList<string> InputPaths { get; }
-    public string InputText => InputPaths.Count == 0 ? "" : string.Join(Environment.NewLine, InputPaths);
+    public bool HasInputPaths => InputPaths.Count > 0;
+    public string OpenFolderTip => HasInputPaths ? FolderButtonLabel : Strings.T("ui_history_no_file_received");
+    public string RerunTip => HasInputPaths ? Strings.T("ui_history_row_run_again") : Strings.T("ui_history_no_file_received");
+    public string InputText => InputPaths.Count == 0 ? Strings.T("ui_history_missing_filename") : string.Join(Environment.NewLine, InputPaths);
     public string OutputPath => Item.Entry.OutputPath ?? "";
     public bool HasOutput => !string.IsNullOrWhiteSpace(OutputPath);
     public string OutputText => string.Join(Environment.NewLine, SplitPaths(OutputPath));

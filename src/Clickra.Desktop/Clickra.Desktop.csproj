@@ -46,6 +46,10 @@
     <ProjectReference Include="..\Clickra.Core\Clickra.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('win')) And '$(RuntimeIdentifier)' != ''">
+    <Content Include="../../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- App icon shown in the window and the top bar; source of truth is assets/primary. -->
     <AvaloniaResource Include="..\..\assets\primary\clickra-icon-primary-64.png" Link="Assets\clickra-64.png" />

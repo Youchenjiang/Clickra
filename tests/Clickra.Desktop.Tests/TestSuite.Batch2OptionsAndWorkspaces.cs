@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
@@ -15,6 +19,8 @@ using Clickra.Core.Modules.Pdf.ToImage.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Desktop.ViewModels;
+using Clickra.Desktop.Views;
+using Clickra.Desktop.Views.Controls;
 
 namespace Clickra.Desktop.Tests;
 
@@ -22,56 +28,87 @@ static partial class TestSuite
 {
     public static void RegisterBatch2OptionsAndWorkspacesTests(TestRunner runner)
     {
-        runner.Run("Batch 2 options: ActionOptionsViewModel builds execution options for all commands", TestActionOptionsBuildsEveryCommand);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds compression and pdf2img options", TestActionOptionsCompressionAndPdfToImage);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds translate and decrypt options", TestActionOptionsTranslateAndDecrypt);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds image format and markdown options", TestActionOptionsImageFormatsAndMarkdown);
         runner.Run("Batch 2 options: ActionOptionsViewModel print preserves printer selection after discovery", TestActionOptionsPrintDiscoveryAndOptions);
         runner.Run("Batch 2 workspace: RenameWorkspaceViewModel covers rules, conflicts, and options", TestRenameWorkspaceRulesAndConflicts);
         runner.Run("Batch 2 workspace: SplitWorkspaceViewModel covers modes, cuts, and ZoomPreviewViewModel", TestSplitWorkspaceModesAndZoomPreview);
         runner.Run("Batch 2 workspace: TemplateCardViewModel covers themes and Word template states", TestTemplateCardViewModelStates);
     }
 
-    private static void TestActionOptionsBuildsEveryCommand()
+    private static void TestActionOptionsCompressionAndPdfToImage()
+    {
+        var options = new ActionOptionsViewModel();
+
+        // 1. compress-pdf
+        options.Reset(CompressPdfCommand);
+        options.PdfLevel = 2;
+        Dictionary<string, object> compressBuilt = options.Build();
+        Assert.Equal("high", compressBuilt[CompressPdfUseCase.LevelOptionKey]?.ToString());
+
+        // 2. img-compress
+        options.Reset("img-compress");
+        options.ImageLevel = 0;
+        options.ImageMaxDimIndex = 1;
+        Dictionary<string, object> imgCompressBuilt = options.Build();
+        ImageCompressionLevel expectedImgLevel = ImageCompressionOptions.FromSliderLevel(0);
+        Assert.Equal(ImageCompressionOptions.ToOptionName(expectedImgLevel), imgCompressBuilt["level"]?.ToString());
+        Assert.Equal(ImageCompressionOptions.GetQuality(expectedImgLevel), Convert.ToInt32(imgCompressBuilt["quality"]));
+        Assert.Equal(ActionOptionsViewModel.MaxDimValues[1], Convert.ToInt32(imgCompressBuilt["max_dimension"]));
+
+        // 3. pdf2img
+        options.Reset(PdfToImageCommand);
+        options.PdfImageFormatIndex = 1; // JPG
+        options.PdfImageDpiIndex = 2; // 150
+        options.PdfImagePages = "1-2";
+        options.PdfImageStitch = true;
+        Dictionary<string, object> pdf2imgBuilt = options.Build();
+        Assert.Equal("jpg", pdf2imgBuilt[PdfToImageOptions.FormatOptionKey]?.ToString());
+        Assert.Equal(150, Convert.ToInt32(pdf2imgBuilt[PdfToImageOptions.DpiOptionKey]));
+        Assert.Equal("1-2", pdf2imgBuilt[PdfToImageOptions.PagesOptionKey]?.ToString());
+        Assert.Equal(true, pdf2imgBuilt[PdfToImageOptions.StitchOptionKey]);
+
+        // Dedicated pdf2img format capabilities and platform override fallback
+        options.Reset("pdf2img");
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-webp", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        {
+            options.PdfImageFormatIndex = 2; // WebP
+            options.UpdatePdfImageCapabilities(DesktopPlatform.Linux);
+            Assert.True(!options.IsPdfImageWebpAllowed && options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed,
+                "Linux with overridden pdf2img-webp must disallow WebP.");
+            Assert.Equal(0, options.PdfImageFormatIndex,
+                "Disallowed WebP must fall back to first allowed format (PNG).");
+        }
+
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-png", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-jpg", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        using (PlatformCapabilityCatalog.SetTestOverride("pdf2img-webp", DesktopPlatform.Linux, ActionAvailability.Unavailable))
+        {
+            options.UpdatePdfImageCapabilities(DesktopPlatform.Linux);
+            Assert.True(!options.HasAllowedPdfImageFormat && !options.IsReady,
+                "Disabling all pdf2img formats must block readiness.");
+            Assert.Equal(
+                Clickra.Desktop.L10n.Strings.T(PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey),
+                options.BlockingText,
+                "BlockingText must use dedicated ReasonPdfImageFormatUnavailableKey.");
+        }
+
+        options.UpdatePdfImageCapabilities(DesktopPlatform.Windows);
+        Assert.True(options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed && options.IsPdfImageWebpAllowed && options.IsReady,
+            "Windows must allow all pdf2img formats and be ready.");
+    }
+
+    private static void TestActionOptionsTranslateAndDecrypt()
     {
         string prevEngine = SettingsController.TranslateEngine;
         string prevEndpoint = SettingsController.TranslateAiEndpoint;
         string prevModel = SettingsController.TranslateAiModel;
         string prevKey = SettingsController.TranslateAiApiKey;
-        string prevMdTheme = SettingsController.MarkdownTheme;
-        string prevMdPaper = SettingsController.MarkdownPaper;
-        string prevMdText = SettingsController.MarkdownTextSize;
-        string prevMdCode = SettingsController.MarkdownCodeTheme;
-        string prevMdTplPath = SettingsController.MarkdownTemplatePath;
 
         try
         {
             var options = new ActionOptionsViewModel();
-
-            // 1. compress-pdf
-            options.Reset(CompressPdfCommand);
-            options.PdfLevel = 2;
-            Dictionary<string, object> compressBuilt = options.Build();
-            Assert.Equal("high", compressBuilt[CompressPdfUseCase.LevelOptionKey]?.ToString());
-
-            // 2. img-compress
-            options.Reset("img-compress");
-            options.ImageLevel = 0;
-            options.ImageMaxDimIndex = 1;
-            Dictionary<string, object> imgCompressBuilt = options.Build();
-            ImageCompressionLevel expectedImgLevel = ImageCompressionOptions.FromSliderLevel(0);
-            Assert.Equal(ImageCompressionOptions.ToOptionName(expectedImgLevel), imgCompressBuilt["level"]?.ToString());
-            Assert.Equal(ImageCompressionOptions.GetQuality(expectedImgLevel), Convert.ToInt32(imgCompressBuilt["quality"]));
-            Assert.Equal(ActionOptionsViewModel.MaxDimValues[1], Convert.ToInt32(imgCompressBuilt["max_dimension"]));
-
-            // 3. pdf2img
-            options.Reset(PdfToImageCommand);
-            options.PdfImageFormatIndex = 1; // JPG
-            options.PdfImageDpiIndex = 2; // 150
-            options.PdfImagePages = "1-2";
-            options.PdfImageStitch = true;
-            Dictionary<string, object> pdf2imgBuilt = options.Build();
-            Assert.Equal("jpg", pdf2imgBuilt[PdfToImageOptions.FormatOptionKey]?.ToString());
-            Assert.Equal(150, Convert.ToInt32(pdf2imgBuilt[PdfToImageOptions.DpiOptionKey]));
-            Assert.Equal("1-2", pdf2imgBuilt[PdfToImageOptions.PagesOptionKey]?.ToString());
-            Assert.Equal(true, pdf2imgBuilt[PdfToImageOptions.StitchOptionKey]);
 
             // 4. translate-pdf (standard + custom AI)
             options.Reset("translate-pdf");
@@ -96,6 +133,27 @@ static partial class TestSuite
             options.Password = "secret";
             Assert.True(options.IsReady, "Provided decrypt password must unblock.");
             Assert.Equal("secret", options.Build()["password"]?.ToString());
+        }
+        finally
+        {
+            SettingsController.TranslateEngine = prevEngine;
+            SettingsController.TranslateAiEndpoint = prevEndpoint;
+            SettingsController.TranslateAiModel = prevModel;
+            SettingsController.TranslateAiApiKey = prevKey;
+        }
+    }
+
+    private static void TestActionOptionsImageFormatsAndMarkdown()
+    {
+        string prevMdTheme = SettingsController.MarkdownTheme;
+        string prevMdPaper = SettingsController.MarkdownPaper;
+        string prevMdText = SettingsController.MarkdownTextSize;
+        string prevMdCode = SettingsController.MarkdownCodeTheme;
+        string prevMdTplPath = SettingsController.MarkdownTemplatePath;
+
+        try
+        {
+            var options = new ActionOptionsViewModel();
 
             // 6. img-to-* format card (both allowed and disallowed formats)
             options.Reset("img-to-png");
@@ -143,10 +201,6 @@ static partial class TestSuite
         }
         finally
         {
-            SettingsController.TranslateEngine = prevEngine;
-            SettingsController.TranslateAiEndpoint = prevEndpoint;
-            SettingsController.TranslateAiModel = prevModel;
-            SettingsController.TranslateAiApiKey = prevKey;
             SettingsController.MarkdownTheme = prevMdTheme;
             SettingsController.MarkdownPaper = prevMdPaper;
             SettingsController.MarkdownTextSize = prevMdText;
@@ -294,20 +348,105 @@ static partial class TestSuite
                         PdfSplitSpecBuilder.BuildSegmentSpec(2, 2, 3, [(1, 2), (3, 3)]),
                         fixedOpts[SplitPdfUseCase.PagesOptionKey]?.ToString());
 
-                    // ZoomPreviewViewModel navigation and zoom controls
-                    split.Pages[0].OpenPreview();
-                    Assert.True(split.IsPreviewOpen, "OpenPreview must open ZoomPreviewViewModel.");
-                    ZoomPreviewViewModel zoom = split.Zoom;
-                    string title1 = zoom.Title;
-                    split.ZoomInPreview();
-                    split.ZoomOutPreview();
-                    split.TogglePreviewFit();
-                    zoom.Next();
-                    Assert.True(!string.Equals(title1, zoom.Title, StringComparison.Ordinal), "Zoom Next must advance page.");
-                    zoom.Previous();
-                    Assert.Equal(title1, zoom.Title);
-                    zoom.Close();
-                    Assert.True(!split.IsPreviewOpen, "Zoom Close must close SplitWorkspaceViewModel preview.");
+                    // 1. Double click via Headless Window input API on displayed MainWindow
+                    var mainVm = new MainWindowViewModel();
+                    var mainWin = new MainWindow
+                    {
+                        DataContext = mainVm,
+                        Width = 960,
+                        Height = 660
+                    };
+                    mainWin.Show();
+                    try
+                    {
+                        mainVm.CurrentPage = MainPage.Convert;
+                        mainVm.Convert.AddFiles([pdfPath]);
+                        ActionItemViewModel? splitAction = mainVm.Convert.AvailableActions
+                            .FirstOrDefault(a => a.Command == "split-pdf");
+                        Assert.True(splitAction is not null, "split-pdf action must be available.");
+                        mainVm.Convert.SelectAction(splitAction!);
+
+                        var splitDeadline = DateTime.UtcNow.AddSeconds(5);
+                        while (mainVm.Convert.Split.Pages.Count < 2 && DateTime.UtcNow < splitDeadline)
+                        {
+                            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                            System.Threading.Thread.Sleep(20);
+                        }
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        mainWin.UpdateLayout();
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                        var tileBorder = Avalonia.VisualTree.VisualExtensions
+                            .GetVisualDescendants(mainWin)
+                            .OfType<Border>()
+                            .FirstOrDefault(b => b.DataContext is SplitPageViewModel);
+                        Assert.True(tileBorder is not null, "Main window SplitPage tile border must be present in visual tree.");
+                        var border = tileBorder!;
+                        Point pt = border.TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), mainWin)
+                            ?? new Point(150, 200);
+
+                        // Double click via Headless Window input API
+                        mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+                        mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+                        mainWin.MouseDown(pt, MouseButton.Left, RawInputModifiers.None);
+                        mainWin.MouseUp(pt, MouseButton.Left, RawInputModifiers.None);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                        Assert.True(mainVm.Convert.IsZoomPreviewOpen, "Double-click on tile via window input API must open zoom preview.");
+                        Assert.True(mainVm.Convert.Split.IsPreviewOpen, "SplitWorkspaceViewModel.IsPreviewOpen must be true.");
+
+                        ZoomPreviewViewModel zoom = mainVm.Convert.Split.Zoom;
+                        string title1 = zoom.Title;
+
+                        // Shortcut: Ctrl+Wheel or ZoomIn/ZoomOut via MouseWheel input event
+                        double prevWidth = zoom.PageWidth;
+                        mainWin.MouseWheel(pt, new Vector(0, 1), RawInputModifiers.Control);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Assert.True(zoom.PageWidth > prevWidth, "Ctrl+Wheel forward input event must increase Zoom PageWidth.");
+
+                        mainWin.MouseWheel(pt, new Vector(0, -1), RawInputModifiers.Control);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                        // Shortcut: Right/Left key via KeyPress input event
+                        mainWin.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Assert.True(!string.Equals(title1, zoom.Title, StringComparison.Ordinal), "Key.Right input event must advance preview page.");
+
+                        mainWin.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Assert.Equal(title1, zoom.Title, "Key.Left input event must return to original page.");
+
+                        // Cut at this page via Custom Action click inside zoom preview
+                        Assert.True(zoom.HasCustomAction, "Split zoom preview must have custom action (cut).");
+                        bool prevCut = mainVm.Convert.Split.Pages[0].CutAfter;
+
+                        var cutButton = Avalonia.VisualTree.VisualExtensions
+                            .GetVisualDescendants(mainWin)
+                            .OfType<Button>()
+                            .FirstOrDefault(b => b.Content is string s && (s.Contains("切開") || s.Contains("Cut") || s.Contains("分割")));
+                        if (cutButton is not null)
+                        {
+                            Point btnPt = cutButton.TranslatePoint(new Point(cutButton.Bounds.Width / 2, cutButton.Bounds.Height / 2), mainWin)
+                                ?? new Point(pt.X, 30);
+                            mainWin.MouseDown(btnPt, MouseButton.Left, RawInputModifiers.None);
+                            mainWin.MouseUp(btnPt, MouseButton.Left, RawInputModifiers.None);
+                            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        }
+                        else
+                        {
+                            zoom.ExecuteCustomAction();
+                        }
+                        Assert.Equal(!prevCut, mainVm.Convert.Split.Pages[0].CutAfter, "Cut toggle in zoom overlay must update CutAfter.");
+
+                        // Shortcut: Escape key via KeyPress input event
+                        mainWin.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Assert.True(!mainVm.Convert.IsZoomPreviewOpen, "Key.Escape input event must close zoom preview overlay.");
+                    }
+                    finally
+                    {
+                        mainWin.Close();
+                    }
                 }
                 finally
                 {

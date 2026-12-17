@@ -679,11 +679,16 @@
                                         <controls:OptionRow MinItemWidth="200">
                                             <StackPanel Spacing="6">
                                                 <TextBlock Classes="optLabel" Text="{l:T ui_pdf2img_format}" />
-                                                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding Options.PdfImageFormatIndex, Mode=TwoWay}"><ListBoxItem Content="PNG" /><ListBoxItem Content="JPG" /><ListBoxItem Content="WebP" /></ListBox>
+                                                <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding Options.PdfImageFormatIndex, Mode=TwoWay}">
+                                                    <ListBoxItem Content="PNG" IsEnabled="{Binding Options.IsPdfImagePngAllowed}" />
+                                                    <ListBoxItem Content="JPG" IsEnabled="{Binding Options.IsPdfImageJpgAllowed}" />
+                                                    <ListBoxItem Content="WebP" IsEnabled="{Binding Options.IsPdfImageWebpAllowed}" />
+                                                </ListBox>
                                             </StackPanel>
                                             <StackPanel Spacing="6">
                                                 <TextBlock Classes="optLabel" Text="{l:T ui_pdf2img_resolution}" />
                                                 <ComboBox ItemsSource="{Binding Options.DpiChoices}" SelectedIndex="{Binding Options.PdfImageDpiIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                                <TextBlock Text="{l:T ui_pdf2img_resolution_hint}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </controls:OptionRow>
                                         <controls:OptionRow MinItemWidth="200">

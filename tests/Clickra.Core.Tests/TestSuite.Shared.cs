@@ -412,11 +412,15 @@ sealed class TestRunner
 {
     private readonly bool _requireFixtures;
     private readonly TestFilterMode _filterMode;
+    private readonly string? _nameFilter;
+    private readonly int _repeatCount;
 
-    public TestRunner(bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All)
+    public TestRunner(bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All, string? nameFilter = null, int repeatCount = 1)
     {
         _requireFixtures = requireFixtures;
         _filterMode = filterMode;
+        _nameFilter = string.IsNullOrWhiteSpace(nameFilter) ? null : nameFilter.Trim();
+        _repeatCount = Math.Max(1, repeatCount);
     }
 
     public TestFilterMode FilterMode => _filterMode;
@@ -444,38 +448,40 @@ sealed class TestRunner
         {
             return;
         }
+        if (_nameFilter is not null && !name.Contains(_nameFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         string tag = category == TestCategory.Guard ? " [GUARD]" : "";
+        for (int iter = 0; iter < _repeatCount; iter++)
+        {
+            var savedCulture = CultureInfo.CurrentCulture;
+            var savedUiCulture = CultureInfo.CurrentUICulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
-        // Reset ambient culture before each test and restore it afterwards so
-        // one test that changes CurrentCulture/CurrentUICulture cannot leak
-        // into the next (PR-B stability, 6.3). Tests that need a specific
-        // culture set it inside their own body.
-        var savedCulture = CultureInfo.CurrentCulture;
-        var savedUiCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-            CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-
-            test();
-            RecordPassed(category);
-            Console.WriteLine($"PASS{tag} {name}");
-        }
-        catch (TestSkippedException ex)
-        {
-            HandleSkipped(name, tag, category, ex);
-        }
-        catch (Exception ex)
-        {
-            RecordFailure(category);
-            Console.WriteLine($"FAIL{tag} {name}");
-            Console.WriteLine(ex.Message);
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = savedCulture;
-            CultureInfo.CurrentUICulture = savedUiCulture;
+                test();
+                RecordPassed(category);
+                Console.WriteLine($"PASS{tag} {name}");
+            }
+            catch (TestSkippedException ex)
+            {
+                HandleSkipped(name, tag, category, ex);
+            }
+            catch (Exception ex)
+            {
+                RecordFailure(category);
+                Console.WriteLine($"FAIL{tag} {name}");
+                Console.WriteLine(ex.Message);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = savedCulture;
+                CultureInfo.CurrentUICulture = savedUiCulture;
+            }
         }
     }
 

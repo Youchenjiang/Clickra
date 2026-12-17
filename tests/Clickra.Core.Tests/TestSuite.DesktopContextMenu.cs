@@ -57,6 +57,8 @@ static partial class TestSuite
             Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PrintOptionsView.axaml.cs"),
             Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "ZoomPreviewOverlay.axaml"),
             Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "ZoomPreviewOverlay.axaml.cs"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PdfToImageOptionsView.axaml"),
+            Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, DesktopControlsDir, "PdfToImageOptionsView.axaml.cs"),
         ];
 
         string[] forbiddenMainSymbols =
@@ -172,7 +174,7 @@ static partial class TestSuite
         string winSource = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, DesktopViewsDir, "CompactProgressWindow.axaml.cs"));
         Assert.True(winSource.Contains("StaggerStepPx = 28", StringComparison.Ordinal),
             "CompactProgressWindow must stagger by 28 px.");
-        Assert.True(winSource.Contains("_activeCountAtLaunch % 5", StringComparison.Ordinal) &&
+        Assert.True(winSource.Contains("activeCount % 5", StringComparison.OrdinalIgnoreCase) &&
                     winSource.Contains("Math.Clamp(", StringComparison.Ordinal),
             "CompactProgressWindow must wrap stagger offset and clamp within the screen working area.");
     }

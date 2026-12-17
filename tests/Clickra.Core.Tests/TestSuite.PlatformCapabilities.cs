@@ -28,6 +28,7 @@ internal static class PlatformCapabilityTests
                 $"Windows must support '{cmd}' without a disabled reason.");
         }
 
+        const string pdf2ImgPngCmd = "pdf2img-png";
         string[] availableUnix =
         [
             "merge-pdf",
@@ -45,12 +46,15 @@ internal static class PlatformCapabilityTests
             "img-to-png",
             "img-to-jpg",
             "img-to-webp",
+            "pdf2img",
+            pdf2ImgPngCmd,
+            "pdf2img-jpg",
+            "pdf2img-webp",
+            "print-pdf",
         ];
         string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
         string[] unavailableUnix =
         [
-            "pdf2img",
-            "print-pdf",
             "img-to-gif",
             "img-to-heic",
         ];
@@ -85,6 +89,22 @@ internal static class PlatformCapabilityTests
                        cap.ReasonKey == PlatformCapabilityCatalog.ReasonWindowsOnlyKey,
                     $"{unixPlatform} expected Unavailable for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
             }
+
+            var unmappedPdfImgCap = PlatformCapabilityCatalog.GetCapability("pdf2img-tiff", unixPlatform);
+            Assert(unmappedPdfImgCap.Availability == ActionAvailability.Unavailable &&
+                   unmappedPdfImgCap.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
+                $"{unixPlatform} expected ReasonPdfImageFormatUnavailableKey for 'pdf2img-tiff'.");
+
+            using (PlatformCapabilityCatalog.SetTestOverride(pdf2ImgPngCmd, unixPlatform, ActionAvailability.Unavailable))
+            {
+                var overridden = PlatformCapabilityCatalog.GetCapability(pdf2ImgPngCmd, unixPlatform);
+                Assert(overridden.Availability == ActionAvailability.Unavailable &&
+                       overridden.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
+                    "Overridden capability must report Unavailable with ReasonPdfImageFormatUnavailableKey.");
+            }
+            var restored = PlatformCapabilityCatalog.GetCapability(pdf2ImgPngCmd, unixPlatform);
+            Assert(restored.Availability == ActionAvailability.Available && restored.ReasonKey is null,
+                "Restored capability must report Available after disposing override scope.");
         }
     }
 

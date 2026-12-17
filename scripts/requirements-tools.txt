@@ -1,0 +1,2 @@
+# Local-only dependencies for developer/agent diagnostic tools (not used in CI or product builds).
+playwright>=1.40.0

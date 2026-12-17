@@ -62,9 +62,11 @@ static class HeadlessHost
                 return;
             }
 
+            Environment.SetEnvironmentVariable("CLICKRA_REDUCE_MOTION", "1");
+
             if (Avalonia.Application.Current is null)
             {
-                AppBuilder.Configure<Avalonia.Application>()
+                AppBuilder.Configure<Clickra.Desktop.App>()
                     .UseHeadless(new AvaloniaHeadlessPlatformOptions
                     {
                         UseHeadlessDrawing = true
@@ -77,10 +79,12 @@ static class HeadlessHost
     }
 }
 
-sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All)
+sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, TestFilterMode filterMode = TestFilterMode.All, string? nameFilter = null, int repeatCount = 1)
 {
     private readonly int[] _guardCounts = new int[3];
     private readonly int[] _functionalCounts = new int[3];
+    private readonly string? _normalizedFilter = string.IsNullOrWhiteSpace(nameFilter) ? null : nameFilter.Trim();
+    private readonly int _effectiveRepeat = Math.Max(1, repeatCount);
 
     public int Passed => _guardCounts[0] + _functionalCounts[0];
     public int Failures => _guardCounts[1] + _functionalCounts[1];
@@ -98,9 +102,21 @@ sealed class TestRunner(string suiteTempRoot, bool requireFixtures = false, Test
         {
             return;
         }
+        if (_normalizedFilter is not null && !name.Contains(_normalizedFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         string tag = category == TestCategory.Guard ? " [GUARD]" : "";
         int[] bucket = category == TestCategory.Guard ? _guardCounts : _functionalCounts;
+        for (int iter = 0; iter < _effectiveRepeat; iter++)
+        {
+            RunSingleIteration(name, test, tag, bucket);
+        }
+    }
+
+    private void RunSingleIteration(string name, Action test, string tag, int[] bucket)
+    {
         var savedCulture = CultureInfo.CurrentCulture;
         var savedUiCulture = CultureInfo.CurrentUICulture;
 

@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:Clickra.Desktop.L10n"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Clickra.Desktop.ViewModels"
+             xmlns:controls="using:Clickra.Desktop.Controls"
+             x:Class="Clickra.Desktop.Views.Controls.PdfToImageOptionsView"
+             x:DataType="vm:ActionOptionsViewModel">
+
+    <StackPanel Classes="optGap" Spacing="16">
+        <controls:OptionRow MinItemWidth="200">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="optLabel" Text="{l:T ui_pdf2img_format}" />
+                <ListBox Classes="segmented" HorizontalAlignment="Left"
+                         SelectedIndex="{Binding PdfImageFormatIndex, Mode=TwoWay}">
+                    <ListBoxItem Content="PNG" IsEnabled="{Binding IsPdfImagePngAllowed}" />
+                    <ListBoxItem Content="JPG" IsEnabled="{Binding IsPdfImageJpgAllowed}" />
+                    <ListBoxItem Content="WebP" IsEnabled="{Binding IsPdfImageWebpAllowed}" />
+                </ListBox>
+            </StackPanel>
+            <StackPanel Spacing="6">
+                <TextBlock Classes="optLabel" Text="{l:T ui_pdf2img_resolution}" />
+                <ComboBox ItemsSource="{Binding DpiChoices}"
+                          SelectedIndex="{Binding PdfImageDpiIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" />
+                <TextBlock Text="{l:T ui_pdf2img_resolution_hint}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+        </controls:OptionRow>
+        <controls:OptionRow MinItemWidth="200">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="optLabel" Text="{l:T ui_result_output_files}" />
+                <CheckBox Content="{l:T ui_pdf2img_join_all_pages_into_one}"
+                          IsChecked="{Binding PdfImageStitch}" />
+            </StackPanel>
+        </controls:OptionRow>
+    </StackPanel>
+</UserControl>
