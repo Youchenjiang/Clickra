@@ -270,3 +270,9 @@ jobs:
               .addRaw(`- **Remaining Unconsumed Keys**: \`${currentCount}\`\n`)
               .addRaw(`- **Policy**: \`Monotonically shrinking\` (PRs adding new unconsumed keys are blocked)\n`)
               .write();
+
+      - name: Release text governance (N1-N6)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=100 || true
+          python scripts/release_text_guard.py --base "origin/${{ github.base_ref }}" --head HEAD --pr-updated-at "${{ github.event.pull_request.updated_at }}"
