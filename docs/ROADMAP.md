@@ -38,11 +38,12 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **跨平台剩餘項目（4.2 之前完成）**（`feat/unix-feature-parity` 已完成 macOS／Linux 的 `compress-pdf`、`md2word`、跨平台圖片動作與兩平台右鍵整合；`feat/pdf-image-recompress` 已完成 `[F2-9]` 影像重壓與串流無損精簡階段及 macOS 設定頁右鍵說明換行與使用者向文字；`feat/unix-pdf-render` 已完成 macOS／Linux 的 `pdf2img`、`split-pdf` 縮圖與 `print-pdf` CUPS 列印及三平台 `pdf2img` 輸出尺寸與 DPI 對齊；剩餘項目為 `[F2-9]` 結構 GC／ObjStm／JBIG2／字型子集、macOS 簽章與公證／Intel Mac／ARM64 Linux／GNOME 以外實機驗證；見下方 `[F1-17]` 與 [unix_feature_parity_plan.md](specs/unix_feature_parity_plan.md)）。
-2. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
-3. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
-4. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
-5. **合併縮圖與預覽、功能圖示**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。
+1. **發布文字把關與 macOS／Linux 剩餘架構／格式（`feat/unix-arch-coverage`，進行中）**：4.2.0.0 已發布；本分支完成發布文字把關（N1–N6、工具與 `release.yml` 讀回核對）及 Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、GIF／可行輸入格式探測與實作；macOS 維持未簽章預覽（見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)）。
+2. **技術債清理（獨立重構分支）**：以獨立重構分支處理技術債表未結案的 `D4`、`D5`、`D12–D21`（排在 `feat/unix-arch-coverage` 之後）。
+3. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
+4. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
+5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
+6. **合併縮圖與預覽、功能圖示**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -167,6 +168,8 @@
     - [x] 通用套件與多平台契約架構守衛（守衛增至 97 項，保證全平台契約不退化；v3.20.0.0 完成）。
 
 - [ ] **[F1-17] v4.0.0 Unified Cross-Platform Modern GUI**：統一跨平台現代 XAML 介面。
+
+    - [ ] **階段：發布文字把關與 macOS／Linux 剩餘架構／格式（`feat/unix-arch-coverage`）**：第一部分發布文字把關（N1–N6、`release.yml` 核對與工具）及第二部分停點 0 可行性探測（`osx-x64`、`linux-arm64`、GIF／HEIC／TIFF），詳見 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
 
     - 規範詳見：[4.0 跨平台總計畫 (v4_cross_platform_master_plan.md)](specs/v4_cross_platform_master_plan.md)、[macOS 與 Linux 功能補齊與右鍵計畫 (unix_feature_parity_plan.md)](specs/unix_feature_parity_plan.md)、[macOS 與 Linux 桌面版計畫 (unix_desktop_plan.md)](specs/unix_desktop_plan.md)、[4.0 上線計畫 (v4_release_plan.md)](specs/archive/v4_release_plan.md)、[主視窗排隊計畫 (main_window_queue_plan.md)](specs/main_window_queue_plan.md)、[錯誤日誌計畫 (error_log_plan.md)](specs/error_log_plan.md)、[桌面端右鍵執行計畫 (context_menu_desktop_plan.md)](specs/context_menu_desktop_plan.md)、[4.0 桌面端版面規格 (v4_desktop_ui_layout.md)](specs/v4_desktop_ui_layout.md)、[4.0 桌面多語系計畫 (v4_localization_plan.md)](specs/v4_localization_plan.md)、[文案指南 (ui_writing_guide.md)](specs/ui_writing_guide.md)、[PDF 當場解鎖計畫 (pdf_password_unlock_plan.md)](specs/pdf_password_unlock_plan.md)、[功能圖示識別度計畫 (feature_icon_recognition_plan.md)](specs/feature_icon_recognition_plan.md)、[Office COM 直調計畫 (office_com_direct_plan.md)](specs/office_com_direct_plan.md)、[PowerPoint 使用者實例計畫 (powerpoint_user_instance_plan.md)](specs/powerpoint_user_instance_plan.md) 與 [補齊測試覆蓋計畫 (test_coverage_plan.md)](specs/test_coverage_plan.md)、[刪除舊介面原始碼計畫 (remove_legacy_ui_plan.md)](specs/remove_legacy_ui_plan.md)。
 
