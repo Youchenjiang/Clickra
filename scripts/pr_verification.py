@@ -156,7 +156,7 @@ def _sonar_quality_problems(quality):
     return problems
 
 
-def summarize(pr, report, *, remote_sha):
+def summarize(pr, report, *, remote_sha, extra_problems=None):
     """An absent or incomplete check is not a pass. Skip is reported separately."""
     head = pr.get("headRefOid")
     checks = pr.get("statusCheckRollup")
@@ -170,7 +170,8 @@ def summarize(pr, report, *, remote_sha):
     quality = report.get("sonar_quality")
     problems = (_pr_problems(pr, remote_sha) +
                 _finding_problems(report, groups, required, pr_body) +
-                _sonar_quality_problems(quality))
+                _sonar_quality_problems(quality) +
+                list(extra_problems or []))
     unresolved_details = [
         {"id": t["id"], "path": t["path"], "line": t["line"], "outdated": t["outdated"]}
         for t in report.get("threads", []) if not t.get("resolved")

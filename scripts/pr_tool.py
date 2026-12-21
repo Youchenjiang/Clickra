@@ -309,7 +309,13 @@ def _release_notes(tag, body_file, authorize=None, execute=False):
         tmp.write(updated_body)
         tmp_path = tmp.name
     try:
-        edit_res = invoke(["gh", "release", "edit", tag, "--notes-file", tmp_path], env=direct_network_env())
+        edit_res = subprocess.run(
+            ["gh", "release", "edit", tag, "--notes-file", tmp_path],
+            env=direct_network_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
         if edit_res.returncode != 0:
             raise RuntimeError(edit_res.stderr.strip() or f"Failed to update release {tag}")
         print(f"Updated release notes for {tag}.")
@@ -613,6 +619,25 @@ def _show_sonar(args, repo, number):
         print_sonar(data, quality)
 
 
+def _pr_body_last_edited_at(repo, number, run=command):
+    owner, name = repo.split("/", 1)
+    query = (
+        "query($owner:String!,$name:String!,$number:Int!){"
+        "repository(owner:$owner,name:$name){"
+        "pullRequest(number:$number){createdAt lastEditedAt}"
+        "}}"
+    )
+    raw = run([
+        "gh", "api", "graphql",
+        "-f", f"query={query}",
+        "-F", f"owner={owner}",
+        "-F", f"name={name}",
+        "-F", f"number={int(number)}",
+    ])
+    pr_node = (json.loads(raw).get("data") or {}).get("repository", {}).get("pullRequest") or {}
+    return pr_node.get("lastEditedAt") or pr_node.get("createdAt")
+
+
 def _verify_pr(run, repo, number):
     pr = inspect(repo, number, run)
     report = inventory(repo, number, pr.get("headRefOid"), review_threads(repo, number, run), run)
@@ -625,7 +650,14 @@ def _verify_pr(run, repo, number):
         token=os.environ.get("SONAR_TOKEN"))
     remote = (remote_head(pr.get("headRefName", ""))
               if pr.get("state") == "OPEN" else None)
-    result = summarize(pr, report, remote_sha=remote)
+    extra_problems = []
+    if pr.get("state") == "OPEN":
+        body_edited_at = _pr_body_last_edited_at(repo, number, run)
+        base_ref = f"origin/{pr.get('baseRefName', 'main')}"
+        rt = run_repo_check(base_ref, pr.get("headRefOid"), pr_updated_at=body_edited_at)
+        if not rt.get("passed"):
+            extra_problems.extend(rt.get("errors") or [])
+    result = summarize(pr, report, remote_sha=remote, extra_problems=extra_problems)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["ready"] else 2
 

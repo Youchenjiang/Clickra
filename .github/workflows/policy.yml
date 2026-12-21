@@ -273,6 +273,9 @@ jobs:
 
       - name: Release text governance (N1-N6)
         if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=100 || true
-          python scripts/release_text_guard.py --base "origin/${{ github.base_ref }}" --head HEAD --pr-updated-at "${{ github.event.pull_request.updated_at }}"
+          git fetch origin "${{ github.base_ref }}" --unshallow || git fetch origin "${{ github.base_ref }}"
+          PR_BODY_EDITED_AT=$(gh api graphql -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){createdAt lastEditedAt}}}' -F owner="${{ github.repository_owner }}" -F name="${{ github.event.repository.name }}" -F number="${{ github.event.pull_request.number }}" --jq '.data.repository.pullRequest | (.lastEditedAt // .createdAt)')
+          python scripts/release_text_guard.py --base "origin/${{ github.base_ref }}" --head HEAD --pr-updated-at "$PR_BODY_EDITED_AT"

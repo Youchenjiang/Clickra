@@ -62,6 +62,23 @@ class ReleaseTextGuardTests(unittest.TestCase):
         )
         self.assertTrue(res_ok["passed"], res_ok["errors"])
 
+    def test_n3_fails_when_only_pushes_or_comments_occur_without_body_edit(self):
+        commits = [
+            {"sha": "1", "subject": "fix(core): fix pdf2img dpi", "files": ["src/Clickra.Core/Foo.cs"]},
+            {"sha": "2", "subject": "docs: finalize release text", "files": ["CHANGELOG.md", "docs/store/StoreListing_EN.md", "docs/store/StoreListing_ZH.md", "docs/store/StoreListing_JA.md", "docs/store/StoreListing_KO.md", "docs/store/StoreListing_ZH-CN.md"]},
+        ]
+        cl = "## [4.2.0.0] - 2026-12-17\n- Fixed PDF to image DPI."
+        stores = _store_texts(2)
+        # Body was created at 2026-12-12, never edited (lastEditedAt=null -> createdAt),
+        # while product commit arrived at 2026-12-15 (pushes/comments update updatedAt, not lastEditedAt).
+        res = evaluate_release_text_rules(
+            commits, cl, stores,
+            pr_updated_at="2026-12-12T00:00:00Z",
+            last_product_commit_at="2026-12-15T00:00:00Z",
+        )
+        self.assertFalse(res["passed"])
+        self.assertIn("N3:", "\n".join(res["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()
