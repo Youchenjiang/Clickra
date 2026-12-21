@@ -32,7 +32,8 @@ GIT_READ_OPERATIONS = {
     ("tag", "-l"),
 }
 GH_READ_VERBS = {("pr", "view"), ("pr", "checks"), ("pr", "list"),
-                 ("run", "view"), ("run", "list"), ("run", "download"), ("workflow", "list")}
+                 ("release", "view"),
+    ("run", "view"), ("run", "list"), ("run", "download"), ("workflow", "list")}
 REST_READ_PATH = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:"
                             r"commits/[0-9a-fA-F]{40}/check-runs(?:\?per_page=100)?|"
                             r"check-runs/[1-9][0-9]*/annotations(?:\?per_page=100(?:&page=[1-9][0-9]*)?)?|"

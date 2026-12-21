@@ -423,19 +423,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ needs.assemble-msix.outputs.tag_name }}
         run: |
-          set -euo pipefail
-          ACTUAL_BODY=$(gh release view "$TAG_NAME" --json body --jq '.body')
-          EXPECTED_BODY=$(cat release_notes.md)
-          if [ "$ACTUAL_BODY" != "$EXPECTED_BODY" ]; then
-            echo "ERROR: Published GitHub Release body does not match release_notes.md" >&2
-            exit 1
-          fi
-          ACTUAL_ASSETS=$(gh release view "$TAG_NAME" --json assets --jq '.assets[].name' | sort)
-          EXPECTED_ASSETS=$(ls -1 release-assets/ | sort)
-          if [ "$ACTUAL_ASSETS" != "$EXPECTED_ASSETS" ]; then
-            echo "ERROR: Published GitHub Release assets do not match release-assets/" >&2
-            exit 1
-          fi
+          python scripts/verify_release_notes.py "$TAG_NAME" --expected-body-file release_notes.md --expected-assets-dir release-assets
 
       - name: Publish to GitHub Packages (NuGet)
         shell: pwsh
