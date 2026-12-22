@@ -210,6 +210,20 @@ internal sealed class SkiaBitmapService : IBitmapService
     public void SaveToStream(IBitmapImage image, Stream output, ClickraImageFormat format, int quality = 90, string language = "")
     {
         SKBitmap bmp = Unwrap(image, out double hDpi, out double vDpi);
+        if (format == ClickraImageFormat.Gif)
+        {
+            SKBitmap bgra = EnsureBgraUnpremul(bmp, out bool ownsBgra);
+            try
+            {
+                ManagedGifEncoder.EncodeBgra32(output, bgra.GetPixelSpan(), bgra.Width, bgra.Height, bgra.RowBytes);
+                return;
+            }
+            finally
+            {
+                if (ownsBgra)
+                    bgra.Dispose();
+            }
+        }
         SKEncodedImageFormat skFormat = format switch
         {
             ClickraImageFormat.Png => SKEncodedImageFormat.Png,
