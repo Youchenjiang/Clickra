@@ -5,7 +5,7 @@
 > 上層計畫：[unix_feature_parity_plan.md](unix_feature_parity_plan.md)、[unix_pdf_render_plan.md](unix_pdf_render_plan.md)。
 > 寫本計畫前已對照 `AGENTS.md`、`.agent/guidelines.md`、`docs/development/release/release_guideline.md`、`docs/ROADMAP.md` 開頭。
 > 預計分支：`feat/unix-arch-coverage`（後綴 18 個字元、3 個單詞）。
-> 版本號：開 PR 時依實際內容決定，須使用者同意，本計畫不預先分配。
+> 版本號：`4.2.1.0`（Patch；依「4.2 之前必須完成跨平台項目」規則，本分支補齊 4.2.0.0 發布時尚未完成的跨平台架構與格式，因此留在 4.2 系列）。
 
 本計畫分兩部分。第一部分必須先完成，因為它會成為這個分支自己的合併條件。
 
