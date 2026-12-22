@@ -156,7 +156,7 @@ def _sonar_quality_problems(quality):
     return problems
 
 
-def summarize(pr, report, *, remote_sha, extra_problems=None):
+def summarize(pr, report, *, remote_sha, extra_problems=None, release_text_warnings=None):
     """An absent or incomplete check is not a pass. Skip is reported separately."""
     head = pr.get("headRefOid")
     checks = pr.get("statusCheckRollup")
@@ -183,6 +183,7 @@ def summarize(pr, report, *, remote_sha, extra_problems=None):
     ]
     top_findings = extract_top_review_findings(report.get("reviews", []), pr_body)
     return {"ready": not problems, "state": pr.get("state"),
+            "release_text_warnings": list(release_text_warnings or []),
             "historical_checks_passed": (pr.get("state") == "MERGED" and
                                          not _finding_problems(report, groups, required, pr_body)),
             "problems": problems, "passed": groups["passed"],

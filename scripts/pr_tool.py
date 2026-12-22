@@ -309,12 +309,14 @@ def _release_notes(tag, body_file, authorize=None, execute=False):
         tmp.write(updated_body)
         tmp_path = tmp.name
     try:
+        gh_exe = shutil.which("gh") or "gh"
         edit_res = subprocess.run(
-            ["gh", "release", "edit", tag, "--notes-file", tmp_path],
+            [gh_exe, "release", "edit", tag, "--notes-file", tmp_path],
             env=direct_network_env(),
             capture_output=True,
             text=True,
             encoding="utf-8",
+            check=False,
         )
         if edit_res.returncode != 0:
             raise RuntimeError(edit_res.stderr.strip() or f"Failed to update release {tag}")
@@ -651,13 +653,17 @@ def _verify_pr(run, repo, number):
     remote = (remote_head(pr.get("headRefName", ""))
               if pr.get("state") == "OPEN" else None)
     extra_problems = []
+    release_text_warnings = []
     if pr.get("state") == "OPEN":
         body_edited_at = _pr_body_last_edited_at(repo, number, run)
         base_ref = f"origin/{pr.get('baseRefName', 'main')}"
         rt = run_repo_check(base_ref, pr.get("headRefOid"), pr_updated_at=body_edited_at)
         if not rt.get("passed"):
-            extra_problems.extend(rt.get("errors") or [])
-    result = summarize(pr, report, remote_sha=remote, extra_problems=extra_problems)
+            if pr.get("isDraft"):
+                release_text_warnings.extend(rt.get("errors") or [])
+            else:
+                extra_problems.extend(rt.get("errors") or [])
+    result = summarize(pr, report, remote_sha=remote, extra_problems=extra_problems, release_text_warnings=release_text_warnings)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["ready"] else 2
 

@@ -17,7 +17,6 @@ SAFE_COMMANDS = {
     ("pr", "view"), ("pr", "checks"), ("pr", "list"),
     ("release", "view"), ("release", "download"),
     ("run", "view"), ("run", "list"), ("run", "download"),
-    ("release", "view"),
     ("workflow", "list"),
 }
 SAFE_FLAGS = {
@@ -28,7 +27,6 @@ SAFE_FLAGS = {
     ("release", "download"): {"--repo", "-R", "--pattern", "-p", "--dir", "-D", "--archive", "-A"},
     ("run", "view"): {"--repo", "-R", "--json", "--jq", "--template", "--log", "--log-failed", "--attempt"},
     ("run", "list"): {"--repo", "-R", "--json", "--jq", "--limit", "-L", "--workflow", "--branch", "--event", "--status", "--commit"},
-    ("release", "view"): {"--repo", "-R", "--json", "--jq", "--template"},
     ("run", "download"): {"--repo", "-R", "--name", "-n", "--pattern", "-p", "--dir", "-D"},
     ("workflow", "list"): {"--repo", "-R", "--json", "--jq", "--limit", "-L"},
 }
