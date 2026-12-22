@@ -75,6 +75,7 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 - **PR 描述格式與發布文字把關**：PR body 與 commit body 是兩套不同規則；必須使用 `.github/pull_request_template.md`。PR 必須包含簡潔的 `Summary` / `Changes` / `Validation` 以及包含六大面向的 `Review Checklist`。不得把 provenance refs、commit-hash ledger、ancestry math、逐 job CI 流水帳或 rollout policy narration 塞進 PR body。`.github/workflows/release.yml` 是從 `docs/store/StoreListing_EN.md` 的「What's new in this version」區段取文字作為 GitHub Release notes（與 Store 英文新功能一份兩用），而不是使用 PR body。
 - **發布文字定稿與對照紅線**：版號可以早升，但三份對外文字（PR 內文、`CHANGELOG.md` 當前版本區段、5 個語系的 `docs/store/StoreListing_*.md`「What's new」）的定稿是「轉為正式 PR 之前」的固定步驟；轉正式前必須重跑發布文字檢查（N1–N6）。說明文字只寫改了什麼，不得保證未變更的範圍（例如「維持不變」「不受影響」）。回報「可以合併」之前，必須實際讀過 PR 內文、`CHANGELOG` 當前區段與 5 個語系的「What's new」，與該 PR 的 `feat`／`fix` commit 清單逐項對照，並在回報中寫出對照結果。
 - **升版確認紅線**：升版類型（Major／Minor／Patch）必須單獨向使用者提出並取得同意，不得與推送、開 PR 等其他授權合併在同一次確認中。提出版本號之前，必須先對照使用者已定下的版本條件（例如「某版本之前必須完成某事」）；有衝突時先指出衝突，再請使用者決定。
+- **本機安裝版本確認紅線**：本機打包安裝（`build_msix` → `reinstall_msix`）所用的版本必須是已確定的版本；版本尚未經使用者單獨確認時，不得建置並安裝到使用者的電腦，因為 MSIX 已安裝的高版本無法直接降回。
 - **PR 標題規範**：PR 標題必須使用一般人能理解的描述性文字（例如 `refactor(cli): split dashboard event handlers`），嚴禁寫 roadmap 代號（如 `R1-3`）、內部編號或只有專案成員才懂的術語；roadmap 編號一律放在 milestone/labels 中，不得出現在標題或 body 開頭。標題同樣須符合 policy 的 `type(scope): subject` 格式與 72 字元限制。
 - **CI 自動打標發布與分支規範**：PR 合併至 `main` 後，CI（`auto-tag-release` job）會自動檢查版本號；若為尚未建立的新版本，CI 會自動建立 `vX.Y.Z.0` Tag 並觸發 `release.yml` 執行打包與商店上架。因此無須再手動切換 release-preparation 分支或手動推送 Tag。嚴禁直接 push 到 `main` 分支。
 
