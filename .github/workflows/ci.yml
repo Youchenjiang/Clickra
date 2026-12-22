@@ -138,12 +138,24 @@ jobs:
             rid: linux-x64
             output: publish/ci/cli-linux
             expected: publish/ci/cli-linux/Clickra
+          - name: CLI NativeAOT (Linux ARM64)
+            os: ubuntu-24.04-arm
+            kind: publish
+            rid: linux-arm64
+            output: publish/ci/cli-linux-arm64
+            expected: publish/ci/cli-linux-arm64/Clickra
           - name: CLI NativeAOT (macOS ARM64)
             os: macos-latest
             kind: publish
             rid: osx-arm64
             output: publish/ci/cli-osx
             expected: publish/ci/cli-osx/Clickra
+          - name: CLI NativeAOT (macOS Intel)
+            os: macos-15-intel
+            kind: publish
+            rid: osx-x64
+            output: publish/ci/cli-osx-x64
+            expected: publish/ci/cli-osx-x64/Clickra
           - name: Pack .NET Global Tool
             os: ubuntu-latest
             kind: pack
@@ -189,7 +201,7 @@ jobs:
           grep -q "^ALL 7 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
 
       - name: Verify .NET Global Tool native library resolution on macOS
-        if: matrix.kind == 'publish' && matrix.rid == 'osx-arm64'
+        if: matrix.kind == 'publish' && startsWith(matrix.rid, 'osx-')
         shell: bash
         run: |
           dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o tmp/mac-nupkg -warnaserror
@@ -315,7 +327,7 @@ jobs:
                           sz, meta = webp_info(f)
                       print(f"{name} dpi={dpi} {fmt}: size={sz} embedded_dpi={meta}")
           PY
-          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+          if [ "${{ matrix.rid }}" = "linux-x64" ] || [ "${{ matrix.rid }}" = "linux-arm64" ]; then
             echo "=== Scenario 1: Linux WITHOUT fonts-noto-cjk (TC + JP fallback) ===" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
             OUT1=$("$CLI_BIN" pdf2img tmp/unix-cli-probe/cjk-fixtures/tc_jp_nonembedded.pdf -o tmp/unix-cli-probe/pdf2img-cjk --quiet 2>&1)
             echo "$OUT1" | tee -a tmp/unix-cli-probe/missing-glyph-scenarios.log
@@ -371,7 +383,7 @@ jobs:
           trailer = f"trailer\n<< /Size 12 /Root 1 0 R >>\nstartxref\n{cur}\n%%EOF\n".encode("ascii")
           Path("tmp/unix-cli-probe/print-e2e/sample4p.pdf").write_bytes(b"".join(chunks + xref + [trailer]))
           PY
-          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+          if [ "${{ matrix.rid }}" = "linux-x64" ] || [ "${{ matrix.rid }}" = "linux-arm64" ]; then
             sudo apt-get update && sudo apt-get install -y cups printer-driver-cups-pdf
             sudo service cups start || sudo cupsd
             sleep 2
@@ -442,7 +454,7 @@ jobs:
             sleep 4
             echo "--- Test 5: Print to printer name containing '+' and '@' ---"
             SPECIAL_PRINTER="Clickra+Office@Virtual"
-            if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            if [ "${{ matrix.rid }}" = "linux-x64" ] || [ "${{ matrix.rid }}" = "linux-arm64" ]; then
               sudo lpadmin -p "$SPECIAL_PRINTER" -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
             else
               sudo lpadmin -p "$SPECIAL_PRINTER" -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
@@ -507,7 +519,7 @@ jobs:
           assert found_copies2, "Missing IPP copies=2 for t3_range12_c2"
           print("IPP attribute assertions PASSED (sides=two-sided-long-edge, copies=2)")
           PY
-            if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+            if [ "${{ matrix.rid }}" = "linux-x64" ] || [ "${{ matrix.rid }}" = "linux-arm64" ]; then
               echo "--- CUPS-PDF output files & content verification ---"
               CUPS_OUT_DIR=""
               for d in "$HOME/PDF" "/var/spool/cups-pdf/ANONYMOUS"; do
@@ -572,10 +584,18 @@ jobs:
             os: ubuntu-latest
             rid: linux-x64
             screenshot: desktop-linux.png
+          - name: Linux ARM64
+            os: ubuntu-24.04-arm
+            rid: linux-arm64
+            screenshot: desktop-linux-arm64.png
           - name: macOS ARM64
             os: macos-latest
             rid: osx-arm64
             screenshot: desktop-macos.png
+          - name: macOS Intel
+            os: macos-15-intel
+            rid: osx-x64
+            screenshot: desktop-macos-x64.png
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -776,7 +796,7 @@ jobs:
           exit "$rc"
 
       - name: Probe packaged .app launch and screenshot on macOS
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.rid, 'osx-')
         shell: bash
         run: |
           mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
@@ -1263,8 +1283,12 @@ jobs:
             rid: win-x64
           - os: ubuntu-latest
             rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
           - os: macos-latest
             rid: osx-arm64
+          - os: macos-15-intel
+            rid: osx-x64
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1301,7 +1325,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p tmp/pdfium-probe/out
-          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+          if [ "${{ matrix.rid }}" = "linux-x64" ] || [ "${{ matrix.rid }}" = "linux-arm64" ]; then
             LIB="tmp/pdfium-probe/bin/libpdfium.so"
           else
             LIB="tmp/pdfium-probe/bin/libpdfium.dylib"
@@ -1323,7 +1347,7 @@ jobs:
         shell: bash
         run: |
           tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out
-          if [ "${{ matrix.rid }}" = "linux-x64" ]; then
+          if [ "${{ matrix.rid }}" = "linux-x64" ] || [ "${{ matrix.rid }}" = "linux-arm64" ]; then
             /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf gradient 2>&1 | tee tmp/pdfium-probe/out/perf_time_gradient.txt
             /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf scan 2>&1 | tee tmp/pdfium-probe/out/perf_time_scan.txt
             /usr/bin/time -v tmp/pdfium-probe/bin/PdfiumProbe perf tmp/pdfium-probe/out/perf vector 2>&1 | tee tmp/pdfium-probe/out/perf_time_vector.txt
