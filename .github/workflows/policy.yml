@@ -6,13 +6,15 @@ on:
 
 permissions:
   contents: read
-  # Write is needed to auto-assign the PR author when no assignee is set.
-  pull-requests: write
 
 jobs:
   conventional-policy:
     name: PR and commit policy
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # Write is needed to auto-assign the PR author when no assignee is set.
+      pull-requests: write
     steps:
       - name: Validate PR title and commit messages
         uses: actions/github-script@v8
