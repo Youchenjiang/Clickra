@@ -5,13 +5,12 @@ using System.IO;
 namespace Clickra.Core.Rendering;
 
 /// <summary>
-/// Pure managed GIF89a encoder using a 6x6x6 RGB color cube (216 opaque entries)
-/// plus a dedicated transparent palette slot (index 255) and standard LZW compression.
+/// Pure managed GIF89a encoder with exact palettes for low-color images (lossless)
+/// and Median-Cut adaptive palettes (15-bit RGB histogram) for continuous-tone images.
 /// </summary>
 internal static class ManagedGifEncoder
 {
-    private const int ColorTableEntries = 256;
-    private const int TransparentIndex = 255;
+    private const int MaxPaletteSize = 256;
     private const int MinCodeSize = 8;
     private const int ClearCode = 1 << MinCodeSize;
     private const int EndOfInfoCode = ClearCode + 1;
@@ -20,7 +19,7 @@ internal static class ManagedGifEncoder
 
     /// <summary>
     /// Encodes a BGRA32 pixel buffer as a single-frame GIF89a stream.
-    /// Pixels with alpha below 128 are encoded as transparent (index 255).
+    /// Pixels with alpha below 128 are encoded as transparent.
     /// </summary>
     public static void EncodeBgra32(Stream output, ReadOnlySpan<byte> bgra, int width, int height, int stride)
     {
@@ -35,7 +34,8 @@ internal static class ManagedGifEncoder
             throw new ArgumentException("Pixel buffer is smaller than stride * height.", nameof(bgra));
 
         byte[] indices = new byte[width * height];
-        bool hasTransparency = QuantizeBgra32ToCube(bgra, width, height, stride, indices);
+        uint[] palette = BuildPaletteAndIndices(bgra, width, height, stride, indices, out bool hasTransparency, out int transparentIndex, out int gctSizeBits);
+        int gctEntries = 1 << (gctSizeBits + 1);
 
         // GIF89a Header
         output.Write("GIF89a"u8);
@@ -43,17 +43,27 @@ internal static class ManagedGifEncoder
         // Logical Screen Descriptor
         WriteUInt16LE(output, (ushort)width);
         WriteUInt16LE(output, (ushort)height);
-        output.WriteByte(0xF7); // GCT flag=1, color res=7 (8-bit), sort=0, size=7 (256 entries)
-        output.WriteByte(hasTransparency ? (byte)TransparentIndex : (byte)0);
+        output.WriteByte((byte)(0xF0 | gctSizeBits)); // GCT flag=1, color res=7 (8-bit), sort=0, size
+        output.WriteByte(hasTransparency ? (byte)transparentIndex : (byte)0);
         output.WriteByte(0); // Pixel aspect ratio
 
-        // Global Color Table (256 * 3 bytes)
-        WriteGlobalColorTable(output);
+        // Global Color Table
+        byte[] gct = new byte[gctEntries * 3];
+        int copyCount = Math.Min(palette.Length, gctEntries);
+        for (int i = 0; i < copyCount; i++)
+        {
+            uint rgb = palette[i];
+            int off = i * 3;
+            gct[off] = (byte)((rgb >> 16) & 0xFF);
+            gct[off + 1] = (byte)((rgb >> 8) & 0xFF);
+            gct[off + 2] = (byte)(rgb & 0xFF);
+        }
+        output.Write(gct, 0, gct.Length);
 
         // Optional Graphic Control Extension for transparency
         if (hasTransparency)
         {
-            output.Write([0x21, 0xF9, 0x04, 0x09, 0x00, 0x00, TransparentIndex, 0x00]);
+            output.Write([0x21, 0xF9, 0x04, 0x09, 0x00, 0x00, (byte)transparentIndex, 0x00]);
         }
 
         // Image Descriptor
@@ -64,19 +74,89 @@ internal static class ManagedGifEncoder
         WriteUInt16LE(output, (ushort)height);
         output.WriteByte(0); // No local color table
 
-        // LZW Image Data
-        output.WriteByte(MinCodeSize);
-        WriteLzwSubBlocks(output, indices);
+        // LZW Image Data (use minCodeSize = max(2, gctSizeBits + 1))
+        int minCodeSize = Math.Max(2, gctSizeBits + 1);
+        output.WriteByte((byte)minCodeSize);
+        WriteLzwSubBlocks(output, indices, minCodeSize);
         output.WriteByte(0); // Block terminator
 
         // GIF Trailer
         output.WriteByte(0x3B);
     }
 
-    private static bool QuantizeBgra32ToCube(
-        ReadOnlySpan<byte> bgra, int width, int height, int stride, byte[] indices)
+    private static uint[] BuildPaletteAndIndices(
+        ReadOnlySpan<byte> bgra,
+        int width,
+        int height,
+        int stride,
+        byte[] indices,
+        out bool hasTransparency,
+        out int transparentIndex,
+        out int gctSizeBits)
     {
-        bool hasTransparency = false;
+        hasTransparency = false;
+        var exactMap = new Dictionary<uint, byte>(256);
+        bool exceededExact = false;
+
+        // First pass: check transparency and try to build an exact palette (up to 255/256 opaque colors).
+        for (int y = 0; y < height; y++)
+        {
+            int rowStart = y * stride;
+            for (int x = 0; x < width; x++)
+            {
+                int off = rowStart + x * 4;
+                if (bgra[off + 3] < AlphaThreshold)
+                {
+                    hasTransparency = true;
+                    continue;
+                }
+                if (exceededExact)
+                    continue;
+                uint rgb = ((uint)bgra[off + 2] << 16) | ((uint)bgra[off + 1] << 8) | bgra[off];
+                if (!exactMap.ContainsKey(rgb))
+                {
+                    int limit = hasTransparency ? MaxPaletteSize - 1 : MaxPaletteSize;
+                    if (exactMap.Count >= limit)
+                    {
+                        exceededExact = true;
+                    }
+                    else
+                    {
+                        exactMap[rgb] = (byte)exactMap.Count;
+                    }
+                }
+            }
+        }
+
+        int maxOpaque = hasTransparency ? MaxPaletteSize - 1 : MaxPaletteSize;
+        if (!exceededExact && exactMap.Count <= maxOpaque)
+        {
+            uint[] exactPalette = new uint[exactMap.Count + (hasTransparency ? 1 : 0)];
+            foreach (var kv in exactMap)
+            {
+                exactPalette[kv.Value] = kv.Key;
+            }
+            transparentIndex = hasTransparency ? exactMap.Count : 0;
+            gctSizeBits = ComputeGctSizeBits(exactPalette.Length);
+            MapExactPixels(bgra, width, height, stride, exactMap, (byte)transparentIndex, indices);
+            return exactPalette;
+        }
+
+        // Adaptive Median-Cut palette using a 15-bit (32x32x32) histogram.
+        uint[] adaptive = BuildMedianCutPalette(bgra, width, height, stride, maxOpaque);
+        transparentIndex = hasTransparency ? adaptive.Length : 0;
+        int totalEntries = adaptive.Length + (hasTransparency ? 1 : 0);
+        uint[] fullPalette = new uint[totalEntries];
+        Array.Copy(adaptive, fullPalette, adaptive.Length);
+        gctSizeBits = ComputeGctSizeBits(totalEntries);
+        MapNearestPixels(bgra, width, height, stride, adaptive, (byte)transparentIndex, indices);
+        return fullPalette;
+    }
+
+    private static void MapExactPixels(
+        ReadOnlySpan<byte> bgra, int width, int height, int stride,
+        Dictionary<uint, byte> exactMap, byte transparentIndex, byte[] indices)
+    {
         int outIdx = 0;
         for (int y = 0; y < height; y++)
         {
@@ -84,41 +164,231 @@ internal static class ManagedGifEncoder
             for (int x = 0; x < width; x++)
             {
                 int off = rowStart + x * 4;
-                byte a = bgra[off + 3];
-                if (a < AlphaThreshold)
+                if (bgra[off + 3] < AlphaThreshold)
                 {
-                    indices[outIdx++] = TransparentIndex;
-                    hasTransparency = true;
+                    indices[outIdx++] = transparentIndex;
                 }
                 else
                 {
-                    int r = (bgra[off + 2] * 5 + 127) / 255;
-                    int g = (bgra[off + 1] * 5 + 127) / 255;
-                    int b = (bgra[off] * 5 + 127) / 255;
-                    indices[outIdx++] = (byte)(r * 36 + g * 6 + b);
+                    uint rgb = ((uint)bgra[off + 2] << 16) | ((uint)bgra[off + 1] << 8) | bgra[off];
+                    indices[outIdx++] = exactMap[rgb];
                 }
             }
         }
-        return hasTransparency;
     }
 
-    private static void WriteGlobalColorTable(Stream output)
+    private static void MapNearestPixels(
+        ReadOnlySpan<byte> bgra, int width, int height, int stride,
+        uint[] palette, byte transparentIndex, byte[] indices)
     {
-        byte[] gct = new byte[ColorTableEntries * 3];
-        int i = 0;
-        for (int r = 0; r < 6; r++)
+        byte[] cache = new byte[32768];
+        bool[] cached = new bool[32768];
+        int outIdx = 0;
+        for (int y = 0; y < height; y++)
         {
-            for (int g = 0; g < 6; g++)
+            int rowStart = y * stride;
+            for (int x = 0; x < width; x++)
             {
-                for (int b = 0; b < 6; b++)
+                int off = rowStart + x * 4;
+                if (bgra[off + 3] < AlphaThreshold)
                 {
-                    gct[i++] = (byte)(r * 51);
-                    gct[i++] = (byte)(g * 51);
-                    gct[i++] = (byte)(b * 51);
+                    indices[outIdx++] = transparentIndex;
+                    continue;
                 }
+                int r = bgra[off + 2];
+                int g = bgra[off + 1];
+                int b = bgra[off];
+                int key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+                if (!cached[key])
+                {
+                    cache[key] = FindNearestColor(palette, r, g, b);
+                    cached[key] = true;
+                }
+                indices[outIdx++] = cache[key];
             }
         }
-        output.Write(gct, 0, gct.Length);
+    }
+
+    private static byte FindNearestColor(uint[] palette, int r, int g, int b)
+    {
+        int bestIdx = 0;
+        int bestDist = int.MaxValue;
+        for (int i = 0; i < palette.Length; i++)
+        {
+            uint rgb = palette[i];
+            int dr = r - (int)((rgb >> 16) & 0xFF);
+            int dg = g - (int)((rgb >> 8) & 0xFF);
+            int db = b - (int)(rgb & 0xFF);
+            int dist = dr * dr + dg * dg + db * db;
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                bestIdx = i;
+                if (dist == 0)
+                    break;
+            }
+        }
+        return (byte)bestIdx;
+    }
+
+    private static uint[] BuildMedianCutPalette(
+        ReadOnlySpan<byte> bgra, int width, int height, int stride, int targetCount)
+    {
+        int[] hist = new int[32768];
+        for (int y = 0; y < height; y++)
+        {
+            int rowStart = y * stride;
+            for (int x = 0; x < width; x++)
+            {
+                int off = rowStart + x * 4;
+                if (bgra[off + 3] < AlphaThreshold)
+                    continue;
+                int key = ((bgra[off + 2] >> 3) << 10) | ((bgra[off + 1] >> 3) << 5) | (bgra[off] >> 3);
+                hist[key]++;
+            }
+        }
+
+        var items = new List<(int Key, int Count)>();
+        for (int i = 0; i < hist.Length; i++)
+        {
+            if (hist[i] > 0)
+                items.Add((i, hist[i]));
+        }
+
+        if (items.Count == 0)
+            return [0];
+
+        var boxes = new List<ColorBox> { new(items) };
+        while (boxes.Count < targetCount)
+        {
+            int bestIdx = -1;
+            int bestRange = 0;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                if (boxes[i].Items.Count > 1 && boxes[i].MaxRange > bestRange)
+                {
+                    bestRange = boxes[i].MaxRange;
+                    bestIdx = i;
+                }
+            }
+            if (bestIdx < 0)
+                break;
+
+            ColorBox toSplit = boxes[bestIdx];
+            boxes.RemoveAt(bestIdx);
+            (ColorBox a, ColorBox b) = toSplit.Split();
+            boxes.Add(a);
+            boxes.Add(b);
+        }
+
+        uint[] palette = new uint[boxes.Count];
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            palette[i] = boxes[i].AverageRgb();
+        }
+        return palette;
+    }
+
+    private sealed class ColorBox
+    {
+        public List<(int Key, int Count)> Items { get; }
+        public int MaxRange { get; }
+        private readonly int _longestAxis;
+
+        public ColorBox(List<(int Key, int Count)> items)
+        {
+            Items = items;
+            int minR = 31, maxR = 0, minG = 31, maxG = 0, minB = 31, maxB = 0;
+            foreach (var (key, _) in items)
+            {
+                int r = (key >> 10) & 31;
+                int g = (key >> 5) & 31;
+                int b = key & 31;
+                if (r < minR) minR = r;
+                if (r > maxR) maxR = r;
+                if (g < minG) minG = g;
+                if (g > maxG) maxG = g;
+                if (b < minB) minB = b;
+                if (b > maxB) maxB = b;
+            }
+            int rangeR = maxR - minR;
+            int rangeG = maxG - minG;
+            int rangeB = maxB - minB;
+            if (rangeR >= rangeG && rangeR >= rangeB)
+            {
+                MaxRange = rangeR;
+                _longestAxis = 0;
+            }
+            else if (rangeG >= rangeB)
+            {
+                MaxRange = rangeG;
+                _longestAxis = 1;
+            }
+            else
+            {
+                MaxRange = rangeB;
+                _longestAxis = 2;
+            }
+        }
+
+        public (ColorBox, ColorBox) Split()
+        {
+            int axis = _longestAxis;
+            Items.Sort((a, b) => GetChannel(a.Key, axis).CompareTo(GetChannel(b.Key, axis)));
+            int total = 0;
+            foreach (var (_, c) in Items) total += c;
+            int half = total / 2;
+            int acc = 0;
+            int splitIdx = 1;
+            for (int i = 0; i < Items.Count - 1; i++)
+            {
+                acc += Items[i].Count;
+                if (acc >= half)
+                {
+                    splitIdx = i + 1;
+                    break;
+                }
+            }
+            var left = Items.GetRange(0, splitIdx);
+            var right = Items.GetRange(splitIdx, Items.Count - splitIdx);
+            return (new ColorBox(left), new ColorBox(right));
+        }
+
+        public uint AverageRgb()
+        {
+            long sumR = 0, sumG = 0, sumB = 0, total = 0;
+            foreach (var (key, count) in Items)
+            {
+                int r = ((key >> 10) & 31) * 255 / 31;
+                int g = ((key >> 5) & 31) * 255 / 31;
+                int b = (key & 31) * 255 / 31;
+                sumR += (long)r * count;
+                sumG += (long)g * count;
+                sumB += (long)b * count;
+                total += count;
+            }
+            if (total == 0) return 0;
+            return ((uint)(sumR / total) << 16) | ((uint)(sumG / total) << 8) | (uint)(sumB / total);
+        }
+
+        private static int GetChannel(int key, int axis) => axis switch
+        {
+            0 => (key >> 10) & 31,
+            1 => (key >> 5) & 31,
+            _ => key & 31,
+        };
+    }
+
+    private static int ComputeGctSizeBits(int colorCount)
+    {
+        int size = 2;
+        int bits = 0;
+        while (size < colorCount && bits < 7)
+        {
+            size <<= 1;
+            bits++;
+        }
+        return bits;
     }
 
     private static void WriteUInt16LE(Stream output, ushort value)
@@ -127,14 +397,16 @@ internal static class ManagedGifEncoder
         output.WriteByte((byte)((value >> 8) & 0xFF));
     }
 
-    private static void WriteLzwSubBlocks(Stream output, byte[] indices)
+    private static void WriteLzwSubBlocks(Stream output, byte[] indices, int minCodeSize)
     {
+        int clearCode = 1 << minCodeSize;
+        int endOfInfoCode = clearCode + 1;
         var writer = new LzwBitWriter(output);
         var dict = new Dictionary<int, int>(4096);
-        int codeSize = MinCodeSize + 1;
-        int nextCode = EndOfInfoCode + 1;
+        int codeSize = minCodeSize + 1;
+        int nextCode = endOfInfoCode + 1;
 
-        writer.WriteBits(ClearCode, codeSize);
+        writer.WriteBits(clearCode, codeSize);
         int prefix = indices[0];
 
         for (int i = 1; i < indices.Length; i++)
@@ -156,17 +428,17 @@ internal static class ManagedGifEncoder
                 }
                 else
                 {
-                    writer.WriteBits(ClearCode, codeSize);
+                    writer.WriteBits(clearCode, codeSize);
                     dict.Clear();
-                    codeSize = MinCodeSize + 1;
-                    nextCode = EndOfInfoCode + 1;
+                    codeSize = minCodeSize + 1;
+                    nextCode = endOfInfoCode + 1;
                 }
                 prefix = k;
             }
         }
 
         writer.WriteBits(prefix, codeSize);
-        writer.WriteBits(EndOfInfoCode, codeSize);
+        writer.WriteBits(endOfInfoCode, codeSize);
         writer.Flush();
     }
 
