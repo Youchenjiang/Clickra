@@ -37,3 +37,4 @@ The complete, authoritative rules are in [.agent/guidelines.md](.agent/guideline
 
 - `release.yml` uses `docs/store/StoreListing_EN.md` ("What's new in this version") for GitHub Release notes, not PR body.
 - Finalize PR body, `CHANGELOG.md`, and all 5 `StoreListing_*.md` before marking a PR ready (re-run N1–N6); never guarantee unchanged scope; cross-check all 3 texts against `feat`/`fix` commits before reporting ready to merge. See [.agent/guidelines.md](.agent/guidelines.md#1-git-完整性).
+- Version bumps (Major/Minor/Patch) must be proposed and approved separately from push/PR authorizations, and must be checked against existing version milestones/conditions first.
