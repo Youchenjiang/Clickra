@@ -369,11 +369,12 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         int done = Math.Clamp(doneCount, 0, files.Length);
         int left = Math.Max(0, files.Length - done);
         ResultSummary = Strings.T(done > 0 ? "ui_run_stopped_2" : "ui_run_stopped");
-        ResultDetail = done > 0
-            ? Strings.F("ui_run_stopped_summary", ("done", done), ("left", left))
-            : files.Length == 1
-                ? Strings.T("ui_run_stopped_summary_single")
-                : Strings.F("ui_run_stopped_summary_none", ("left", left));
+        if (done > 0)
+            ResultDetail = Strings.F("ui_run_stopped_summary", ("done", done), ("left", left));
+        else if (files.Length == 1)
+            ResultDetail = Strings.T("ui_run_stopped_summary_single");
+        else
+            ResultDetail = Strings.F("ui_run_stopped_summary_none", ("left", left));
         foreach (string file in files.Take(done).Skip(resumeStartIndex))
             ResultItems.Add(new ExecutionResultItemViewModel(file, true, Strings.T("ui_result_done")));
     }
