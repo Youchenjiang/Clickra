@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Avalonia;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Presentation;
 using Clickra.Core.Modules.Sys.Settings.Application;
@@ -18,6 +19,7 @@ static partial class TestSuite
         runner.Run("Batch 2 compact: password-protected PDFs support wrong-then-right unlock and skip", TestCompactProgressPasswordSkipAndRetry);
         runner.Run("Batch 2 compact: print options 760x620, split confirm execution, and cancel history", TestCompactProgressOptionsConfirmAndCancel);
         runner.Run("Batch 2 compact: pdf2img options lifecycle, format selection, and output content validation", TestCompactProgressPdfToImageOptionsAndFormats);
+        runner.Run("Compact progress: Stop button text is horizontally centered across all 5 locales in Processing and Waiting states", TestCompactStopButtonCenteredAllLocales);
     }
 
     private static void TestCompactProgressPdfToImageAndAutoClose()
@@ -332,6 +334,85 @@ static partial class TestSuite
             SettingsController.PdfToImageDpi = prevDpi;
             SettingsController.PdfToImageStitch = prevStitch;
             TryDeleteDir(dir);
+        }
+    }
+
+    private static void TestCompactStopButtonCenteredAllLocales()
+    {
+        string[] locales = ["zh-TW", "zh-CN", "en", "ja", "ko"];
+        var prevLang = SettingsController.Language;
+        try
+        {
+            RunOnUiThread(async _ =>
+            {
+                foreach (string locale in locales)
+                {
+                    SettingsController.Language = locale;
+
+                    var vm = new CompactProgressViewModel(CompressPdfCommand, ["sample.pdf"]);
+                    var win = new Clickra.Desktop.Views.CompactProgressWindow { DataContext = vm };
+                    try
+                    {
+                        win.Show();
+                        win.UpdateLayout();
+
+                        string expectedStop = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
+                        var stopButtons = new List<Avalonia.Controls.Button>();
+                        foreach (var node in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win))
+                        {
+                            if (node is Avalonia.Controls.Button b && b.Content as string == expectedStop)
+                            {
+                                stopButtons.Add(b);
+                            }
+                        }
+
+                        // CompactProgressWindow has two Stop buttons: Processing and WaitingForEngine.
+                        Assert.Equal(2, stopButtons.Count);
+
+                        for (int i = 0; i < stopButtons.Count; i++)
+                        {
+                            var stopBtn = stopButtons[i];
+                            // Make sure the containing state panel is visible so layout measures/arranges it.
+                            Avalonia.Controls.Control? cur = stopBtn;
+                            while (cur != null && cur != win)
+                            {
+                                if (!cur.IsVisible) cur.IsVisible = true;
+                                cur = cur.Parent as Avalonia.Controls.Control;
+                            }
+                            win.UpdateLayout();
+
+                            Avalonia.Controls.Presenters.ContentPresenter? presenter = null;
+                            foreach (var d in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(stopBtn))
+                            {
+                                if (d is Avalonia.Controls.Presenters.ContentPresenter cp && cp.Name == "PART_ContentPresenter")
+                                {
+                                    presenter = cp;
+                                    break;
+                                }
+                            }
+                            Assert.True(presenter != null, $"ContentPresenter not found for locale {locale}, button #{i}.");
+                            Assert.Equal(Avalonia.Layout.HorizontalAlignment.Center, stopBtn.HorizontalContentAlignment);
+
+                            double btnCenter = stopBtn.Bounds.Width / 2.0;
+                            Avalonia.Point? origin = presenter!.TranslatePoint(new Avalonia.Point(0, 0), stopBtn);
+                            Assert.True(origin.HasValue, $"TranslatePoint returned null for locale {locale}, button #{i}.");
+                            double contentCenter = origin!.Value.X + presenter!.Bounds.Width / 2.0;
+                            double diff = Math.Abs(btnCenter - contentCenter);
+                            Assert.True(diff <= 1.0,
+                                $"Stop button text not centered for locale {locale}, button #{i}: btnCenter={btnCenter:F2}, contentCenter={contentCenter:F2}, diff={diff:F2}");
+                        }
+                    }
+                    finally
+                    {
+                        win.Close();
+                    }
+                }
+                await System.Threading.Tasks.Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            SettingsController.Language = prevLang;
         }
     }
 }
