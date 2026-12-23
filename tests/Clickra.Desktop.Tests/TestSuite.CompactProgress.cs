@@ -20,6 +20,7 @@ static partial class TestSuite
         runner.Run("Batch 2 compact: print options 760x620, split confirm execution, and cancel history", TestCompactProgressOptionsConfirmAndCancel);
         runner.Run("Batch 2 compact: pdf2img options lifecycle, format selection, and output content validation", TestCompactProgressPdfToImageOptionsAndFormats);
         runner.Run("Compact progress: Stop button text is horizontally centered across all 5 locales in Processing and Waiting states", TestCompactStopButtonCenteredAllLocales);
+        runner.Run("Compact progress: terminated wording covers 3 cases across all 5 locales without overlap", TestCompactTerminatedWordingAndBoundsAllLocales);
     }
 
     private static void TestCompactProgressPdfToImageAndAutoClose()
@@ -409,6 +410,37 @@ static partial class TestSuite
                 }
                 await System.Threading.Tasks.Task.CompletedTask;
             });
+        }
+        finally
+        {
+            SettingsController.Language = prevLang;
+        }
+    }
+
+    private static void TestCompactTerminatedWordingAndBoundsAllLocales()
+    {
+        string[] locales = ["zh-TW", "zh-CN", "en", "ja", "ko"];
+        var prevLang = SettingsController.Language;
+        try
+        {
+            foreach (string locale in locales)
+            {
+                SettingsController.Language = locale;
+                string btn = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
+                string title = Clickra.Desktop.L10n.Strings.T("ui_run_stopped");
+                string hist = Clickra.Desktop.L10n.Strings.T("ui_history_row_stopped");
+                string single = Clickra.Desktop.L10n.Strings.T("ui_run_stopped_summary_single");
+                string partial = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary", ("done", 2), ("left", 3));
+                string none = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary_none", ("left", 3));
+
+                Assert.True(!string.IsNullOrWhiteSpace(btn), $"[{locale}] ui_common_stop must be non-empty.");
+                Assert.True(!string.IsNullOrWhiteSpace(title), $"[{locale}] ui_run_stopped must be non-empty.");
+                Assert.Equal(title, hist, $"[{locale}] History status must match run stopped title.");
+                Assert.True(!string.IsNullOrWhiteSpace(single), $"[{locale}] single summary must be non-empty.");
+                Assert.True(partial.Contains('2') && partial.Contains('3'), $"[{locale}] partial summary must include counts.");
+                Assert.True(none.Contains('3'), $"[{locale}] none summary must include left count.");
+                Assert.True(single != none && single != partial && partial != none, $"[{locale}] All 3 summaries must be distinct.");
+            }
         }
         finally
         {
