@@ -216,13 +216,13 @@ internal sealed class SkiaBitmapService : IBitmapService
             try
             {
                 ManagedGifEncoder.EncodeBgra32(output, bgra.GetPixelSpan(), bgra.Width, bgra.Height, bgra.RowBytes);
-                return;
             }
             finally
             {
                 if (ownsBgra)
                     bgra.Dispose();
             }
+            return;
         }
         SKEncodedImageFormat skFormat = format switch
         {
