@@ -146,27 +146,26 @@ static partial class TestSuite
     private static void TestManagedGifLzwBoundaries()
     {
         // 1x1
-        using (var d1 = EncodeAndDecodeGif([10, 20, 30, 255], 1, 1, out _)) { }
+        using var d1 = EncodeAndDecodeGif([10, 20, 30, 255], 1, 1, out _);
+        Assert.Equal(1, d1.Width);
         // 1x64 and 64x1
         byte[] strip = new byte[64 * 4];
         for (int i = 0; i < 64; i++) { strip[i * 4] = (byte)(i * 4); strip[i * 4 + 3] = 255; }
-        using (var d2 = EncodeAndDecodeGif(strip, 1, 64, out _)) { }
-        using (var d3 = EncodeAndDecodeGif(strip, 64, 1, out _)) { }
+        using var d2 = EncodeAndDecodeGif(strip, 1, 64, out _);
+        Assert.Equal(64, d2.Height);
+        using var d3 = EncodeAndDecodeGif(strip, 64, 1, out _);
+        Assert.Equal(64, d3.Width);
         // Solid 128x128
         byte[] solid = new byte[128 * 128 * 4];
         for (int i = 0; i < solid.Length; i += 4) { solid[i] = 200; solid[i + 1] = 100; solid[i + 2] = 50; solid[i + 3] = 255; }
-        using (var d4 = EncodeAndDecodeGif(solid, 128, 128, out _)) { }
+        using var d4 = EncodeAndDecodeGif(solid, 128, 128, out _);
+        Assert.Equal(128, d4.Width);
         // Random noise 128x128 (triggers LZW dictionary reset)
-        var rng = new Random(42);
         byte[] noise = new byte[128 * 128 * 4];
-        for (int i = 0; i < noise.Length; i += 4)
-        {
-            noise[i] = (byte)rng.Next(256);
-            noise[i + 1] = (byte)rng.Next(256);
-            noise[i + 2] = (byte)rng.Next(256);
-            noise[i + 3] = 255;
-        }
-        using (var d5 = EncodeAndDecodeGif(noise, 128, 128, out _)) { }
+        System.Security.Cryptography.RandomNumberGenerator.Fill(noise);
+        for (int i = 3; i < noise.Length; i += 4) noise[i] = 255;
+        using var d5 = EncodeAndDecodeGif(noise, 128, 128, out _);
+        Assert.Equal(128, d5.Width);
     }
 
     private static void TestManagedGifDimensionGuard()
