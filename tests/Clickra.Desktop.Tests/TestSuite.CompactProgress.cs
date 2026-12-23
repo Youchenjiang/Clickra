@@ -423,24 +423,64 @@ static partial class TestSuite
         var prevLang = SettingsController.Language;
         try
         {
-            foreach (string locale in locales)
+            RunOnUiThread(async _ =>
             {
-                SettingsController.Language = locale;
-                string btn = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
-                string title = Clickra.Desktop.L10n.Strings.T("ui_run_stopped");
-                string hist = Clickra.Desktop.L10n.Strings.T("ui_history_row_stopped");
-                string single = Clickra.Desktop.L10n.Strings.T("ui_run_stopped_summary_single");
-                string partial = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary", ("done", 2), ("left", 3));
-                string none = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary_none", ("left", 3));
+                foreach (string locale in locales)
+                {
+                    SettingsController.Language = locale;
+                    string btn = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
+                    string title = Clickra.Desktop.L10n.Strings.T("ui_run_stopped");
+                    string hist = Clickra.Desktop.L10n.Strings.T("ui_history_row_stopped");
+                    string single = Clickra.Desktop.L10n.Strings.T("ui_run_stopped_summary_single");
+                    string partial2 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary", ("done", 12), ("left", 34));
+                    string partial3 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary", ("done", 123), ("left", 456));
+                    string none2 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary_none", ("left", 34));
+                    string none3 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary_none", ("left", 456));
 
-                Assert.True(!string.IsNullOrWhiteSpace(btn), $"[{locale}] ui_common_stop must be non-empty.");
-                Assert.True(!string.IsNullOrWhiteSpace(title), $"[{locale}] ui_run_stopped must be non-empty.");
-                Assert.Equal(title, hist, $"[{locale}] History status must match run stopped title.");
-                Assert.True(!string.IsNullOrWhiteSpace(single), $"[{locale}] single summary must be non-empty.");
-                Assert.True(partial.Contains('2') && partial.Contains('3'), $"[{locale}] partial summary must include counts.");
-                Assert.True(none.Contains('3'), $"[{locale}] none summary must include left count.");
-                Assert.True(single != none && single != partial && partial != none, $"[{locale}] All 3 summaries must be distinct.");
-            }
+                    Assert.True(!string.IsNullOrWhiteSpace(btn), $"[{locale}] ui_common_stop must be non-empty.");
+                    Assert.True(!string.IsNullOrWhiteSpace(title), $"[{locale}] ui_run_stopped must be non-empty.");
+                    Assert.Equal(title, hist, $"[{locale}] History status must match run stopped title.");
+                    Assert.True(!string.IsNullOrWhiteSpace(single), $"[{locale}] single summary must be non-empty.");
+                    Assert.True(partial2.Contains("12") && partial2.Contains("34"), $"[{locale}] partial2 must include counts.");
+                    Assert.True(partial3.Contains("123") && partial3.Contains("456"), $"[{locale}] partial3 must include counts.");
+                    Assert.True(none2.Contains("34") && none3.Contains("456"), $"[{locale}] none summaries must include left counts.");
+                    Assert.True(single != none2 && single != partial2 && partial2 != none2, $"[{locale}] All 3 summaries must be distinct.");
+
+                    var vm = new CompactProgressViewModel(CompressPdfCommand, ["sample.pdf"]);
+                    var win = new Clickra.Desktop.Views.CompactProgressWindow { DataContext = vm, Width = 440, Height = 200 };
+                    try
+                    {
+                        win.Show();
+                        foreach (string detail in new[] { single, partial2, partial3, none2, none3 })
+                        {
+                            vm.Execution.ResultSummary = title;
+                            vm.Execution.ResultDetail = detail;
+                            win.UpdateLayout();
+
+                            // Verify text blocks inside the 440x200 compact window do not exceed window bounds.
+                            foreach (var node in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win))
+                            {
+                                if (node is Avalonia.Controls.TextBlock tb && tb.IsEffectivelyVisible &&
+                                    (tb.Text == title || tb.Text == detail))
+                                {
+                                    Avalonia.Point? origin = tb.TranslatePoint(new Avalonia.Point(0, 0), win);
+                                    Assert.True(origin.HasValue, $"[{locale}] TextBlock origin null.");
+                                    double bottom = origin!.Value.Y + tb.Bounds.Height;
+                                    Assert.True(origin.Value.X >= 0 && origin.Value.X + tb.Bounds.Width <= win.Bounds.Width + 1.0,
+                                        $"[{locale}] TextBlock overflows horizontally in 440x200: x={origin.Value.X:F1}, w={tb.Bounds.Width:F1}, winW={win.Bounds.Width:F1}");
+                                    Assert.True(origin.Value.Y >= 0 && bottom <= win.Bounds.Height + 1.0,
+                                        $"[{locale}] TextBlock overflows vertically in 440x200: bottom={bottom:F1}, winH={win.Bounds.Height:F1}");
+                                }
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        win.Close();
+                    }
+                }
+                await System.Threading.Tasks.Task.CompletedTask;
+            });
         }
         finally
         {
