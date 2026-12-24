@@ -1349,6 +1349,8 @@ jobs:
       - name: Run NativeAOT PDFium render & 50p 300 DPI perf probe (Unix)
         if: matrix.rid != 'win-x64'
         shell: bash
+        env:
+          MATRIX_RID: ${{ matrix.rid }}
         run: |
           tmp/pdfium-probe/bin/PdfiumProbe render tmp/pdfium-probe/out
           if [ "$MATRIX_RID" = "linux-x64" ] || [ "$MATRIX_RID" = "linux-arm64" ]; then
