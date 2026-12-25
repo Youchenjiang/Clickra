@@ -34,7 +34,11 @@ internal static class ManagedGifEncoder
             throw new ArgumentException("Pixel buffer is smaller than stride * height.", nameof(bgra));
 
         byte[] indices = new byte[width * height];
-        uint[] palette = BuildPaletteAndIndices(bgra, width, height, stride, indices, out bool hasTransparency, out int transparentIndex, out int gctSizeBits);
+        PaletteResult palResult = BuildPaletteAndIndices(bgra, width, height, stride, indices);
+        uint[] palette = palResult.Palette;
+        bool hasTransparency = palResult.HasTransparency;
+        int transparentIndex = palResult.TransparentIndex;
+        int gctSizeBits = palResult.GctSizeBits;
         int gctEntries = 1 << (gctSizeBits + 1);
 
         // GIF89a Header
@@ -84,21 +88,50 @@ internal static class ManagedGifEncoder
         output.WriteByte(0x3B);
     }
 
-    private static uint[] BuildPaletteAndIndices(
+    private readonly record struct PaletteResult(uint[] Palette, bool HasTransparency, int TransparentIndex, int GctSizeBits);
+
+    private static PaletteResult BuildPaletteAndIndices(
         ReadOnlySpan<byte> bgra,
         int width,
         int height,
         int stride,
-        byte[] indices,
-        out bool hasTransparency,
-        out int transparentIndex,
-        out int gctSizeBits)
+        byte[] indices)
     {
-        hasTransparency = false;
-        var exactMap = new Dictionary<uint, byte>(256);
-        bool exceededExact = false;
+        bool hasTransparency = TryCollectExactColors(bgra, width, height, stride, out Dictionary<uint, byte> exactMap, out bool exceededExact);
+        int maxOpaque = hasTransparency ? MaxPaletteSize - 1 : MaxPaletteSize;
 
-        // First pass: check transparency and try to build an exact palette (up to 255/256 opaque colors).
+        if (!exceededExact && exactMap.Count <= maxOpaque)
+        {
+            uint[] exactPalette = new uint[exactMap.Count + (hasTransparency ? 1 : 0)];
+            foreach (var kv in exactMap)
+            {
+                exactPalette[kv.Value] = kv.Key;
+            }
+            int exactTransparentIndex = hasTransparency ? exactMap.Count : 0;
+            int exactGctBits = ComputeGctSizeBits(exactPalette.Length);
+            MapExactPixels(bgra, width, height, stride, exactMap, (byte)exactTransparentIndex, indices);
+            return new PaletteResult(exactPalette, hasTransparency, exactTransparentIndex, exactGctBits);
+        }
+
+        // Adaptive Median-Cut palette using a 15-bit (32x32x32) histogram.
+        uint[] adaptive = BuildMedianCutPalette(bgra, width, height, stride, maxOpaque);
+        int transparentIndex = hasTransparency ? adaptive.Length : 0;
+        int totalEntries = adaptive.Length + (hasTransparency ? 1 : 0);
+        uint[] fullPalette = new uint[totalEntries];
+        Array.Copy(adaptive, fullPalette, adaptive.Length);
+        int gctSizeBits = ComputeGctSizeBits(totalEntries);
+        MapNearestPixels(bgra, width, height, stride, adaptive, (byte)transparentIndex, indices);
+        return new PaletteResult(fullPalette, hasTransparency, transparentIndex, gctSizeBits);
+    }
+
+    private static bool TryCollectExactColors(
+        ReadOnlySpan<byte> bgra, int width, int height, int stride,
+        out Dictionary<uint, byte> exactMap, out bool exceededExact)
+    {
+        bool hasTransparency = false;
+        exactMap = new Dictionary<uint, byte>(256);
+        exceededExact = false;
+
         for (int y = 0; y < height; y++)
         {
             int rowStart = y * stride;
@@ -113,44 +146,21 @@ internal static class ManagedGifEncoder
                 if (exceededExact)
                     continue;
                 uint rgb = ((uint)bgra[off + 2] << 16) | ((uint)bgra[off + 1] << 8) | bgra[off];
-                if (!exactMap.ContainsKey(rgb))
-                {
-                    int limit = hasTransparency ? MaxPaletteSize - 1 : MaxPaletteSize;
-                    if (exactMap.Count >= limit)
-                    {
-                        exceededExact = true;
-                    }
-                    else
-                    {
-                        exactMap[rgb] = (byte)exactMap.Count;
-                    }
-                }
+                RegisterExactColor(exactMap, rgb, hasTransparency, ref exceededExact);
             }
         }
+        return hasTransparency;
+    }
 
-        int maxOpaque = hasTransparency ? MaxPaletteSize - 1 : MaxPaletteSize;
-        if (!exceededExact && exactMap.Count <= maxOpaque)
-        {
-            uint[] exactPalette = new uint[exactMap.Count + (hasTransparency ? 1 : 0)];
-            foreach (var kv in exactMap)
-            {
-                exactPalette[kv.Value] = kv.Key;
-            }
-            transparentIndex = hasTransparency ? exactMap.Count : 0;
-            gctSizeBits = ComputeGctSizeBits(exactPalette.Length);
-            MapExactPixels(bgra, width, height, stride, exactMap, (byte)transparentIndex, indices);
-            return exactPalette;
-        }
-
-        // Adaptive Median-Cut palette using a 15-bit (32x32x32) histogram.
-        uint[] adaptive = BuildMedianCutPalette(bgra, width, height, stride, maxOpaque);
-        transparentIndex = hasTransparency ? adaptive.Length : 0;
-        int totalEntries = adaptive.Length + (hasTransparency ? 1 : 0);
-        uint[] fullPalette = new uint[totalEntries];
-        Array.Copy(adaptive, fullPalette, adaptive.Length);
-        gctSizeBits = ComputeGctSizeBits(totalEntries);
-        MapNearestPixels(bgra, width, height, stride, adaptive, (byte)transparentIndex, indices);
-        return fullPalette;
+    private static void RegisterExactColor(Dictionary<uint, byte> exactMap, uint rgb, bool hasTransparency, ref bool exceededExact)
+    {
+        if (exactMap.ContainsKey(rgb))
+            return;
+        int limit = hasTransparency ? MaxPaletteSize - 1 : MaxPaletteSize;
+        if (exactMap.Count >= limit)
+            exceededExact = true;
+        else
+            exactMap[rgb] = (byte)exactMap.Count;
     }
 
     private static void MapExactPixels(
@@ -234,6 +244,23 @@ internal static class ManagedGifEncoder
     private static uint[] BuildMedianCutPalette(
         ReadOnlySpan<byte> bgra, int width, int height, int stride, int targetCount)
     {
+        List<(int Key, int Count)> items = BuildHistogramItems(bgra, width, height, stride);
+        if (items.Count == 0)
+            return [0];
+
+        var boxes = new List<ColorBox> { new(items) };
+        SplitBoxesToTarget(boxes, targetCount);
+
+        uint[] palette = new uint[boxes.Count];
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            palette[i] = boxes[i].AverageRgb();
+        }
+        return palette;
+    }
+
+    private static List<(int Key, int Count)> BuildHistogramItems(ReadOnlySpan<byte> bgra, int width, int height, int stride)
+    {
         int[] hist = new int[32768];
         for (int y = 0; y < height; y++)
         {
@@ -254,23 +281,14 @@ internal static class ManagedGifEncoder
             if (hist[i] > 0)
                 items.Add((i, hist[i]));
         }
+        return items;
+    }
 
-        if (items.Count == 0)
-            return [0];
-
-        var boxes = new List<ColorBox> { new(items) };
+    private static void SplitBoxesToTarget(List<ColorBox> boxes, int targetCount)
+    {
         while (boxes.Count < targetCount)
         {
-            int bestIdx = -1;
-            int bestRange = 0;
-            for (int i = 0; i < boxes.Count; i++)
-            {
-                if (boxes[i].Items.Count > 1 && boxes[i].MaxRange > bestRange)
-                {
-                    bestRange = boxes[i].MaxRange;
-                    bestIdx = i;
-                }
-            }
+            int bestIdx = FindLargestRangeBoxIndex(boxes);
             if (bestIdx < 0)
                 break;
 
@@ -280,13 +298,21 @@ internal static class ManagedGifEncoder
             boxes.Add(a);
             boxes.Add(b);
         }
+    }
 
-        uint[] palette = new uint[boxes.Count];
+    private static int FindLargestRangeBoxIndex(List<ColorBox> boxes)
+    {
+        int bestIdx = -1;
+        int bestRange = 0;
         for (int i = 0; i < boxes.Count; i++)
         {
-            palette[i] = boxes[i].AverageRgb();
+            if (boxes[i].Items.Count > 1 && boxes[i].MaxRange > bestRange)
+            {
+                bestRange = boxes[i].MaxRange;
+                bestIdx = i;
+            }
         }
-        return palette;
+        return bestIdx;
     }
 
     private sealed class ColorBox

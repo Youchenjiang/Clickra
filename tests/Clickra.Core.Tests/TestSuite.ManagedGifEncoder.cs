@@ -36,6 +36,19 @@ static partial class TestSuite
     private static void TestManagedGifExactAndTransparency()
     {
         const int w = 4, h = 4;
+        byte[] bgra = BuildExactSampleWithTransparentOrigin(w, h);
+        using SKBitmap decoded = EncodeAndDecodeGif(bgra, w, h, out _);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                AssertExactPixelMatch(decoded.GetPixel(x, y), bgra, x, y, w);
+            }
+        }
+    }
+
+    private static byte[] BuildExactSampleWithTransparentOrigin(int w, int h)
+    {
         byte[] bgra = new byte[w * h * 4];
         for (int y = 0; y < h; y++)
         {
@@ -43,36 +56,26 @@ static partial class TestSuite
             {
                 int off = (y * w + x) * 4;
                 if (x == 0 && y == 0)
-                {
-                    bgra[off] = 0; bgra[off + 1] = 0; bgra[off + 2] = 0; bgra[off + 3] = 0; // transparent
-                }
-                else
-                {
-                    bgra[off] = (byte)(x * 70);
-                    bgra[off + 1] = (byte)(y * 70);
-                    bgra[off + 2] = 180;
-                    bgra[off + 3] = 255;
-                }
+                    continue;
+                bgra[off] = (byte)(x * 70);
+                bgra[off + 1] = (byte)(y * 70);
+                bgra[off + 2] = 180;
+                bgra[off + 3] = 255;
             }
         }
-        using SKBitmap decoded = EncodeAndDecodeGif(bgra, w, h, out _);
-        for (int y = 0; y < h; y++)
+        return bgra;
+    }
+
+    private static void AssertExactPixelMatch(SKColor c, byte[] bgra, int x, int y, int w)
+    {
+        if (x == 0 && y == 0)
         {
-            for (int x = 0; x < w; x++)
-            {
-                SKColor c = decoded.GetPixel(x, y);
-                int off = (y * w + x) * 4;
-                if (x == 0 && y == 0)
-                {
-                    Assert.True(c.Alpha == 0, "Transparent pixel must remain transparent.");
-                }
-                else
-                {
-                    Assert.True(c.Alpha == 255 && c.Red == bgra[off + 2] && c.Green == bgra[off + 1] && c.Blue == bgra[off],
-                        $"Exact pixel mismatch at ({x},{y}): got ({c.Red},{c.Green},{c.Blue},{c.Alpha}).");
-                }
-            }
+            Assert.True(c.Alpha == 0, "Transparent pixel must remain transparent.");
+            return;
         }
+        int off = (y * w + x) * 4;
+        Assert.True(c.Alpha == 255 && c.Red == bgra[off + 2] && c.Green == bgra[off + 1] && c.Blue == bgra[off],
+            $"Exact pixel mismatch at ({x},{y}): got ({c.Red},{c.Green},{c.Blue},{c.Alpha}).");
     }
 
     private static void TestManagedGifColorBoundaries()
