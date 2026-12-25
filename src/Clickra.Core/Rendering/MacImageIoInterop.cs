@@ -200,6 +200,49 @@ internal static class MacImageIoInterop
     internal static bool CanDecodeHeic() => CanDecodeUti(UtiHeic);
     internal static bool CanEncodeHeic() => CanEncodeUti(UtiHeic);
 
+    private static void SafeCfRelease(IntPtr cf)
+    {
+        if (cf != IntPtr.Zero) CFRelease(cf);
+    }
+
+    private static IntPtr CreateSrgbColorSpace()
+    {
+        IntPtr srgbName = GetSymbolPtr(CoreGraphicsFramework, "kCGColorSpaceSRGB");
+        return srgbName != IntPtr.Zero ? CGColorSpaceCreateWithName(srgbName) : IntPtr.Zero;
+    }
+
+    private static byte[] RenderImageToUnpremulBgra(IntPtr cgImage, out int width, out int height)
+    {
+        width = checked((int)CGImageGetWidth(cgImage));
+        height = checked((int)CGImageGetHeight(cgImage));
+        if (width <= 0 || height <= 0)
+            throw new InvalidDataException($"Decoded image has invalid dimensions: {width}x{height}");
+
+        IntPtr srgb = CreateSrgbColorSpace();
+        if (srgb == IntPtr.Zero)
+            throw new InvalidOperationException("Unable to create sRGB CGColorSpace.");
+
+        IntPtr ctx = IntPtr.Zero;
+        try
+        {
+            int stride = width * 4;
+            byte[] rgba = new byte[stride * height];
+            ctx = CGBitmapContextCreate(rgba, (nuint)width, (nuint)height, 8, (nuint)stride, srgb,
+                KcgImageAlphaPremultipliedLast | KcgBitmapByteOrder32Big);
+            if (ctx == IntPtr.Zero)
+                throw new InvalidOperationException("Unable to create CGBitmapContext.");
+
+            var rect = new CGRect { Origin = default, Size = new CGSize { Width = width, Height = height } };
+            CGContextDrawImage(ctx, rect, cgImage);
+            return ConvertPremulRgbaToUnpremulBgra(rgba, width, height);
+        }
+        finally
+        {
+            if (ctx != IntPtr.Zero) CGContextRelease(ctx);
+            CGColorSpaceRelease(srgb);
+        }
+    }
+
     internal static byte[] DecodeFileToBgra32(string filePath, out int width, out int height)
     {
         if (!IsSupported)
@@ -214,8 +257,6 @@ internal static class MacImageIoInterop
 
         IntPtr source = IntPtr.Zero;
         IntPtr cgImage = IntPtr.Zero;
-        IntPtr srgb = IntPtr.Zero;
-        IntPtr ctx = IntPtr.Zero;
         IntPtr cfOpts = IntPtr.Zero;
         try
         {
@@ -227,35 +268,13 @@ internal static class MacImageIoInterop
             if (cgImage == IntPtr.Zero)
                 throw new InvalidDataException($"Unable to create CGImage from source: {filePath}");
 
-            width = checked((int)CGImageGetWidth(cgImage));
-            height = checked((int)CGImageGetHeight(cgImage));
-            if (width <= 0 || height <= 0)
-                throw new InvalidDataException($"Decoded image has invalid dimensions: {width}x{height}");
-
-            IntPtr srgbName = GetSymbolPtr(CoreGraphicsFramework, "kCGColorSpaceSRGB");
-            srgb = srgbName != IntPtr.Zero ? CGColorSpaceCreateWithName(srgbName) : IntPtr.Zero;
-            if (srgb == IntPtr.Zero)
-                throw new InvalidOperationException("Unable to create sRGB CGColorSpace.");
-
-            int stride = width * 4;
-            byte[] rgba = new byte[stride * height];
-            ctx = CGBitmapContextCreate(rgba, (nuint)width, (nuint)height, 8, (nuint)stride, srgb,
-                KcgImageAlphaPremultipliedLast | KcgBitmapByteOrder32Big);
-            if (ctx == IntPtr.Zero)
-                throw new InvalidOperationException("Unable to create CGBitmapContext.");
-
-            var rect = new CGRect { Origin = default, Size = new CGSize { Width = width, Height = height } };
-            CGContextDrawImage(ctx, rect, cgImage);
-
-            return ConvertPremulRgbaToUnpremulBgra(rgba, width, height);
+            return RenderImageToUnpremulBgra(cgImage, out width, out height);
         }
         finally
         {
-            if (ctx != IntPtr.Zero) CGContextRelease(ctx);
-            if (srgb != IntPtr.Zero) CGColorSpaceRelease(srgb);
             if (cgImage != IntPtr.Zero) CGImageRelease(cgImage);
-            if (cfOpts != IntPtr.Zero) CFRelease(cfOpts);
-            if (source != IntPtr.Zero) CFRelease(source);
+            SafeCfRelease(cfOpts);
+            SafeCfRelease(source);
             CFRelease(cfUrl);
         }
     }
@@ -321,6 +340,17 @@ internal static class MacImageIoInterop
         return bgra;
     }
 
+    private static IntPtr CreateQualityProperties(int quality, out IntPtr cfQuality)
+    {
+        cfQuality = IntPtr.Zero;
+        double q = Math.Clamp(quality > 0 ? quality / 100.0 : 0.9, 0.01, 1.0);
+        IntPtr kQuality = GetSymbolPtr(ImageIoFramework, "kCGImageDestinationLossyCompressionQuality");
+        if (kQuality == IntPtr.Zero)
+            return IntPtr.Zero;
+        cfQuality = CFNumberCreate(IntPtr.Zero, KcfNumberDoubleType, ref q);
+        return CFDictionaryCreate(IntPtr.Zero, [kQuality], [cfQuality], 1, IntPtr.Zero, IntPtr.Zero);
+    }
+
     internal static void EncodeBgra32ToHeicFile(
         string outputPath, ReadOnlySpan<byte> bgra, int width, int height, int stride, int quality)
     {
@@ -334,8 +364,8 @@ internal static class MacImageIoInterop
         IntPtr cfUti = CFStringCreateWithCString(IntPtr.Zero, UtiHeic, KcfStringEncodingUtf8);
         if (cfUrl == IntPtr.Zero || cfUti == IntPtr.Zero)
         {
-            if (cfUrl != IntPtr.Zero) CFRelease(cfUrl);
-            if (cfUti != IntPtr.Zero) CFRelease(cfUti);
+            SafeCfRelease(cfUrl);
+            SafeCfRelease(cfUti);
             throw new InvalidOperationException("Unable to prepare CoreFoundation destination parameters.");
         }
 
@@ -350,33 +380,24 @@ internal static class MacImageIoInterop
 
         try
         {
-            int dstStride = width * 4;
             provider = CGDataProviderCreateWithData(IntPtr.Zero, handle.AddrOfPinnedObject(), (nuint)rgba.Length, IntPtr.Zero);
-            IntPtr srgbName = GetSymbolPtr(CoreGraphicsFramework, "kCGColorSpaceSRGB");
-            srgb = srgbName != IntPtr.Zero ? CGColorSpaceCreateWithName(srgbName) : IntPtr.Zero;
-            cgImage = CGImageCreate((nuint)width, (nuint)height, 8, 32, (nuint)dstStride, srgb,
+            srgb = CreateSrgbColorSpace();
+            cgImage = CGImageCreate((nuint)width, (nuint)height, 8, 32, (nuint)(width * 4), srgb,
                 KcgImageAlphaPremultipliedLast | KcgBitmapByteOrder32Big, provider, IntPtr.Zero, false, 0);
             dest = CGImageDestinationCreateWithURL(cfUrl, cfUti, 1, IntPtr.Zero);
             if (cgImage == IntPtr.Zero || dest == IntPtr.Zero)
                 throw new InvalidOperationException("Unable to initialize ImageIO HEIC destination.");
 
-            double q = Math.Clamp(quality > 0 ? quality / 100.0 : 0.9, 0.01, 1.0);
-            IntPtr kQuality = GetSymbolPtr(ImageIoFramework, "kCGImageDestinationLossyCompressionQuality");
-            if (kQuality != IntPtr.Zero)
-            {
-                cfQuality = CFNumberCreate(IntPtr.Zero, KcfNumberDoubleType, ref q);
-                props = CFDictionaryCreate(IntPtr.Zero, [kQuality], [cfQuality], 1, IntPtr.Zero, IntPtr.Zero);
-            }
-
+            props = CreateQualityProperties(quality, out cfQuality);
             CGImageDestinationAddImage(dest, cgImage, props);
             if (!CGImageDestinationFinalize(dest))
                 throw new IOException($"ImageIO failed to finalize HEIC output: {outputPath}");
         }
         finally
         {
-            if (props != IntPtr.Zero) CFRelease(props);
-            if (cfQuality != IntPtr.Zero) CFRelease(cfQuality);
-            if (dest != IntPtr.Zero) CFRelease(dest);
+            SafeCfRelease(props);
+            SafeCfRelease(cfQuality);
+            SafeCfRelease(dest);
             if (cgImage != IntPtr.Zero) CGImageRelease(cgImage);
             if (srgb != IntPtr.Zero) CGColorSpaceRelease(srgb);
             if (provider != IntPtr.Zero) CGDataProviderRelease(provider);

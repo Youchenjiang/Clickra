@@ -95,13 +95,10 @@ internal sealed class SkiaBitmapService : IBitmapService
 #endif
             throw new NotSupportedException("HEIC/HEIF is not supported on this platform.");
         }
-        if (ext is ".tif" or ".tiff")
-        {
 #if !WINDOWS
-            if (MacImageIoInterop.IsSupported)
-                return LoadViaMacImageIo(filePath);
+        if (ext is ".tif" or ".tiff" && MacImageIoInterop.IsSupported)
+            return LoadViaMacImageIo(filePath);
 #endif
-        }
 
         using var codec = SKCodec.Create(filePath)
             ?? throw new InvalidDataException($"Unable to decode image file: {filePath}");
