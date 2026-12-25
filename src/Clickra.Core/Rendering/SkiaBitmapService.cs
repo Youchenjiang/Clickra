@@ -62,8 +62,23 @@ internal sealed class SkiaBitmapService : IBitmapService
         return codec is not null && codec.FrameCount > 1;
     }
 
-    public bool IsHeicDecoderAvailable() => false;
-    public bool IsHeicEncoderAvailable() => false;
+    public bool IsHeicDecoderAvailable()
+    {
+#if !WINDOWS
+        return MacImageIoInterop.IsSupported && MacImageIoInterop.CanDecodeHeic();
+#else
+        return false;
+#endif
+    }
+
+    public bool IsHeicEncoderAvailable()
+    {
+#if !WINDOWS
+        return MacImageIoInterop.IsSupported && MacImageIoInterop.CanEncodeHeic();
+#else
+        return false;
+#endif
+    }
     public bool IsWebpEncoderAvailable() => true;
 
     public IBitmapImage LoadFromFile(string filePath)
@@ -73,7 +88,20 @@ internal sealed class SkiaBitmapService : IBitmapService
 
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
         if (ext is ".heic" or ".heif" or ".hif")
-            throw new NotSupportedException("HEIC/HEIF is not supported on non-Windows platforms.");
+        {
+#if !WINDOWS
+            if (MacImageIoInterop.IsSupported && MacImageIoInterop.CanDecodeHeic())
+                return LoadViaMacImageIo(filePath);
+#endif
+            throw new NotSupportedException("HEIC/HEIF is not supported on this platform.");
+        }
+        if (ext is ".tif" or ".tiff")
+        {
+#if !WINDOWS
+            if (MacImageIoInterop.IsSupported)
+                return LoadViaMacImageIo(filePath);
+#endif
+        }
 
         using var codec = SKCodec.Create(filePath)
             ?? throw new InvalidDataException($"Unable to decode image file: {filePath}");
@@ -203,9 +231,37 @@ internal sealed class SkiaBitmapService : IBitmapService
 
     public void SaveToFile(IBitmapImage image, string outputPath, ClickraImageFormat format, int quality = 90, string language = "")
     {
+#if !WINDOWS
+        if (format == ClickraImageFormat.Heic)
+        {
+            SKBitmap bmp = Unwrap(image, out _, out _);
+            SKBitmap bgra = EnsureBgraUnpremul(bmp, out bool ownsBgra);
+            try
+            {
+                MacImageIoInterop.EncodeBgra32ToHeicFile(outputPath, bgra.GetPixelSpan(), bgra.Width, bgra.Height, bgra.RowBytes, quality);
+            }
+            finally
+            {
+                if (ownsBgra)
+                    bgra.Dispose();
+            }
+            return;
+        }
+#endif
         using var fs = System.IO.File.Create(outputPath);
         SaveToStream(image, fs, format, quality, language);
     }
+
+#if !WINDOWS
+    private static SkiaBitmapImage LoadViaMacImageIo(string filePath)
+    {
+        byte[] bgra = MacImageIoInterop.DecodeFileToBgra32(filePath, out int width, out int height);
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        var bitmap = new SKBitmap(info);
+        bgra.AsSpan().CopyTo(bitmap.GetPixelSpan());
+        return new SkiaBitmapImage(bitmap);
+    }
+#endif
 
     public void SaveToStream(IBitmapImage image, Stream output, ClickraImageFormat format, int quality = 90, string language = "")
     {
@@ -224,6 +280,23 @@ internal sealed class SkiaBitmapService : IBitmapService
             }
             return;
         }
+#if !WINDOWS
+        if (format == ClickraImageFormat.Heic)
+        {
+            string tempFile = Path.Combine(Path.GetTempPath(), $"clickra-heic-{Guid.NewGuid():N}.heic");
+            try
+            {
+                SaveToFile(image, tempFile, ClickraImageFormat.Heic, quality, language);
+                using var tempStream = File.OpenRead(tempFile);
+                tempStream.CopyTo(output);
+            }
+            finally
+            {
+                try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { /* best-effort cleanup */ }
+            }
+            return;
+        }
+#endif
         SKEncodedImageFormat skFormat = format switch
         {
             ClickraImageFormat.Png => SKEncodedImageFormat.Png,
