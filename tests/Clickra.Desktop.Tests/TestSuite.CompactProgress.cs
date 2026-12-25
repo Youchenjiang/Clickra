@@ -413,7 +413,7 @@ static partial class TestSuite
         double btnCenter = stopBtn.Bounds.Width / 2.0;
         Avalonia.Point? origin = presenter!.TranslatePoint(new Avalonia.Point(0, 0), stopBtn);
         Assert.True(origin.HasValue, $"TranslatePoint returned null for locale {locale}, button #{index}.");
-        double contentCenter = origin!.Value.X + presenter.Bounds.Width / 2.0;
+        double contentCenter = origin!.Value.X + presenter!.Bounds.Width / 2.0;
         double diff = Math.Abs(btnCenter - contentCenter);
         Assert.True(diff <= 1.0,
             $"Stop button text not centered for locale {locale}, button #{index}: btnCenter={btnCenter:F2}, contentCenter={contentCenter:F2}, diff={diff:F2}");
