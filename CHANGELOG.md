@@ -1,8 +1,12 @@
 # Changelog
 
-## [v4.2.1.0] - 2026-12-22
+## [v4.2.1.0] - 2026-12-26
 
-- **TODO**: Add changelog entry here
+- **擴充 macOS 與 Linux 跨平台支援架構**：新增 macOS Intel（`osx-x64`）與 Linux ARM64（`linux-arm64`）NativeAOT 桌面版／CLI 封裝與 CI 探針驗證；同時修正 Unix PDFium 探針步驟的 `MATRIX_RID` 環境變數傳遞。
+- **macOS ImageIO 支援 HEIC 讀寫與 TIFF 讀取**：透過私有 ImageIO／CoreFoundation P/Invoke 與執行期能力偵測實作 HEIC 解碼／編碼（含方向轉換、sRGB 色彩轉換與品質控制）及 TIFF 解碼，並接上 `SkiaBitmapService`。
+- **升級純託管 GIF89a 編碼器**：`ManagedGifEncoder` 改為低色圖精確無損調色盤與連續色調 15-bit Median-Cut 自適應調色盤（macOS 與 Linux 共用）。
+- **「終止」用詞與精簡視窗排版修正**：將進度視窗的「停止」改為「終止」（`zh-CN` 為「终止」、`ja-JP` 為「中止」、`ko-KR` 為「중단」、`en-US` 維持 `Stop`），說明區分單檔與多檔並提示可到「歷史」按「再做一次」；修正共用按鈕樣式水平置中，並讓精簡視窗的終止／失敗訊息改為自動換行避免截斷。
+- **發布文字把關與工具強化**：新增 N1–N6 發布文字檢查（Draft 提醒、正式版阻擋）、`gh_guard` 唯讀查詢 Release 與 `pr_tool release-notes`。
 
 ## [v4.2.0.0] - 2026-12-17
 

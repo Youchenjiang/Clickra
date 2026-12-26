@@ -15,9 +15,10 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 修复 Windows“PDF 转图片”输出尺寸与内嵌分辨率：此前导出的图片比设置的更大且会受屏幕显示缩放影响，现已按设置的 DPI 准确输出像素尺寸并写入一致的分辨率信息。
-- macOS 与 Linux 预览版新增 PDF 转图片（含缺字检测提示）、PDF 分割缩略图与放大预览，以及 CUPS 矢量打印功能（支持多页合一与纸张／双面能力检测）。
-- Windows 其余功能、PDF 分割缩略图与打印预览输出保持不变。
+- 扩充 macOS Intel（`osx-x64`）与 Linux ARM64（`linux-arm64`）NativeAOT 封装与 CI 实测验证。
+- macOS 新增 ImageIO HEIC 读写（含运行时能力检测、方向转换与 sRGB 色彩转换）及 TIFF 读取支持。
+- 升级共用的纯托管 GIF89a 编码器，低色图采用精确无损调色板，照片与渐变采用自适应 Median-Cut 调色板。
+- 将进度窗口“停止”改为“终止”，区分单文件与多文件说明并提示可至“历史”按“再做一次”；修复共用按钮文字水平居中与精简窗口终止／失败消息自动换行。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
