@@ -97,8 +97,8 @@ public static class PlatformCapabilityCatalog
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Windows-only GIF/HEIC image encoding (2 image variants)
-        ["img-to-gif"] = ActionAvailability.Unavailable,
+        // Cross-platform GIF encoding via pure managed ManagedGifEncoder; HEIC stays Windows-only on Linux
+        ["img-to-gif"] = ActionAvailability.Available,
         ["img-to-heic"] = ActionAvailability.Unavailable,
     };
 

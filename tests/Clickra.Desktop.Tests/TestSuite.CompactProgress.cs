@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Avalonia;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Presentation;
 using Clickra.Core.Modules.Sys.Settings.Application;
@@ -18,6 +19,8 @@ static partial class TestSuite
         runner.Run("Batch 2 compact: password-protected PDFs support wrong-then-right unlock and skip", TestCompactProgressPasswordSkipAndRetry);
         runner.Run("Batch 2 compact: print options 760x620, split confirm execution, and cancel history", TestCompactProgressOptionsConfirmAndCancel);
         runner.Run("Batch 2 compact: pdf2img options lifecycle, format selection, and output content validation", TestCompactProgressPdfToImageOptionsAndFormats);
+        runner.Run("Compact progress: Stop button text is horizontally centered across all 5 locales in Processing and Waiting states", TestCompactStopButtonCenteredAllLocales);
+        runner.Run("Compact progress: terminated wording covers 3 cases across all 5 locales without overlap", TestCompactTerminatedWordingAndBoundsAllLocales);
     }
 
     private static void TestCompactProgressPdfToImageAndAutoClose()
@@ -332,6 +335,176 @@ static partial class TestSuite
             SettingsController.PdfToImageDpi = prevDpi;
             SettingsController.PdfToImageStitch = prevStitch;
             TryDeleteDir(dir);
+        }
+    }
+
+    private static void TestCompactStopButtonCenteredAllLocales()
+    {
+        string[] locales = ["zh-TW", "zh-CN", "en", "ja", "ko"];
+        var prevLang = SettingsController.Language;
+        try
+        {
+            RunOnUiThread(async _ =>
+            {
+                foreach (string locale in locales)
+                {
+                    AssertStopButtonsCenteredForLocale(locale);
+                }
+                await System.Threading.Tasks.Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            SettingsController.Language = prevLang;
+        }
+    }
+
+    private static void AssertStopButtonsCenteredForLocale(string locale)
+    {
+        SettingsController.Language = locale;
+        var vm = new CompactProgressViewModel(CompressPdfCommand, ["sample.pdf"]);
+        var win = new Clickra.Desktop.Views.CompactProgressWindow { DataContext = vm };
+        try
+        {
+            win.Show();
+            win.UpdateLayout();
+
+            string expectedStop = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
+            var stopButtons = FindButtonsByText(win, expectedStop);
+
+            // CompactProgressWindow has two Stop buttons: Processing and WaitingForEngine.
+            Assert.Equal(2, stopButtons.Count);
+            for (int i = 0; i < stopButtons.Count; i++)
+            {
+                AssertButtonTextCentered(win, stopButtons[i], locale, i);
+            }
+        }
+        finally
+        {
+            win.Close();
+        }
+    }
+
+    private static List<Avalonia.Controls.Button> FindButtonsByText(Avalonia.Controls.Window win, string text)
+    {
+        var list = new List<Avalonia.Controls.Button>();
+        foreach (var node in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win))
+        {
+            if (node is Avalonia.Controls.Button b && b.Content as string == text)
+                list.Add(b);
+        }
+        return list;
+    }
+
+    private static void AssertButtonTextCentered(Avalonia.Controls.Window win, Avalonia.Controls.Button stopBtn, string locale, int index)
+    {
+        Avalonia.Controls.Control? cur = stopBtn;
+        while (cur != null && cur != win)
+        {
+            if (!cur.IsVisible) cur.IsVisible = true;
+            cur = cur.Parent as Avalonia.Controls.Control;
+        }
+        win.UpdateLayout();
+
+        var presenter = FindContentPresenter(stopBtn);
+        Assert.True(presenter != null, $"ContentPresenter not found for locale {locale}, button #{index}.");
+        Assert.Equal(Avalonia.Layout.HorizontalAlignment.Center, stopBtn.HorizontalContentAlignment);
+
+        double btnCenter = stopBtn.Bounds.Width / 2.0;
+        Avalonia.Point? origin = presenter!.TranslatePoint(new Avalonia.Point(0, 0), stopBtn);
+        Assert.True(origin.HasValue, $"TranslatePoint returned null for locale {locale}, button #{index}.");
+        double contentCenter = origin!.Value.X + presenter!.Bounds.Width / 2.0;
+        double diff = Math.Abs(btnCenter - contentCenter);
+        Assert.True(diff <= 1.0,
+            $"Stop button text not centered for locale {locale}, button #{index}: btnCenter={btnCenter:F2}, contentCenter={contentCenter:F2}, diff={diff:F2}");
+    }
+
+    private static Avalonia.Controls.Presenters.ContentPresenter? FindContentPresenter(Avalonia.Controls.Button btn)
+    {
+        foreach (var d in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(btn))
+        {
+            if (d is Avalonia.Controls.Presenters.ContentPresenter cp && cp.Name == "PART_ContentPresenter")
+                return cp;
+        }
+        return null;
+    }
+
+    private static void TestCompactTerminatedWordingAndBoundsAllLocales()
+    {
+        string[] locales = ["zh-TW", "zh-CN", "en", "ja", "ko"];
+        var prevLang = SettingsController.Language;
+        try
+        {
+            RunOnUiThread(async _ =>
+            {
+                foreach (string locale in locales)
+                {
+                    AssertTerminatedWordingAndBoundsForLocale(locale);
+                }
+                await System.Threading.Tasks.Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            SettingsController.Language = prevLang;
+        }
+    }
+
+    private static void AssertTerminatedWordingAndBoundsForLocale(string locale)
+    {
+        SettingsController.Language = locale;
+        string btn = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
+        string title = Clickra.Desktop.L10n.Strings.T("ui_run_stopped");
+        string hist = Clickra.Desktop.L10n.Strings.T("ui_history_row_stopped");
+        string single = Clickra.Desktop.L10n.Strings.T("ui_run_stopped_summary_single");
+        string partial2 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary", ("done", 12), ("left", 34));
+        string partial3 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary", ("done", 123), ("left", 456));
+        string none2 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary_none", ("left", 34));
+        string none3 = Clickra.Desktop.L10n.Strings.F("ui_run_stopped_summary_none", ("left", 456));
+
+        Assert.True(!string.IsNullOrWhiteSpace(btn), $"[{locale}] ui_common_stop must be non-empty.");
+        Assert.True(!string.IsNullOrWhiteSpace(title), $"[{locale}] ui_run_stopped must be non-empty.");
+        Assert.Equal(title, hist, $"[{locale}] History status must match run stopped title.");
+        Assert.True(!string.IsNullOrWhiteSpace(single), $"[{locale}] single summary must be non-empty.");
+        Assert.True(partial2.Contains("12") && partial2.Contains("34"), $"[{locale}] partial2 must include counts.");
+        Assert.True(partial3.Contains("123") && partial3.Contains("456"), $"[{locale}] partial3 must include counts.");
+        Assert.True(none2.Contains("34") && none3.Contains("456"), $"[{locale}] none summaries must include left counts.");
+        Assert.True(single != none2 && single != partial2 && partial2 != none2, $"[{locale}] All 3 summaries must be distinct.");
+
+        var vm = new CompactProgressViewModel(CompressPdfCommand, ["sample.pdf"]);
+        var win = new Clickra.Desktop.Views.CompactProgressWindow { DataContext = vm, Width = 440, Height = 200 };
+        try
+        {
+            win.Show();
+            foreach (string detail in new[] { single, partial2, partial3, none2, none3 })
+            {
+                vm.Execution.ResultSummary = title;
+                vm.Execution.ResultDetail = detail;
+                win.UpdateLayout();
+                AssertTextBlocksInWindowBounds(win, title, detail, locale);
+            }
+        }
+        finally
+        {
+            win.Close();
+        }
+    }
+
+    private static void AssertTextBlocksInWindowBounds(Avalonia.Controls.Window win, string title, string detail, string locale)
+    {
+        foreach (var node in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win))
+        {
+            if (node is not Avalonia.Controls.TextBlock tb || !tb.IsEffectivelyVisible)
+                continue;
+            if (tb.Text != title && tb.Text != detail)
+                continue;
+            Avalonia.Point? origin = tb.TranslatePoint(new Avalonia.Point(0, 0), win);
+            Assert.True(origin.HasValue, $"[{locale}] TextBlock origin null.");
+            double bottom = origin!.Value.Y + tb.Bounds.Height;
+            Assert.True(origin.Value.X >= 0 && origin.Value.X + tb.Bounds.Width <= win.Bounds.Width + 1.0,
+                $"[{locale}] TextBlock overflows horizontally in 440x200: x={origin.Value.X:F1}, w={tb.Bounds.Width:F1}, winW={win.Bounds.Width:F1}");
+            Assert.True(origin.Value.Y >= 0 && bottom <= win.Bounds.Height + 1.0,
+                $"[{locale}] TextBlock overflows vertically in 440x200: bottom={bottom:F1}, winH={win.Bounds.Height:F1}");
         }
     }
 }

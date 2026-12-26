@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.0.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.1.0 기준).
 
 ---
 
@@ -15,9 +15,10 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Windows 'PDF를 이미지로 변환'의 출력 크기 및 내장 해상도(DPI)를 수정했습니다: 이전에는 설정보다 크게 출력되고 화면 배율의 영향을 받았으나, 이제 설정한 DPI에 맞는 정확한 픽셀 크기와 일관된 해상도 정보로 출력됩니다.
-- macOS 및 Linux 미리 보기 버전에 PDF 이미지 변환(누락 글자 감지 알림 포함), PDF 분할 썸네일 및 확대 미리 보기, CUPS 벡터 인쇄 기능(모아찍기 및 용지/양면 인쇄 지원 감지)을 추가했습니다.
-- Windows 버전의 다른 기능, 분할 썸네일 및 인쇄 미리 보기 출력은 그대로 유지됩니다.
+- macOS Intel(`osx-x64`) 및 Linux ARM64(`linux-arm64`) NativeAOT 빌드와 CI 검증을 추가했습니다.
+- macOS ImageIO를 통한 HEIC 읽기/쓰기(런타임 지원 감지, 방향 보정, sRGB 변환) 및 TIFF 읽기 지원을 추가했습니다.
+- 공용 GIF89a 인코더를 개선하여 저색상 이미지에는 무손실 팔레트를, 사진과 그라데이션에는 Median-Cut 적응형 팔레트를 적용했습니다.
+- 진행 창의 '중지' 문구를 '중단'으로 변경하고 단일/다중 파일별 안내와 '기록'에서 다시 실행하기 안내를 추가했습니다. 공용 버튼 텍스트 가운데 정렬과 컴팩트 창 메시지 줄바꿈도 수정했습니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

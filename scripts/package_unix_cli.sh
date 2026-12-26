@@ -26,14 +26,14 @@ if [[ -f "$PUBLISH_DIR/THIRD-PARTY-NOTICES.txt" ]]; then
 fi
 
 case "$RID" in
-  linux-x64)
+  linux-x64|linux-arm64)
     if [[ ! -f "$PUBLISH_DIR/libSkiaSharp.so" ]]; then
       echo "ERROR: Missing libSkiaSharp.so in $PUBLISH_DIR" >&2
       exit 1
     fi
     find "$PUBLISH_DIR" -maxdepth 1 -name '*.so*' -exec cp -P {} "$STAGE_DIR/" \;
     ;;
-  osx-arm64)
+  osx-arm64|osx-x64)
     if [[ ! -f "$PUBLISH_DIR/libSkiaSharp.dylib" ]]; then
       echo "ERROR: Missing libSkiaSharp.dylib in $PUBLISH_DIR" >&2
       exit 1

@@ -909,7 +909,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         _isStopped = true;
         Execution.ResultSummary = Strings.T("ui_run_stopped");
-        Execution.ResultDetail = Strings.F("ui_run_stopped_summary_none", ("left", Files.Count));
+        Execution.ResultDetail = Files.Count == 1
+            ? Strings.T("ui_run_stopped_summary_single")
+            : Strings.F("ui_run_stopped_summary_none", ("left", Files.Count));
         HighlightFileName = "";
         HighlightReason = "";
         OnPropertyChanged(nameof(IsStoppedOutcome));

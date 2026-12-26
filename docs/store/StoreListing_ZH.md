@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.2.0.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.2.1.0。
 
 ---
 
@@ -15,9 +15,10 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 修正 Windows「PDF 轉圖片」輸出尺寸與內嵌解析度：以前轉出的圖片比設定的大且會受螢幕顯示縮放影響，現在依設定的 DPI 準確輸出像素尺寸並寫入一致的解析度資訊。
-- macOS 與 Linux 預覽版新增 PDF 轉圖片（含缺字偵測提示）、PDF 分割縮圖與放大預覽，以及 CUPS 向量列印功能（支援多頁合一與紙張／雙面能力偵測）。
-- Windows 其餘功能、PDF 分割縮圖與列印預覽輸出維持不變。
+- 擴充 macOS Intel（`osx-x64`）與 Linux ARM64（`linux-arm64`）NativeAOT 封裝與 CI 實測驗證。
+- macOS 新增 ImageIO HEIC 讀寫（含執行期能力偵測、方向轉換與 sRGB 色彩轉換）及 TIFF 讀取支援。
+- 升級共用的純託管 GIF89a 編碼器，低色圖採用精確無損調色盤，照片與漸層採用自適應 Median-Cut 調色盤。
+- 將進度視窗「停止」改為「終止」，區分單檔與多檔說明並提示可至「歷史」按「再做一次」；修正共用按鈕文字水平置中與精簡視窗終止／失敗訊息自動換行。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

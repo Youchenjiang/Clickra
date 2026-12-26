@@ -27,6 +27,10 @@ from pr_publication import push as guarded_push, remote_head, sync_main as guard
 from pr_creation import create as guarded_create
 from pr_verification import summarize
 from pr_reports import fetch_deepsource_issues, fetch_report
+from release_text_guard import run_repo_check
+
+# Project-enforced new-code duplication ceiling (stricter than SonarCloud's 3.0% gate).
+PROJECT_DUPLICATION_THRESHOLD = 0.0
 
 SONAR_HOST_DEFAULT = "https://sonarcloud.io"
 
@@ -277,6 +281,51 @@ def _print_provider_reports(selected, mode, fetch):
             print(f"  Report unavailable: {safe_terminal(exc)}")
 
 
+def replace_whats_changed_section(existing_body, new_whats_changed):
+    """Replace only the '## What's Changed' section in a GitHub Release body."""
+    marker = "### 📦 Installation & Distribution"
+    idx = existing_body.find(marker)
+    if idx < 0:
+        raise ValueError(f"Release body missing '{marker}' marker.")
+    header_match = re.match(r"^(##\s+What's Changed[^\n]*\n+)", existing_body)
+    header = header_match.group(1) if header_match else "## What's Changed\n\n"
+    return header + new_whats_changed.strip() + "\n\n" + existing_body[idx:]
+
+
+def _release_notes(tag, body_file, authorize=None, execute=False):
+    new_text = Path(body_file).read_text(encoding="utf-8")
+    res = invoke(["gh", "release", "view", tag, "--json", "body"], env=direct_network_env())
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.strip() or f"Failed to read release {tag}")
+    existing_body = json.loads(res.stdout).get("body", "")
+    updated_body = replace_whats_changed_section(existing_body, new_text)
+    if not execute:
+        print(json.dumps({"preview_tag": tag, "updated_body": updated_body}, indent=2, ensure_ascii=False))
+        return 0
+    if authorize != tag:
+        raise ValueError(f"Exact --authorize '{tag}' required to update release notes.")
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as tmp:
+        tmp.write(updated_body)
+        tmp_path = tmp.name
+    try:
+        gh_exe = shutil.which("gh") or "gh"
+        edit_res = subprocess.run(
+            [gh_exe, "release", "edit", tag, "--notes-file", tmp_path],
+            env=direct_network_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        if edit_res.returncode != 0:
+            raise RuntimeError(edit_res.stderr.strip() or f"Failed to update release {tag}")
+        print(f"Updated release notes for {tag}.")
+        return 0
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+
 def _partition_checks(checks):
     failed = []
     passed = set()
@@ -510,6 +559,8 @@ def _execute_action(args, run):
         return _ready(args.body_file)
     if args.action == "prepare":
         return _prepare(args.body_file, args.initial)
+    if args.action == "release-notes":
+        return _release_notes(args.tag, args.body_file, authorize=args.authorize, execute=args.execute)
     if args.action == "sync":
         result = guarded_sync(prune=args.prune)
         print(json.dumps(result, indent=2))
@@ -570,6 +621,25 @@ def _show_sonar(args, repo, number):
         print_sonar(data, quality)
 
 
+def _pr_body_last_edited_at(repo, number, run=command):
+    owner, name = repo.split("/", 1)
+    query = (
+        "query($owner:String!,$name:String!,$number:Int!){"
+        "repository(owner:$owner,name:$name){"
+        "pullRequest(number:$number){createdAt lastEditedAt}"
+        "}}"
+    )
+    raw = run([
+        "gh", "api", "graphql",
+        "-f", f"query={query}",
+        "-F", f"owner={owner}",
+        "-F", f"name={name}",
+        "-F", f"number={int(number)}",
+    ])
+    pr_node = (json.loads(raw).get("data") or {}).get("repository", {}).get("pullRequest") or {}
+    return pr_node.get("lastEditedAt") or pr_node.get("createdAt")
+
+
 def _verify_pr(run, repo, number):
     pr = inspect(repo, number, run)
     report = inventory(repo, number, pr.get("headRefOid"), review_threads(repo, number, run), run)
@@ -582,7 +652,18 @@ def _verify_pr(run, repo, number):
         token=os.environ.get("SONAR_TOKEN"))
     remote = (remote_head(pr.get("headRefName", ""))
               if pr.get("state") == "OPEN" else None)
-    result = summarize(pr, report, remote_sha=remote)
+    extra_problems = []
+    release_text_warnings = []
+    if pr.get("state") == "OPEN":
+        body_edited_at = _pr_body_last_edited_at(repo, number, run)
+        base_ref = f"origin/{pr.get('baseRefName', 'main')}"
+        rt = run_repo_check(base_ref, pr.get("headRefOid"), pr_updated_at=body_edited_at)
+        if not rt.get("passed"):
+            if pr.get("isDraft"):
+                release_text_warnings.extend(rt.get("errors") or [])
+            else:
+                extra_problems.extend(rt.get("errors") or [])
+    result = summarize(pr, report, remote_sha=remote, extra_problems=extra_problems, release_text_warnings=release_text_warnings)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["ready"] else 2
 
@@ -665,6 +746,11 @@ def main(argv=None, run=command):
     resolver.add_argument("--authorize")
     resolver.add_argument("--repair-evidence", help="Verified fix reference for an outdated thread")
     resolver.add_argument("--execute", action="store_true", help="Execute explicitly authorized resolution; default is read-only preview")
+    rn = sub.add_parser("release-notes", help="Preview or update GitHub Release 'What's Changed' section")
+    rn.add_argument("tag")
+    rn.add_argument("--body-file", required=True)
+    rn.add_argument("--authorize")
+    rn.add_argument("--execute", action="store_true")
     ms = sub.add_parser("milestone", help="Preview or execute guarded milestone creation/assignment")
     ms_sub = ms.add_subparsers(dest="milestone_action", required=True)
     ms_create = ms_sub.add_parser("create", help="Preview or create a milestone matching ROADMAP.md")

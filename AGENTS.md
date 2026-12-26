@@ -32,3 +32,10 @@ The complete, authoritative rules are in [.agent/guidelines.md](.agent/guideline
 ## Visual & Color Governance Red Line
 
 - Clickra's command palette strictly derives from input source file type (`ConvertCommandMetadata.GetFileTypeForCommand`), enforced in CI (`TestCommandTagColorsFollowSourceFileGovernance`). See [.agent/guidelines.md](.agent/guidelines.md#7-視覺與色彩治理).
+
+## Release Text Governance Red Line
+
+- `release.yml` uses `docs/store/StoreListing_EN.md` ("What's new in this version") for GitHub Release notes, not PR body.
+- Finalize PR body, `CHANGELOG.md`, and all 5 `StoreListing_*.md` before marking a PR ready (re-run N1–N6); never guarantee unchanged scope; cross-check all 3 texts against `feat`/`fix` commits before reporting ready to merge. See [.agent/guidelines.md](.agent/guidelines.md#1-git-完整性).
+- Version bumps (Major/Minor/Patch) must be proposed and approved separately from push/PR authorizations, and must be checked against existing version milestones/conditions first.
+- Never run `build_msix`/`reinstall_msix` with an unconfirmed version (installed MSIX cannot downgrade in place).

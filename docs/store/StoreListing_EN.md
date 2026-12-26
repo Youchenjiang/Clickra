@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.1.0.
 
 ---
 
@@ -15,9 +15,10 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Fixed Windows "PDF to Images" output size and embedded DPI metadata: exported images previously turned out larger than configured and varied with display scaling; they now match the exact requested DPI across PNG, JPG, and WebP.
-- Added PDF to Images (with missing-glyph detection), Split PDF thumbnails and zoom preview, and CUPS vector printing (with N-up layout and paper/duplex capability detection) to the macOS and Linux previews.
-- All other Windows features, Split thumbnails, and Print preview outputs remain unchanged.
+- Expanded macOS and Linux architecture coverage with macOS Intel (`osx-x64`) and Linux ARM64 (`linux-arm64`) NativeAOT builds and CI verification.
+- Added macOS ImageIO HEIC decode/encode (with runtime capability detection, orientation handling, and sRGB conversion) and TIFF decode support.
+- Upgraded the shared pure-managed GIF89a encoder with exact lossless palettes for low-color images and adaptive Median-Cut palettes for photos and gradients.
+- Renamed the conversion stop action to clearer termination wording across locales, distinguished single-file vs multi-file summaries with History rerun guidance, centered shared button labels, and wrapped compact progress stop/error text to prevent truncation.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
