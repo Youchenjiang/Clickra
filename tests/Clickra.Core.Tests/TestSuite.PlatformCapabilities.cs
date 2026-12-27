@@ -54,17 +54,13 @@ internal static class PlatformCapabilityTests
             "print-pdf",
         ];
         string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
-        string[] unavailableUnix =
-        [
-            "img-to-heic",
-        ];
 
         foreach (DesktopPlatform unixPlatform in new[] { DesktopPlatform.MacOS, DesktopPlatform.Linux })
         {
-            Assert(!PlatformCapabilityCatalog.IsInputExtensionSupported(".tiff", unixPlatform),
-                $"{unixPlatform} must reject .tiff input.");
-            Assert(!PlatformCapabilityCatalog.IsInputExtensionSupported(".heic", unixPlatform),
-                $"{unixPlatform} must reject .heic input.");
+            bool mac = unixPlatform == DesktopPlatform.MacOS;
+            foreach (string extension in new[] { ".tif", ".TIFF", ".heic", ".HEIF", ".hif" })
+                Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(extension, unixPlatform) == mac,
+                    $"{unixPlatform} has incorrect support for {extension} input.");
             Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(".png", unixPlatform),
                 $"{unixPlatform} must allow .png input.");
             foreach (string cmd in availableUnix)
@@ -82,13 +78,10 @@ internal static class PlatformCapabilityTests
                     $"{unixPlatform} expected RequiresLibreOffice for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
             }
 
-            foreach (string cmd in unavailableUnix)
-            {
-                var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);
-                Assert(cap.Availability == ActionAvailability.Unavailable &&
-                       cap.ReasonKey == PlatformCapabilityCatalog.ReasonWindowsOnlyKey,
-                    $"{unixPlatform} expected Unavailable for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
-            }
+            var heic = PlatformCapabilityCatalog.GetCapability("IMG-TO-HEIC", unixPlatform);
+            Assert(heic.Availability == (mac ? ActionAvailability.Available : ActionAvailability.Unavailable) &&
+                   heic.ReasonKey == (mac ? null : PlatformCapabilityCatalog.ReasonWindowsOnlyKey),
+                $"{unixPlatform} has incorrect HEIC output capability.");
 
             var unmappedPdfImgCap = PlatformCapabilityCatalog.GetCapability("pdf2img-tiff", unixPlatform);
             Assert(unmappedPdfImgCap.Availability == ActionAvailability.Unavailable &&
