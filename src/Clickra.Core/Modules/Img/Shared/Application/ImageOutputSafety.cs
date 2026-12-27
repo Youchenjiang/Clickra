@@ -30,7 +30,7 @@ internal static class ImageOutputSafety
 
     private static string PickAvailablePath(string fullPath, HashSet<string> reserved)
     {
-        if (!reserved.Contains(fullPath) && !File.Exists(fullPath))
+        if (!reserved.Contains(fullPath) && !System.IO.File.Exists(fullPath))
             return fullPath;
 
         string dir = Path.GetDirectoryName(fullPath) ?? string.Empty;
@@ -40,7 +40,7 @@ internal static class ImageOutputSafety
         for (int index = 2; ; index++)
         {
             string candidate = Path.Combine(dir, $"{stem} ({index}){ext}");
-            if (!reserved.Contains(candidate) && !File.Exists(candidate))
+            if (!reserved.Contains(candidate) && !System.IO.File.Exists(candidate))
                 return candidate;
         }
     }
