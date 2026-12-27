@@ -60,7 +60,7 @@ public static class Dialogs
 
         Button background = ChoiceButton(Strings.T("ui_close_continue_in_background"),
             "M3,5 H21 V16 H3 Z M8,20 H16 M12,16 V20", accent: true);
-        Button stop = ChoiceButton(remaining > 0 ? Strings.F("ui_close_stop_remaining", ("count", remaining)) : Strings.T("ui_common_stop"),
+        Button stop = ChoiceButton(remaining > 0 ? Strings.F("ui_close_stop_remaining", ("count", remaining)) : Strings.T("ui_close_cancel_task"),
             "M12,3 A9,9 0 1 1 11.99,3 Z M9,9 H15 V15 H9 Z", accent: false);
         background.Click += (_, _) => dialog.Close(new CloseChoice(CloseWhileRunning.Background, remember.IsChecked == true));
         stop.Click += (_, _) => dialog.Close(new CloseChoice(CloseWhileRunning.Stop, remember.IsChecked == true));
