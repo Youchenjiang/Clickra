@@ -372,8 +372,8 @@ static partial class TestSuite
             string expectedStop = Clickra.Desktop.L10n.Strings.T("ui_common_stop");
             var stopButtons = FindButtonsByText(win, expectedStop);
 
-            // CompactProgressWindow has two Stop buttons: Processing and WaitingForEngine.
-            Assert.Equal(2, stopButtons.Count);
+            // CompactProgressWindow has Stop/Cancel buttons in Processing, WaitingForEngine, and Options.
+            Assert.Equal(3, stopButtons.Count);
             for (int i = 0; i < stopButtons.Count; i++)
             {
                 AssertButtonTextCentered(win, stopButtons[i], locale, i);
