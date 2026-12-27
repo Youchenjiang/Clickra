@@ -208,7 +208,7 @@ static partial class TestSuite
                 "Decoded JPEG/TIFF pixels must apply EXIF orientation before resize or re-encode.");
         });
 
-        runner.Run("Image compression: output planning rejects collisions with selected inputs", () =>
+        runner.Run("Image compression: output planning auto-renames collisions with selected inputs", () =>
             RunWithTempDirectory(tempDir =>
             {
                 string first = Path.Combine(tempDir, CompressionPhotoJpg);
@@ -217,15 +217,16 @@ static partial class TestSuite
                 File.WriteAllBytes(second, new byte[] { 2 });
 
                 var useCase = new ImgCompressUseCase();
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    useCase.Plan(new ConversionRequest(
-                        ImgCompressUseCase.CommandName,
-                        new[] { first, second },
-                        OutputOverride: tempDir)));
-                Assert.True(ex.Message.Contains(CompressionPhotoOutputJpg, StringComparison.OrdinalIgnoreCase),
-                    "Collision error must identify the selected input that would be overwritten.");
+                ConversionPlan plan = useCase.Plan(new ConversionRequest(
+                    ImgCompressUseCase.CommandName,
+                    new[] { first, second },
+                    OutputOverride: tempDir));
+                Assert.True(!string.Equals(plan.Outputs[0], second, StringComparison.OrdinalIgnoreCase),
+                    "Auto-rename must not overwrite the selected input.");
+                Assert.True(Path.GetFileName(plan.Outputs[0]).Contains(" (2)", StringComparison.Ordinal),
+                    $"Expected numeric suffix in renamed output, got '{plan.Outputs[0]}'.");
                 Assert.True(File.ReadAllBytes(second).SequenceEqual(new byte[] { 2 }),
-                    "Planning a rejected compression batch must leave every selected input untouched.");
+                    "Planning a compression batch must leave every selected input untouched.");
             }));
 
         runner.Run("Image compression: batch snapshots settings before processing", () =>
