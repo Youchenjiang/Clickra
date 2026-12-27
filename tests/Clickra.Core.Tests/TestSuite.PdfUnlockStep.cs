@@ -900,6 +900,7 @@ static partial class TestSuite
 
     private static string CreateInlineEncryptPdfFromPdfSharp(string path, bool withBookmarks, string password = "")
     {
+        EnsureFontResolver();
         using (var doc = new PdfDocument())
         {
             var page = doc.AddPage();
