@@ -102,7 +102,7 @@ internal static class MacImageIoInterop
 
     [DllImport(CoreGraphicsFramework)]
     private static extern IntPtr CGBitmapContextCreate(
-        byte[] data, nuint width, nuint height, nuint bitsPerComponent, nuint bytesPerRow,
+        IntPtr data, nuint width, nuint height, nuint bitsPerComponent, nuint bytesPerRow,
         IntPtr space, uint bitmapInfo);
 
     [DllImport(CoreGraphicsFramework)]
@@ -223,11 +223,14 @@ internal static class MacImageIoInterop
             throw new InvalidOperationException("Unable to create sRGB CGColorSpace.");
 
         IntPtr ctx = IntPtr.Zero;
+        GCHandle buffer = default;
         try
         {
-            int stride = width * 4;
-            byte[] rgba = new byte[stride * height];
-            ctx = CGBitmapContextCreate(rgba, (nuint)width, (nuint)height, 8, (nuint)stride, srgb,
+            int stride = checked(width * 4);
+            byte[] rgba = new byte[checked(stride * height)];
+            // CoreGraphics retains the pointer beyond CGBitmapContextCreate.
+            buffer = GCHandle.Alloc(rgba, GCHandleType.Pinned);
+            ctx = CGBitmapContextCreate(buffer.AddrOfPinnedObject(), (nuint)width, (nuint)height, 8, (nuint)stride, srgb,
                 KcgImageAlphaPremultipliedLast | KcgBitmapByteOrder32Big);
             if (ctx == IntPtr.Zero)
                 throw new InvalidOperationException("Unable to create CGBitmapContext.");
@@ -239,6 +242,7 @@ internal static class MacImageIoInterop
         finally
         {
             if (ctx != IntPtr.Zero) CGContextRelease(ctx);
+            if (buffer.IsAllocated) buffer.Free();
             CGColorSpaceRelease(srgb);
         }
     }
