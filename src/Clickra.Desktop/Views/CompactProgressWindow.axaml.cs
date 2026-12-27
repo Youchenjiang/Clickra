@@ -143,8 +143,11 @@ public partial class CompactProgressWindow : Window
         if (vm.IsNeedsPassword)
         {
             e.Cancel = true;
+            int remaining = vm.CanSkipPassword ? Math.Max(2, vm.RemainingCount) : 1;
+            bool cancelRest = await Dialogs.AskPasswordCloseAsync(this, remaining);
+            if (!cancelRest) return;
             _closeAfterPasswordSkip = true;
-            vm.SkipPassword();
+            vm.Stop();
             return;
         }
 

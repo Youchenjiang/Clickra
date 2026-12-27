@@ -84,6 +84,37 @@ public static class Dialogs
         return dialog.ShowDialog<CloseChoice?>(owner);
     }
 
+    public static Task<bool> AskPasswordCloseAsync(Window owner, int remaining)
+    {
+        Window dialog = CreateWindow(owner, 420);
+        string title = remaining > 1
+            ? Strings.F("ui_compact_password_close_title_multi", ("count", remaining))
+            : Strings.T("ui_compact_password_close_title_single");
+
+        var cancelRest = new Button { Content = Strings.T("ui_common_cancel_rest"), Classes = { "primary" }, MinHeight = 36, Padding = new Thickness(16, 0) };
+        var goBack = new Button { Content = Strings.T("ui_compact_password_close_back"), Classes = { "secondary" }, MinHeight = 36, Padding = new Thickness(16, 0) };
+        cancelRest.Click += (_, _) => dialog.Close(true);
+        goBack.Click += (_, _) => dialog.Close(false);
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(24, 20, 24, 20),
+            Spacing = 14,
+            Children =
+            {
+                new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { goBack, cancelRest },
+                },
+            },
+        };
+        return dialog.ShowDialog<bool>(owner);
+    }
+
     private static Button ChoiceButton(string text, string icon, bool accent)
     {
         // Same 24 × 24 grid and stroke as every other line icon (Styles/Controls.axaml, Viewbox.ic).
