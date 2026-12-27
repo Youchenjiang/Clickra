@@ -72,6 +72,7 @@ public abstract class SingleOutputConversionUseCaseBase : ConversionUseCaseBase
             ? StoragePathController.GetOutputDirectory(inputs[0])
             : Path.GetFullPath(request.OutputOverride);
         string output = Path.Combine(outputDir, ResolveOutputFileName(request));
+        output = Clickra.Core.Modules.Img.Shared.Application.ImageOutputSafety.ResolveUniqueOutput(inputs, output);
         ValidateOutput(inputs, output);
 
         return new ConversionPlan(

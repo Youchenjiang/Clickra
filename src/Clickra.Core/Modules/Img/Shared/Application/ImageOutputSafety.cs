@@ -4,6 +4,47 @@ namespace Clickra.Core.Modules.Img.Shared.Application;
 
 internal static class ImageOutputSafety
 {
+    public static List<string> ResolveUniqueOutputs(
+        IReadOnlyList<string> inputs,
+        IReadOnlyList<string> plannedOutputs)
+    {
+        var reserved = inputs
+            .Select(Path.GetFullPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var resolved = new List<string>(plannedOutputs.Count);
+        foreach (string rawOutput in plannedOutputs)
+        {
+            string candidate = Path.GetFullPath(rawOutput);
+            candidate = PickAvailablePath(candidate, reserved);
+            reserved.Add(candidate);
+            resolved.Add(candidate);
+        }
+        return resolved;
+    }
+
+    public static string ResolveUniqueOutput(
+        IReadOnlyList<string> inputs,
+        string plannedOutput) =>
+        ResolveUniqueOutputs(inputs, new[] { plannedOutput })[0];
+
+    private static string PickAvailablePath(string fullPath, HashSet<string> reserved)
+    {
+        if (!reserved.Contains(fullPath) && !File.Exists(fullPath))
+            return fullPath;
+
+        string dir = Path.GetDirectoryName(fullPath) ?? string.Empty;
+        string stem = Path.GetFileNameWithoutExtension(fullPath);
+        string ext = Path.GetExtension(fullPath);
+
+        for (int index = 2; ; index++)
+        {
+            string candidate = Path.Combine(dir, $"{stem} ({index}){ext}");
+            if (!reserved.Contains(candidate) && !File.Exists(candidate))
+                return candidate;
+        }
+    }
+
     public static void EnsureUniqueOutputs(IEnumerable<string> outputs, string? language = null)
     {
         var duplicate = outputs
