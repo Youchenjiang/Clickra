@@ -19,6 +19,9 @@ Source Code: https://github.com/Youchenjiang/Clickra
 - Added macOS ImageIO HEIC decode/encode (with runtime capability detection, orientation handling, and sRGB conversion) and TIFF decode support.
 - Upgraded the shared pure-managed GIF89a encoder with exact lossless palettes for low-color images and adaptive Median-Cut palettes for photos and gradients.
 - Renamed the conversion stop action to clearer termination wording across locales, distinguished single-file vs multi-file summaries with History rerun guidance, centered shared button labels, and wrapped compact progress stop/error text to prevent truncation.
+- Right-click PDF to image opens options before converting; clarity choices explain output quality and file-size trade-offs.
+- Fixed double-click zoom in the compact PDF split window, its placement on the correct monitor, and alignment of the print copies field.
+- Improved History entries with missing file names and fixed PDF compression progress occasionally moving backwards.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
