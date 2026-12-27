@@ -53,7 +53,7 @@ def _extract_section(text, heading_pattern):
 
 def extract_changelog_current_section(changelog_text):
     """Extract the top-most version section from CHANGELOG.md."""
-    return _extract_section(changelog_text, r"^##\s+\[?\d+\.\d+\.\d+")
+    return _extract_section(changelog_text, r"^##\s+\[?v?\d+\.\d+\.\d+(?:\.\d+)?(?=\]|\s|$)")
 
 
 def extract_store_whats_new(store_text):
@@ -82,20 +82,21 @@ def _commit_touches_product(files):
     return any(f.startswith(("src/", "packaging/")) for f in files)
 
 
-def _feat_fix_titles_after(commits, after_idx):
+def _product_titles_after(commits, after_idx):
     titles = []
     start = 0 if after_idx is None else after_idx + 1
     for c in commits[start:]:
         subject = c["subject"]
-        if re.match(r"^(feat|fix)(\([^)]+\))?:", subject):
+        if _commit_touches_product(c["files"]):
             titles.append(subject)
     return titles
 
 
 def _last_index_touching(commits, rel_path):
+    """Only a change to the governed section (not elsewhere in the file) counts."""
     found = None
     for idx, c in enumerate(commits):
-        if rel_path in c["files"]:
+        if rel_path in c.get("release_sections", []):
             found = idx
     return found
 
@@ -103,8 +104,8 @@ def _last_index_touching(commits, rel_path):
 def _check_n1(commits, last_product_idx):
     idx = _last_index_touching(commits, CHANGELOG_FILE)
     if idx is None or idx < last_product_idx:
-        missed = _feat_fix_titles_after(commits, idx)
-        return [f"N1: {CHANGELOG_FILE} is older than the last product commit. Missing feat/fix commits: {missed}"]
+        missed = _product_titles_after(commits, idx)
+        return [f"N1: {CHANGELOG_FILE} is older than the last product commit. Product commits needing review: {missed}"]
     return []
 
 
@@ -116,32 +117,38 @@ def _check_n2(commits, last_product_idx):
         idx = _last_index_touching(commits, rel)
         store_indices[loc] = idx
         if idx is None or idx < last_product_idx:
-            missed = _feat_fix_titles_after(commits, idx)
-            errors.append(f"N2 ({loc}): {rel} is older than the last product commit. Missing feat/fix commits: {missed}")
+            missed = _product_titles_after(commits, idx)
+            errors.append(f"N2 ({loc}): {rel} is older than the last product commit. Product commits needing review: {missed}")
     return errors, store_indices
 
 
-def _check_n3(pr_updated_at, last_product_commit_at):
+def _check_n3(pr_updated_at, last_product_commit_at, commits):
     if not pr_updated_at or not last_product_commit_at:
         return []
     pr_dt = datetime.fromisoformat(pr_updated_at.replace("Z", "+00:00"))
     prod_dt = datetime.fromisoformat(last_product_commit_at.replace("Z", "+00:00"))
     if pr_dt < prod_dt:
-        return [f"N3: PR body was last updated ({pr_updated_at}) before the last product commit ({last_product_commit_at})."]
+        missed = [c["subject"] for c in commits
+                  if c.get("committed_at") and _commit_touches_product(c["files"])
+                  and datetime.fromisoformat(c["committed_at"].replace("Z", "+00:00")) > pr_dt]
+        return [f"N3: PR body was last updated ({pr_updated_at}) before the last product commit ({last_product_commit_at}). Product commits needing review: {missed}"]
     return []
 
 
 def _check_n4(store_texts, store_indices):
     counts = {loc: count_bullets(extract_store_whats_new(store_texts.get(loc, ""))) for loc in STORE_LOCALES}
     unique_counts = set(counts.values())
-    if len(unique_counts) != 1 or 0 in unique_counts:
-        return [f"N4: StoreListing What's new bullet counts must match and be > 0: {counts}, commits={store_indices}"]
+    if len(unique_counts) != 1 or 0 in unique_counts or len(set(store_indices.values())) != 1 or None in store_indices.values():
+        return [f"N4: StoreListing What's new bullet counts must match and be > 0, and all locales must be updated in the same commit: {counts}, commits={store_indices}"]
     return []
 
 
 def _check_n5(changelog_text, store_texts):
     errors = []
-    cl_hits = find_forbidden_phrases(extract_changelog_current_section(changelog_text))
+    changelog_section = extract_changelog_current_section(changelog_text)
+    if not changelog_section:
+        errors.append(f"N5 ({CHANGELOG_FILE}): current version section is missing or empty.")
+    cl_hits = find_forbidden_phrases(changelog_section)
     if cl_hits:
         errors.append(f"N5 ({CHANGELOG_FILE}): forbidden unchanged-scope phrase(s): {cl_hits}")
     for loc in STORE_LOCALES:
@@ -180,12 +187,40 @@ def evaluate_release_text_rules(
     errors = (
         _check_n1(commits, last_product_idx)
         + n2_errors
-        + _check_n3(pr_updated_at, last_product_commit_at)
+        + _check_n3(pr_updated_at, last_product_commit_at, commits)
         + _check_n4(store_texts, store_indices)
         + _check_n5(changelog_text, store_texts)
         + _check_n6(store_texts)
     )
     return {"applicable": True, "passed": len(errors) == 0, "errors": errors}
+
+
+def _git_file(ref, rel_path, cwd):
+    """Read a committed file; absent files have no release section."""
+    git_exe = shutil.which("git") or "git"
+    spec = f"{ref}:{rel_path}"
+    # An absent path is expected for newly created release documents. Let other
+    # git errors fail the check instead of silently accepting incomplete data.
+    if rel_path not in _git_lines(["ls-tree", "--name-only", ref, "--", rel_path], cwd=cwd):
+        return ""
+    return subprocess.check_output([git_exe, "show", spec], cwd=cwd, encoding="utf-8")
+
+
+def _section_signature(text, rel_path):
+    extract = extract_changelog_current_section if rel_path == CHANGELOG_FILE else extract_store_whats_new
+    # Whitespace-only edits cannot refresh release text.
+    return " ".join(extract(text).split())
+
+
+def _changed_release_sections(sha, files, cwd):
+    governed = {CHANGELOG_FILE, *(f"docs/store/StoreListing_{loc}.md" for loc in STORE_LOCALES)}
+    changed = []
+    for rel_path in sorted(governed.intersection(files)):
+        before = _section_signature(_git_file(f"{sha}^", rel_path, cwd), rel_path)
+        after = _section_signature(_git_file(sha, rel_path, cwd), rel_path)
+        if after and before != after:
+            changed.append(rel_path)
+    return changed
 
 
 def collect_commits(base_ref, head_ref="HEAD", cwd=None):
@@ -195,7 +230,10 @@ def collect_commits(base_ref, head_ref="HEAD", cwd=None):
     for sha in shas:
         subject = _git_lines(["show", "-s", "--format=%s", sha], cwd=cwd)[0]
         files = _git_lines(["diff-tree", "--no-commit-id", "--name-only", "-r", sha], cwd=cwd)
-        commits.append({"sha": sha, "subject": subject, "files": files})
+        committed_at = _git_lines(["show", "-s", "--format=%cI", sha], cwd=cwd)[0]
+        commits.append({"sha": sha, "subject": subject, "files": files,
+                        "committed_at": committed_at,
+                        "release_sections": _changed_release_sections(sha, files, cwd)})
     return commits
 
 
