@@ -202,6 +202,12 @@ jobs:
           python3 scripts/verify_cli_parity.py --cli tmp/unix-cli-extracted/Clickra --workdir tmp/unix-cli-probe 2>&1 | tee -a tmp/unix-cli-probe/cli-probe.log
           grep -q "^ALL 7 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
 
+      - name: Verify macOS ImageIO decode under compacting GC
+        if: matrix.kind == 'publish' && startsWith(matrix.rid, 'osx-')
+        shell: bash
+        run: |
+          dotnet run --project scripts/tools/MacImageIoProbe/MacImageIoProbe.csproj -c Release -- tmp/unix-cli-probe/decode_probe/native_fixture.heic tmp/unix-cli-probe/decode_probe/native_fixture.tiff
+
       - name: Verify .NET Global Tool native library resolution on macOS
         if: matrix.kind == 'publish' && startsWith(matrix.rid, 'osx-')
         shell: bash
