@@ -634,7 +634,7 @@ jobs:
           cp tmp/unix-package/*.contents.txt tmp/unix-probe/ 2>/dev/null || true
 
       - name: Probe packaged launch and screenshot on Linux (Xvfb + openbox)
-        if: matrix.os == 'ubuntu-latest'
+        if: startsWith(matrix.rid, 'linux-')
         shell: bash
         run: |
           mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
