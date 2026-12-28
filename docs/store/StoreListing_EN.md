@@ -15,13 +15,15 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Expanded macOS and Linux architecture coverage with macOS Intel (`osx-x64`) and Linux ARM64 (`linux-arm64`) NativeAOT builds and CI verification.
-- Added macOS ImageIO HEIC decode/encode (with runtime capability detection, orientation handling, and sRGB conversion) and TIFF decode support.
-- Upgraded the shared pure-managed GIF89a encoder with exact lossless palettes for low-color images and adaptive Median-Cut palettes for photos and gradients.
-- Renamed the conversion stop action to clearer termination wording across locales, distinguished single-file vs multi-file summaries with History rerun guidance, centered shared button labels, and wrapped compact progress stop/error text to prevent truncation.
+- Results now use the same words everywhere: "Stop" is now "Cancel", and "Not completed" is now "Failed". After you cancel, Clickra tells you how many files were not converted and points to History to run them again.
+- When several PDFs need passwords, the compact window now has a "Cancel the rest" button, so you no longer have to skip them one by one. "Stop all" in the main window is now "Cancel the rest" too.
+- Closing the compact window while it asks for a password now checks whether to cancel the files not yet processed, or lets you go back to enter the password.
+- When a result has the same name as an existing file, image actions, Markdown conversion, and PDF compression, unlocking, merging, and translation now add a number (such as "a (2).png") and keep both files.
+- Button labels are now centered, and password, cancel, and failure messages in the compact window wrap so they show in full.
 - Right-click PDF to image opens options before converting; clarity choices explain output quality and file-size trade-offs.
 - Fixed double-click zoom in the compact PDF split window, its placement on the correct monitor, and alignment of the print copies field.
 - Improved History entries with missing file names and fixed PDF compression progress occasionally moving backwards.
+- macOS and Linux: added Intel Mac and Linux ARM64 builds and image to GIF conversion. macOS can also read HEIC and TIFF images, and save HEIC where the system supports it.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
