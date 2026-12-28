@@ -39,10 +39,17 @@ internal sealed class OutputNameScope : IDisposable
 
     public static OutputNameScope Begin(IEnumerable<string> inputs, string language) => new(inputs, language);
 
-    /// <summary>Every file finished so far.</summary>
+    /// <summary>Every file finished so far, including those finished before a pause.</summary>
     public string FinishedOutputs
     {
         get { lock (_gate) return string.Join(";", _finishedOutputs); }
+    }
+
+    /// <summary>Adds the outputs recorded before a pause.</summary>
+    public void RestoreFinishedOutputs(string finishedOutputs)
+    {
+        lock (_gate)
+            _finishedOutputs.InsertRange(0, finishedOutputs.Split(';', StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>

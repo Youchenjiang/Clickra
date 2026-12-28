@@ -59,6 +59,7 @@ internal static class TaskRecordStore
                 writer.WriteLine($"ElapsedMs={data.ElapsedMs}");
                 writer.WriteLine($"Pid={data.Pid}");
                 if (!string.IsNullOrEmpty(data.ParkedSince)) writer.WriteLine($"ParkedSince={data.ParkedSince}");
+                if (!string.IsNullOrEmpty(data.Notices)) writer.WriteLine($"Notices={data.Notices.Replace("\r", " ").Replace("\n", " ")}");
                 return true;
             }
             catch
@@ -97,7 +98,8 @@ internal static class TaskRecordStore
                     EndTime = values.GetValueOrDefault("EndTime", ""),
                     ElapsedMs = elapsedMs,
                     Pid = pid,
-                    ParkedSince = values.GetValueOrDefault("ParkedSince", "")
+                    ParkedSince = values.GetValueOrDefault("ParkedSince", ""),
+                    Notices = values.GetValueOrDefault("Notices", "")
                 };
             }
             catch
@@ -127,7 +129,8 @@ internal static class TaskRecordStore
         EndTime = endTime ?? entry.EndTime,
         ElapsedMs = elapsedMs >= 0 ? elapsedMs : entry.ElapsedMs,
         Pid = pidOverride ?? entry.Pid,
-        ParkedSince = entry.ParkedSince
+        ParkedSince = entry.ParkedSince,
+        Notices = entry.Notices
     };
 
     private static string GetTaskFileSortKey(string filePath)

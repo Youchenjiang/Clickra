@@ -148,6 +148,7 @@ public abstract class PerFileConversionUseCaseBase : ConversionUseCaseBase
                             executionState,
                             cancellationToken);
                         successfulOutputs.AddRange(CompleteOutput(plan.Inputs[i], outputs[i]));
+                        if (i < plan.Inputs.Count - 1) currentLifecycle?.RecordFileFinished();
                     }
                     catch (ConversionFileSkippedException ex)
                     {

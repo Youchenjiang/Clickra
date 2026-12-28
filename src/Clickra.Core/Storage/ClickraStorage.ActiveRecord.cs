@@ -13,6 +13,9 @@ public static partial class ClickraStorage
 
     public static void SetTaskIndex(string taskId, int index) => TaskQueueStore.SetIndex(taskId, index);
 
+    public static void SetTaskFinished(string taskId, string outputPaths, string notices) =>
+        TaskQueueStore.SetFinished(taskId, outputPaths, notices);
+
     public static void CompleteTask(string taskId, string command, CompleteTaskRequest request) =>
         TaskQueueStore.Complete(taskId, command, request);
 

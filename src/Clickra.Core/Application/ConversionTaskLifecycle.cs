@@ -147,6 +147,21 @@ public sealed class ConversionTaskLifecycle
     public void RecordFileStarting(int fileIndex) =>
         RunStorage(() => _repository.SetIndex(TaskId, fileIndex));
 
+    /// <summary>Keeps the outputs and notices so far, so they are still known if the task is paused.</summary>
+    internal void RecordFileFinished() =>
+        RunStorage(() => _repository.SetFinished(
+            TaskId,
+            new TaskFinishedFiles(OutputNameScope.Current?.FinishedOutputs ?? "", ConversionFileNoticeScope.SaveCurrent())));
+
+    /// <summary>Brings back what the task had finished before it was paused.</summary>
+    internal void RestoreFinishedFiles() =>
+        RunStorage(() =>
+        {
+            TaskFinishedFiles finished = _repository.GetFinished(TaskId);
+            OutputNameScope.Current?.RestoreFinishedOutputs(finished.OutputPaths);
+            ConversionFileNoticeScope.Restore(finished.Notices);
+        });
+
     public void Delete() => RunStorage(() => _repository.Delete(TaskId));
 
     private void Complete(bool isSuccess, string error, string outputPath, string? endTime)
@@ -220,6 +235,14 @@ public sealed class ConversionTaskLifecycle
 
         void ITaskLifecycleRepository.Delete(string taskId) =>
             ClickraStorage.DeleteTask(taskId);
+
+        void ITaskLifecycleRepository.SetFinished(string taskId, TaskFinishedFiles finished) =>
+            ClickraStorage.SetTaskFinished(taskId, finished.OutputPaths, finished.Notices);
+
+        TaskFinishedFiles ITaskLifecycleRepository.GetFinished(string taskId) =>
+            ClickraStorage.GetTask(taskId) is { } task
+                ? new TaskFinishedFiles(task.OutputPath ?? "", task.Notices ?? "")
+                : TaskFinishedFiles.None;
     }
 }
 
@@ -266,6 +289,7 @@ internal static class ConversionLifecycleResultRunner
 
         try
         {
+            if (plan.ResumeStartIndex > 0) lifecycle?.RestoreFinishedFiles();
             try
             {
                 await executeAsync(lifecycle);

@@ -6,6 +6,10 @@ public sealed record FileNoticeInfo(string Path, string Message);
 internal sealed class ConversionFileNoticeScope : IDisposable
 {
     private static readonly AsyncLocal<ConversionFileNoticeScope?> CurrentScope = new();
+    // ASCII record and unit separators: they cannot appear in a file name or in a message.
+    private const char NoticeSeparator = '\u001e';
+    private const char FieldSeparator = '\u001f';
+
     private readonly ConversionFileNoticeScope? _previous;
     private readonly List<FileNoticeInfo> _notices = new();
 
@@ -37,6 +41,22 @@ internal sealed class ConversionFileNoticeScope : IDisposable
             {
                 scope._notices.Add(new FileNoticeInfo(path, message));
             }
+        }
+    }
+
+    /// <summary>The notices so far as one line, to keep with a task that may be paused.</summary>
+    public static string SaveCurrent() =>
+        CurrentScope.Value is { } scope
+            ? string.Join(NoticeSeparator, scope.Snapshot().Select(notice => notice.Path + FieldSeparator + notice.Message))
+            : "";
+
+    /// <summary>Adds the notices saved before a pause.</summary>
+    public static void Restore(string saved)
+    {
+        foreach (string notice in saved.Split(NoticeSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] fields = notice.Split(FieldSeparator, 2);
+            if (fields.Length == 2) AddMessage(fields[0], fields[1]);
         }
     }
 
