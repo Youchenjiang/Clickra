@@ -84,6 +84,28 @@ static partial class TestSuite
         });
     }
 
+    /// <summary>
+    /// report.pdf and report (2).pdf already exist, and two inputs both convert to report.pdf:
+    /// the plan must continue with (3) and (4) in input order.
+    /// </summary>
+    private static void AssertOfficePlanningKeepsExistingPdf(
+        IConversionUseCase useCase,
+        string command,
+        params string[] inputExtensions) =>
+        RunWithTempDirectory(tempDir =>
+        {
+            string[] inputs = inputExtensions.Select(extension => Path.Combine(tempDir, "report" + extension)).ToArray();
+            foreach (string input in inputs) File.WriteAllText(input, "fixture");
+            string outputDir = ClickraStorage.GetOutputDir(inputs[0]);
+            foreach (string taken in new[] { "report.pdf", "report (2).pdf" })
+                File.WriteAllText(Path.Combine(outputDir, taken), "existing");
+
+            ConversionPlan plan = useCase.Plan(new ConversionRequest(command, inputs, TrackTaskLifecycle: false));
+
+            Assert.Equal(Path.Combine(outputDir, "report (3).pdf"), plan.Outputs[0]);
+            Assert.Equal(Path.Combine(outputDir, "report (4).pdf"), plan.Outputs[1]);
+        });
+
     private static (ConversionPlan Plan, ConversionResult Result) ExecuteUntrackedUseCase(
         IConversionUseCase useCase,
         string command,
