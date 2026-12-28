@@ -16,11 +16,14 @@ public sealed record CloseChoice(CloseWhileRunning Action, bool Remember);
 /// <summary>Small modal dialogs built in code. Buttons: primary at the right, cancel to its left (spec 7).</summary>
 public static class Dialogs
 {
+    /// <summary>Style class shared by secondary buttons and secondary text (Styles/Controls.axaml).</summary>
+    private const string SecondaryClass = "secondary";
+
     public static async Task<bool> ConfirmAsync(Window owner, string title, string body, string confirmText, bool danger)
     {
         Window dialog = CreateWindow(owner, 400);
         var cancel = new Button { Content = Strings.T("ui_common_cancel"), MinHeight = 36, Padding = new Thickness(18, 0) };
-        cancel.Classes.Add("secondary");
+        cancel.Classes.Add(SecondaryClass);
         var confirm = new Button { Content = confirmText, MinHeight = 36, Padding = new Thickness(18, 0), FontSize = 14 };
         confirm.Classes.Add(danger ? "danger" : "primary");
         cancel.Click += (_, _) => dialog.Close(false);
@@ -92,7 +95,7 @@ public static class Dialogs
             : Strings.T("ui_compact_password_close_title_single");
 
         var cancelRest = new Button { Content = Strings.T("ui_common_cancel_rest"), Classes = { "primary" }, MinHeight = 36, Padding = new Thickness(16, 0) };
-        var goBack = new Button { Content = Strings.T("ui_compact_password_close_back"), Classes = { "secondary" }, MinHeight = 36, Padding = new Thickness(16, 0) };
+        var goBack = new Button { Content = Strings.T("ui_compact_password_close_back"), Classes = { SecondaryClass }, MinHeight = 36, Padding = new Thickness(16, 0) };
         cancelRest.Click += (_, _) => dialog.Close(true);
         goBack.Click += (_, _) => dialog.Close(false);
 
@@ -144,7 +147,7 @@ public static class Dialogs
                 Children = { glyph, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } },
             },
         };
-        button.Classes.Add("secondary");
+        button.Classes.Add(SecondaryClass);
         if (accent) button.Bind(Button.BorderBrushProperty, button.GetResourceObservable("Clk.Accent"));
         return button;
     }
@@ -152,7 +155,7 @@ public static class Dialogs
     private static TextBlock Secondary(string text)
     {
         var block = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap };
-        block.Classes.Add("secondary");
+        block.Classes.Add(SecondaryClass);
         return block;
     }
 
