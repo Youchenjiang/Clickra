@@ -69,6 +69,7 @@ TestSuite.RegisterOfficeEngineReliabilityTests(runner);
 TestSuite.RegisterPdfCompressionTests(runner);
 TestSuite.RegisterPdfMergeTests(runner);
 TestSuite.RegisterPdfSplitTests(runner);
+TestSuite.RegisterOutputNamingTests(runner);
 TestSuite.RegisterPdfPrintTests(runner);
 TestSuite.RegisterPrintBatchTests(runner);
 TestSuite.RegisterPdfToImageTests(runner);
