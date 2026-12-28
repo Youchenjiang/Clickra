@@ -260,11 +260,19 @@ internal static class ConversionLifecycleResultRunner
             ? Convert.ToString(langVal) ?? ""
             : "";
         using var noticeScope = ConversionFileNoticeScope.Begin(lang);
-        using OutputNameScope outputNames = OutputNameScope.Begin(plan.Inputs);
+        using var outputNames = OutputNameScope.Begin(plan.Inputs);
 
         try
         {
-            await executeAsync(lifecycle);
+            try
+            {
+                await executeAsync(lifecycle);
+            }
+            finally
+            {
+                // History lists the files that were really written; before the first one, the planned names.
+                if (outputNames.FinishedOutputs is { Length: > 0 } written) outputRecord = written;
+            }
             IReadOnlyList<FileNoticeInfo> notices = noticeScope.Snapshot();
             string? reason = completionReason?.Invoke();
             if (string.IsNullOrEmpty(reason) && notices.Count > 0)

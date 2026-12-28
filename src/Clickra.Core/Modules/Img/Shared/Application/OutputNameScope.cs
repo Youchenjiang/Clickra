@@ -5,7 +5,8 @@ namespace Clickra.Core.Modules.Img.Shared.Application;
 
 /// <summary>
 /// Output names of one running job. A name is reserved the moment it is chosen and stays reserved until the
-/// job ends, so two jobs can never write the same file.
+/// job ends, so two jobs can never write the same file. The scope also remembers which files were really
+/// written.
 /// </summary>
 internal sealed class OutputNameScope : IDisposable
 {
@@ -17,6 +18,7 @@ internal sealed class OutputNameScope : IDisposable
     private readonly HashSet<string> _claims = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IDisposable> _reservations = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _parts = new();
+    private readonly List<string> _finishedOutputs = new();
 
     private OutputNameScope(IEnumerable<string> inputs)
     {
@@ -28,6 +30,12 @@ internal sealed class OutputNameScope : IDisposable
     public static OutputNameScope? Current => CurrentScope.Value;
 
     public static OutputNameScope Begin(IEnumerable<string> inputs) => new(inputs);
+
+    /// <summary>Every file finished so far.</summary>
+    public string FinishedOutputs
+    {
+        get { lock (_gate) return string.Join(";", _finishedOutputs); }
+    }
 
     /// <summary>
     /// Reserves the output planned for one input. The name is chosen again here, because files may have
@@ -62,6 +70,7 @@ internal sealed class OutputNameScope : IDisposable
         {
             string[] outputs = _parts.Count > 0 ? _parts.ToArray() : new[] { plannedOutput };
             _parts.Clear();
+            _finishedOutputs.AddRange(outputs);
             ReleaseWritten(outputs);
             return outputs;
         }
