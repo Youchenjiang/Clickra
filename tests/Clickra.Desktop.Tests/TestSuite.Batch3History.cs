@@ -71,7 +71,7 @@ static partial class TestSuite
         Assert.Equal(trickyName + "\nsecond\n…", notices);
 
         string xml = QuietContextMenuRunner.BuildToastXml("Clickra", "done", "--show-task \"1\"", notices);
-        Assert.True(!xml.Any(c => c is '\'' or '\n' or (>= '\u2018' and <= '\u201F')), $"No quote or line break may reach PowerShell unescaped: {xml}");
+        Assert.True(xml.All(c => c is not ('\'' or '\n' or (>= '\u2018' and <= '\u201F'))), $"No quote or line break may reach PowerShell unescaped: {xml}");
         string[] texts = System.Xml.Linq.XDocument.Parse(xml).Descendants("text").Select(node => node.Value).ToArray();
         Assert.Equal(3, texts.Length);
         Assert.Equal(notices, texts[2]);
