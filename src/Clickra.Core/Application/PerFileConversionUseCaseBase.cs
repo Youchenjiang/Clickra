@@ -63,7 +63,7 @@ public abstract class PerFileConversionUseCaseBase : ConversionUseCaseBase
                 outputOverride ?? StoragePathController.GetOutputDirectory(input),
                 GetOutputFileName(input)))
             .ToList();
-        outputs = Clickra.Core.Modules.Img.Shared.Application.ImageOutputSafety.ResolveUniqueOutputs(inputs, outputs);
+        outputs = ResolveUniqueOutputs(inputs, outputs);
         ValidateOutputs(inputs, outputs, request);
 
         return new ConversionPlan(
