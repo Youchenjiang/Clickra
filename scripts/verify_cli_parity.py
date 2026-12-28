@@ -283,7 +283,7 @@ def main() -> int:
         source = probe_dir / "mac_source.png"
         write_png(source, 256, 128)
         native_heic = probe_dir / "native_fixture.heic"
-        subprocess.run(["sips", "-s", "format", "heic", str(source), "--out", str(native_heic)], check=True)
+        subprocess.run(["/usr/bin/sips", "-s", "format", "heic", str(source), "--out", str(native_heic)], check=True)
         require(run_cli(cli, ["img-to-png", str(native_heic)], env).returncode == 0, "macOS HEIC decode failed")
         require(parse_png_info(native_heic.with_suffix(".png"))[:2] == (256, 128), "macOS HEIC dimensions mismatch")
         require(run_cli(cli, ["img-to-heic", str(source)], env).returncode == 0, "macOS HEIC encode failed")
@@ -293,7 +293,7 @@ def main() -> int:
         require(run_cli(cli, ["img-to-png", str(encoded)], env).returncode == 0, "macOS HEIC roundtrip failed")
         require(parse_png_info(source)[:2] == (256, 128), "macOS HEIC roundtrip dimensions mismatch")
         tiff = probe_dir / "native_fixture.tiff"
-        subprocess.run(["sips", "-s", "format", "tiff", str(source), "--out", str(tiff)], check=True)
+        subprocess.run(["/usr/bin/sips", "-s", "format", "tiff", str(source), "--out", str(tiff)], check=True)
         # Use a distinct directory to avoid the PNG output of the HEIC fixture.
         tiff_dir = probe_dir / "tiff"
         tiff_dir.mkdir(exist_ok=True)
