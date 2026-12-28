@@ -13,7 +13,9 @@ foreach (string path in args)
         started.Set();
         while (!cancellation.IsCancellationRequested)
         {
+#pragma warning disable S1215 // Forced compacting collections are the GC pressure this probe exists to test.
             GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+#pragma warning restore S1215
             Thread.Yield();
         }
     });
@@ -29,7 +31,7 @@ foreach (string path in args)
     }
     finally
     {
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await collector;
     }
     Console.WriteLine($"PASS: {Path.GetFileName(path)} ({width}x{height}) under repeated compacting GC");
