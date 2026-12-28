@@ -58,12 +58,12 @@ public abstract class PerFileConversionUseCaseBase : ConversionUseCaseBase
         string? outputOverride = string.IsNullOrWhiteSpace(request.OutputOverride)
             ? null
             : NormalizeOutputOverride(request.OutputOverride);
-        List<string> outputs = inputs
+        List<string> requestedOutputs = inputs
             .Select(input => Path.Combine(
                 outputOverride ?? StoragePathController.GetOutputDirectory(input),
                 GetOutputFileName(input)))
             .ToList();
-        outputs = ResolveUniqueOutputs(inputs, outputs);
+        List<string> outputs = ResolveUniqueOutputs(inputs, requestedOutputs);
         ValidateOutputs(inputs, outputs, request);
 
         return new ConversionPlan(
@@ -75,7 +75,10 @@ public abstract class PerFileConversionUseCaseBase : ConversionUseCaseBase
             ExistingTaskId: request.ExistingTaskId,
             BestEffortTaskPersistence: request.BestEffortTaskPersistence,
             TrackTaskLifecycle: request.TrackTaskLifecycle,
-            TaskLifecycleRepository: request.TaskLifecycleRepository);
+            TaskLifecycleRepository: request.TaskLifecycleRepository)
+        {
+            RequestedOutputs = requestedOutputs
+        };
     }
 
     private readonly AsyncLocal<ConversionPasswordCache?> _executionPasswordCache = new();
@@ -126,6 +129,8 @@ public abstract class PerFileConversionUseCaseBase : ConversionUseCaseBase
                 plan, stopwatch, lifecycle, string.Join(";", plan.Outputs), true, ClassifyFailure),
             async currentLifecycle =>
             {
+                string[] outputs = plan.Outputs.ToArray();
+                ConversionPlan running = plan with { Outputs = outputs };
                 for (int i = completedFiles; i < plan.Inputs.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -134,17 +139,15 @@ public abstract class PerFileConversionUseCaseBase : ConversionUseCaseBase
                     observer?.OnFileStarting(i);
                     try
                     {
+                        outputs[i] = ReserveOutput(plan, i);
                         await ExecuteFileAsync(
                             i,
-                            plan,
+                            running,
                             interaction,
                             progress,
                             executionState,
                             cancellationToken);
-                        if (i < plan.Outputs.Count)
-                        {
-                            successfulOutputs.Add(plan.Outputs[i]);
-                        }
+                        successfulOutputs.AddRange(CompleteOutput(plan.Inputs[i], outputs[i]));
                     }
                     catch (ConversionFileSkippedException ex)
                     {

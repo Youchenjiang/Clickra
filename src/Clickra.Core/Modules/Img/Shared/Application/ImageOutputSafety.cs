@@ -30,22 +30,18 @@ internal static class ImageOutputSafety
 
     private static string PickAvailablePath(string fullPath, HashSet<string> reserved)
     {
-        if (!IsTaken(fullPath, reserved))
-            return fullPath;
+        return CandidatePaths(fullPath).First(candidate => !IsTaken(candidate, reserved));
+    }
 
+    /// <summary>The path itself, then "a (2).png", "a (3).png" and so on.</summary>
+    internal static IEnumerable<string> CandidatePaths(string fullPath)
+    {
         string dir = Path.GetDirectoryName(fullPath) ?? string.Empty;
         string stem = Path.GetFileNameWithoutExtension(fullPath);
         string ext = Path.GetExtension(fullPath);
-
-        int index = 2;
-        string candidate;
-        do
-        {
-            candidate = Path.Combine(dir, $"{stem} ({index}){ext}");
-            index++;
-        }
-        while (IsTaken(candidate, reserved));
-        return candidate;
+        return Enumerable.Range(2, int.MaxValue - 2)
+            .Select(index => Path.Combine(dir, $"{stem} ({index}){ext}"))
+            .Prepend(fullPath);
     }
 
     private static bool IsTaken(string path, HashSet<string> reserved) =>

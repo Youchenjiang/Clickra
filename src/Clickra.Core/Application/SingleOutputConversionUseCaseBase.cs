@@ -71,8 +71,8 @@ public abstract class SingleOutputConversionUseCaseBase : ConversionUseCaseBase
         string outputDir = string.IsNullOrWhiteSpace(request.OutputOverride)
             ? StoragePathController.GetOutputDirectory(inputs[0])
             : Path.GetFullPath(request.OutputOverride);
-        string output = Path.Combine(outputDir, ResolveOutputFileName(request));
-        output = ResolveUniqueOutputs(inputs, new[] { output })[0];
+        string requestedOutput = Path.Combine(outputDir, ResolveOutputFileName(request));
+        string output = ResolveUniqueOutputs(inputs, new[] { requestedOutput })[0];
         ValidateOutput(inputs, output);
 
         return new ConversionPlan(
@@ -84,7 +84,10 @@ public abstract class SingleOutputConversionUseCaseBase : ConversionUseCaseBase
             ExistingTaskId: request.ExistingTaskId,
             BestEffortTaskPersistence: request.BestEffortTaskPersistence,
             TrackTaskLifecycle: request.TrackTaskLifecycle,
-            TaskLifecycleRepository: request.TaskLifecycleRepository);
+            TaskLifecycleRepository: request.TaskLifecycleRepository)
+        {
+            RequestedOutputs = new[] { requestedOutput }
+        };
     }
 
     public override async Task<ConversionResult> ExecuteAsync(
@@ -102,6 +105,7 @@ public abstract class SingleOutputConversionUseCaseBase : ConversionUseCaseBase
             observer);
 
         int completedFiles = 0;
+        IReadOnlyList<string> outputs = plan.Outputs;
         var skippedFiles = new List<SkippedFileInfo>();
 
         return await ConversionLifecycleResultRunner.RunAsync(
@@ -110,12 +114,14 @@ public abstract class SingleOutputConversionUseCaseBase : ConversionUseCaseBase
             async _ =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await ExecuteSingleAsync(plan, interaction, progress, skippedFiles, cancellationToken);
+                outputs = new[] { ReserveOutput(plan, 0) };
+                await ExecuteSingleAsync(plan with { Outputs = outputs }, interaction, progress, skippedFiles, cancellationToken);
+                CompleteOutput(plan.Inputs[0], outputs[0]);
                 completedFiles = plan.Inputs.Count;
             },
             () => completedFiles,
             () => skippedFiles,
-            effectiveOutputs: () => plan.Outputs,
+            effectiveOutputs: () => outputs,
             completionReason: () => FormatSkippedHistoryReason(skippedFiles, plan.NormalizedOptions));
     }
 

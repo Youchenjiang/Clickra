@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Clickra.Core.Diagnostics;
+using Clickra.Core.Modules.Img.Shared.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Application;
 using Clickra.Core.Storage;
 
@@ -259,6 +260,7 @@ internal static class ConversionLifecycleResultRunner
             ? Convert.ToString(langVal) ?? ""
             : "";
         using var noticeScope = ConversionFileNoticeScope.Begin(lang);
+        using OutputNameScope outputNames = OutputNameScope.Begin(plan.Inputs);
 
         try
         {
