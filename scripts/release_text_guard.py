@@ -122,15 +122,20 @@ def _check_n2(commits, last_product_idx):
     return errors, store_indices
 
 
+def _parse_timestamp(value):
+    """Parse a GitHub or git ISO timestamp; a trailing Z means UTC."""
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
 def _check_n3(pr_updated_at, last_product_commit_at, commits):
     if not pr_updated_at or not last_product_commit_at:
         return []
-    pr_dt = datetime.fromisoformat(pr_updated_at.replace("Z", "+00:00"))
-    prod_dt = datetime.fromisoformat(last_product_commit_at.replace("Z", "+00:00"))
+    pr_dt = _parse_timestamp(pr_updated_at)
+    prod_dt = _parse_timestamp(last_product_commit_at)
     if pr_dt < prod_dt:
         missed = [c["subject"] for c in commits
                   if c.get("committed_at") and _commit_touches_product(c["files"])
-                  and datetime.fromisoformat(c["committed_at"].replace("Z", "+00:00")) > pr_dt]
+                  and _parse_timestamp(c["committed_at"]) > pr_dt]
         return [f"N3: PR body was last updated ({pr_updated_at}) before the last product commit ({last_product_commit_at}). Product commits needing review: {missed}"]
     return []
 
