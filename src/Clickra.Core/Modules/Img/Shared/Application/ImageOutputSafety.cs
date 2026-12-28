@@ -30,20 +30,26 @@ internal static class ImageOutputSafety
 
     private static string PickAvailablePath(string fullPath, HashSet<string> reserved)
     {
-        if (!reserved.Contains(fullPath) && !System.IO.File.Exists(fullPath))
+        if (!IsTaken(fullPath, reserved))
             return fullPath;
 
         string dir = Path.GetDirectoryName(fullPath) ?? string.Empty;
         string stem = Path.GetFileNameWithoutExtension(fullPath);
         string ext = Path.GetExtension(fullPath);
 
-        for (int index = 2; ; index++)
+        int index = 2;
+        string candidate;
+        do
         {
-            string candidate = Path.Combine(dir, $"{stem} ({index}){ext}");
-            if (!reserved.Contains(candidate) && !System.IO.File.Exists(candidate))
-                return candidate;
+            candidate = Path.Combine(dir, $"{stem} ({index}){ext}");
+            index++;
         }
+        while (IsTaken(candidate, reserved));
+        return candidate;
     }
+
+    private static bool IsTaken(string path, HashSet<string> reserved) =>
+        reserved.Contains(path) || System.IO.File.Exists(path);
 
     public static void EnsureUniqueOutputs(IEnumerable<string> outputs, string? language = null)
     {
