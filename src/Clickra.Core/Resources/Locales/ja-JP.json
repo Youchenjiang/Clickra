@@ -70,6 +70,8 @@
   "core_merge_only_one_file": "残り 1 件のため結合されませんでした",
   "core_merge_progress_file": "「{name}」を結合しています（{current}/{total}）…",
   "core_merge_progress_saving": "結合した PDF を保存しています…",
+  "core_output_name_exists": "フォルダーに「{name}」がすでにあるため、自動で名前を変更して両方を保持しました",
+  "core_output_renamed_to": "{reason}：{names}",
   "core_pages_invalid": "ページ指定「{pages}」は使えません。この PDF は全 {count} ページです",
   "core_pdf_all_files_need_password": "すべてのファイルにパスワードが必要です。処理されたファイルはありません",
   "core_pdf_missing_glyphs_fonts_ja": "日本語フォント（Noto Sans CJK JP など）",

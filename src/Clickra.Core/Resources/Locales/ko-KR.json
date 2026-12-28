@@ -70,6 +70,8 @@
   "core_merge_only_one_file": "파일이 1개만 남아 병합되지 않았습니다",
   "core_merge_progress_file": "‘{name}’ 병합 중({current}/{total})…",
   "core_merge_progress_saving": "병합한 PDF를 저장하는 중…",
+  "core_output_name_exists": "폴더에 ‘{name}’이(가) 이미 있어 자동으로 이름을 바꾸고 두 파일을 모두 유지했습니다",
+  "core_output_renamed_to": "{reason}: {names}",
   "core_pages_invalid": "페이지 ‘{pages}’을(를) 사용할 수 없습니다. 이 PDF는 총 {count}페이지입니다",
   "core_pdf_all_files_need_password": "모든 파일에 암호가 필요하여 처리된 파일이 없습니다",
   "core_pdf_missing_glyphs_fonts_ja": "일본어 글꼴(예: Noto Sans CJK JP)",

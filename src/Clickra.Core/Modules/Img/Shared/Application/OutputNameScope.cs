@@ -6,30 +6,38 @@ namespace Clickra.Core.Modules.Img.Shared.Application;
 /// <summary>
 /// Output names of one running job. A name is reserved the moment it is chosen and stays reserved until the
 /// job ends, so two jobs can never write the same file. The scope also remembers which files were really
-/// written.
+/// written, and tells the user when a file could not keep its planned name.
 /// </summary>
 internal sealed class OutputNameScope : IDisposable
 {
+    private const int MaxNamesInNotice = 3;
+    private const string NameTokenKey = "name";
+
     private static readonly AsyncLocal<OutputNameScope?> CurrentScope = new();
 
     private readonly object _gate = new();
     private readonly OutputNameScope? _previous;
     private readonly HashSet<string> _inputs;
-    private readonly HashSet<string> _claims = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string _language;
+    private readonly Dictionary<string, Claim> _claims = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IDisposable> _reservations = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _parts = new();
     private readonly List<string> _finishedOutputs = new();
 
-    private OutputNameScope(IEnumerable<string> inputs)
+    /// <summary>The name a claimed path was meant to have, and why it could not be used (null when it was).</summary>
+    private sealed record Claim(string DesiredPath, string? ReasonKey);
+
+    private OutputNameScope(IEnumerable<string> inputs, string language)
     {
         _inputs = inputs.Where(input => !string.IsNullOrWhiteSpace(input)).Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _language = language;
         _previous = CurrentScope.Value;
         CurrentScope.Value = this;
     }
 
     public static OutputNameScope? Current => CurrentScope.Value;
 
-    public static OutputNameScope Begin(IEnumerable<string> inputs) => new(inputs);
+    public static OutputNameScope Begin(IEnumerable<string> inputs, string language) => new(inputs, language);
 
     /// <summary>Every file finished so far.</summary>
     public string FinishedOutputs
@@ -62,7 +70,7 @@ internal sealed class OutputNameScope : IDisposable
 
     /// <summary>
     /// Records what one input produced: its parts when the processor named them, otherwise the planned
-    /// output.
+    /// output. Adds a notice when any of them was renamed.
     /// </summary>
     public IReadOnlyList<string> CompleteFile(string input, string plannedOutput)
     {
@@ -72,6 +80,12 @@ internal sealed class OutputNameScope : IDisposable
             _parts.Clear();
             _finishedOutputs.AddRange(outputs);
             ReleaseWritten(outputs);
+
+            string[] renamed = outputs
+                .Where(path => _claims.GetValueOrDefault(path)?.ReasonKey is not null && System.IO.File.Exists(path))
+                .ToArray();
+            if (renamed.Length > 0)
+                ConversionFileNoticeScope.AddMessage(input, DescribeRename(_claims[renamed[0]], renamed));
             return outputs;
         }
     }
@@ -95,34 +109,54 @@ internal sealed class OutputNameScope : IDisposable
         }
     }
 
+    private string DescribeRename(Claim claim, string[] renamed)
+    {
+        string names = string.Join(", ", renamed.Take(MaxNamesInNotice).Select(Path.GetFileName));
+        if (renamed.Length > MaxNamesInNotice) names += "…";
+        return Localization.Format(
+            "core_output_renamed_to",
+            _language,
+            ("reason", Localization.Format(claim.ReasonKey!, _language, (NameTokenKey, Path.GetFileName(claim.DesiredPath)))),
+            ("names", names));
+    }
+
     private string ClaimFree(string desiredPath)
     {
         string desired = Path.GetFullPath(desiredPath);
         lock (_gate)
         {
+            string? reasonKey = null;
             foreach (string candidate in ImageOutputSafety.CandidatePaths(desired))
             {
-                if (!TryReserve(candidate)) continue;
-                _claims.Add(candidate);
-                return candidate;
+                string? takenKey = TryReserve(candidate);
+                if (takenKey is null)
+                {
+                    _claims[candidate] = new Claim(desired, reasonKey);
+                    return candidate;
+                }
+                reasonKey ??= takenKey;
             }
         }
         throw new IOException($"No free output name is left for '{Path.GetFileName(desired)}'.");
     }
 
-    private bool TryReserve(string path)
+    /// <summary>Reserves the path, or returns the locale key that says why it is taken.</summary>
+    private string? TryReserve(string path)
     {
-        if (_inputs.Contains(path) || _claims.Contains(path) || System.IO.File.Exists(path)) return false;
+        const string existsKey = "core_output_name_exists";
+        if (_inputs.Contains(path)) return "error_image_output_overwrites_input";
+        if (_claims.ContainsKey(path)) return "error_image_output_collision";
+        if (System.IO.File.Exists(path)) return existsKey;
 
         IDisposable? reservation = OutputNameLock.TryAcquire(path);
-        if (reservation is null) return false;
+        if (reservation is null) return existsKey;
         if (System.IO.File.Exists(path))
         {
             // Another job finished this file and let go of the name between the two checks.
             reservation.Dispose();
-            return false;
+            return existsKey;
         }
         _reservations.Add(path, reservation);
-        return true;
+        return null;
     }
 }

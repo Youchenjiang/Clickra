@@ -75,7 +75,7 @@ public abstract class ConversionUseCaseBase : IConversionUseCase
     protected static string ReserveOutput(ConversionPlan plan, int index) =>
         Modules.Img.Shared.Application.OutputNameScope.Current?.ClaimPlanned(plan, index) ?? plan.Outputs[index];
 
-    /// <summary>Records the files one input really produced.</summary>
+    /// <summary>Records the files one input really produced, and notes any that had to be renamed.</summary>
     protected static IReadOnlyList<string> CompleteOutput(string input, string output) =>
         Modules.Img.Shared.Application.OutputNameScope.Current?.CompleteFile(input, output) ?? new[] { output };
 

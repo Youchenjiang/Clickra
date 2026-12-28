@@ -70,6 +70,8 @@
   "core_merge_only_one_file": "只剩 1 個檔案，沒有合併",
   "core_merge_progress_file": "正在合併「{name}」（{current}/{total}）…",
   "core_merge_progress_saving": "正在儲存合併好的 PDF…",
+  "core_output_name_exists": "資料夾裡已經有「{name}」，已自動改名並保留兩者",
+  "core_output_renamed_to": "{reason}：{names}",
   "core_pages_invalid": "無法使用頁碼「{pages}」，這個 PDF 共 {count} 頁",
   "core_pdf_all_files_need_password": "每個檔案都要密碼，沒有處理任何檔案",
   "core_pdf_missing_glyphs_fonts_ja": "日文字型（如 Noto Sans CJK JP）",

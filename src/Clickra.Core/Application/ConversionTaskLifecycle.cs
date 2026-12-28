@@ -5,6 +5,7 @@ using System.Linq;
 using Clickra.Core.Diagnostics;
 using Clickra.Core.Modules.Img.Shared.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Storage;
 
 namespace Clickra.Core.Application;
@@ -259,8 +260,9 @@ internal static class ConversionLifecycleResultRunner
         string lang = plan.NormalizedOptions.TryGetValue(ConversionRequest.LanguageOptionKey, out object? langVal)
             ? Convert.ToString(langVal) ?? ""
             : "";
+        if (string.IsNullOrWhiteSpace(lang)) lang = SettingsController.Language;
         using var noticeScope = ConversionFileNoticeScope.Begin(lang);
-        using var outputNames = OutputNameScope.Begin(plan.Inputs);
+        using var outputNames = OutputNameScope.Begin(plan.Inputs, lang);
 
         try
         {
@@ -274,11 +276,11 @@ internal static class ConversionLifecycleResultRunner
                 if (outputNames.FinishedOutputs is { Length: > 0 } written) outputRecord = written;
             }
             IReadOnlyList<FileNoticeInfo> notices = noticeScope.Snapshot();
-            string? reason = completionReason?.Invoke();
-            if (string.IsNullOrEmpty(reason) && notices.Count > 0)
-            {
-                reason = string.Join("; ", notices.Select(n => n.Message).Distinct(StringComparer.Ordinal));
-            }
+            string reason = string.Join("; ", notices
+                .Select(n => n.Message)
+                .Prepend(completionReason?.Invoke() ?? "")
+                .Where(text => text.Length > 0)
+                .Distinct(StringComparer.Ordinal));
             if (string.IsNullOrEmpty(reason))
                 lifecycle?.CompleteSuccess(outputRecord);
             else

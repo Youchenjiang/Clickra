@@ -70,6 +70,8 @@
   "core_merge_only_one_file": "Only 1 file remaining; nothing was merged",
   "core_merge_progress_file": "Merging “{name}” ({current} of {total})…",
   "core_merge_progress_saving": "Saving the merged PDF…",
+  "core_output_name_exists": "The folder already had “{name}”, so the new file was renamed automatically",
+  "core_output_renamed_to": "{reason}: {names}",
   "core_pages_invalid": "Can’t use pages “{pages}”; this PDF has {count} pages",
   "core_pdf_all_files_need_password": "Every file requires a password; no files were processed",
   "core_pdf_missing_glyphs_fonts_ja": "Japanese fonts (such as Noto Sans CJK JP)",

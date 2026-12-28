@@ -23,8 +23,14 @@ internal sealed class ConversionFileNoticeScope : IDisposable
     public static void AddNotice(string path, string messageKey)
     {
         var scope = CurrentScope.Value;
+        if (scope is not null) AddMessage(path, Localization.T(messageKey, scope.Language));
+    }
+
+    /// <summary>Adds a notice whose text is already in the job's language.</summary>
+    public static void AddMessage(string path, string message)
+    {
+        var scope = CurrentScope.Value;
         if (scope is null || string.IsNullOrWhiteSpace(path)) return;
-        string message = Localization.T(messageKey, scope.Language);
         lock (scope._notices)
         {
             if (!scope._notices.Exists(n => string.Equals(n.Path, path, StringComparison.OrdinalIgnoreCase) && string.Equals(n.Message, message, StringComparison.Ordinal)))
