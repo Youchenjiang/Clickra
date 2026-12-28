@@ -54,6 +54,14 @@ namespace Clickra.Core.Processors
             }
         }
 
+        /// <summary>
+        /// Path for an output whose name the processor decides while running (one file per page or part).
+        /// Returns <paramref name="desiredPath"/>, or the first free numbered name such as "a (2).pdf" when
+        /// the source or any other file already uses it.
+        /// </summary>
+        protected static string ResolveFreeOutputPath(string sourcePath, string desiredPath) =>
+            Modules.Img.Shared.Application.ImageOutputSafety.ResolveUniqueOutput(new[] { sourcePath }, desiredPath);
+
         protected abstract string GetOutputSuffix();
 
         protected abstract void ProcessSingleFile(string fullPath, string targetOutputPath, int fileIndex, int totalFiles, Dictionary<string, object>? options, Action<int, int, string>? onProgress, CancellationToken cancellationToken);
