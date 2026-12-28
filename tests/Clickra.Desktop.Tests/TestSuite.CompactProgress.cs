@@ -470,6 +470,9 @@ static partial class TestSuite
         Assert.True(partial3.Contains("123") && partial3.Contains("456"), $"[{locale}] partial3 must include counts.");
         Assert.True(none2.Contains("34") && none3.Contains("456"), $"[{locale}] none summaries must include left counts.");
         Assert.True(single != none2 && single != partial2 && partial2 != none2, $"[{locale}] All 3 summaries must be distinct.");
+        string runAgain = Clickra.Desktop.L10n.Strings.T("ui_history_row_run_again");
+        Assert.True(single.Contains(runAgain) && partial2.Contains(runAgain) && none2.Contains(runAgain),
+            $"[{locale}] Summaries must name the History button as it is labeled ('{runAgain}').");
 
         var vm = new CompactProgressViewModel(CompressPdfCommand, ["sample.pdf"]);
         var win = new Clickra.Desktop.Views.CompactProgressWindow { DataContext = vm, Width = 440, Height = 200 };
