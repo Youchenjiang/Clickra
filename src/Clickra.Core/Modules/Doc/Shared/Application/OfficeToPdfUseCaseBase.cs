@@ -27,6 +27,7 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
                 StoragePathController.GetOutputDirectory(input),
                 Path.GetFileNameWithoutExtension(input) + ".pdf"))
             .ToList();
+        outputs = ResolveUniqueOutputs(inputs, outputs);
 
         return new ConversionPlan(
             Command,
