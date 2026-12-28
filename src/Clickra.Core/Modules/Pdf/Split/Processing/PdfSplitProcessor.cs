@@ -58,22 +58,21 @@ public class PdfSplitProcessor : SingleFileProcessorBase
         string baseDir = Path.GetDirectoryName(Path.GetFullPath(targetOutputPath)) ??
                          Path.GetDirectoryName(fullPath) ??
                          ".";
-        string baseFileName = Path.GetFileNameWithoutExtension(fullPath);
 
-        var ctx = new SplitContext(progressBase, totalProgressMax, onProgress, language, cancellationToken);
+        var ctx = new SplitContext(fullPath, baseDir, progressBase, totalProgressMax, onProgress, language, cancellationToken);
         bool splitEach = pagesSpec.Equals("all", StringComparison.OrdinalIgnoreCase) ||
                         pagesSpec.Equals("each", StringComparison.OrdinalIgnoreCase);
 
         if (splitEach)
         {
-            SplitEachPage(inDoc, pageCount, baseDir, baseFileName, ctx);
+            SplitEachPage(inDoc, pageCount, ctx);
         }
         else
         {
             string[] segments = pagesSpec.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (segments.Length > 1)
             {
-                ExtractSegments(inDoc, segments, baseDir, baseFileName, ctx);
+                ExtractSegments(inDoc, segments, ctx);
             }
             else
             {
@@ -85,7 +84,7 @@ public class PdfSplitProcessor : SingleFileProcessorBase
     }
 
     /// <summary>Writes one output file per page ("all" / "each" spec).</summary>
-    private static void SplitEachPage(PdfDocument inDoc, int pageCount, string baseDir, string baseFileName, SplitContext ctx)
+    private static void SplitEachPage(PdfDocument inDoc, int pageCount, SplitContext ctx)
     {
         for (int i = 0; i < pageCount; i++)
         {
@@ -95,16 +94,14 @@ public class PdfSplitProcessor : SingleFileProcessorBase
 
             using var outDoc = new PdfDocument();
             outDoc.AddPage(inDoc.Pages[i]);
-            string outPath = Path.Combine(baseDir, $"{baseFileName}_page_{(i + 1):D3}.pdf");
-            outDoc.Save(outPath);
+            outDoc.Save(ctx.ResolvePartPath($"page_{(i + 1):D3}"));
         }
     }
 
     /// <summary>Writes one output file per ";"-separated segment of the spec, failing loudly
-    /// when a segment resolves to no pages or two segments would produce the same output file.</summary>
-    private static void ExtractSegments(PdfDocument inDoc, string[] segments, string baseDir, string baseFileName, SplitContext ctx)
+    /// when a segment resolves to no pages. Segments with the same first and last page get numbered names.</summary>
+    private static void ExtractSegments(PdfDocument inDoc, string[] segments, SplitContext ctx)
     {
-        var usedOutPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int s = 0; s < segments.Length; s++)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
@@ -124,12 +121,7 @@ public class PdfSplitProcessor : SingleFileProcessorBase
                 outDoc.AddPage(inDoc.Pages[pageNum - 1]);
             }
 
-            string outPath = Path.Combine(baseDir, $"{baseFileName}_{targetPages[0]}-{targetPages[^1]}.pdf");
-            if (!usedOutPaths.Add(Path.GetFullPath(outPath)))
-            {
-                throw new ArgumentException(ExecutionLocalizationOptions.Text(ctx.Language, "core_split_duplicate_name", (PagesOptionKey, segSpec)));
-            }
-            outDoc.Save(outPath);
+            outDoc.Save(ctx.ResolvePartPath($"{targetPages[0]}-{targetPages[^1]}"));
         }
     }
 
@@ -155,9 +147,16 @@ public class PdfSplitProcessor : SingleFileProcessorBase
         outDoc.Save(targetOutputPath);
     }
 
-    /// <summary>Bundles the progress-reporting and cancellation plumbing shared by the
+    /// <summary>Bundles the output naming, progress-reporting and cancellation plumbing shared by the
     /// segment-extraction helpers.</summary>
-    private readonly record struct SplitContext(int ProgressBase, int TotalProgressMax, Action<int, int, string>? OnProgress, string Language, CancellationToken CancellationToken);
+    private readonly record struct SplitContext(string SourcePath, string OutputDirectory, int ProgressBase, int TotalProgressMax, Action<int, int, string>? OnProgress, string Language, CancellationToken CancellationToken)
+    {
+        /// <summary>Free path for one part, named after the source file, e.g. "report_page_001.pdf".</summary>
+        public string ResolvePartPath(string partName) =>
+            ResolveFreeOutputPath(
+                SourcePath,
+                Path.Combine(OutputDirectory, $"{Path.GetFileNameWithoutExtension(SourcePath)}_{partName}.pdf"));
+    }
 
     /// <summary>
     /// Returns the number of pages in the PDF at <paramref name="fullPath"/>, or 0 when the

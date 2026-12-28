@@ -91,7 +91,6 @@
   "core_progress_saving": "保存しています…",
   "core_progress_saving_file": "「{name}」を保存しています…",
   "core_split_done": "分割しました",
-  "core_split_duplicate_name": "「{pages}」のファイルは前のファイルと同じ名前になるため保存できません",
   "core_split_progress_page": "{current}/{total} ページ目を分割しています…",
   "core_split_progress_pages": "選んだ {count} ページを取り出しています…",
   "core_split_progress_part": "{current}/{total} 番目のファイルを作成しています（{first}-{last} ページ）…",

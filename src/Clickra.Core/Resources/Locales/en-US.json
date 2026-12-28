@@ -91,7 +91,6 @@
   "core_progress_saving": "Saving…",
   "core_progress_saving_file": "Saving “{name}”…",
   "core_split_done": "Split complete",
-  "core_split_duplicate_name": "The part for “{pages}” would have the same name as an earlier part, so it can’t be saved",
   "core_split_progress_page": "Splitting page {current} of {total}…",
   "core_split_progress_pages": "Extracting the selected pages ({count})…",
   "core_split_progress_part": "Creating part {current} of {total} (pages {first}–{last})…",

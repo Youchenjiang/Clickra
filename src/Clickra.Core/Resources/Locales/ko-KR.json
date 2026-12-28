@@ -91,7 +91,6 @@
   "core_progress_saving": "저장 중…",
   "core_progress_saving_file": "‘{name}’ 저장 중…",
   "core_split_done": "분할 완료",
-  "core_split_duplicate_name": "‘{pages}’ 파일이 앞의 파일과 이름이 같아 저장할 수 없습니다",
   "core_split_progress_page": "{total}페이지 중 {current}페이지 분할 중…",
   "core_split_progress_pages": "선택한 {count}페이지를 추출하는 중…",
   "core_split_progress_part": "{total}개 중 {current}번째 파일 만드는 중({first}-{last}페이지)…",

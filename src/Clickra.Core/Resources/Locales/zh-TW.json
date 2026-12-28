@@ -91,7 +91,6 @@
   "core_progress_saving": "正在儲存…",
   "core_progress_saving_file": "正在儲存「{name}」…",
   "core_split_done": "分割完成",
-  "core_split_duplicate_name": "「{pages}」這一份會和前面一份同名，無法儲存",
   "core_split_progress_page": "正在分割第 {current}/{total} 頁…",
   "core_split_progress_pages": "正在取出選好的 {count} 頁…",
   "core_split_progress_part": "正在分出第 {current}/{total} 份（第 {first}-{last} 頁）…",
