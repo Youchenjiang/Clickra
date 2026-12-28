@@ -139,6 +139,17 @@ static partial class TestSuite
                 Assert.True(File.Exists(p3), "Page 3 was selected and must exist.");
             }));
 
+        runner.Run("PdfToImageProcessor numbers images instead of replacing existing files", () =>
+        {
+            foreach (string format in new[] { "png", "jpg", "webp" })
+                AssertPdfToImageKeepsExisting(format, pages: "1-2", stitch: false, "_page_001", "_page_002");
+            foreach (string format in new[] { "jpg", "webp" })
+            {
+                AssertPdfToImageKeepsExisting(format, pages: "1", stitch: false, "");
+                AssertPdfToImageKeepsExisting(format, pages: "all", stitch: true, "_stitched");
+            }
+        });
+
         runner.Run("PdfToImageProcessor fails gracefully on invalid page ranges", () =>
             WithTempPdfContext("test-invalid", 2, (inputPath, outDir, _) =>
             {
@@ -396,6 +407,36 @@ static partial class TestSuite
             return Clickra.Core.Rendering.BitmapServiceProvider.Current.LoadFromRawPixels(width, height, 4, pixels);
         }
     }
+
+    /// <summary>
+    /// Converts a 2-page PDF while every expected image name (source name + suffix) is already taken:
+    /// the existing files must stay as they were and each new image must get "(2)".
+    /// </summary>
+    private static void AssertPdfToImageKeepsExisting(string format, string pages, bool stitch, params string[] suffixes) =>
+        WithTempPdfContext("test-keep", 2, (inputPath, outDir, baseName) =>
+        {
+            foreach (string suffix in suffixes)
+                File.WriteAllText(Path.Combine(outDir, $"{baseName}{suffix}.{format}"), "existing");
+
+            new PdfToImageProcessor().Process(
+                new List<string> { inputPath },
+                Path.Combine(outDir, "planned.unused"),
+                new Dictionary<string, object>
+                {
+                    [FormatOptionKey] = format,
+                    [DpiOptionKey] = 72,
+                    [PagesOptionKey] = pages,
+                    [StitchOptionKey] = stitch,
+                });
+
+            foreach (string suffix in suffixes)
+            {
+                Assert.Equal("existing", File.ReadAllText(Path.Combine(outDir, $"{baseName}{suffix}.{format}")));
+                Assert.True(new FileInfo(Path.Combine(outDir, $"{baseName}{suffix} (2).{format}")).Length > 0,
+                    $"Expected a numbered {format} image for '{suffix}'.");
+            }
+            Assert.Equal(suffixes.Length * 2, Directory.GetFiles(outDir).Length);
+        });
 
     private static void WithTempPdfContext(string name, int pageCount, Action<string, string, string> action)
     {
