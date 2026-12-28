@@ -7,6 +7,8 @@ static partial class TestSuite
 {
     private const string OutputNamingReport = "report.pdf";
     private const string OutputNamingReportSecond = "report (2).pdf";
+    private const string OutputNamingInput = "report.docx";
+    private const string OutputNamingExisting = "existing";
     private const string OutputNamingEnglish = "en-US";
 
     internal static void RegisterOutputNamingTests(TestRunner runner)
@@ -91,7 +93,7 @@ static partial class TestSuite
     private static void TestConcurrentJobsKeepBothOutputs() =>
         RunWithTempDirectory(dir =>
         {
-            string input = CreateOutputNamingInput(dir, "report.docx");
+            string input = CreateOutputNamingInput(dir, OutputNamingInput);
             ConversionResult? inner = null;
             var second = new OutputNamingUseCase("second");
             // The second job plans, runs and finishes after the first has chosen its name but not yet written it.
@@ -108,7 +110,7 @@ static partial class TestSuite
     private static void TestNameHeldByAnotherProcessIsSkipped() =>
         RunWithTempDirectory(dir =>
         {
-            string input = CreateOutputNamingInput(dir, "report.docx");
+            string input = CreateOutputNamingInput(dir, OutputNamingInput);
             string lockPath = OutputNameLock.LockPathFor(Path.GetFullPath(Path.Combine(dir, OutputNamingReport)));
             Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
             using (new FileStream(lockPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
@@ -121,7 +123,7 @@ static partial class TestSuite
     private static void TestCanceledJobReleasesItsName() =>
         RunWithTempDirectory(dir =>
         {
-            string input = CreateOutputNamingInput(dir, "report.docx");
+            string input = CreateOutputNamingInput(dir, OutputNamingInput);
             using var cancel = new CancellationTokenSource();
             var canceled = new OutputNamingUseCase("canceled", (_, _) => cancel.Cancel());
             Assert.True(
@@ -136,10 +138,10 @@ static partial class TestSuite
     private static void TestRenameIsShownInResultAndHistory() =>
         RunWithTempDirectory(dir =>
         {
-            File.WriteAllText(Path.Combine(dir, OutputNamingReport), "existing");
+            File.WriteAllText(Path.Combine(dir, OutputNamingReport), OutputNamingExisting);
             string[] inputs =
             [
-                CreateOutputNamingInput(dir, "report.docx"),
+                CreateOutputNamingInput(dir, OutputNamingInput),
                 CreateOutputNamingInput(dir, "photo.jpg"),
                 CreateOutputNamingInput(dir, "PHOTO.webp"),
                 CreateOutputNamingInput(dir, "source.pdf"),
@@ -148,7 +150,7 @@ static partial class TestSuite
             ConversionResult result = RunOutputNamingJob(new OutputNamingUseCase("new"), inputs, dir);
 
             Assert.Equal("report (2).pdf, photo.pdf, PHOTO (2).pdf, source (2).pdf", FileNamesOf(result.Outputs));
-            Assert.Equal("existing", File.ReadAllText(Path.Combine(dir, OutputNamingReport)));
+            Assert.Equal(OutputNamingExisting, File.ReadAllText(Path.Combine(dir, OutputNamingReport)));
             Assert.Equal("report.docx, PHOTO.webp, source.pdf", FileNamesOf(result.FileNotices.Select(notice => notice.Path)));
             string[] expected =
             [
@@ -174,7 +176,7 @@ static partial class TestSuite
         RunWithTempDirectory(dir =>
         {
             string input = CreateTempPdf(dir, "input.pdf", 5);
-            File.WriteAllText(Path.Combine(dir, "input_page_002.pdf"), "existing");
+            File.WriteAllText(Path.Combine(dir, "input_page_002.pdf"), OutputNamingExisting);
             ConversionPlan plan = ConversionExecutionService.Plan(
                 SplitPdfUseCase.CommandName,
                 [input],
@@ -193,7 +195,7 @@ static partial class TestSuite
     private static void TestResumedTaskKeepsFinishedOutputs() =>
         RunWithTempDirectory(dir =>
         {
-            File.WriteAllText(Path.Combine(dir, "a.pdf"), "existing");
+            File.WriteAllText(Path.Combine(dir, "a.pdf"), OutputNamingExisting);
             string[] inputs = [CreateOutputNamingInput(dir, "a.docx"), CreateOutputNamingInput(dir, "b.docx")];
 
             ConversionResult paused = RunOutputNamingJob(new OutputNamingUseCase("x"), inputs, dir, new ParkBeforeSecondFile());
