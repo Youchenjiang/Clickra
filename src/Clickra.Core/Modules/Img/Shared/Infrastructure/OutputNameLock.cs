@@ -62,17 +62,25 @@ internal static class OutputNameLock
 
         public void Dispose()
         {
-            FileStream? current = Interlocked.Exchange(ref _stream, null);
+            if (Interlocked.Exchange(ref _stream, null) is { } current) CloseLockFile(current);
+            Held.TryRemove(path, out _);
+        }
+
+        private static void CloseLockFile(FileStream lockFile)
+        {
             try
             {
                 // Closing also deletes the file; under the mutex nobody can open it halfway through.
-                if (current is not null) StorageRuntime.RunWithMutex(current.Dispose);
+                StorageRuntime.RunWithMutex(lockFile.Dispose);
             }
-            catch (Exception ex) when (ex is IOException or TimeoutException)
+            catch (TimeoutException)
             {
-                current?.Dispose();
+                lockFile.Dispose();
             }
-            Held.TryRemove(path, out _);
+            catch (IOException)
+            {
+                lockFile.Dispose();
+            }
         }
     }
 }
