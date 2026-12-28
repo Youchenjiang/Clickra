@@ -1,6 +1,7 @@
 ﻿using Clickra.Core.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Pdf.Split.Processing;
+using Clickra.Core.Processors;
 using PdfSharp.Pdf.IO;
 
 namespace Clickra.Core.Modules.Pdf.Split.Application;
@@ -87,7 +88,11 @@ public sealed class SplitPdfUseCase : PerFileConversionUseCaseBase
         }
 
         var processor = new PdfSplitProcessor();
-        var options = new Dictionary<string, object> { { "pages", targetPages } };
+        var options = new Dictionary<string, object>
+        {
+            { "pages", targetPages },
+            { ProcessorExecutionOptions.SourcePathKey, plan.Inputs[index] }
+        };
 
         await Task.Run(
             () => processor.Process(

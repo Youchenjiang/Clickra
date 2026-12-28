@@ -7,6 +7,7 @@ using Clickra.Core.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Processing;
+using Clickra.Core.Processors;
 using PdfSharp.Pdf.IO;
 
 namespace Clickra.Core.Modules.Pdf.ToImage.Application;
@@ -111,7 +112,10 @@ public sealed class PdfToImageUseCase : PerFileConversionUseCaseBase
         }
 
         var processor = new PdfToImageProcessor();
-        var options = new Dictionary<string, object>(plan.NormalizedOptions, StringComparer.Ordinal);
+        var options = new Dictionary<string, object>(plan.NormalizedOptions, StringComparer.Ordinal)
+        {
+            [ProcessorExecutionOptions.SourcePathKey] = plan.Inputs[index]
+        };
 
         await Task.Run(
             () => processor.Process(

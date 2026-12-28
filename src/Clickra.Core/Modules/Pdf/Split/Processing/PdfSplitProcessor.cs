@@ -59,7 +59,7 @@ public class PdfSplitProcessor : SingleFileProcessorBase
                          Path.GetDirectoryName(fullPath) ??
                          ".";
 
-        var ctx = new SplitContext(fullPath, baseDir, progressBase, totalProgressMax, onProgress, language, cancellationToken);
+        var ctx = new SplitContext(ProcessorExecutionOptions.ReadSourcePath(options, fullPath), baseDir, progressBase, totalProgressMax, onProgress, language, cancellationToken);
         bool splitEach = pagesSpec.Equals("all", StringComparison.OrdinalIgnoreCase) ||
                         pagesSpec.Equals("each", StringComparison.OrdinalIgnoreCase);
 

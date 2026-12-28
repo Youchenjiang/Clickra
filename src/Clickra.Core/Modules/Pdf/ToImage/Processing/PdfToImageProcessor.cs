@@ -42,7 +42,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         string Format,
         string? Password,
         string BaseDir,
-        string BaseFileName,
+        string SourcePath,
         string TargetOutputPath,
         int ProgressBase,
         int TotalProgressMax,
@@ -87,7 +87,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             Directory.CreateDirectory(baseDir);
         }
 
-        string baseFileName = Path.GetFileNameWithoutExtension(fullPath);
+        string sourcePath = ProcessorExecutionOptions.ReadSourcePath(options, fullPath);
         var ctx = new RenderContext(
             fullPath,
             targetPages,
@@ -95,7 +95,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             parsed.Format,
             parsed.Password,
             baseDir,
-            baseFileName,
+            sourcePath,
             targetOutputPath,
             progressBase,
             totalProgressMax,
@@ -361,7 +361,9 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             : ResolveNamedOutputPath(ctx, suffix);
 
     private static string ResolveNamedOutputPath(RenderContext ctx, string suffix) =>
-        ResolveFreeOutputPath(ctx.FullPath, Path.Combine(ctx.BaseDir, $"{ctx.BaseFileName}{suffix}.{ctx.Format}"));
+        ResolveFreeOutputPath(
+            ctx.SourcePath,
+            Path.Combine(ctx.BaseDir, $"{Path.GetFileNameWithoutExtension(ctx.SourcePath)}{suffix}.{ctx.Format}"));
 
     /// <summary>
     /// Renders a single 1-based page of a PDF document to a Bitmap at the requested DPI.
