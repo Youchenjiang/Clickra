@@ -389,7 +389,6 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         Func<string, bool>? hadOpenPassword)
     {
         bool ok = result.Status == ConversionExecutionPresentationStatus.Succeeded;
-        bool perFile = plannedOutputs.Count == files.Count;
         int succeeded = 0;
 
         for (int i = 0; i < files.Count; i++)
@@ -397,7 +396,7 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
             string file = files[i];
             if (skippedMap.ContainsKey(file) || HasResultItem(file)) continue;
 
-            bool fileOk = ok || (perFile && File.Exists(plannedOutputs[i]) && result.Outputs.Contains(plannedOutputs[i], StringComparer.OrdinalIgnoreCase));
+            bool fileOk = ok || IsFinishedBeforeFailure(result, plannedOutputs, files.Count, i);
             if (AddProcessedFileResult(file, fileOk, noticeMap, error, hadOpenPassword))
             {
                 succeeded++;
@@ -405,6 +404,22 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         }
 
         return succeeded;
+    }
+
+    /// <summary>
+    /// Whether file <paramref name="index"/> of a failed job was already done. Jobs that work file by file
+    /// count finished files; Office converts the whole batch at once, so there the output on disk decides.
+    /// </summary>
+    private static bool IsFinishedBeforeFailure(
+        ConversionExecutionPresentationResult result,
+        IReadOnlyList<string> plannedOutputs,
+        int fileCount,
+        int index)
+    {
+        if (result.CompletedFiles > 0) return index < result.CompletedFiles;
+        if (plannedOutputs.Count != fileCount) return false;
+        string output = result.Outputs.Count == fileCount ? result.Outputs[index] : plannedOutputs[index];
+        return File.Exists(output) && result.Outputs.Contains(output, StringComparer.OrdinalIgnoreCase);
     }
 
     private bool AddProcessedFileResult(

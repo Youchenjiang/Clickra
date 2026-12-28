@@ -35,6 +35,9 @@ public sealed record ConversionExecutionPresentationResult(
 {
     public IReadOnlyList<SkippedFileInfo> SkippedFiles { get; init; } = SkippedFiles ?? Array.Empty<SkippedFileInfo>();
     public IReadOnlyList<FileNoticeInfo> FileNotices { get; init; } = FileNotices ?? Array.Empty<FileNoticeInfo>();
+
+    /// <summary>How many files, in input order, were finished or skipped before the job ended.</summary>
+    public int CompletedFiles { get; init; }
 }
 
 public sealed record ConversionExecutionCallbacks(
@@ -135,7 +138,10 @@ public sealed class ConversionExecutionController
             result.TaskId,
             result.Outputs,
             result.SkippedFiles,
-            result.FileNotices);
+            result.FileNotices)
+        {
+            CompletedFiles = result.CompletedFiles
+        };
     }
 
     private sealed class PresentationExecutionObserver(ConversionExecutionCallbacks callbacks) : IConversionExecutionObserver
