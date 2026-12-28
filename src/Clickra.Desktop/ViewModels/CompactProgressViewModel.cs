@@ -166,7 +166,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     }
 
     public bool ShowAutoCloseHint => IsSucceeded && !HasFallbackNotice && !IsPointerHovered;
-    public string FallbackNoticeText => Execution.ResultItems.FirstOrDefault(r => r.HasNotice)?.DetailText ?? "";
+    public string FallbackNoticeText => ConversionExecutionSession.SummarizeNotices(
+        Execution.ResultItems.Where(r => r.HasNotice).Select(r => r.DetailText));
     public bool HasFallbackNotice => !string.IsNullOrEmpty(FallbackNoticeText);
 
     public string CurrentFileName
