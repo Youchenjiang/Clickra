@@ -13,7 +13,48 @@ static partial class TestSuite
 
 internal static class PlatformCapabilityTests
 {
+    private const string Pdf2ImgPngCommand = "pdf2img-png";
+
+    private static readonly string[] AvailableUnixCommands =
+    [
+        "merge-pdf",
+        "decrypt-pdf",
+        "translate-pdf",
+        "md2pdf",
+        "md2word",
+        "batch-rename",
+        "split-pdf",
+        "compress-pdf",
+        "img2pdf",
+        "img-merge",
+        "img-stitch",
+        "img-compress",
+        "img-to-png",
+        "img-to-jpg",
+        "img-to-webp",
+        "img-to-gif",
+        "pdf2img",
+        Pdf2ImgPngCommand,
+        "pdf2img-jpg",
+        "pdf2img-webp",
+        "print-pdf",
+    ];
+
+    private static readonly string[] LibreOfficeUnixCommands = ["word2pdf", "excel2pdf", "ppt2pdf"];
+
     public static void Run()
+    {
+        AssertWindowsSupportsWholeCatalog();
+        foreach (DesktopPlatform unixPlatform in new[] { DesktopPlatform.MacOS, DesktopPlatform.Linux })
+        {
+            AssertUnixInputExtensions(unixPlatform);
+            AssertUnixCommands(unixPlatform);
+            AssertUnixImageOutputLimits(unixPlatform);
+            AssertOverrideScopeRestores(unixPlatform);
+        }
+    }
+
+    private static void AssertWindowsSupportsWholeCatalog()
     {
         Assert(PlatformCapabilityCatalog.AllCatalogCommands.Count == 18,
             $"Expected 18 catalog commands, got {PlatformCapabilityCatalog.AllCatalogCommands.Count}");
@@ -27,78 +68,62 @@ internal static class PlatformCapabilityTests
             Assert(winCap.Availability == ActionAvailability.Available && winCap.ReasonKey is null,
                 $"Windows must support '{cmd}' without a disabled reason.");
         }
+    }
 
-        const string pdf2ImgPngCmd = "pdf2img-png";
-        string[] availableUnix =
-        [
-            "merge-pdf",
-            "decrypt-pdf",
-            "translate-pdf",
-            "md2pdf",
-            "md2word",
-            "batch-rename",
-            "split-pdf",
-            "compress-pdf",
-            "img2pdf",
-            "img-merge",
-            "img-stitch",
-            "img-compress",
-            "img-to-png",
-            "img-to-jpg",
-            "img-to-webp",
-            "img-to-gif",
-            "pdf2img",
-            pdf2ImgPngCmd,
-            "pdf2img-jpg",
-            "pdf2img-webp",
-            "print-pdf",
-        ];
-        string[] libreOfficeUnix = ["word2pdf", "excel2pdf", "ppt2pdf"];
+    private static void AssertUnixInputExtensions(DesktopPlatform unixPlatform)
+    {
+        bool mac = unixPlatform == DesktopPlatform.MacOS;
+        foreach (string extension in new[] { ".tif", ".TIFF", ".heic", ".HEIF", ".hif" })
+            Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(extension, unixPlatform) == mac,
+                $"{unixPlatform} has incorrect support for {extension} input.");
+        Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(".png", unixPlatform),
+            $"{unixPlatform} must allow .png input.");
+    }
 
-        foreach (DesktopPlatform unixPlatform in new[] { DesktopPlatform.MacOS, DesktopPlatform.Linux })
+    private static void AssertUnixCommands(DesktopPlatform unixPlatform)
+    {
+        foreach (string cmd in AvailableUnixCommands)
         {
-            bool mac = unixPlatform == DesktopPlatform.MacOS;
-            foreach (string extension in new[] { ".tif", ".TIFF", ".heic", ".HEIF", ".hif" })
-                Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(extension, unixPlatform) == mac,
-                    $"{unixPlatform} has incorrect support for {extension} input.");
-            Assert(PlatformCapabilityCatalog.IsInputExtensionSupported(".png", unixPlatform),
-                $"{unixPlatform} must allow .png input.");
-            foreach (string cmd in availableUnix)
-            {
-                var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);
-                Assert(cap.Availability == ActionAvailability.Available && cap.ReasonKey is null,
-                    $"{unixPlatform} expected Available for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
-            }
-
-            foreach (string cmd in libreOfficeUnix)
-            {
-                var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);
-                Assert(cap.Availability == ActionAvailability.RequiresLibreOffice &&
-                       cap.ReasonKey == PlatformCapabilityCatalog.ReasonRequiresLibreOfficeKey,
-                    $"{unixPlatform} expected RequiresLibreOffice for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
-            }
-
-            var heic = PlatformCapabilityCatalog.GetCapability("IMG-TO-HEIC", unixPlatform);
-            Assert(heic.Availability == (mac ? ActionAvailability.Available : ActionAvailability.Unavailable) &&
-                   heic.ReasonKey == (mac ? null : PlatformCapabilityCatalog.ReasonWindowsOnlyKey),
-                $"{unixPlatform} has incorrect HEIC output capability.");
-
-            var unmappedPdfImgCap = PlatformCapabilityCatalog.GetCapability("pdf2img-tiff", unixPlatform);
-            Assert(unmappedPdfImgCap.Availability == ActionAvailability.Unavailable &&
-                   unmappedPdfImgCap.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
-                $"{unixPlatform} expected ReasonPdfImageFormatUnavailableKey for 'pdf2img-tiff'.");
-
-            using (PlatformCapabilityCatalog.SetTestOverride(pdf2ImgPngCmd, unixPlatform, ActionAvailability.Unavailable))
-            {
-                var overridden = PlatformCapabilityCatalog.GetCapability(pdf2ImgPngCmd, unixPlatform);
-                Assert(overridden.Availability == ActionAvailability.Unavailable &&
-                       overridden.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
-                    "Overridden capability must report Unavailable with ReasonPdfImageFormatUnavailableKey.");
-            }
-            var restored = PlatformCapabilityCatalog.GetCapability(pdf2ImgPngCmd, unixPlatform);
-            Assert(restored.Availability == ActionAvailability.Available && restored.ReasonKey is null,
-                "Restored capability must report Available after disposing override scope.");
+            var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);
+            Assert(cap.Availability == ActionAvailability.Available && cap.ReasonKey is null,
+                $"{unixPlatform} expected Available for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
         }
+
+        foreach (string cmd in LibreOfficeUnixCommands)
+        {
+            var cap = PlatformCapabilityCatalog.GetCapability(cmd, unixPlatform);
+            Assert(cap.Availability == ActionAvailability.RequiresLibreOffice &&
+                   cap.ReasonKey == PlatformCapabilityCatalog.ReasonRequiresLibreOfficeKey,
+                $"{unixPlatform} expected RequiresLibreOffice for '{cmd}', got {cap.Availability} ({cap.ReasonKey}).");
+        }
+    }
+
+    private static void AssertUnixImageOutputLimits(DesktopPlatform unixPlatform)
+    {
+        bool mac = unixPlatform == DesktopPlatform.MacOS;
+        var heic = PlatformCapabilityCatalog.GetCapability("IMG-TO-HEIC", unixPlatform);
+        Assert(heic.Availability == (mac ? ActionAvailability.Available : ActionAvailability.Unavailable) &&
+               heic.ReasonKey == (mac ? null : PlatformCapabilityCatalog.ReasonWindowsOnlyKey),
+            $"{unixPlatform} has incorrect HEIC output capability.");
+
+        var unmappedPdfImgCap = PlatformCapabilityCatalog.GetCapability("pdf2img-tiff", unixPlatform);
+        Assert(unmappedPdfImgCap.Availability == ActionAvailability.Unavailable &&
+               unmappedPdfImgCap.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
+            $"{unixPlatform} expected ReasonPdfImageFormatUnavailableKey for 'pdf2img-tiff'.");
+    }
+
+    private static void AssertOverrideScopeRestores(DesktopPlatform unixPlatform)
+    {
+        using (PlatformCapabilityCatalog.SetTestOverride(Pdf2ImgPngCommand, unixPlatform, ActionAvailability.Unavailable))
+        {
+            var overridden = PlatformCapabilityCatalog.GetCapability(Pdf2ImgPngCommand, unixPlatform);
+            Assert(overridden.Availability == ActionAvailability.Unavailable &&
+                   overridden.ReasonKey == PlatformCapabilityCatalog.ReasonPdfImageFormatUnavailableKey,
+                "Overridden capability must report Unavailable with ReasonPdfImageFormatUnavailableKey.");
+        }
+        var restored = PlatformCapabilityCatalog.GetCapability(Pdf2ImgPngCommand, unixPlatform);
+        Assert(restored.Availability == ActionAvailability.Available && restored.ReasonKey is null,
+            "Restored capability must report Available after disposing override scope.");
     }
 
     private static void Assert(bool condition, string message)
