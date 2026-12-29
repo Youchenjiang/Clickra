@@ -193,14 +193,10 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
                 Path.Combine(programFilesX86, ProductName, ProgramDirectoryName, ExecutableName)
             };
 
-            var resolved = new List<string>();
-            foreach (string candidate in candidates.Where(System.IO.File.Exists))
-            {
-                if (resolved.All(existing => !PathsReferToSameInstallation(existing, candidate)))
-                    resolved.Add(candidate);
-            }
-
-            return resolved;
+            string[] existing = candidates.Where(System.IO.File.Exists).ToArray();
+            return existing
+                .Where((path, index) => existing.Take(index).All(earlier => !PathsReferToSameInstallation(earlier, path)))
+                .ToArray();
         }
 
         public static string GetInstalledSystemVersion()
@@ -716,34 +712,15 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
             try
             {
-                HttpResponseMessage response;
-                try
-                {
-                    response = await HttpClient.GetAsync(package.DirectDownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                    response.EnsureSuccessStatusCode();
-                }
-                catch (HttpRequestException ex) when (IsNetworkNameResolutionFailure(ex))
-                {
-                    throw new InvalidOperationException(
-                        "Unable to resolve the LibreOffice download server. Check the network, DNS, proxy, or virtual machine internet settings, then try again.",
-                        ex);
-                }
-                catch (HttpRequestException ex)
-                {
-                    throw new InvalidOperationException(
-                        $"Unable to connect to the LibreOffice download server. Check the network, proxy, or firewall settings, then try again. Details: {ex.Message}",
-                        ex);
-                }
-
-                using (response)
+                using (HttpResponseMessage response = await RequestPackageAsync(package, cancellationToken))
                 {
                     await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
                     await using var destination = System.IO.File.Create(tempPath);
                     byte[] buffer = new byte[1024 * 128];
                     long totalRead = 0;
                     long expectedBytes = response.Content.Headers.ContentLength ?? package.DownloadBytes;
-                    int read;
-                    while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+                    int read = await source.ReadAsync(buffer, cancellationToken);
+                    while (read > 0)
                     {
                         await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                         totalRead += read;
@@ -752,6 +729,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
                             int percent = (int)Math.Min(99, Math.Max(1, totalRead * 100 / expectedBytes));
                             progress?.Report(percent);
                         }
+                        read = await source.ReadAsync(buffer, cancellationToken);
                     }
                 }
 
@@ -771,6 +749,29 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
             {
                 if (System.IO.File.Exists(tempPath))
                     TryDeleteDownload(tempPath);
+            }
+        }
+
+        private static async Task<HttpResponseMessage> RequestPackageAsync(
+            LibreOfficeEnginePackage package, CancellationToken cancellationToken)
+        {
+            try
+            {
+                HttpResponseMessage response = await HttpClient.GetAsync(
+                    package.DirectDownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                return response.EnsureSuccessStatusCode();
+            }
+            catch (HttpRequestException ex) when (IsNetworkNameResolutionFailure(ex))
+            {
+                throw new InvalidOperationException(
+                    "Unable to resolve the LibreOffice download server. Check the network, DNS, proxy, or virtual machine internet settings, then try again.",
+                    ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new InvalidOperationException(
+                    $"Unable to connect to the LibreOffice download server. Check the network, proxy, or firewall settings, then try again. Details: {ex.Message}",
+                    ex);
             }
         }
 
