@@ -71,7 +71,7 @@ class ProcessGuardTests(unittest.TestCase):
                 "SSL_CERT_FILE": cert_path,
                 **marker,
             }
-            process_guard._PROXY_STATE["noticed"] = False
+            process_guard.PROXY_STATE["noticed"] = False
             cleaned = process_guard.direct_network_env(base)
             for key in (
                 "HTTP_PROXY", "https_proxy", "ALL_PROXY",
@@ -122,7 +122,7 @@ class ProcessGuardTests(unittest.TestCase):
             "SSL_CERT_FILE": "/etc/ssl/corporate-ca.pem",
             "ANTIGRAVITY_LS_VERSION": "1.2.3",
         }
-        process_guard._PROXY_STATE["noticed"] = False
+        process_guard.PROXY_STATE["noticed"] = False
         cleaned = process_guard.direct_network_env(base)
         self.assertNotIn("HTTP_PROXY", cleaned)
         self.assertNotIn("GIT_SSL_CAINFO", cleaned)

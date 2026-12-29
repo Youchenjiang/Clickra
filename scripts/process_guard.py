@@ -90,7 +90,7 @@ _PROXY_KEYS = (
     "all_proxy",
 )
 _CA_KEYS = ("GIT_SSL_CAINFO", "SSL_CERT_FILE", "git_ssl_cainfo", "ssl_cert_file")
-_PROXY_STATE = {"noticed": False}
+PROXY_STATE = {"noticed": False}
 
 
 def _is_loopback_proxy(value):
@@ -157,13 +157,13 @@ def direct_network_env(base_env=None):
         if _is_temp_proxy_cert(env.get(key), env):
             env.pop(key, None)
             removed = True
-    if removed and not _PROXY_STATE["noticed"]:
+    if removed and not PROXY_STATE["noticed"]:
         print(
             "Bypassing Antigravity loopback proxy and injected CA for direct "
             "network subprocesses (set CLICKRA_KEEP_PROXY=1 to keep).",
             file=sys.stderr,
         )
-        _PROXY_STATE["noticed"] = True
+        PROXY_STATE["noticed"] = True
     return env
 
 
