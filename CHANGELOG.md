@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.2.4.0] - 2026-12-29
+
+- **TODO**: Add changelog entry here
+
 ## [v4.2.3.0] - 2026-12-29
 
 - **Office 轉 PDF 不再啟動 PowerShell**：Word、Excel、PowerPoint 改由 Clickra 直接控制。以前會在背景啟動隱藏的 PowerShell，有些防護軟體會因此跳出警告，每次轉檔也要多等它啟動。
