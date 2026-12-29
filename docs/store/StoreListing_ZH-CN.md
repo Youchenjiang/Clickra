@@ -17,7 +17,7 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 ## What's new in this version
 - PDF 翻译现在会使用你在翻译选项中选择的服务。以前选择“自定义 AI 服务”但没有点击“设为默认值”时，文字仍会发送到 Google 翻译，反过来也一样。
 - 只在本次翻译使用、没有保存的 API 密钥，不会出现在日志文件中。
-- 关闭 Clickra 后会一并结束右键菜单留下的后台进程，卸载时 Windows 不会再显示 Clickra 仍在运行。
+- 关闭 Clickra 时会一并结束右键菜单留下的后台进程，避免卸载时 Windows 显示 Clickra 仍在运行。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
