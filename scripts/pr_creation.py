@@ -55,7 +55,8 @@ def _fetch_github_entries(repo, kind):
             "--paginate", "--slurp"]
     result = subprocess.run(
         argv,
-        shell=False, check=False, capture_output=True, text=True, timeout=30,
+        shell=False, check=False, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=30,
         env=direct_network_env())
     if result.returncode:
         if is_gh_tls_error(argv, result.stderr or result.stdout):
@@ -84,7 +85,8 @@ def _validate_remote_assignee(repo, assignee):
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     result = subprocess.run(
         argv,
-        shell=False, check=False, capture_output=True, text=True, timeout=30,
+        shell=False, check=False, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=30,
         env=direct_network_env())
     if result.returncode:
         if is_gh_tls_error(argv, result.stderr or result.stdout):
@@ -243,7 +245,8 @@ def create(repo, branch, *, title, body_file, label, milestone=None, assignee=No
         args.append("--draft")
     try:
         result = runner(args, shell=False, check=False, capture_output=True,
-                        text=True, timeout=60, env=direct_network_env())
+                        text=True, encoding="utf-8", errors="replace", timeout=60,
+                        env=direct_network_env())
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError("PR create outcome unknown; inspect PR list before any retry") from exc
     if result.returncode and is_gh_tls_error(args, result.stderr or result.stdout):

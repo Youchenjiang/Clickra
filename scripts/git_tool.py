@@ -29,7 +29,7 @@ def git(*args, check=True):
     if not executable:
         raise RuntimeError("git executable not found")
     proc = subprocess.run([str(Path(executable).resolve()), *args], capture_output=True, text=True,
-                          timeout=30, check=False)
+                          encoding="utf-8", errors="replace", timeout=30, check=False)
     if check and proc.returncode:
         raise RuntimeError(f"git {args[0]} failed: {proc.stderr.strip()}")
     return proc
@@ -44,7 +44,7 @@ def gh(*args):
     if not executable:
         raise RuntimeError("gh executable not found")
     result = subprocess.run([str(Path(executable).resolve()), *args], capture_output=True,
-                            text=True, timeout=30, check=False)
+                            text=True, encoding="utf-8", errors="replace", timeout=30, check=False)
     if result.returncode:
         raise RuntimeError("cannot inspect GitHub pull request")
     return json.loads(result.stdout)
