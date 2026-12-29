@@ -570,14 +570,14 @@ internal static class PdfLosslessStreamOptimizer
         var canonicalByKey = new Dictionary<string, PdfReference>(StringComparer.Ordinal);
         var duplicates = new List<PdfReference>();
 
-        foreach (PdfDictionary xobjects in EnumerateXObjectDictionaries(document))
+        foreach (var elements in EnumerateXObjectDictionaries(document).Select(xobjects => xobjects.Elements))
         {
-            foreach (string keyName in xobjects.Elements.KeyNames.Select(n => n.Value).ToList())
+            foreach (string keyName in elements.KeyNames.Select(n => n.Value).ToList())
             {
-                if (xobjects.Elements[keyName] is PdfReference imgRef
+                if (elements[keyName] is PdfReference imgRef
                     && TryFindCanonicalImage(imgRef, canonicalByKey, out PdfReference canonical))
                 {
-                    xobjects.Elements[keyName] = canonical;
+                    elements[keyName] = canonical;
                     duplicates.Add(imgRef);
                 }
             }
