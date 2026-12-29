@@ -154,8 +154,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Same images as release.yml: a binary needs the glibc of the machine that builds it.
           - name: CLI NativeAOT (Linux x64)
-            os: ubuntu-latest
+            os: ubuntu-24.04
             kind: publish
             rid: linux-x64
             output: publish/ci/cli-linux
@@ -608,8 +609,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Same images as release.yml: a binary needs the glibc of the machine that builds it.
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             rid: linux-x64
             screenshot: desktop-linux.png
           - name: Linux ARM64

@@ -96,8 +96,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Not ubuntu-latest: a binary needs the glibc of the machine that builds it.
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             rid: linux-x64
             binary: Clickra
             archive: clickra-cli-linux-x64.tar.gz
@@ -152,8 +153,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Not ubuntu-latest: a binary needs the glibc of the machine that builds it.
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             rid: linux-x64
             archive: clickra-desktop-linux-x64.tar.gz
           - name: Linux ARM64
