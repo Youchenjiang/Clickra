@@ -15,8 +15,8 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Markdown 轉 Word 與 PDF 的學術範本改成 IEEE 雙欄論文版面，有三線表與頁碼，寬的表格與圖片自動跨欄。
-- 修正 Markdown 轉 Word 時圖片被切掉、編號清單接著前一個號碼的問題。
+- 輸入 PDF 密碼時不再停在中文輸入法，直接打出英文與數字。
+- 可以顯示輸入的密碼，輸入後按 Enter 就開始解鎖。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

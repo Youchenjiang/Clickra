@@ -15,8 +15,8 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Markdown을 Word와 PDF로 변환할 때 학술 템플릿이 IEEE 형식의 2단 논문 레이아웃으로 바뀌고 삼선표와 쪽 번호가 추가되었습니다. 넓은 표와 그림은 두 단에 걸쳐 표시됩니다.
-- Markdown을 Word로 변환할 때 그림이 잘리는 문제와 번호 목록이 이전 번호에서 이어지는 문제를 수정했습니다.
+- PDF 암호를 입력할 때 한글 입력기가 꺼져 영문과 숫자를 그대로 입력할 수 있습니다.
+- 입력한 암호를 표시할 수 있고, Enter 키를 누르면 바로 잠금을 해제합니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
