@@ -62,7 +62,7 @@ static partial class TestSuite
         }
     });
 
-    private static void TestMainWindowRowEnter() => WithLockedPdfs(1, (files, ct) => WithConvertPage(async (vm, window) =>
+    private static void TestMainWindowRowEnter() => WithLockedPdfs(1, (files, ct) => WithConvertPageAsync(async (vm, window) =>
     {
         vm.AddFiles(files);
         SelectCommand(vm, CompressPdfCommand);
@@ -76,7 +76,7 @@ static partial class TestSuite
         Assert.True(job.Entry.Succeeded, "The password typed on the row must unlock the file.");
     }));
 
-    private static void TestDecryptCardEnter() => WithLockedPdfs(1, (files, ct) => WithConvertPage(async (vm, window) =>
+    private static void TestDecryptCardEnter() => WithLockedPdfs(1, (files, ct) => WithConvertPageAsync(async (vm, window) =>
     {
         vm.AddFiles(files);
         await WaitUntilAsync(() => vm.ProtectedNeedsPassword && vm.AvailableActions.Any(a => a.Command == DecryptPdfCommand), ct);
@@ -113,7 +113,7 @@ static partial class TestSuite
         }
     }
 
-    private static async Task WithConvertPage(Func<ConvertViewModel, Window, Task> body)
+    private static async Task WithConvertPageAsync(Func<ConvertViewModel, Window, Task> body)
     {
         var vm = new ConvertViewModel();
         var window = new Window { Width = 960, Height = 660, Content = new ConvertPage { DataContext = vm } };
