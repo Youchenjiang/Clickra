@@ -262,7 +262,7 @@
                                 <Border Classes="rowLine" IsVisible="{Binding IsCustomAi}" />
                                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding IsCustomAi}">
                                     <TextBlock Text="{l:T ui_translate_api_key}" />
-                                    <TextBox Grid.Column="1" Text="{Binding AiApiKey}" Width="260" PasswordChar="●" RevealPassword="False" />
+                                    <controls:SecretTextBox Grid.Column="1" Text="{Binding AiApiKey}" Width="260" />
                                 </Grid>
                             </StackPanel>
                         </Grid>

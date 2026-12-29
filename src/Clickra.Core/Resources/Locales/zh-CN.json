@@ -714,6 +714,8 @@
   "ui_run_stopped_summary_single": "这个文件没有转换。要再转一次，可以到“历史”按“再处理一次”。",
   "ui_run_waiting": "等待中",
   "ui_run_will_be_skipped": "将跳过",
+  "ui_secret_hide": "隐藏输入的内容",
+  "ui_secret_show": "显示输入的内容",
   "ui_settings_about_about": "关于",
   "ui_settings_about_everything_except_translation_runs_on": "除了翻译，所有处理都在这台电脑上完成",
   "ui_settings_about_github_project": "GitHub 项目页",

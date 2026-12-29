@@ -714,6 +714,8 @@
   "ui_run_stopped_summary_single": "このファイルは変換されませんでした。やり直す場合は「履歴」から「もう一度処理」を選択してください。",
   "ui_run_waiting": "待機中",
   "ui_run_will_be_skipped": "スキップします",
+  "ui_secret_hide": "入力した内容を隠す",
+  "ui_secret_show": "入力した内容を表示",
   "ui_settings_about_about": "情報",
   "ui_settings_about_everything_except_translation_runs_on": "翻訳以外の処理はすべてこのパソコン上で行われます",
   "ui_settings_about_github_project": "GitHub プロジェクト",

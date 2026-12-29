@@ -190,6 +190,23 @@
     <Setter Property="Opacity" Value="0.35" />
   </Style>
 
+  <!-- Eye: shows or hides the text inside a password or key box (Controls/SecretTextBox.cs). -->
+  <Style Selector="Button.eye">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Clk.TextSecondary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Margin" Value="2" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.eye:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Clk.HoverFill}" />
+  </Style>
+
   <!-- Link: navigation only (switch tab / open website). Underlined. -->
   <Style Selector="Button.link">
     <Setter Property="Background" Value="Transparent" />

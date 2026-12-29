@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.6.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.7.0。
 
 ---
 
@@ -15,8 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Markdown 转 Word 与 PDF 的学术模板改为 IEEE 双栏论文版面，带三线表与页码，较宽的表格与图片自动跨栏。
-- 修复 Markdown 转 Word 时图片被截断、编号列表接着前一个号码的问题。
+- 输入 PDF 密码时不再停在中文输入法，直接打出英文和数字。
+- 可以显示输入的密码，输入后按 Enter 就开始解锁；密码不正确时可以直接重新输入。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
