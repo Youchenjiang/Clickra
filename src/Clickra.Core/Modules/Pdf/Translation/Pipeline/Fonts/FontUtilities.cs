@@ -44,7 +44,7 @@ public static class FontUtilities
 
     public static bool IsLineBold(TextLine line)
     {
-        if (line == null || line.Words == null) return false;
+        if (line?.Words == null) return false;
 
         var letters = line.Words.SelectMany(word => word.Letters).ToList();
         int boldCount = letters.Count(letter => IsSourceFontBold(letter.FontName));

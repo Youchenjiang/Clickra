@@ -219,8 +219,9 @@ internal static class PdfGrayPromptRegionBuilder
             remaining.RemoveAt(0);
             bool leftColumn = IsInLeftColumn(region);
 
-            int next;
-            while ((next = remaining.FindIndex(o => IsInLeftColumn(o) == leftColumn && AreClose(region, o))) >= 0)
+            int FindNeighbor() => remaining.FindIndex(o => IsInLeftColumn(o) == leftColumn && AreClose(region, o));
+
+            for (int next = FindNeighbor(); next >= 0; next = FindNeighbor())
             {
                 region = Union(region, remaining[next]);
                 remaining.RemoveAt(next);

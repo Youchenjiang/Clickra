@@ -17,12 +17,9 @@ internal static class PdfParagraphPostProcessor
         Func<PdfParagraph, bool> isHeadingParagraph)
     {
         // A merged paragraph is taller, so the pairs are looked up again from the top of the page.
-        bool merged;
-        do
-        {
+        bool merged = true;
+        while (merged)
             merged = TryMergeOneVerticalPair(paragraphs, isHeadingParagraph);
-        }
-        while (merged);
     }
 
     private static bool TryMergeOneVerticalPair(

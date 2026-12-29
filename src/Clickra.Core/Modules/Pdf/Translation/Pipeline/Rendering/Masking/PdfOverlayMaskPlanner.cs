@@ -218,7 +218,7 @@ internal static class PdfOverlayMaskPlanner
 
     private static bool IsColumnText(PdfParagraph para, string txt)
     {
-        if (!txt.Any(char.IsLower)) return false;
+        if (txt.All(c => !char.IsLower(c))) return false;
 
         int wordCount = txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
         return (wordCount >= 8 && para.Width >= 100) || (txt.Length >= 25 && para.Width >= 120);
