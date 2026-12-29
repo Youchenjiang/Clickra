@@ -1,10 +1,10 @@
-# Office → PDF：改由 Clickra 直接呼叫 COM（不再經過 PowerShell）
+# Office → PDF 與完成通知：由 Clickra 直接處理（不再經過 PowerShell）
 
 | 欄位 | 內容 |
 | :--- | :--- |
-| **文件狀態** | 計畫中 |
+| **文件狀態** | 已實作（`refactor/office-com-direct`，2026-12-29）；真正的 Office 與通知待實機驗收（第 5 節） |
 | **里程碑** | `[F3-6]` Office Engine Abstraction & Integration Tests |
-| **影響範圍** | `Clickra.Core`（3.x 與 4.0 共用）：`Modules/Doc/Shared/Infrastructure` |
+| **影響範圍** | `Clickra.Core`：`Modules/Doc/Shared/Infrastructure`；`Clickra.Desktop`：安靜模式的完成通知 |
 | **起草日期** | 2026-11-15 |
 | **相關文件** | [libreoffice_engine_plan.md](libreoffice_engine_plan.md)（沒有 Microsoft Office 時的備援引擎） |
 
@@ -21,6 +21,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand <Base64 腳本
 - 上架 Store 或加上程式碼簽章**無法解決**：簽章只影響 SmartScreen 的信任度，這類防護軟體是看行為。
 - 3.x 用同一套 Core，轉 Office 文件時同樣會觸發。
 - 每次轉檔還要多花 1–2 秒啟動 PowerShell。
+- 右鍵安靜模式的完成通知也用同樣的方式啟動 PowerShell（`-ExecutionPolicy Bypass -Command`）。起草時漏列，2026-12-29 使用者決定一起改；只改 Office 的話，警告仍可能因為通知出現。
 
 ## 2. 做法
 
@@ -34,55 +35,73 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand <Base64 腳本
 | PowerPoint | `PowerPoint.Application` → `Presentations.Open(檔案, true, false, false)`（唯讀、不開視窗）→ `SaveAs(輸出, 32)`（32 = PDF）→ `Close()` → `Quit()` |
 | Excel | `Excel.Application` → `DisplayAlerts = false` → `Workbooks.Open(檔案)` → `ExportAsFixedFormat(0, 輸出)`（0 = PDF）→ `Close(false)` → `Quit()` |
 
+Word 與 Excel 開檔時多給一個密碼參數（`-`）。沒有密碼的檔案會忽略它；有密碼的檔案會立刻回報密碼錯誤，不會在看不見的對話框等到兩分鐘逾時。PowerPoint 的 `Open` 沒有密碼參數，有密碼的簡報仍靠逾時處理。
+
 ### 2.2 NativeAOT 相容的 COM 呼叫
 
-`dynamic`、`Type.GetTypeFromProgID` ＋ `InvokeMember`、Office PIA（`Microsoft.Office.Interop.*`）都依賴執行時反射，**NativeAOT 不能用**。改用 .NET 8 的原始碼產生式 COM：
+`dynamic`、`Type.GetTypeFromProgID` ＋ `InvokeMember`、Office PIA（`Microsoft.Office.Interop.*`）都依賴執行時反射，**NativeAOT 不能用**。改用原始碼產生式 COM，編譯時就產生封送程式碼：
 
-1. `CLSIDFromProgID("Word.Application")` 取得 CLSID，`CoCreateInstance`（`CLSCTX_LOCAL_SERVER`）啟動 Office。
-2. 宣告 `IDispatch`（`GetIDsOfNames`、`Invoke`）並加上 `[GeneratedComInterface]`，以 `StrategyBasedComWrappers` 取得物件，編譯時產生 AOT 可用的封送程式碼。
-3. 包一個共用的小工具 `ComObject`（約 150–200 行，`IDisposable`）：
-   - `Get(name)`／`Set(name, value)`／`Call(name, params object[] args)`，內部用 `GetIDsOfNames` 換成 DISPID，再以 `Invoke` 執行。
-   - 只需支援 `VARIANT` 的 `VT_BSTR`、`VT_I4`、`VT_BOOL`、`VT_DISPATCH`、`VT_EMPTY`，手動轉換即可。
-   - `Dispose` 時釋放 COM 參考，確保 Office 程序能結束。
+| 檔案 | 負責什麼 |
+| :--- | :--- |
+| `ComDispatchInterop.cs` | `[GeneratedComInterface]` 的 `IDispatch`、`DISPPARAMS`／`EXCEPINFO`，以及用 `CLSIDFromProgID`、`CoCreateInstance`（`CLSCTX_LOCAL_SERVER`）啟動程式 |
+| `DispatchVariant.cs` | `VARIANT`：文字、整數、是／否、物件、省略的參數。.NET 8 沒有現成的 `ComVariant`（.NET 9 才有），所以自己定義 |
+| `AutomationObject.cs` | 讀寫屬性、呼叫方法、釋放參考；Office 忙碌而拒絕呼叫時每 0.25 秒重試，最多 20 秒；失敗時保留成員名稱、錯誤碼與說明 |
+| `OfficeDocumentExport.cs` | 三個程式各自的步驟，以及 PowerPoint 是否由 Clickra 啟動的判斷 |
+| `OfficeExportRunner.cs` | 專用 STA 執行緒、進度、取消、逾時、刪除沒寫完的 PDF |
+| `OfficeProcesses.cs` | 列出行程、確認是 Clickra 啟動的那一個才結束 |
+| `OfficeInteropFailure.cs` | 錯誤碼對應到給使用者看的訊息 |
 
-示意：
+類別名稱用 `AutomationObject` 而不是起草時的 `ComObject`，因為 .NET 的 `System.Runtime.InteropServices.Marshalling` 已有同名類別。呼叫時的語言固定為英文（`0x0409`），和 PowerShell 的做法相同；Excel 遇到沒有安裝的語言會拒絕呼叫。
 
-```csharp
-using var word = ComObject.Create("Word.Application");
-word.Set("DisplayAlerts", 0);
-using var docs = word.Get("Documents");
-using var doc  = docs.Call("Open", path, false, true);
-doc.Call("ExportAsFixedFormat", outputPdf, 17);
-doc.Call("Close", false);
-word.Call("Quit");
-```
-
-### 2.3 原本靠 PowerShell 程序擋掉、現在要自己處理的事
+### 2.3 原本靠 PowerShell 程序擋掉、現在自己處理的事
 
 | 事項 | 做法 |
 | :--- | :--- |
-| Office COM 必須在 STA 執行緒 | 每次轉換開一條專用 STA 執行緒，進度與結果回報給呼叫端 |
-| 取消與逾時 | 啟動後由 `Application.Hwnd`（Excel／Word）或視窗查詢取得視窗，`GetWindowThreadProcessId` 記下 Office 程序編號；**只對 Clickra 啟動的行程**在取消或逾時時結束該程序，取代現在的 `process.Kill(true)`；若共用使用者已開啟的 PowerPoint，不結束任何 PowerPoint 行程 |
-| Office 殘留在背景 | 每個 COM 物件用完立即 `Dispose`；**只對 Clickra 啟動的行程**呼叫 `Quit()`（若使用者的 PowerPoint 已存在則不 `Quit()`，也不改 `DisplayAlerts`），`Quit` 失敗時同樣僅對 Clickra 啟動的行程以程序編號收尾 |
-| 進度 | 取代腳本輸出的 `PROGRESS:20` 等文字，直接在各步驟呼叫 `onProgress` |
-| 錯誤 | COM 錯誤（`HRESULT`、`EXCEPINFO`）轉成例外；維持現有 `IsRecoverableMicrosoftOfficeFailure` 的判斷，讓「Office 失敗 → 改用 LibreOffice」的備援照常運作 |
-| 密碼保護、損毀檔案 | 對照現有腳本的錯誤處理逐一移植，避免 Office 跳出對話框卡住（`DisplayAlerts`、唯讀開啟） |
+| STA 執行緒 | 每次轉換開一條專用 STA 執行緒，結果回報給呼叫端 |
+| 找出 Clickra 啟動的行程 | 啟動前後各列一次行程，只多出一個才算；Word、Excel 啟動時持有 `ClickraOfficeStart_*` 鎖，同時進行的工作不會互相混淆。多出不只一個時視為不確定，不結束任何行程 |
+| 取消與逾時（2 分鐘） | 只結束 Clickra 啟動的那個行程，並核對程式名稱與啟動時間。改之前按取消只會結束 PowerShell，Word 或 Excel 會留在背景 |
+| 使用者開著的 PowerPoint | 規則同 [powerpoint_user_instance_plan.md](powerpoint_user_instance_plan.md)：不關、不改設定、不結束。轉檔用檔案的副本，PDF 先寫到暫存檔，最後才移到定位，所以放棄的工作不會事後寫出檔案 |
+| Office 殘留在背景 | 每個物件用完立即釋放；`Quit` 失敗時以行程編號收尾（同樣只限 Clickra 啟動的） |
+| 沒寫完的 PDF | 失敗、取消或逾時後刪除；原本就存在的檔案不動 |
+| 錯誤與備援 | COM 錯誤轉成 `InvalidOperationException`，`IsRecoverableMicrosoftOfficeFailure` 的判斷不變，照常改用 LibreOffice。Excel 用同一個錯誤碼（`0x800A03EC`）表示密碼錯誤與檔案損毀，所以直接顯示 Excel 自己的說明 |
+
+### 2.4 完成通知
+
+`WindowsToast.cs` 直接呼叫 `Windows.UI.Notifications`。通知以安裝的 Clickra 身分送出（原本借用未註冊的名稱 `Clickra`），所以會顯示 Clickra 的名稱與圖示，並出現在 Windows 的通知設定裡。依 Microsoft 文件，沒有另外註冊 COM 啟動器的封裝應用程式，點通知時會以通知裡的參數啟動，也就是 `ClickraLauncher.exe --show-task …`。沒有安裝、直接執行資料夾裡的程式時，只會顯示文字，點了不會開啟。
+
+送不出通知只寫入記錄檔，不影響轉檔結果。
 
 ## 3. 分支與提交
 
-分支：`refactor/office-com-direct`（`feat/avalonia-views` 合併之後開）。
+分支：`refactor/office-com-direct`。
 
-1. `feat(core)`：新增 `ComObject`（`IDispatch` ＋ `VARIANT` 封送）與 STA 執行器，附單元測試（不需 Office 的部分）。
-2. `refactor(core)`：Word 改走直接呼叫；**先在 NativeAOT 發佈後的 exe 實測**可行再繼續。
-3. `refactor(core)`：Excel、PowerPoint 改走直接呼叫。
-4. `refactor(core)`：移除 `RunOfficeInteropScript` 與三段 PowerShell 腳本、相關語系字串（如 `error_office_powershell_start`）。
-5. `test(core)`：加一條架構測試，禁止 Core 再啟動 `powershell.exe`。
+1. `fix(core)`：引擎鎖在 macOS／Linux 等待時會出錯（同時跑兩個 LibreOffice 工作的第二個），寫測試時發現。
+2. `feat(core)`、`test(core)`：COM 呼叫工具與測試。
+3. `refactor(core)` × 3：Word、Excel、PowerPoint 依序改走直接呼叫。
+4. `test(core)`：假的 Office，涵蓋步驟、進度、失敗、取消、逾時、引擎選擇與備援。
+5. `refactor(shell)`、`test(shell)`：完成通知。
+6. `refactor(core)`：移除 PowerShell 腳本、路徑與兩個沒人使用的語系字串。
+7. `test(core)`：架構測試，`src/` 任何地方都不得出現 PowerShell。
+8. `chore(ci)`：每個 PR 都發佈 Windows 桌面版（NativeAOT，警告視為錯誤），並提供可下載的試用版。
 
-## 4. 驗收
+## 4. 自動測試涵蓋的部分
 
-- 轉 Word、Excel、PowerPoint 各一份（含中文路徑、含空白的路徑），PDF 內容正確。
-- 轉換過程中防護軟體不再跳出警告。
-- 轉換中按「取消」與逾時：Office 程序都被結束，工作管理員沒有殘留的 `WINWORD.EXE`／`EXCEL.EXE`／`POWERPNT.EXE`。
-- 加密或損毀的檔案：顯示原有的錯誤訊息，不會卡住，且備援 LibreOffice 照常運作。
-- NativeAOT 發佈（`-warnaserror`）沒有新增裁剪警告；3.x CLI 與 4.0 桌面端都通過。
-- 比較改前改後單檔轉換時間（預期省 1–2 秒）。
+- COM 呼叫：以 C# 寫的假自動化物件經由真正的 COM 指標呼叫，檢查參數順序、型別、參考計數、錯誤與忙碌重試；Windows 上另外控制系統內建的 `Scripting.Dictionary` 與檔案總管物件。
+- 三個程式的呼叫順序與參數、PowerPoint 三種「使用者正在用」的情況、使用者在轉檔途中打開 PowerPoint。
+- 取消、逾時、`Quit` 失敗、啟動途中取消；真的結束一個以 Word 為名的替身程式。
+- 引擎選擇：自動、只用 Microsoft Office、只用 LibreOffice、失敗後備援、沒有引擎、LibreOffice 等待重新啟動。
+
+GitHub 的 Windows 主機沒有 Office，所以真正的轉檔只能實機驗收。
+
+## 5. 實機驗收（待使用者在 Windows 上試）
+
+不必安裝：從 PR 的檢查結果下載 `win-desktop-test-build`，解壓縮後執行 `Clickra.Desktop.exe`，可以試 1～6。第 7、8 項要安裝套件（`scripts/build_msix.ps1` → `scripts/reinstall_msix.ps1 -Launch`）。
+
+1. 轉 Word、Excel、PowerPoint 各一份，檔名含中文與空白：PDF 內容正確，防護軟體沒有警告。
+2. 工作管理員：轉完後沒有殘留的 `WINWORD.EXE`、`EXCEL.EXE`、`POWERPNT.EXE`。
+3. 轉大檔案時按取消：Office 行程結束，沒有留下 PDF。
+4. 開著一份沒存檔的簡報，轉另一份 PPT：原本的簡報還在，關閉時仍會問要不要儲存。
+5. 開著 Word 或 Excel 的檔案，轉同一個檔案：能轉，開著的視窗不受影響。
+6. 有密碼的 Word、Excel 檔案：幾秒內顯示失敗，不會等兩分鐘。
+7. 右鍵選單、開啟「從右鍵選單執行時不顯示視窗」：完成後出現 Clickra 的通知，防護軟體沒有警告。
+8. 點通知：Clickra 開啟並顯示那一筆工作。
