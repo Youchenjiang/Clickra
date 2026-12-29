@@ -5,7 +5,6 @@ src/Clickra.Core/Application/ConversionInteraction.cs
 src/Clickra.Core/Application/ConversionPlan.cs
 src/Clickra.Core/Application/ConversionRequest.cs
 src/Clickra.Core/Application/ConversionResult.cs
-src/Clickra.Core/Application/ConversionTaskCleanup.cs
 src/Clickra.Core/Application/ConversionTaskLifecycle.cs
 src/Clickra.Core/Application/ConversionUseCaseBase.cs
 src/Clickra.Core/Application/ConversionUseCaseRegistry.cs
@@ -16,7 +15,6 @@ src/Clickra.Core/Application/PerFileConversionUseCaseBase.cs
 src/Clickra.Core/Application/SingleOutputConversionUseCaseBase.cs
 src/Clickra.Core/Presentation/Convert/ConversionExecutionController.cs
 src/Clickra.Core/Presentation/Convert/ConvertWorkspaceController.cs
-src/Clickra.Core/Presentation/Dashboard/DashboardPresentationController.cs
 src/Clickra.Core/Processors/ExecutionLocalizationOptions.cs
 src/Clickra.Core/Processors/FileProcessing/FileBackupScope.cs
 src/Clickra.Core/Processors/FileProcessing/IFileProcessor.cs

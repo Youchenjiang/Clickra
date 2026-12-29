@@ -65,8 +65,6 @@ static partial class TestSuite
             TestConversionLifecycleRecordsDispatchFailure);
         runner.Run("Conversion lifecycle owns per-file resume checkpoints",
             TestConversionLifecycleOwnsResumeCheckpoint);
-        runner.Run("Conversion task cleanup removes completed presentation records",
-            TestConversionTaskCleanupRemovesTask);
         runner.Run("Conversion lifecycle task id matches its persisted record",
             TestConversionLifecycleTaskIdMatchesPersistedRecord);
         runner.Run("Conversion output planning preserves each source directory",
@@ -79,20 +77,10 @@ static partial class TestSuite
             TestConversionLifecycleRunnerPreservesFailureClassification);
         runner.Run("Conversion lifecycle delegates to custom task lifecycle repository",
             TestConversionLifecycleDelegatesToCustomRepository);
-        runner.Run("Conversion task cleanup delegates to custom task lifecycle repository",
-            TestConversionTaskCleanupDelegatesToCustomRepository);
         runner.Run("Conversion lifecycle rolls back created task when in-progress transition fails",
             TestConversionLifecycleRollsBackTaskWhenInProgressFails);
         runner.RunGuard("Conversion lifecycle: shared Core task tracking",
             TestConversionLifecycleIsShared);
-    }
-
-    private static void TestConversionTaskCleanupRemovesTask()
-    {
-        string taskId = ClickraStorage.StartTask(CmdDecryptPdf, 1, TestInDir + FileA);
-        Assert.True(ClickraStorage.GetTask(taskId).HasValue, "Task must exist before application cleanup.");
-        ConversionTaskCleanup.Delete(taskId);
-        Assert.False(ClickraStorage.GetTask(taskId).HasValue, "Application cleanup must remove the task record.");
     }
 
     private static void TestConversionLifecycleOwnsResumeCheckpoint()
@@ -171,7 +159,6 @@ static partial class TestSuite
     }
 
     private const string MockTaskId = "mock-task-123";
-    private const string MockCleanupTaskId = "mock-task-456";
 
     private static void TestConversionLifecycleDelegatesToCustomRepository()
     {
@@ -210,14 +197,6 @@ static partial class TestSuite
         lifecycle.Delete();
         Assert.True(repo.DeletedTasks.Count == 1, "Must delete task exactly once.");
         Assert.Equal(MockTaskId, repo.DeletedTasks[0]);
-    }
-
-    private static void TestConversionTaskCleanupDelegatesToCustomRepository()
-    {
-        var repo = new RecordingTaskLifecycleRepository();
-        ConversionTaskCleanup.Delete(MockCleanupTaskId, repository: repo);
-        Assert.True(repo.DeletedTasks.Count == 1, "Must delete task via repository.");
-        Assert.Equal(MockCleanupTaskId, repo.DeletedTasks[0]);
     }
 
     private static void TestConversionLifecycleRollsBackTaskWhenInProgressFails()

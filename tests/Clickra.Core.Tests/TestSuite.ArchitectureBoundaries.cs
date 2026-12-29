@@ -1776,7 +1776,7 @@ static partial class TestSuite
         Assert.True(
             violations.Count == 0,
             "Presentation and UI layers (including module Presentation boundaries) must use application or presentation query models " +
-            "(such as VisualSplitModel or PdfPrintPreviewQuery) instead of direct PdfPageThumbnailRenderer calls:" +
+            "(such as VisualSplitModel or PrintPreviewQuery) instead of direct PdfPageThumbnailRenderer calls:" +
             Environment.NewLine + string.Join(Environment.NewLine, violations));
 
         string pdfToImageProcessing = Path.Combine(modulesDirectory, "Pdf", "ToImage", ArchitectureProcessingDirectory);
@@ -1833,9 +1833,7 @@ static partial class TestSuite
         foreach ((string relativePath, string expectedNamespace) in new[]
                  {
                      (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConvertWorkspaceController.cs"), "Clickra.Core.Presentation.Convert"),
-                     (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs"), "Clickra.Core.Presentation.Convert"),
-                     (Path.Combine(ArchitecturePresentationDirectory, "Dashboard", "DashboardPresentationController.cs"), "Clickra.Core.Presentation.Dashboard")
-
+                     (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs"), "Clickra.Core.Presentation.Convert")
                  })
         {
             string file = Path.Combine(core, relativePath);
