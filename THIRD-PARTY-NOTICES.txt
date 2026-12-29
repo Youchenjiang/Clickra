@@ -282,6 +282,47 @@ Third-party components bundled inside PDFium:
 
 
 
+ONNX Runtime 1.23.2 (Microsoft.ML.OnnxRuntime)
+Source: https://github.com/microsoft/onnxruntime
+License: MIT
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The library contains code from other projects, among them Protocol Buffers and RE2 (BSD 3-Clause),
+Abseil, FlatBuffers and ONNX (Apache License 2.0), Eigen (Mozilla Public License 2.0), cpuinfo (BSD 2-Clause),
+Boost.Mp11 (Boost Software License 1.0), and nlohmann/json, SafeInt, date and GSL (MIT). All their notices:
+https://github.com/microsoft/onnxruntime/blob/v1.23.2/ThirdPartyNotices.txt
+
+
+
+PP-OCRv6 small text detection and recognition models
+Source: https://github.com/PaddlePaddle/PaddleOCR
+ONNX files: https://github.com/RapidAI/RapidOCR (version 3.10.1)
+License: Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+Not part of any package. Clickra downloads them, unmodified, when a scanned page is converted for the first time.
+Copyright (c) PaddlePaddle Authors, Copyright (c) RapidAI
+
+
+
 AppImage type2-runtime 20251108
 Source: https://github.com/AppImage/type2-runtime
 License: MIT
@@ -292,9 +333,9 @@ libzstd (BSD 3-Clause) and zlib (zlib License). The source repository above expl
 get and build the source of the runtime and of these components.
 
 
-Microsoft Visual C++ Runtime (vcruntime140.dll)
+Microsoft Visual C++ Runtime (msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll)
 Source: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
 License: Microsoft Visual Studio distributable code
 
-Distributed only in the Windows packages and the Windows CLI archive, unmodified, because libwebp needs it.
+Distributed only in the Windows packages and the Windows CLI archive, unmodified, because libwebp and ONNX Runtime need it.
 Copyright (c) Microsoft Corporation. All rights reserved.
