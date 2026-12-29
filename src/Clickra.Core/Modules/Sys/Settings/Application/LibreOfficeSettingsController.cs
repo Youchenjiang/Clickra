@@ -154,6 +154,14 @@ public static class LibreOfficeSettingsController
         SettingsController.LibreOfficeRemovalPendingRestart,
         SettingsController.LibreOfficePath);
 
+    /// <summary>Whether this computer has any engine for the action, whichever engine is selected.</summary>
+    public static bool HasEngineFor(string command, IOfficeEngineSource? source = null) => OfficeEngineDetector.IsCommandReady(
+        command,
+        ClickraSettings.DefaultOfficeEngineAuto,
+        SettingsController.LibreOfficeRemovalPendingRestart,
+        SettingsController.LibreOfficePath,
+        source);
+
     public static string GetOfficeUnavailableErrorKey() =>
         OfficeEngineDetector.GetUnavailableErrorKey(SettingsController.OfficeEngineValue);
 }

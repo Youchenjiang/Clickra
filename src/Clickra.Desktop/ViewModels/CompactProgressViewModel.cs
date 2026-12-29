@@ -774,13 +774,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             if (IsOfficeCommand(Command))
             {
-                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(_services.OfficeEngines), prepCts.Token);
+                bool hasEngine = await Task.Run(() => LibreOfficeSettingsController.HasEngineFor(Command, _services.OfficeEngines), prepCts.Token);
                 if (_stopRequested)
                 {
                     ApplyPreparationStopped();
                     return null;
                 }
-                if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
+                if (!hasEngine)
                 {
                     State = CompactWindowState.MissingOfficeTool;
                     return null;
