@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -469,6 +470,7 @@ static partial class TestSuite
             Path.Combine("Pdf", "Print"),
             Path.Combine("Pdf", "Split"),
             Path.Combine("Pdf", "ToImage"),
+            Path.Combine("Pdf", "ToPptx"),
             Path.Combine("Pdf", ArchitectureTranslationDirectory)
         };
 
@@ -647,6 +649,7 @@ static partial class TestSuite
                 ["Print"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, "Ports" },
                 ["Split"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, ArchitecturePresentationDirectory },
                 ["ToImage"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
+                ["ToPptx"] = new(appAndProc, StringComparer.OrdinalIgnoreCase) { ArchitectureInfrastructureDirectory },
                 [ArchitectureTranslationDirectory] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, "Model", "Pipeline", ArchitectureTranslationDirectory }
             },
             ["Sys"] = new(StringComparer.OrdinalIgnoreCase)
@@ -2316,6 +2319,8 @@ static partial class TestSuite
             "word2pdf must resolve through the product-wide application use-case catalog.");
         Assert.True(pdf2img is PdfToImageUseCase,
             "pdf2img must resolve through the product-wide application use-case catalog.");
+        Assert.True(ConversionUseCases.GetRequired(PdfToPptxUseCase.CommandName) is PdfToPptxUseCase,
+            "pdf2pptx must resolve through the product-wide application use-case catalog.");
         Assert.True(ConversionUseCases.Commands.Count(command =>
                 command.Equals(CompressPdfUseCase.CommandName, StringComparison.OrdinalIgnoreCase)) == 1,
             "The product catalog must expose exactly one compress-pdf owner.");
@@ -2926,6 +2931,7 @@ static partial class TestSuite
                 "merge-pdf",
                 "split-pdf",
                 "pdf2img",
+                "pdf2pptx",
                 "decrypt-pdf"
             };
 

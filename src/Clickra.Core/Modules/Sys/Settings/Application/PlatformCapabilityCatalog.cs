@@ -36,13 +36,14 @@ public static class PlatformCapabilityCatalog
     public const string ReasonRequiresLibreOfficeKey = "ui_capability_requires_libreoffice";
     public const string ReasonPdfImageFormatUnavailableKey = "ui_capability_pdf_image_format_unavailable";
 
-    /// <summary>All 18 primary actions displayed in the desktop action catalog.</summary>
+    /// <summary>All 19 primary actions displayed in the desktop action catalog.</summary>
     public static IReadOnlyList<string> AllCatalogCommands { get; } =
     [
         "compress-pdf",
         "merge-pdf",
         "split-pdf",
         "pdf2img",
+        "pdf2pptx",
         "translate-pdf",
         "decrypt-pdf",
         "print-pdf",
@@ -70,7 +71,7 @@ public static class PlatformCapabilityCatalog
 
     private static readonly Dictionary<string, ActionAvailability> NonWindowsCapabilities = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Cross-platform actions (13) + 3 image format outputs (PNG, JPG, WebP)
+        // Cross-platform actions (14) + 3 image format outputs (PNG, JPG, WebP)
         ["merge-pdf"] = ActionAvailability.Available,
         ["decrypt-pdf"] = ActionAvailability.Available,
         ["translate-pdf"] = ActionAvailability.Available,
@@ -90,6 +91,7 @@ public static class PlatformCapabilityCatalog
         ["pdf2img-png"] = ActionAvailability.Available,
         ["pdf2img-jpg"] = ActionAvailability.Available,
         ["pdf2img-webp"] = ActionAvailability.Available,
+        ["pdf2pptx"] = ActionAvailability.Available,
         ["print-pdf"] = ActionAvailability.Available,
 
         // Office conversions require LibreOffice on macOS/Linux (3)
