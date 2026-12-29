@@ -6,6 +6,7 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string CoreProjectDir = "Clickra.Core";
+    private const string ScriptsDir = "scripts";
     private const string CiWorkflow = "ci.yml";
     private const string ReleaseWorkflow = "release.yml";
 
@@ -149,7 +150,7 @@ static partial class TestSuite
     private static void TestUnixDesktopPackages()
     {
         string release = ReadWorkflow(ReleaseWorkflow);
-        string script = ReadRepoFile("scripts", "package_unix_desktop.sh");
+        string script = ReadRepoFile(ScriptsDir, "package_unix_desktop.sh");
 
         foreach (string package in new[]
                  {
@@ -189,7 +190,7 @@ static partial class TestSuite
 
         foreach (string script in new[] { "package_unix_cli.sh", "package_unix_desktop.sh" })
         {
-            Assert.True(ReadRepoFile("scripts", script).Contains("check_glibc_floor.sh", StringComparison.Ordinal),
+            Assert.True(ReadRepoFile(ScriptsDir, script).Contains("check_glibc_floor.sh", StringComparison.Ordinal),
                 $"{script} must check which glibc the binaries need.");
         }
     }
@@ -198,7 +199,7 @@ static partial class TestSuite
     {
         const string PackageScript = "scripts/package_windows_cli.ps1";
         string ci = ReadWorkflow(CiWorkflow);
-        string script = ReadRepoFile("scripts", "package_windows_cli.ps1");
+        string script = ReadRepoFile(ScriptsDir, "package_windows_cli.ps1");
 
         Assert.True(ReadWorkflow(ReleaseWorkflow).Contains(PackageScript, StringComparison.Ordinal) &&
                     ci.Contains(PackageScript, StringComparison.Ordinal),
@@ -212,7 +213,7 @@ static partial class TestSuite
 
     private static void TestPackagesBringTheVisualCppRuntime()
     {
-        string buildCommon = ReadRepoFile("scripts", "build_common.ps1");
+        string buildCommon = ReadRepoFile(ScriptsDir, "build_common.ps1");
         string layout = FunctionBody(buildCommon, "Copy-AssemblyLayout");
         string check = FunctionBody(buildCommon, "Test-LayoutComplete");
         Assert.True(layout.Contains("Copy-Item (Get-VcRuntimeFile)", StringComparison.Ordinal),
