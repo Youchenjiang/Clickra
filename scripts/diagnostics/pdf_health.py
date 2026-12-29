@@ -78,8 +78,7 @@ def _overlaps_diagram(spans, diagram_regions):
 
 def is_bypass_line(line, page, diagram_regions, in_refs):
     spans = line["spans"]
-    line_text = "".join(s.get("text", "") for s in spans).strip()
-    if not line_text or in_refs:
+    if not line_text(line) or in_refs:
         return True
     if _has_special_font(spans) or _in_margins(spans, page.rect.height):
         return True

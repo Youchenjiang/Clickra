@@ -65,16 +65,20 @@ def _classify_span(span, y_min=None, y_max=None):
     }
 
 
+def _texts_by_language(infos, has_eng, has_cjk):
+    return [info["text"][:80] for info in infos if (info["has_eng"], info["has_cjk"]) == (has_eng, has_cjk)]
+
+
 def span_stats(page, y_min=None, y_max=None):
     spans = (span for line in text_lines(page) for span in line.get("spans", []))
     infos = [info for info in (_classify_span(span, y_min, y_max) for span in spans) if info]
-    eng = [i["text"][:80] for i in infos if i["has_eng"] and not i["has_cjk"]]
-    cjk = [i["text"][:80] for i in infos if i["has_cjk"] and not i["has_eng"]]
+    eng = _texts_by_language(infos, has_eng=True, has_cjk=False)
+    cjk = _texts_by_language(infos, has_eng=False, has_cjk=True)
     return {
         "eng_only": len(eng),
         "cjk_only": len(cjk),
-        "mixed": sum(1 for i in infos if i["has_cjk"] and i["has_eng"]),
-        "ghost": sum(1 for i in infos if i["is_ghost"]),
+        "mixed": len(_texts_by_language(infos, has_eng=True, has_cjk=True)),
+        "ghost": sum(info["is_ghost"] for info in infos),
         "eng_samples": eng[:8],
         "cjk_samples": cjk[:8],
     }
