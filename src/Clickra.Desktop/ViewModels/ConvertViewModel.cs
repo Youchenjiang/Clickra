@@ -870,6 +870,9 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         RefreshQueueUiState();
     }
 
+    /// <summary>Enter in the 解密 PDF password box: the same as 開始, which does nothing while it is not ready.</summary>
+    public Task StartFromPasswordAsync() => StartConversionAsync();
+
     /// <summary>
     /// Runs the selected action. <paramref name="existingTaskId"/> and <paramref name="resumeStartIndex"/>
     /// continue a parked task (▶ 繼續) from the first file that was not done.

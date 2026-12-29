@@ -1,4 +1,5 @@
 using System;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -25,6 +26,9 @@ public sealed class SecretTextBox : TextBox
 
     public static readonly StyledProperty<bool> IsTextShownProperty =
         AvaloniaProperty.Register<SecretTextBox, bool>(nameof(IsTextShown));
+
+    public static readonly StyledProperty<ICommand?> SubmitCommandProperty =
+        AvaloniaProperty.Register<SecretTextBox, ICommand?>(nameof(SubmitCommand));
 
     private readonly IconPath _eyeIcon = new() { Data = Geometry.Parse(EyeIcon) };
     private readonly Button _eyeButton;
@@ -58,6 +62,13 @@ public sealed class SecretTextBox : TextBox
     {
         get => GetValue(IsTextShownProperty);
         set => SetValue(IsTextShownProperty, value);
+    }
+
+    /// <summary>What Enter does: the same as the button this box belongs to. Empty where there is no such button.</summary>
+    public ICommand? SubmitCommand
+    {
+        get => GetValue(SubmitCommandProperty);
+        set => SetValue(SubmitCommandProperty, value);
     }
 
     /// <summary>
@@ -97,7 +108,16 @@ public sealed class SecretTextBox : TextBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (!IsFromEye(e)) base.OnKeyDown(e);
+        if (IsFromEye(e)) return;
+        // While an input method is composing, Avalonia reports its Enter as ImeProcessed, not as Enter.
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && SubmitCommand is { } submit)
+        {
+            e.Handled = true;
+            Submit(submit);
+            return;
+        }
+
+        base.OnKeyDown(e);
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
@@ -117,6 +137,23 @@ public sealed class SecretTextBox : TextBox
     private void AllowInputMethod()
     {
         if (!IsFocused) InputMethod.SetIsInputMethodEnabled(this, true);
+    }
+
+    private void Submit(ICommand submit)
+    {
+        if (!submit.CanExecute(null)) return;
+        submit.Execute(null);
+        if (IsEffectivelyVisible) return;
+        // The box is gone while the password is tried. A wrong password, or the next file, brings it back.
+        LayoutUpdated -= TakeFocusBack;
+        LayoutUpdated += TakeFocusBack;
+    }
+
+    private void TakeFocusBack(object? sender, EventArgs e)
+    {
+        if (!IsEffectivelyVisible) return;
+        LayoutUpdated -= TakeFocusBack;
+        if (TopLevel.GetTopLevel(this) is Window { IsActive: true } window && window.FocusManager?.GetFocusedElement() is not TextBox) Focus();
     }
 
     private void OnEyeClick(object? sender, RoutedEventArgs e)
