@@ -15,10 +15,8 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- macOS デスクトップ版プレビューをディスクイメージ（dmg）で提供するようになりました。開いて Clickra を「アプリケーション」にドラッグするだけです。Apple Silicon と Intel に対応しています。
-- Linux デスクトップ版プレビューを AppImage で提供するようになりました。展開せずにそのまま実行できます。x64 と ARM64 に対応しています。
-- Ubuntu 24.04 などで Linux x64 デスクトップ版が起動しない問題を修正しました。
-- Windows コマンドライン版のダウンロードに、WebP 画像の処理に必要なファイルを追加しました。
+- WebP 画像の処理に必要なファイルをアプリに含めました。一部のパソコンで WebP を読み書きできない場合がある問題を修正しました。
+- Word、Excel、PowerPoint のいずれか 1 つだけがインストールされている場合も、対応するファイルを右クリックメニューから変換できるようになりました。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

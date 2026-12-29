@@ -15,10 +15,8 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- macOS 데스크톱 미리 보기를 디스크 이미지(dmg)로 제공합니다. 열어서 Clickra를 '응용 프로그램'으로 끌어다 놓으면 됩니다. Apple Silicon과 Intel을 지원합니다.
-- Linux 데스크톱 미리 보기를 AppImage로 제공합니다. 압축을 풀지 않고 바로 실행할 수 있으며 x64와 ARM64를 지원합니다.
-- Ubuntu 24.04 등에서 Linux x64 데스크톱 앱이 시작되지 않던 문제를 수정했습니다.
-- Windows 명령줄 버전 다운로드에 WebP 이미지 처리에 필요한 파일을 추가했습니다.
+- WebP 이미지 처리에 필요한 파일을 앱에 포함했습니다. 일부 컴퓨터에서 WebP를 읽거나 쓰지 못할 수 있던 문제를 수정했습니다.
+- Word, Excel, PowerPoint 중 하나만 설치되어 있어도 해당 파일을 마우스 오른쪽 버튼 메뉴에서 변환할 수 있습니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

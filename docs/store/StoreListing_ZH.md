@@ -15,10 +15,8 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- macOS 桌面版預覽改以 dmg 提供：打開後拖到「應用程式」即可，Apple Silicon 與 Intel 都有。
-- Linux 桌面版預覽改以 AppImage 提供：不必解壓縮即可執行，x64 與 ARM64 都有。
-- 修正 Linux x64 桌面版在 Ubuntu 24.04 等系統無法開啟的問題。
-- Windows 命令列版的下載檔補上處理 WebP 圖片所需的檔案。
+- 安裝套件附上處理 WebP 圖片所需的檔案，修正部分電腦可能無法讀寫 WebP 的問題。
+- 只安裝 Word、Excel 或 PowerPoint 其中一個時，也能從右鍵選單轉換對應的檔案。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
