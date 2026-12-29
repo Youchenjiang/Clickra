@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Clickra.Core\Clickra.Core.csproj" />
     <Compile Include="..\..\..\tests\Clickra.Core.Tests\PdfCompressionSampleCorpus.cs" Link="PdfCompressionSampleCorpus.cs" />
+    <Compile Include="..\..\..\tests\Clickra.Core.Tests\PdfKey.cs" Link="PdfKey.cs" />
   </ItemGroup>
 
 </Project>
