@@ -21,12 +21,27 @@ static partial class TestSuite
     public static void RegisterDesktopContextMenuTests(TestRunner runner)
     {
         runner.RunGuard("Context-menu mode: compact window and quiet runner do not reference MainWindow pages", GuardContextMenuIsolation);
+        runner.RunGuard("Desktop exit closes leftover right-click menu hosts", GuardDesktopExitClosesMenuHosts);
         runner.Run("Context-menu mode: startup argument parsing and flag-based window routing", TestStartupArgumentsAndWindowRouting);
         runner.Run("Context-menu mode: quiet mode executes without Avalonia windows and skips passwords", TestQuietModeNoWindowsAndPasswordSkip);
         runner.Run("Context-menu mode: password skip summary formatting uses agreed localization keys", TestPasswordSkipSummaryFormatting);
         runner.Run("Context-menu mode: compact window stagger calculation offsets by 28 px and clamps", TestCompactWindowStaggerCalculation);
         runner.Run("Context-menu mode: ClickraLauncher routes to Clickra.Desktop.exe when present and falls back to Clickra.exe when absent", TestLauncherContextMenuFallback);
         runner.Run("Context-menu mode: ClickraLauncher retries transient Win32 access errors and shows localized error dialogs", TestLauncherRetryAndLocalizedErrorDialogs);
+    }
+
+    /// <summary>
+    /// Windows keeps the menu host alive for minutes and then refuses to uninstall Clickra as "still running".
+    /// The step was lost once, when 4.0 replaced the old windows.
+    /// </summary>
+    private static void GuardDesktopExitClosesMenuHosts()
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        string source = File.ReadAllText(Path.Combine(root, "src", DesktopDirName, "Program.cs"));
+        int windowClosed = source.IndexOf("StartWithClassicDesktopLifetime(", StringComparison.Ordinal);
+        int hostsClosed = source.IndexOf("ClickraShellProcess.KillSurrogateHosts()", StringComparison.Ordinal);
+        Assert.True(windowClosed >= 0 && hostsClosed > windowClosed,
+            "Program.cs must call ClickraShellProcess.KillSurrogateHosts() after the desktop window closes.");
     }
 
     private static void GuardContextMenuIsolation()
