@@ -595,7 +595,6 @@
   "ui_print_previous_sheet": "前の用紙",
   "ui_print_printer": "プリンター",
   "ui_print_printer_setting": "プリンターの設定に従う",
-  "ui_print_scale_percent": "拡大縮小率",
   "ui_print_searching_printers": "プリンターを検索中…",
   "ui_print_sheet_back_of": "{no} / {count} 枚目（裏）",
   "ui_print_sheet_front_of": "{no} / {count} 枚目（表）",

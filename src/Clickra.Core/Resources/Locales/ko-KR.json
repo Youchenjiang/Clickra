@@ -595,7 +595,6 @@
   "ui_print_previous_sheet": "이전 장",
   "ui_print_printer": "프린터",
   "ui_print_printer_setting": "프린터 설정 사용",
-  "ui_print_scale_percent": "배율",
   "ui_print_searching_printers": "프린터 검색 중…",
   "ui_print_sheet_back_of": "{count}장 중 {no}번째 (뒷면)",
   "ui_print_sheet_front_of": "{count}장 중 {no}번째 (앞면)",
