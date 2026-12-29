@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Clickra.Core.Diagnostics;
 using Clickra.Core.Modules.Doc.Shared.Application;
 
 namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 /// <summary>
-/// The steps that turn one document into a PDF with Word or Excel. Runs on a thread of its own;
+/// The steps that turn one document into a PDF with Word, Excel or PowerPoint. Runs on a thread of its own;
 /// the thread that waits for it may ask it to stop.
 /// </summary>
 internal sealed class OfficeDocumentExport
@@ -20,6 +21,9 @@ internal sealed class OfficeDocumentExport
     private const int WordAlertsNone = 0;
     private const int WordPdfFormat = 17;
     private const int ExcelPdfFormat = 0;
+    private const int PowerPointAlertsNone = 1;
+    private const int PowerPointAlertsAll = 2;
+    private const int PowerPointPdfFormat = 32;
 
     /// <summary>
     /// Given as the password when opening a file. Without one, Office asks for it in a dialog nobody can see
@@ -62,6 +66,9 @@ internal sealed class OfficeDocumentExport
                 break;
             case "Excel":
                 ExportWithExcel();
+                break;
+            case "PowerPoint":
+                ExportWithPowerPoint();
                 break;
             default:
                 throw new NotSupportedException(_request.AppType);
@@ -110,6 +117,100 @@ internal sealed class OfficeDocumentExport
         {
             Quit(application);
         }
+    }
+
+    /// <summary>
+    /// PowerPoint runs once per user, so this may be the one the user is working in. Then nothing about it is
+    /// changed and it is never closed.
+    /// </summary>
+    private void ExportWithPowerPoint()
+    {
+        EnterStep(StartingStep);
+        IReadOnlyCollection<int> beforeIds = _processes.GetIds(_request.AppType);
+        using IOfficeObject powerPoint = Start();
+        IReadOnlyCollection<int> afterIds = _processes.GetIds(_request.AppType);
+        using IOfficeObject presentations = powerPoint.GetObject("Presentations");
+        if (beforeIds.Count > 0 || IsInUse(powerPoint, presentations))
+        {
+            Ownership.MarkShared();
+            ExportWithSharedPowerPoint(presentations);
+            return;
+        }
+
+        Ownership.MarkOwned(OfficeProcessOwnership.FindSingleSpawnedProcessId(beforeIds, afterIds));
+        try
+        {
+            powerPoint.Set("DisplayAlerts", PowerPointAlertsNone);
+            ExportPresentation(presentations, _request.FullPath, _request.OutputPdfPath);
+        }
+        finally
+        {
+            QuitPowerPointUnlessInUse(powerPoint, presentations);
+        }
+    }
+
+    /// <summary>
+    /// Works on copies, because the user may have this very file open. The PDF is moved into place at the end,
+    /// so an export that was given up cannot write it later.
+    /// </summary>
+    private void ExportWithSharedPowerPoint(IOfficeObject presentations)
+    {
+        string temporaryBase = Path.Combine(Path.GetTempPath(), $"clickra_ppt_{Guid.NewGuid():N}");
+        string inputCopy = temporaryBase + Path.GetExtension(_request.FullPath);
+        string temporaryPdf = temporaryBase + ".pdf";
+        try
+        {
+            System.IO.File.Copy(_request.FullPath, inputCopy, overwrite: true);
+            ExportPresentation(presentations, inputCopy, temporaryPdf);
+            ThrowIfStopRequested();
+            System.IO.File.Move(temporaryPdf, _request.OutputPdfPath, overwrite: true);
+        }
+        finally
+        {
+            TryCleanUp("delete the temporary presentation", () => System.IO.File.Delete(inputCopy));
+            TryCleanUp("delete the temporary PDF", () => System.IO.File.Delete(temporaryPdf));
+        }
+    }
+
+    private void ExportPresentation(IOfficeObject presentations, string inputPath, string outputPath)
+    {
+        EnterStep(OpeningStep);
+        // FileName, ReadOnly, Untitled, WithWindow
+        using IOfficeObject presentation = presentations.CallObject("Open", inputPath, true, false, false);
+        try
+        {
+            EnterStep(ExportingStep);
+            presentation.Call("SaveAs", outputPath, PowerPointPdfFormat);
+        }
+        finally
+        {
+            TryCleanUp("close the presentation", () => presentation.Call("Close"));
+        }
+
+        ReportCompleted();
+    }
+
+    private static bool IsInUse(IOfficeObject powerPoint, IOfficeObject presentations) =>
+        presentations.GetInt32("Count") != 0 || powerPoint.GetInt32("Visible") != 0;
+
+    private void QuitPowerPointUnlessInUse(IOfficeObject powerPoint, IOfficeObject presentations)
+    {
+        bool isInUse = false;
+        if (!TryCleanUp("check whether PowerPoint is in use", () => isInUse = IsInUse(powerPoint, presentations)))
+        {
+            QuitFailed = true;
+            return;
+        }
+
+        if (!isInUse)
+        {
+            Quit(powerPoint);
+            return;
+        }
+
+        // The user opened PowerPoint during the export, so it is theirs now.
+        TryCleanUp("turn PowerPoint messages back on", () => powerPoint.Set("DisplayAlerts", PowerPointAlertsAll));
+        Ownership.MarkShared();
     }
 
     /// <summary>
