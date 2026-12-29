@@ -328,6 +328,22 @@
         </DrawingGroup>
     </DrawingImage>
 
+    <DrawingImage x:Key="Feature.pdf2pptx">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#475569" Geometry="M52,24 H140 A28,28 0 0 1 168,52 V148 A28,28 0 0 1 140,176 H52 A28,28 0 0 1 24,148 V52 A28,28 0 0 1 52,24 Z" />
+            <GeometryDrawing Brush="#FFFFFF" Geometry="M59,58 H133 A7,7 0 0 1 140,65 V65 A7,7 0 0 1 133,72 H59 A7,7 0 0 1 52,65 V65 A7,7 0 0 1 59,58 Z" />
+            <GeometryDrawing Brush="#FFFFFF" Geometry="M59,88 H133 A7,7 0 0 1 140,95 V95 A7,7 0 0 1 133,102 H59 A7,7 0 0 1 52,95 V95 A7,7 0 0 1 59,88 Z" />
+            <GeometryDrawing Brush="#FFFFFF" Geometry="M59,118 H101 A7,7 0 0 1 108,125 V125 A7,7 0 0 1 101,132 H59 A7,7 0 0 1 52,125 V125 A7,7 0 0 1 59,118 Z" />
+            <GeometryDrawing Brush="#D83B01" Geometry="M132,104 H204 A28,28 0 0 1 232,132 V204 A28,28 0 0 1 204,232 H132 A28,28 0 0 1 104,204 V132 A28,28 0 0 1 132,104 Z" />
+            <GeometryDrawing Geometry="M 144,192 L 192,144 M 160,144 L 192,144 L 192,176">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
     <DrawingImage x:Key="Feature.ppt2pdf">
         <DrawingGroup>
             <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
