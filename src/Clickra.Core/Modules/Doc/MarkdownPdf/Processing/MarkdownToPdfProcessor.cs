@@ -22,7 +22,7 @@ namespace Clickra.Core.Modules.Doc.MarkdownPdf.Processing;
 /// Converts Markdown documents to PDF using Markdig for parsing and PDFsharp for rendering.
 /// The pipeline is fully local and keeps the conversion usable from NativeAOT surfaces.
 /// </summary>
-public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
+public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
 {
     protected override string TargetFormatName => "PDF";
 
@@ -73,9 +73,10 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         onProgress?.Invoke(100, 100, ExecutionLocalizationOptions.Text(Language, "md_progress_done", ("name", Path.GetFileName(outputPath ?? ""))));
     }
 
-    private sealed class Renderer : IDisposable
+    private sealed partial class Renderer : IDisposable
     {
         private readonly PdfDocument _document;
+        private readonly MarkdownRenderProfile _profile;
         private readonly string _baseDirectory;
         private readonly CancellationToken _token;
         private readonly PdfSharp.PageSize _pageSize;
@@ -109,6 +110,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         public Renderer(PdfDocument document, string baseDirectory, MarkdownRenderProfile profile, CancellationToken token)
         {
             _document = document;
+            _profile = profile;
             _baseDirectory = baseDirectory;
             _token = token;
             _template = profile.Template;
@@ -137,12 +139,19 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             _codeBackgroundColor = lightCode ? XColor.FromArgb(241, 245, 249) : XColor.FromArgb(15, 23, 42);
             _codeTextColor = lightCode ? XColor.FromArgb(30, 41, 59) : XColor.FromArgb(241, 245, 249);
             _inlineCodeBackgroundColor = XColor.FromArgb(241, 245, 249);
+            _tableTextSize = _layout.TableFontSizePoints;
             NewPage();
         }
 
         /// <summary>Renders every block in a parsed Markdown document into the target PDF.</summary>
         public void Render(MarkdownDocument document)
         {
+            if (_template.Layout.Columns is { } columns)
+            {
+                RenderPaper(document, columns);
+                return;
+            }
+
             List<Block> blocks = document.ToList();
             for (int i = 0; i < blocks.Count; i++)
             {
@@ -189,7 +198,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                 case ThematicBreakBlock:
                     double ruleHeight = _layout.RuleBlockHeightPoints(_template);
                     EnsureSpace(ruleHeight);
-                    _graphics!.DrawLine(XPens.LightGray, _marginLeft + indent, _y + 6, PageRight - indent, _y + 6);
+                    _graphics!.DrawLine(XPens.LightGray, _left + indent, _y + 6, PageRight - indent, _y + 6);
                     _y += ruleHeight;
                     break;
                 case HtmlBlock html:
@@ -211,9 +220,10 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
 
         private void RenderHeading(HeadingBlock heading, double indent)
         {
-            double size = _layout.HeadingSizePoints(_template, heading.Level);
-            double lineHeight = _layout.HeadingLineHeightPoints(_template, heading.Level);
-            double before = _layout.HeadingBeforePoints(_template, heading.Level);
+            int level = SectionHeadingLevel(heading.Level);
+            double size = _layout.HeadingSizePoints(_template, level);
+            double lineHeight = _layout.HeadingLineHeightPoints(_template, level);
+            double before = IsAtPaperTop ? 0 : _layout.HeadingBeforePoints(_template, level);
             EnsureSpace(before + lineHeight + 12);
             _y += before;
 
@@ -222,11 +232,11 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             {
                 double barY = _template.Id == MarkdownPdfOptions.ThemeDefault ? _y - 6 : _y + 2;
                 double barHeight = _template.Id == MarkdownPdfOptions.ThemeDefault ? 24 * _scale : lineHeight - 3;
-                _graphics!.DrawRectangle(new XSolidBrush(_accentColor), _marginLeft + indent, barY, 3, barHeight);
+                _graphics!.DrawRectangle(new XSolidBrush(_accentColor), _left + indent, barY, 3, barHeight);
                 indent += 10;
             }
             RenderInline(heading.Inline, size, XFontStyleEx.Bold, headingBrush, indent, lineHeight,
-                centerSingleLine: heading.Level == 1 && _template.Layout.CenterH1);
+                centerSingleLine: level == 1 && _template.Layout.CenterH1);
             _y += _layout.HeadingAfterPoints(_template, heading.Level);
         }
 
@@ -270,8 +280,9 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         {
             EnsureSpace(_bodyLineHeight);
             var markerFont = CreateFont(marker, _bodySize, XFontStyleEx.Regular);
-            _graphics!.DrawString(marker, markerFont, new XSolidBrush(_textColor), _marginLeft + indent, _y + markerFont.Size);
-            RenderInline(paragraph.Inline, _bodySize, XFontStyleEx.Regular, new XSolidBrush(_textColor), indent + _layout.ListIndentPoints, _bodyLineHeight);
+            _graphics!.DrawString(marker, markerFont, new XSolidBrush(_textColor), _left + indent, _y + markerFont.Size);
+            RenderInline(paragraph.Inline, _bodySize, XFontStyleEx.Regular, new XSolidBrush(_textColor), indent + _layout.ListIndentPoints, _bodyLineHeight,
+                justify: _template.Layout.Columns is not null && _template.Layout.JustifyBody);
         }
 
         private void RenderQuote(QuoteBlock quote, double indent)
@@ -280,7 +291,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             EnsureSpace(estimatedBackgroundHeight + _blockGap);
             double quoteStart = _y;
             _y += _layout.QuoteVerticalPaddingPoints;
-            var state = new QuoteState(_marginLeft + indent, quoteStart);
+            var state = new QuoteState(_left + indent, indent, quoteStart);
             _activeQuotes.Add(state);
             try
             {
@@ -369,6 +380,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             if (rows.Count == 0) return 0;
             int columnCount = rows.Max(row => row.Count);
             if (columnCount <= 0) return 0;
+            if (_template.Layout.RuledTables) return PlanRuledTable(table, indent).Height;
 
             double tableWidth = ContentWidth - indent;
             IReadOnlyList<double> fractions = MarkdownTableColumnSizer.ResolveFractions(table, columnCount);
@@ -476,30 +488,35 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         private bool TryMeasureInlineImage(string url, double availableWidth, out double height)
         {
             height = 0;
-            if (!TryResolveLocalImagePath(url, out string imagePath)) return false;
-            try
-            {
-                using XImage image = XImage.FromFile(imagePath);
-                double width = Math.Min(availableWidth, image.PointWidth);
-                double scale = width / image.PointWidth;
-                height = image.PointHeight * scale;
-                double maxHeight = PageBottom - _marginTop;
-                if (height > maxHeight) height = maxHeight;
-                return true;
-            }
-            catch (IOException) { return false; }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (ArgumentException) { return false; }
-            catch (InvalidOperationException) { return false; }
-            catch (NotSupportedException) { return false; }
+            using XImage? image = OpenLocalImage(url);
+            if (image is null) return false;
+            double width = Math.Min(availableWidth, image.PointWidth);
+            double scale = width / image.PointWidth;
+            height = image.PointHeight * scale;
+            double maxHeight = FullHeight;
+            if (height > maxHeight) height = maxHeight;
+            return true;
+        }
+
+        /// <summary>Opens a picture on this computer, or returns null when it is missing or cannot be read.</summary>
+        private XImage? OpenLocalImage(string url)
+        {
+            if (!TryResolveLocalImagePath(url, out string imagePath)) return null;
+            try { return XImage.FromFile(imagePath); }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            catch (ArgumentException) { return null; }
+            catch (InvalidOperationException) { return null; }
+            catch (NotSupportedException) { return null; }
         }
 
         private void CloseQuoteBarsForPage()
         {
+            double endY = _template.Layout.Columns is null ? PageBottom : _y;
             foreach (QuoteState state in _activeQuotes)
             {
-                DrawQuoteBar(state, PageBottom);
-                RecordQuoteSurface(state, PageBottom);
+                DrawQuoteBar(state, endY);
+                RecordQuoteSurface(state, endY);
             }
         }
 
@@ -554,7 +571,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                 int fragmentLineCount = (int)Math.Floor(availableHeight / _layout.CodeLineHeightPoints);
                 if (fragmentLineCount <= 0)
                 {
-                    NewPage();
+                    NextRegion();
                     continue;
                 }
 
@@ -563,13 +580,13 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                     + (fragmentLineCount * _layout.CodeLineHeightPoints);
                 _graphics!.DrawRectangle(
                     new XSolidBrush(_codeBackgroundColor),
-                    _marginLeft + indent,
+                    _left + indent,
                     _y,
                     available,
                     fragmentHeight);
 
                 _y += _layout.CodeVerticalPaddingPoints;
-                double drawX = _marginLeft + indent + _layout.CodeHorizontalPaddingPoints;
+                double drawX = _left + indent + _layout.CodeHorizontalPaddingPoints;
                 for (int i = 0; i < fragmentLineCount; i++)
                 {
                     CodeLineLayout line = wrapped[lineIndex++];
@@ -584,7 +601,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                 }
                 _y += _layout.CodeVerticalPaddingPoints;
 
-                if (lineIndex < wrapped.Count) NewPage();
+                if (lineIndex < wrapped.Count) NextRegion();
             }
             _y += _layout.CodeAfterPoints(_template);
         }
@@ -621,6 +638,11 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             if (rows.Count == 0) return;
             int columnCount = rows.Max(row => row.Count);
             if (columnCount <= 0) return;
+            if (_template.Layout.RuledTables)
+            {
+                RenderRuledTable(PlanRuledTable(table, indent), indent);
+                return;
+            }
 
             double tableWidth = ContentWidth - indent;
             IReadOnlyList<double> fractions = MarkdownTableColumnSizer.ResolveFractions(table, columnCount);
@@ -651,6 +673,9 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             List<InlineSegment> segments = CollectTableCellSegments(cell, isHeader);
 
             List<InlineDrawPiece?> pieces = BuildTablePieces(segments, maxWidth);
+            if (_template.Layout.RuledTables)
+                return new TableCellLayout(BreakLines(pieces, maxWidth, maxWidth).Select(line => line.Pieces).ToList());
+
             var lines = new List<List<InlineDrawPiece>> { new() };
             double lineWidth = 0;
             foreach (InlineDrawPiece? piece in pieces)
@@ -732,7 +757,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         {
             XFont font = CreateFont(
                 token,
-                segment.Code ? _layout.CodeFontSizePoints : _layout.TableFontSizePoints,
+                segment.Code ? Math.Min(_layout.InlineCodeFontSizePoints, _tableTextSize) : _tableTextSize,
                 GetInlineStyle(segment),
                 segment.Code && !ContainsCjk(token));
             foreach (string pieceText in BreakToken(token, font, maxPieceWidth))
@@ -771,7 +796,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             for (int i = 0; i < cells.Count; i++)
             {
                 double columnWidth = columnWidths[i];
-                double x = _marginLeft + indent + offset;
+                double x = _left + indent + offset;
                 if (isHeader && _template.Layout.FillTableHeader)
                     _graphics!.DrawRectangle(new XSolidBrush(_accentSoftColor), x, _y, columnWidth, rowHeight);
                 else if (_template.Id == MarkdownPdfOptions.ThemeDefault)
@@ -822,10 +847,10 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                 return;
             }
 
-            double x = _marginLeft + indent + firstLineIndent;
-            double maxX = PageRight - indent;
-            if (centerSingleLine && TryMeasureInlineWidth(segments, size, out double measuredWidth) && measuredWidth <= maxX - (_marginLeft + indent))
-                x = _marginLeft + indent + ((maxX - (_marginLeft + indent) - measuredWidth) / 2);
+            double x = _left + indent + firstLineIndent;
+            double maxX = PageRight - RightInset(indent);
+            if (centerSingleLine && TryMeasureInlineWidth(segments, size, out double measuredWidth) && measuredWidth <= maxX - (_left + indent))
+                x = _left + indent + ((maxX - (_left + indent) - measuredWidth) / 2);
             EnsureSpace(lineHeight);
 
             foreach (InlineSegment segment in segments)
@@ -835,53 +860,16 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
 
         private void RenderJustifiedSegments(List<InlineSegment> segments, double size, XBrush baseBrush, double indent, double lineHeight, double firstLineIndent)
         {
-            double lineStart = _marginLeft + indent + firstLineIndent;
-            double continuationStart = _marginLeft + indent;
-            double maxX = PageRight - indent;
-            double narrowestLineWidth = maxX - lineStart;
-            var line = new List<InlineDrawPiece>();
-            double lineWidth = 0;
-
-            void FlushLine(bool justifyLine)
-            {
-                if (line.Count == 0)
-                {
-                    EnsureSpace(lineHeight);
-                    _y += lineHeight;
-                    lineStart = continuationStart;
-                    return;
-                }
-
-                EnsureSpace(lineHeight);
-                DrawJustifiedLine(line, lineStart, maxX, lineWidth, lineHeight, justifyLine);
-                _y += lineHeight;
-                line.Clear();
-                lineWidth = 0;
-                lineStart = continuationStart;
-            }
-
-            foreach (InlineDrawPiece? piece in BuildJustifiedPieces(segments, size, baseBrush, narrowestLineWidth))
+            double lineStart = _left + indent + firstLineIndent;
+            double continuationStart = _left + indent;
+            double maxX = PageRight - RightInset(indent);
+            List<InlineDrawPiece?> pieces = BuildJustifiedPieces(segments, size, baseBrush, maxX - lineStart);
+            List<TextLine> lines = BreakLines(pieces, maxX - lineStart, maxX - continuationStart);
+            for (int i = 0; i < lines.Count; i++)
             {
                 _token.ThrowIfCancellationRequested();
-                if (piece is null)
-                {
-                    FlushLine(justifyLine: false);
-                    continue;
-                }
-
-                double available = maxX - lineStart;
-                if (line.Count > 0 && lineWidth + piece.Width > available)
-                    FlushLine(justifyLine: true);
-
-                line.Add(piece);
-                lineWidth += piece.Width;
-            }
-
-            if (line.Count > 0)
-                FlushLine(justifyLine: false);
-            else if (segments.Count == 0)
-            {
-                EnsureSpace(lineHeight);
+                EnsureSpace(lineHeight * CountLinesToKeep(i, lines.Count));
+                DrawJustifiedLine(lines[i], indent + (i == 0 ? firstLineIndent : 0), indent, lineHeight);
                 _y += lineHeight;
             }
         }
@@ -899,15 +887,20 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                         pieces.Add(null);
                         continue;
                     }
-                    pieces.Add(new InlineDrawPiece(piece.Text, segment.Url, segment.Code, piece.Font, brush, piece.Width));
+                    AddBreakablePieces(pieces, new InlineDrawPiece(piece.Text, segment.Url, segment.Code, piece.Font, brush, piece.Width));
                 }
             }
             return pieces;
         }
 
-        private void DrawJustifiedLine(List<InlineDrawPiece> pieces, double lineStart, double maxX, double lineWidth, double lineHeight, bool justifyLine)
+        private void DrawJustifiedLine(TextLine line, double startIndent, double indent, double lineHeight)
         {
-            int gapCount = justifyLine ? CountExpandableGaps(pieces) : 0;
+            List<InlineDrawPiece> pieces = line.Pieces;
+            // The next column can start at another place, so the edges are taken when the line is drawn.
+            double lineStart = _left + startIndent;
+            double maxX = PageRight - RightInset(indent);
+            double lineWidth = pieces.Sum(piece => piece.Width);
+            int gapCount = line.EndsParagraph ? 0 : CountExpandableGaps(pieces);
 
             double extraPerGap = gapCount > 0 ? Math.Max(0, maxX - lineStart - lineWidth) / gapCount : 0;
             double x = lineStart;
@@ -974,7 +967,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                 brush = new XSolidBrush(_accentColor);
             else if (segment.Bold)
                 brush = new XSolidBrush(_strongTextColor);
-            double maxPieceWidth = maxX - (_marginLeft + indent);
+            double maxPieceWidth = maxX - (_left + indent);
             foreach (MeasuredInlinePiece? piece in BuildMeasuredInlinePieces(segment, size, maxPieceWidth))
             {
                 if (piece is null)
@@ -1008,7 +1001,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
 
                 XFont font = CreateFont(
                     token,
-                    segment.Code ? _layout.CodeFontSizePoints : size,
+                    segment.Code ? _layout.InlineCodeFontSizePoints : size,
                     GetInlineStyle(segment),
                     segment.Code && !ContainsCjk(token));
                 foreach (string pieceText in BreakToken(token, font, maxPieceWidth))
@@ -1035,7 +1028,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         private void DrawInlinePiece(string piece, string? url, bool isCode, XFont font, XBrush brush, double indent, double lineHeight, double maxX, ref double x)
         {
             double width = _graphics!.MeasureString(piece, font).Width;
-            if (x > _marginLeft + indent && x + width > maxX) NewLine(indent, lineHeight, ref x);
+            if (x > _left + indent && x + width > maxX) NewLine(indent, lineHeight, ref x);
 
             double top = _y;
             if (isCode && !string.IsNullOrWhiteSpace(piece))
@@ -1066,30 +1059,18 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
 
         private bool TryRenderInlineImage(string url, double indent, double lineHeight, ref double x)
         {
-            if (!TryResolveLocalImagePath(url, out string imagePath)) return false;
-
-            XImage? image = null;
-            try
-            {
-                image = XImage.FromFile(imagePath);
-            }
-            catch (IOException) { return false; }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (ArgumentException) { return false; }
-            catch (InvalidOperationException) { return false; }
-            catch (NotSupportedException) { return false; }
-
+            XImage? image = OpenLocalImage(url);
             if (image is null) return false;
             using (image)
             {
-                double lineStart = _marginLeft + indent;
+                double lineStart = _left + indent;
                 if (x > lineStart) NewLine(indent, lineHeight, ref x);
 
                 double availableWidth = ContentWidth - indent;
                 double width = Math.Min(availableWidth, image.PointWidth);
                 double scale = width / image.PointWidth;
                 double height = image.PointHeight * scale;
-                double maxHeight = PageBottom - _marginTop;
+                double maxHeight = FullHeight;
                 if (height > maxHeight)
                 {
                     scale = maxHeight / image.PointHeight;
@@ -1132,17 +1113,19 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         {
             _y += lineHeight;
             EnsureSpace(lineHeight);
-            x = _marginLeft + indent;
+            x = _left + indent;
         }
 
         private void EnsureSpace(double requiredHeight)
         {
-            if (_page is null || _graphics is null || _y + requiredHeight > PageBottom)
+            if (_page is not null && _graphics is not null && _template.Layout.Columns is not null)
+                EnsurePaperSpace(requiredHeight);
+            else if (_page is null || _graphics is null || _y + requiredHeight > PageBottom)
                 NewPage();
         }
 
         private double GetHeadingHeight(int level)
-            => _layout.HeadingLineHeightPoints(_template, level) + _layout.HeadingAfterPoints(_template, level);
+            => _layout.HeadingLineHeightPoints(_template, SectionHeadingLevel(level)) + _layout.HeadingAfterPoints(_template, level);
 
         private double EstimateMinimumBlockHeight(Block block) => block switch
         {
@@ -1164,7 +1147,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             string text = ExtractInlineText(paragraph.Inline);
             XFont font = CreateFont(text, _bodySize, XFontStyleEx.Regular);
             int lines = Math.Max(1, WrapText(text, font, ContentWidth - indent - _layout.ListIndentPoints).Count());
-            return Math.Min(lines * _bodyLineHeight, PageBottom - _marginTop);
+            return Math.Min(lines * _bodyLineHeight, LargestListItemHeight);
         }
 
         private void NewPage()
@@ -1175,12 +1158,23 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
             _page.Size = _pageSize;
             _graphics = XGraphics.FromPdfPage(_page);
             _y = _marginTop;
-            foreach (QuoteState state in _activeQuotes) state.StartY = _y;
+            UseFullPage();
+            if (_column >= 0) StartColumnsOnNewPage();
+            ContinueQuotes();
         }
 
-        private double ContentWidth => _page!.Width.Point - _marginLeft - _marginRight;
-        private double PageRight => _page!.Width.Point - _marginRight;
-        private double PageBottom => _page!.Height.Point - _marginBottom;
+        private void ContinueQuotes()
+        {
+            foreach (QuoteState state in _activeQuotes)
+            {
+                state.StartY = _y;
+                state.X = _left + state.Indent;
+            }
+        }
+
+        private double ContentWidth => _width;
+        private double PageRight => _left + _width;
+        private double PageBottom => _bottom;
 
         private XFont CreateFont(string text, double size, XFontStyleEx style, bool monospace = false)
         {
@@ -1389,10 +1383,12 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         private sealed record CodeLineLayout(List<CodeDrawPiece> Pieces);
         private sealed record TableCellLayout(List<List<InlineDrawPiece>> Lines);
         private sealed record QuoteSurfaceFragment(PdfPage Page, double X, double Y, double Width, double Height);
-        private sealed class QuoteState(double x, double startY)
+        private sealed class QuoteState(double x, double indent, double startY)
         {
             /// <summary>Left edge of the active quote surface.</summary>
-            public double X { get; } = x;
+            public double X { get; set; } = x;
+            /// <summary>Distance of the quote from the left edge of its page or column.</summary>
+            public double Indent { get; } = indent;
             /// <summary>Current vertical start of the active quote surface.</summary>
             public double StartY { get; set; } = startY;
         }
