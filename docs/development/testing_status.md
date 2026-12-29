@@ -13,14 +13,14 @@
 
 重跑數字：`scripts/measure_coverage.ps1`（本機含 HTML 報告，放 `tmp\coverage\`）。
 
-## 1. 現在的數字（2026-12-06，main `4412f64b`，4.0.2.0）
+## 1. 現在的數字（2026-12-30，PR #286 的 CI，4.2.5.0）
 
 | 範圍 | 行 | 分支 | 當初目標（行／分支） |
 | :--- | ---: | ---: | ---: |
-| `Clickra.Core` | 78.6% | 58.8% | 82%／65%（未達） |
-| `Clickra.Desktop` 邏輯層（`ViewModels/`） | 66.2% | 45.2% | 70%／50%（未達） |
-| `Clickra.Desktop` 畫面（`Views/`、`Controls/`、AXAML） | 0.4% | 0.8% | 不設目標 |
-| `Clickra.Desktop` 整體 | 34.8% | 34.4% | — |
+| `Clickra.Core` | 83.6% | 64.7% | 82%／65%（行已達，分支差 0.3%） |
+| `Clickra.Desktop` 邏輯層（`ViewModels/`） | 78.7% | 56.5% | 70%／50%（已達） |
+| `Clickra.Desktop` 畫面（`Views/`、`Controls/`、AXAML） | 57.2% | 24.4% | 不設目標 |
+| `Clickra.Desktop` 整體 | 67.6% | 48.0% | — |
 
 CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。CI 不帶大型範例檔，所以數字比本機略低。
 
@@ -62,10 +62,10 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 
 | 檔案 | 行／分支 | 缺什麼 | 為什麼還沒做 |
 | :--- | ---: | :--- | :--- |
-| `ConvertViewModel.cs` | 57.9%／34.0% | 例外分支：檔案中途不見、輸出資料夾不能寫、動作清單在處理中更新、重跑與接回的邊界、拖放進行中的各種組合 | 一般流程已測；例外情境要逐一造，數量多 |
-| `SettingsViewModel.cs` | 56.4%／32.0% | LibreOffice 下載與移除、翻譯金鑰驗證、各設定的錯誤回饋 | 牽涉網路與外部程式 |
-| `HistoryViewModel.cs`、`HistoryRowViewModel.cs` | 約 60%／約 43% | 暫停工作的各種原因文字、失敗原因分類的顯示 | 尚未排 |
-| `ConversionJobItemViewModel.cs` | 73.0%／38.8% | 每種狀態下文字與按鈕的全部組合 | 尚未排 |
+| `ConvertViewModel.cs` | 64.1%／38.6% | 例外分支：檔案中途不見、輸出資料夾不能寫、動作清單在處理中更新、重跑與接回的邊界、拖放進行中的各種組合 | 一般流程已測；例外情境要逐一造，數量多 |
+| `SettingsViewModel.cs` | 73.4%／49.3% | LibreOffice 下載與移除、翻譯金鑰驗證、各設定的錯誤回饋 | 牽涉網路與外部程式 |
+| `HistoryViewModel.cs`、`HistoryRowViewModel.cs` | 75.7%／58.0%、86.3%／64.5% | 暫停工作的各種原因文字、失敗原因分類的顯示 | 尚未排 |
+| `ConversionJobItemViewModel.cs` | 73.0%／37.8% | 每種狀態下文字與按鈕的全部組合 | 尚未排 |
 
 ### 3.2 待接縫（要改 `src/` 才測得到）
 
@@ -91,7 +91,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `compress-pdf`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）執行。同一份 2000×2000 擬真照片 PDF（10.79 MB）於 Windows（`11,316,414 → 198,225 bytes`，`98.25%`）、Ubuntu（`11,309,334 → 265,994 bytes`，`97.65%`）與 macOS（`11,314,934 → 271,564 bytes`，`97.60%`）皆通過 CI 實測，能力表開放為 `Available` |
 | `md2word`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）量測圖片尺寸。含圖片 `.md` 於 Windows、Ubuntu、macOS CI 皆產出 `cx=1905000, cy=1143000, ratio=1.667` 之 `.docx`，能力表開放為 `Available` |
 | 影像動作與格式（非 Windows） | — | `img2pdf`、`img-merge`、`img-stitch`、`img-compress` 與 `img-to-png`/`jpg`/`webp` 已由 SkiaSharp 實作並通過雙平台 CI 實測；輸入支援 JPEG/PNG/WebP/GIF/BMP，TIFF 與 HEIC/HEIF 解碼不支援（選檔階段攔截），輸出 `img-to-gif` 與 `img-to-heic` 維持停用（僅支援 Windows）。**Linux 限制**：目前 CLI 與 Desktop 採用不含 fontconfig 的 `SkiaSharp.NativeAssets.Linux.NoDependencies`，無法依字元查找系統字型，**不得用於繪製文字**（僅限影像解碼／縮放／編碼）。 |
-| 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
+| 分支覆蓋整體 64.7% | | 多數是錯誤處理分支 |
 
 ### 3.4 只能實機驗的（不打算自動化）
 
@@ -105,9 +105,9 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（從 dmg 取出的 `Clickra.app`、直接執行的 AppImage）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫，並確認啟動後右鍵設定檔指向 AppImage 檔案而不是暫存的掛載資料夾；**從瀏覽器下載後第一次開啟 dmg 與 App 的提示、各 Linux 桌面環境按兩下 AppImage 的反應**只能實機驗；**`ManagedGifEncoder`（macOS／Linux 共用 GIF 輸出）**：本機已通過 SkiaSharp GIF 解碼、少色無損（含透明與 ±1 相近色）、255/256/257 顏色邊界、LZW 邊界、漸層 PSNR 與 4000×3000 基準測試；**macOS `ImageIO`（HEIC 輸入輸出／TIFF 輸入）**：P/Invoke 封裝已建立，實機解編碼驗證標為「**待 CI 驗證**」；**Linux TIFF 輸入**：`BitMiracle.LibTiff.NET` 探測待 CI 驗證；**Intel Mac（`osx-x64`）CI runner `macos-15-intel` 預計於 2027-08-02 開始退場、2027-11-29 完全退役**（屆時須改由 Apple Silicon Rosetta 或實機驗證）；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
 - **關閉後清掉右鍵選單殘留程序**：守衛只檢查 `Program.cs` 有呼叫；要在 Windows 用右鍵選單開一次、關掉視窗後立刻從設定解除安裝，確認不會顯示仍在執行。
 
-### 3.5 完全沒有量測的
+### 3.5 沒有量測，或數字不能代表的
 
-- **畫面（AXAML 與其程式碼）**：0%。`ui_smoke.ps1` 只確認 64 個畫面開得起來並截圖，不比對內容，也不在 CI 跑。按鈕接錯命令、綁定打錯字，目前要靠人看。
+- **畫面（AXAML 與其程式碼）**：有數字但不代表驗過；自動測試只把部分視窗開起來檢查位置與大小。`ui_smoke.ps1` 只確認 64 個畫面開得起來並截圖，不比對內容，也不在 CI 跑。按鈕接錯命令、綁定打錯字，目前要靠人看。
 - **`Clickra.CLI`**：命令列進入點（參數解析、用法說明、結束碼）沒有量覆蓋率；`TestSuite.CliHeadless` 主要是檢查原始碼文字。
 - **`ClickraLauncher`**：啟動新介面、更新後的重試、錯誤訊息，沒有自動測試。
 - **`ClickraShell`**：右鍵選單擴充，沒有自動測試。
