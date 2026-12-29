@@ -355,7 +355,7 @@ internal static class PdfImageStreamCodec
             return null;
 
         byte[]? rawMask = DecodeOrNull(smDict.Stream);
-        return rawMask != null && rawMask.Length == smW * smH
+        return rawMask?.Length == smW * smH
             ? new SMaskWorkInput(smRef.ObjectID, smDict, smW, smH, smDict.Stream.Value.Length, rawMask)
             : null;
     }
