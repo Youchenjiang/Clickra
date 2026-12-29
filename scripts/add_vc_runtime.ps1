@@ -1,6 +1,6 @@
 # Adds the Visual C++ runtime to a folder with published Windows files, and checks that it is needed and enough.
-# libwebp.dll needs vcruntime140.dll. Windows does not come with it, but most computers got it from another
-# program, so a forgotten copy goes unnoticed until someone without it opens a WebP picture.
+# libwebp.dll and onnxruntime.dll need it. Windows does not come with it, but most computers got it from another
+# program, so a forgotten copy goes unnoticed until someone without it opens a WebP picture or a scanned page.
 param(
     [Parameter(Mandatory = $true)]
     [string]$Folder
@@ -15,30 +15,41 @@ public static extern IntPtr LoadLibraryExW(string fileName, IntPtr reserved, uin
 public static extern IntPtr GetModuleHandleW(string moduleName);
 "@
 
-# Loads a library while Windows may look for what it needs only next to it, as on a computer without the runtime.
-function Test-LibraryLoadsFromItsFolder {
-    param([string]$Path)
-    $searchOnlyItsFolder = 0x100 # LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
-    $handle = [Clickra.Library]::LoadLibraryExW($Path, [IntPtr]::Zero, $searchOnlyItsFolder)
+# LoadLibraryEx flags: where Windows may look for the libraries that a library needs.
+$itsFolder = 0x100 # LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
+$systemFolder = 0x800 # LOAD_LIBRARY_SEARCH_SYSTEM32
+
+function Test-LibraryLoads {
+    param([string]$Path, [uint32]$SearchIn)
+    $handle = [Clickra.Library]::LoadLibraryExW($Path, [IntPtr]::Zero, $SearchIn)
     $script:LoadError = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
     return $handle -ne [IntPtr]::Zero
 }
 
 $directory = (Resolve-Path $Folder).Path
 $library = Join-Path $directory "libwebp.dll"
-if ([Clickra.Library]::GetModuleHandleW($script:VcRuntimeFile) -ne [IntPtr]::Zero) {
-    throw "This process already uses $($script:VcRuntimeFile), so the check would prove nothing."
+foreach ($file in $script:VcRuntimeFiles) {
+    if (Test-Path (Join-Path $directory $file)) {
+        throw "$file is already in $directory."
+    }
 }
-if (Test-Path (Join-Path $directory $script:VcRuntimeFile)) {
-    throw "$($script:VcRuntimeFile) is already in $directory."
+if ([Clickra.Library]::GetModuleHandleW("vcruntime140.dll") -ne [IntPtr]::Zero) {
+    throw "This process already uses vcruntime140.dll, so the check would prove nothing."
 }
-if (Test-LibraryLoadsFromItsFolder $library) {
-    throw "libwebp.dll loads without $($script:VcRuntimeFile). Check whether the packages still need that file."
+# Only its own folder, as on a computer without the runtime.
+if (Test-LibraryLoads $library $itsFolder) {
+    throw "libwebp.dll loads without the Visual C++ runtime. Check whether the packages still need it."
 }
 Write-Host "[Runtime] libwebp.dll does not load on its own (error $($script:LoadError))."
 
-Copy-Item (Get-VcRuntimeFile) $directory
-if (-not (Test-LibraryLoadsFromItsFolder $library)) {
-    throw "libwebp.dll does not load with $($script:VcRuntimeFile) next to it (error $($script:LoadError))."
+Get-VcRuntimeFiles | Copy-Item -Destination $directory
+if (-not (Test-LibraryLoads $library $itsFolder)) {
+    throw "libwebp.dll does not load with the Visual C++ runtime next to it (error $($script:LoadError))."
 }
-Write-Host "[Runtime] libwebp.dll loads with $($script:VcRuntimeFile) next to it."
+Write-Host "[Runtime] libwebp.dll loads with the Visual C++ runtime next to it."
+
+# This one also needs parts of Windows, so check_windows_imports.py tells whether the runtime files are complete.
+if (-not (Test-LibraryLoads (Join-Path $directory $script:TextRecognitionFile) ($itsFolder -bor $systemFolder))) {
+    throw "$($script:TextRecognitionFile) does not load (error $($script:LoadError))."
+}
+Write-Host "[Runtime] $($script:TextRecognitionFile) loads."
