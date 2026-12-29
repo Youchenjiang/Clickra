@@ -33,8 +33,22 @@ static partial class TestSuite
 
     private sealed class CountingCommand(Action run) : System.Windows.Input.ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter) => true;
+        private bool _isEnabled = true;
+
+        public event EventHandler? CanExecuteChanged;
+
+        public bool IsEnabled
+        {
+            get => _isEnabled;
+            set
+            {
+                _isEnabled = value;
+                CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        public bool CanExecute(object? parameter) => _isEnabled;
+
         public void Execute(object? parameter) => run();
     }
 
@@ -69,11 +83,11 @@ static partial class TestSuite
 
         public void ClickEye()
         {
-            Point? at = Eye.TranslatePoint(new Point(Eye.Bounds.Width / 2, Eye.Bounds.Height / 2), Window);
-            Assert.True(at.HasValue, "The eye must be on screen.");
-            Window.MouseMove(at!.Value);
-            Window.MouseDown(at.Value, MouseButton.Left);
-            Window.MouseUp(at.Value, MouseButton.Left);
+            var center = new Point(Eye.Bounds.Width / 2, Eye.Bounds.Height / 2);
+            Point at = Eye.TranslatePoint(center, Window) ?? throw new InvalidOperationException("The eye must be on screen.");
+            Window.MouseMove(at);
+            Window.MouseDown(at, MouseButton.Left);
+            Window.MouseUp(at, MouseButton.Left);
             Settle();
         }
 
@@ -165,8 +179,12 @@ static partial class TestSuite
     private static void CheckEnter(SecretBoxScene scene)
     {
         int sent = 0;
-        scene.Box.SubmitCommand = new CountingCommand(() => sent++);
+        var send = new CountingCommand(() => sent++) { IsEnabled = false };
+        scene.Box.SubmitCommand = send;
         scene.Focus(scene.Box);
+        scene.Press(PhysicalKey.Enter);
+        Assert.True(sent == 0 && scene.Box.IsFocused, "Enter must do nothing while the button it stands for is off.");
+        send.IsEnabled = true;
         // The Enter that picks a word in an input method arrives as ImeProcessed.
         scene.Window.KeyPress(Key.ImeProcessed, RawInputModifiers.None, PhysicalKey.Enter, null);
         Assert.Equal(0, sent);
