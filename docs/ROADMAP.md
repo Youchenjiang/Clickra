@@ -635,6 +635,8 @@
 | D31 | ✅ | 4.0 移除舊介面後沒人呼叫的程式，以及被吞掉的錯誤 | `ConversionTaskCleanup`、`DashboardPresentationController`、`PdfPrintPreviewQuery`、`PrintTextKeys`、`PrintBatchPlanner`、`ClickraShellProcess` | 2026-12-29 已結案（`refactor/tech-debt`）：前四個移除；列印預覽改用 `PrintBatchPlanner`，不再自己算一次；桌面版結束時重新呼叫 `ClickraShellProcess`，補回 4.0 漏接的步驟（清掉右鍵選單殘留程序，避免解除安裝時顯示仍在執行）；PDF 翻譯略過的步驟寫入記錄檔 |
 | D32 | ⚪ | 架構圖仍畫 3.x 的 Fluent 與原生視窗，沒有桌面版 | `scripts/architecture/generate_layers.py`、`docs/architecture/diagrams/` | 2026-12-29 盤點時發現：卡片清單要依 4.x 重寫，且產生器需要在 Windows 以 MSBuild 建置整個方案才能讀出引用關係，因此未併入 `refactor/tech-debt` |
 | D33 | ✅ | Windows 安裝套件沒有附 Visual C++ 執行檔（`vcruntime140.dll`） | `scripts/build_common.ps1`、`packaging/msix/` | 2026-12-29 檢查命令列版時發現（`feat/unix-installers`）：`libwebp.dll` 需要它，但 Windows 沒有內建；沒裝過 Visual C++ 可轉散發套件的電腦可能無法讀寫 WebP。命令列版的 zip 已補上。同日於 `refactor/test-seams` 結案：4.2.4.0 的打包紀錄確認 Store 套件沒有這個檔案，而四個 `libwebp*`／`libsharpyuv` 執行檔的匯入表都需要它；選擇隨附檔案，因為命令列版已用同一種做法，也不必讓 Store 另外下載相依套件。缺檔就不能打包；CI 用 `scripts/add_vc_runtime.ps1` 檢查 `libwebp.dll` 沒有它就載入失敗、有它就能載入，並用 `scripts/check_windows_imports.py` 檢查其他執行檔 |
+| D34 | ⚪ | 只裝一部分 Microsoft Office 的電腦，右鍵精簡視窗會說「找不到 Office 轉檔工具」 | `src/Clickra.Desktop/ViewModels/CompactProgressViewModel.cs`（`PrepareRunAsync`） | 2026-12-29 補測試時發現（`refactor/test-seams`）：轉檔前檢查的是 Word、Excel、PowerPoint 三個都有，所以只有 Word、又沒有 LibreOffice 時，Word 檔也不會開始轉；主視窗與安靜模式只檢查需要的那一個，不受影響。改用 `IsOfficeCommandReady(Command)` 並先補會失敗的測試，另開 `fix/` 分支 |
+| D35 | ⚪ | macOS／Linux 打不開路徑含有 `"` 的資料夾 | `src/Clickra.Desktop/ViewModels/ExternalOpener.cs` | 2026-12-29 補測試時發現（`refactor/test-seams`）：參數是一整串加引號的文字，路徑本身有引號就會斷開；改用 `ArgumentList`。Windows 檔名不能有引號，不受影響 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
