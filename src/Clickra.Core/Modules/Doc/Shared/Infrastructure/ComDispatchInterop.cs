@@ -19,7 +19,7 @@ internal partial interface IDispatch
     int GetTypeInfo(uint index, uint localeId, out nint typeInfo);
 
     [PreserveSig]
-    int GetIDsOfNames(
+    int GetIDsOfNames( // skipcq: CS-R1138 — IDispatch fixes the parameter order.
         in Guid reserved,
         [In, MarshalUsing(CountElementName = nameof(count)), MarshalUsing(typeof(Utf16StringMarshaller), ElementIndirectionDepth = 1)] string[] names,
         uint count,
@@ -28,7 +28,7 @@ internal partial interface IDispatch
 
     [PreserveSig]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S107", Justification = "The COM contract of IDispatch::Invoke fixes the parameter list.")]
-    int Invoke(
+    int Invoke( // skipcq: CS-R1138 — IDispatch fixes the parameter order.
         int dispatchId,
         in Guid reserved,
         uint localeId,
@@ -95,5 +95,5 @@ internal static partial class ComServerActivation
     private static partial int CLSIDFromProgID(string progId, out Guid classId);
 
     [LibraryImport("ole32.dll")]
-    private static partial int CoCreateInstance(in Guid classId, nint outer, uint context, in Guid interfaceId, out nint instance);
+    private static partial int CoCreateInstance(in Guid classId, nint outer, uint context, in Guid interfaceId, out nint instance); // skipcq: CS-R1138 — Windows fixes the parameter order.
 }
