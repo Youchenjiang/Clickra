@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace Clickra.Core.Processors
-{
+namespace Clickra.Core.Processors;
+
     public abstract class MultiFileProcessorBase : IFileProcessor
     {
         public virtual void Process(List<string> files, string? outputPath, Dictionary<string, object>? options = null, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default)
@@ -31,4 +31,3 @@ namespace Clickra.Core.Processors
 
         protected virtual void OnAllFilesProcessed(string? outputPath, int totalFiles, Action<int, int, string>? onProgress, CancellationToken cancellationToken) { }
     }
-}

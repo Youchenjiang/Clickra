@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 
-namespace Clickra.Core.Processors
-{
+namespace Clickra.Core.Processors;
+
     public abstract class SingleFileProcessorBase : IFileProcessor
     {
         public void Process(List<string> files, string? outputPath, Dictionary<string, object>? options = null, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default)
@@ -68,4 +68,3 @@ namespace Clickra.Core.Processors
 
         protected abstract void ProcessSingleFile(string fullPath, string targetOutputPath, int fileIndex, int totalFiles, Dictionary<string, object>? options, Action<int, int, string>? onProgress, CancellationToken cancellationToken);
     }
-}

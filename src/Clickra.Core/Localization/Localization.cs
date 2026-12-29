@@ -7,8 +7,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Clickra.Core.Modules.Sys.Settings.Application;
 
-namespace Clickra.Core
-{
+namespace Clickra.Core;
+
     public static partial class Localization
     {
         private const string LangTw = "zh-TW";
@@ -235,4 +235,3 @@ namespace Clickra.Core
             return sb.ToString().TrimEnd();
         }
     }
-}

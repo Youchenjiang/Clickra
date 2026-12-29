@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace Clickra.Core
-{
+namespace Clickra.Core;
+
     /// <summary>Converts common Simplified Chinese characters to Traditional (zh-TW).</summary>
     internal static partial class ChineseTextConverter
     {
@@ -56,4 +56,3 @@ namespace Clickra.Core
             return sb.ToString();
         }
     }
-}
