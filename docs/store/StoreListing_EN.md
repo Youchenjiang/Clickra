@@ -15,10 +15,10 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Converting Word, Excel and PowerPoint files to PDF now controls Office directly instead of starting PowerShell in the background. This avoids warnings from security software and the wait for PowerShell to start.
-- When you use the right-click menu without a window, the completion notification now comes from Clickra itself, and clicking it opens that job.
-- After you cancel or a file takes too long, Clickra closes the Office program it started and deletes the unfinished PDF. A PowerPoint that you have open yourself is not closed.
-- Word and Excel files with a password now fail right away instead of waiting for the time limit.
+- The macOS desktop preview now comes as a disk image (dmg): open it and drag Clickra to Applications. It is available for Apple Silicon and Intel.
+- The Linux desktop preview now comes as an AppImage that runs without extracting anything. It is available for x64 and ARM64.
+- Fixed the Linux x64 desktop app not starting on systems such as Ubuntu 24.04.
+- The Windows command-line download now includes the files it needs for WebP images.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

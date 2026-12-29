@@ -15,10 +15,10 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Word、Excel、PowerPoint 转 PDF 改由 Clickra 直接控制 Office，不再在后台启动 PowerShell，避免安全软件因此弹出警告，也不必再等待它启动。
-- 从右键菜单执行且不显示窗口时，完成通知也改由 Clickra 自己发送，点击后会打开对应的任务。
-- 取消或超时后，会结束 Clickra 在后台启动的 Office，并删除没有写完的 PDF。你自己打开的 PowerPoint 不会被关闭。
-- 有密码的 Word 和 Excel 文件会直接显示无法处理，不再等到超时。
+- macOS 桌面版预览改以 dmg 提供：打开后拖到“应用程序”即可，Apple Silicon 与 Intel 都有。
+- Linux 桌面版预览改以 AppImage 提供：无需解压即可运行，x64 与 ARM64 都有。
+- 修复 Linux x64 桌面版在 Ubuntu 24.04 等系统上无法打开的问题。
+- Windows 命令行版的下载文件补上处理 WebP 图片所需的文件。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

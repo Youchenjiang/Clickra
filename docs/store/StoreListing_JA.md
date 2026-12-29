@@ -15,10 +15,10 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Word、Excel、PowerPoint から PDF への変換は、バックグラウンドで PowerShell を起動せず、Clickra が Office を直接操作するようになりました。セキュリティソフトの警告を避けられ、PowerShell の起動を待つ必要もありません。
-- 右クリックメニューからウィンドウを表示せずに実行したとき、完了通知も Clickra 自身が送るようになりました。クリックするとその作業が開きます。
-- キャンセルや時間切れのあと、Clickra が起動した Office を終了し、書きかけの PDF を削除します。ご自身で開いている PowerPoint は閉じません。
-- パスワード付きの Word と Excel ファイルは、時間切れを待たずにすぐ処理できないと表示されます。
+- macOS デスクトップ版プレビューをディスクイメージ（dmg）で提供するようになりました。開いて Clickra を「アプリケーション」にドラッグするだけです。Apple Silicon と Intel に対応しています。
+- Linux デスクトップ版プレビューを AppImage で提供するようになりました。展開せずにそのまま実行できます。x64 と ARM64 に対応しています。
+- Ubuntu 24.04 などで Linux x64 デスクトップ版が起動しない問題を修正しました。
+- Windows コマンドライン版のダウンロードに、WebP 画像の処理に必要なファイルを追加しました。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
