@@ -25,18 +25,10 @@ internal static class PdfCompactAcademicTableMarker
 
         foreach (var caption in captions)
         {
-            bool leftColumn = caption.X0 + caption.Width / 2 < pageWidth / 2;
-            double bodyTop = caption.Y0 - 15;
-            double bodyBottom = caption.Y0 - 115;
-
             foreach (var para in pageList)
             {
-                if (ReferenceEquals(para, caption)) continue;
-                double centerX = para.X0 + para.Width / 2;
-                if ((centerX < pageWidth / 2) != leftColumn) continue;
-                if (para.Y1 > bodyTop || para.Y0 < bodyBottom) continue;
-                if (isFigureTableCaption(para)) continue;
-                if (isHeading(para) || isAppendixSectionHeading(para)) continue;
+                if (!IsBelowCaption(para, caption, pageWidth)) continue;
+                if (isFigureTableCaption(para) || isHeading(para) || isAppendixSectionHeading(para)) continue;
 
                 para.IsDiagram = false;
                 para.IsGrayPromptContent = false;
@@ -45,5 +37,15 @@ internal static class PdfCompactAcademicTableMarker
                 para.IsBypassed = true;
             }
         }
+    }
+
+    private static bool IsBelowCaption(PdfParagraph para, PdfParagraph caption, double pageWidth)
+    {
+        if (ReferenceEquals(para, caption)) return false;
+
+        bool captionInLeftColumn = caption.X0 + caption.Width / 2 < pageWidth / 2;
+        bool paraInLeftColumn = para.X0 + para.Width / 2 < pageWidth / 2;
+        return paraInLeftColumn == captionInLeftColumn &&
+               para.Y1 <= caption.Y0 - 15 && para.Y0 >= caption.Y0 - 115;
     }
 }

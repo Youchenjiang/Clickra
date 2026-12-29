@@ -21,21 +21,17 @@ internal static class PdfGeneralTableParagraphMarker
         candidates = KeepCandidatesWithTableNeighbors(candidates, isTablePage);
         if (candidates.Count >= 2)
         {
-            MarkGroupedCandidates(
-                pageList,
-                pageWidth,
-                candidates,
-                isTablePage,
-                hasAuthorBand,
-                authorTitleBottom,
-                authorAbstractTop,
-                authorTitlePara);
+            MarkGroupedCandidates(pageList, pageWidth, candidates, isTablePage, IsAuthorText);
         }
 
         // Caption-delimited tables do not require multiple independently
         // segmented cell candidates. Some PDFs merge the entire table body
         // into one or two narrow text blocks, so this pass must always run.
         MarkMergedTableBlocks(pageList, pageWidth, isTablePage);
+
+        bool IsAuthorText(PdfParagraph para) =>
+            hasAuthorBand && authorTitlePara != null &&
+            PageOneLayoutClassifier.IsInAuthorBand(para, authorTitleBottom, authorAbstractTop, authorTitlePara);
     }
 
     private static List<PdfParagraph> CollectCandidates(
@@ -43,50 +39,40 @@ internal static class PdfGeneralTableParagraphMarker
         double pageWidth,
         bool isTablePage)
     {
-        var candidates = new List<PdfParagraph>();
-        foreach (var para in pageList)
-        {
-            string txt = para.TextWithPlaceholders.Trim();
-            if (ShouldSkipCandidateText(txt, para)) continue;
-
-            string[] allWords = txt.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-            if (allWords.Length > 50) continue;
-
-            if (para.Width < pageWidth * 0.45 && para.Height < 120)
-            {
-                int rowAlignedCount = 0;
-                int colAlignedCount = 0;
-
-                foreach (var other in pageList)
-                {
-                    if (other == para) continue;
-
-                    double overlapY = Math.Min(para.Y1, other.Y1) - Math.Max(para.Y0, other.Y0);
-                    double minHeight = Math.Min(para.Height, other.Height);
-                    if (overlapY > minHeight * 0.1)
-                    {
-                        rowAlignedCount++;
-                    }
-
-                    double overlapX = Math.Min(para.X1, other.X1) - Math.Max(para.X0, other.X0);
-                    double minWidth = Math.Min(para.Width, other.Width);
-                    if (overlapX > minWidth * 0.5)
-                    {
-                        colAlignedCount++;
-                    }
-                }
-
-                bool colAlignedOk = (colAlignedCount >= 1) || isTablePage;
-                bool rowStyleTable = isTablePage && colAlignedCount >= 2 && para.Height < 35 && para.Width > 80;
-                if ((rowAlignedCount >= 1 && colAlignedOk) || rowStyleTable)
-                {
-                    candidates.Add(para);
-                }
-            }
-        }
-
-        return candidates;
+        return pageList
+            .Where(para => HasTableCellSize(para, pageWidth) && IsAlignedLikeTableCell(para, pageList, isTablePage))
+            .ToList();
     }
+
+    private static bool HasTableCellSize(PdfParagraph para, double pageWidth)
+    {
+        string txt = para.TextWithPlaceholders.Trim();
+        return !ShouldSkipCandidateText(txt, para) && CountWords(txt) <= 50 &&
+               para.Width < pageWidth * 0.45 && para.Height < 120;
+    }
+
+    private static bool IsAlignedLikeTableCell(PdfParagraph para, List<PdfParagraph> pageList, bool isTablePage)
+    {
+        int rowAlignedCount = pageList.Count(other => other != para && SharesRow(para, other));
+        int colAlignedCount = pageList.Count(other =>
+            other != para && HorizontalOverlap(para, other) > Math.Min(para.Width, other.Width) * 0.5);
+
+        bool colAlignedOk = colAlignedCount >= 1 || isTablePage;
+        bool rowStyleTable = isTablePage && colAlignedCount >= 2 && para.Height < 35 && para.Width > 80;
+        return (rowAlignedCount >= 1 && colAlignedOk) || rowStyleTable;
+    }
+
+    private static int CountWords(string txt) =>
+        txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
+
+    private static double HorizontalOverlap(PdfParagraph a, PdfParagraph b) =>
+        Math.Min(a.X1, b.X1) - Math.Max(a.X0, b.X0);
+
+    private static bool SharesRow(PdfParagraph a, PdfParagraph b) =>
+        Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0) > Math.Min(a.Height, b.Height) * 0.1;
+
+    private static bool AreNeighborCells(PdfParagraph a, PdfParagraph b) =>
+        SharesRow(a, b) && HorizontalOverlap(a, b) <= 0;
 
     private static bool ShouldSkipCandidateText(string txt, PdfParagraph para)
     {
@@ -94,7 +80,7 @@ internal static class PdfGeneralTableParagraphMarker
         if (IsFigureOrTableCaptionLike(txt)) return true;
         if (PdfParagraphSemanticClassifier.IsEquationParagraph(para)) return true;
 
-        if (txt.StartsWith("[") ||
+        if (txt.StartsWith('[') ||
             txt.IndexOf("http", StringComparison.OrdinalIgnoreCase) >= 0 ||
             txt.IndexOf("doi", StringComparison.OrdinalIgnoreCase) >= 0 ||
             txt.IndexOf("www.", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -135,31 +121,15 @@ internal static class PdfGeneralTableParagraphMarker
         return filteredCandidates;
     }
 
-    private static bool HasTableNeighbor(PdfParagraph cand, List<PdfParagraph> candidates)
-    {
-        foreach (var other in candidates)
-        {
-            if (other == cand) continue;
-            double overlapY = Math.Min(cand.Y1, other.Y1) - Math.Max(cand.Y0, other.Y0);
-            double minH = Math.Min(cand.Height, other.Height);
-            if (overlapY > minH * 0.1)
-            {
-                double overlapX = Math.Min(cand.X1, other.X1) - Math.Max(cand.X0, other.X0);
-                if (overlapX <= 0) return true;
-            }
-        }
-        return false;
-    }
+    private static bool HasTableNeighbor(PdfParagraph cand, List<PdfParagraph> candidates) =>
+        candidates.Any(other => other != cand && AreNeighborCells(cand, other));
 
     private static void MarkGroupedCandidates(
         List<PdfParagraph> pageList,
         double pageWidth,
         List<PdfParagraph> candidates,
         bool isTablePage,
-        bool hasAuthorBand,
-        double authorTitleBottom,
-        double authorAbstractTop,
-        PdfParagraph? authorTitlePara)
+        Func<PdfParagraph, bool> isAuthorText)
     {
         foreach (var group in BuildCandidateGroups(candidates, pageWidth))
         {
@@ -174,13 +144,7 @@ internal static class PdfGeneralTableParagraphMarker
                 member.IsTable = true;
             }
 
-            MarkParagraphsInsideGroupBounds(
-                pageList,
-                group,
-                hasAuthorBand,
-                authorTitleBottom,
-                authorAbstractTop,
-                authorTitlePara);
+            MarkParagraphsInsideGroupBounds(pageList, group, isAuthorText);
         }
     }
 
@@ -189,37 +153,13 @@ internal static class PdfGeneralTableParagraphMarker
         return PdfTableParagraphGrouping.GroupNearby(candidates, p => p.X1 <= pageWidth / 2 + 5);
     }
 
-    private static bool HasHorizontalPair(List<PdfParagraph> group)
-    {
-        for (int i = 0; i < group.Count; i++)
-        {
-            for (int j = i + 1; j < group.Count; j++)
-            {
-                var p1 = group[i];
-                var p2 = group[j];
-                double overlapY = Math.Min(p1.Y1, p2.Y1) - Math.Max(p1.Y0, p2.Y0);
-                double minH = Math.Min(p1.Height, p2.Height);
-                if (overlapY > minH * 0.1)
-                {
-                    double overlapX = Math.Min(p1.X1, p2.X1) - Math.Max(p1.X0, p2.X0);
-                    if (overlapX <= 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
+    private static bool HasHorizontalPair(List<PdfParagraph> group) =>
+        group.Where((first, i) => group.Skip(i + 1).Any(second => AreNeighborCells(first, second))).Any();
 
     private static void MarkParagraphsInsideGroupBounds(
         List<PdfParagraph> pageList,
         List<PdfParagraph> group,
-        bool hasAuthorBand,
-        double authorTitleBottom,
-        double authorAbstractTop,
-        PdfParagraph? authorTitlePara)
+        Func<PdfParagraph, bool> isAuthorText)
     {
         double minY = group.Min(p => p.Y0) - 15;
         double maxY = group.Max(p => p.Y1) + 15;
@@ -228,29 +168,22 @@ internal static class PdfGeneralTableParagraphMarker
 
         foreach (var para in pageList)
         {
-            string txt = para.TextWithPlaceholders.Trim();
-            if (IsFigureOrTableCaptionLike(txt)) continue;
-
             double centerX = para.X0 + para.Width / 2;
             double centerY = para.Y0 + para.Height / 2;
-
-            if (centerX >= minX && centerX <= maxX && centerY >= minY && centerY <= maxY)
-            {
-                if (hasAuthorBand && authorTitlePara != null &&
-                    PageOneLayoutClassifier.IsInAuthorBand(para, authorTitleBottom, authorAbstractTop, authorTitlePara))
-                {
-                    continue;
-                }
-
-                string[] words = txt.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                if (Regex.IsMatch(txt, @"^[A-Z]\.\s", RegexOptions.None, TimeSpan.FromSeconds(1))) continue;
-                if (para.Height > 30 && words.Length > 20) continue;
-                if (words.Length <= 150)
-                {
-                    para.IsTable = true;
-                }
-            }
+            bool insideGroup = centerX >= minX && centerX <= maxX && centerY >= minY && centerY <= maxY;
+            if (insideGroup && !isAuthorText(para) && CanBeTableText(para))
+                para.IsTable = true;
         }
+    }
+
+    private static bool CanBeTableText(PdfParagraph para)
+    {
+        string txt = para.TextWithPlaceholders.Trim();
+        if (IsFigureOrTableCaptionLike(txt)) return false;
+        if (Regex.IsMatch(txt, @"^[A-Z]\.\s", RegexOptions.None, TimeSpan.FromSeconds(1))) return false;
+
+        int wordCount = CountWords(txt);
+        return wordCount <= 150 && (para.Height <= 30 || wordCount <= 20);
     }
 
     private static void MarkMergedTableBlocks(
@@ -277,8 +210,7 @@ internal static class PdfGeneralTableParagraphMarker
         if (para.Height >= 35 && para.Height < 120 && para.Width > 80 && para.Width < pageWidth * 0.45)
         {
             int digitGroups = Regex.Matches(txt, @"\b\d+\b", RegexOptions.None, TimeSpan.FromSeconds(1)).Count;
-            int wordCount = txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
-            return digitGroups >= 4 && wordCount <= 18;
+            return digitGroups >= 4 && CountWords(txt) <= 18;
         }
         return false;
     }
@@ -362,7 +294,7 @@ internal static class PdfGeneralTableParagraphMarker
 
     private static bool IsLargeProseParagraph(PdfParagraph para, string txt, double pageWidth) =>
         para.Height > 30 && para.Width > pageWidth * 0.35 &&
-        txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length > 25;
+        CountWords(txt) > 25;
 
     private static bool IsFigureOrTableCaptionLike(string txt)
     {
