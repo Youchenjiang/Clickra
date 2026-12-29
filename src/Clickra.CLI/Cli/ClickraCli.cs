@@ -473,6 +473,8 @@ partial class ClickraCli
 
                 if (result.Status != ConversionResultStatus.Succeeded)
                     throw new InvalidOperationException(result.Error ?? Loc(ErrorProcessingFailedKey));
+                foreach (FileNoticeInfo notice in result.FileNotices)
+                    Console.WriteLine($"[Notice] {Path.GetFileName(notice.Path)}: {notice.Message}");
             }
             catch
             {
