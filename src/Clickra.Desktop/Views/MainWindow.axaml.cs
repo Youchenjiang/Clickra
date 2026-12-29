@@ -320,7 +320,7 @@ public partial class MainWindow : Window
     private void OnRestartRequested(object? sender, EventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && vm.Convert.HasActiveQueueJobs) return;
-        string? exe = Environment.ProcessPath;
+        string? exe = Clickra.Core.AppExecutable.RelaunchPath;
         if (string.IsNullOrEmpty(exe)) return;
         try
         {
