@@ -54,6 +54,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - `TestSuite.PrinterStates`：沒有印表機、列印服務出錯、還在找印表機、儲存的印表機已移除、只能單面列印，以及設定頁的清單。
   - `TestSuite.OpeningOutside`：三個平台各自啟動的程式與失敗時的退路、記錄檔與問題回報；歷史列的開啟資料夾、再轉一次、繼續，在檔案、資料夾或磁碟機不見時的說明與按鈕（磁碟機只在 Windows 測）。
   - `TestSuite.ClosingWhileWorking`：關閉時的詢問、停止、在背景繼續、記住選擇、詢問時剛好做完、從系統匣叫回視窗。
+- 學術範本的 IEEE 雙欄（2026-12-30，`feat/academic-columns`）：`TestSuite.MarkdownPaper` 檢查哪些內容跨欄、圖表說明的判斷、Word 的分節與三線表、PDF 的欄位置與兩欄等高，以及 JSON 範本的 `columns`；`TestSuite.MarkdownWordFormat` 用內建範本檢查 Word 圖片不被切掉、編號清單重新起算、字型名稱與屬性順序。真正的 Word 只能實機驗（第 3.4 節）。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
@@ -98,6 +99,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 每次發行前照「4.0 驗收」表做，不計入覆蓋率：
 
 - 真的用 Word、Excel、PowerPoint、LibreOffice 轉檔；使用者開著 PowerPoint 時轉檔（清單見 [office_com_direct_plan.md](../specs/office_com_direct_plan.md) 第 5 節）。
+- 用真正的 Word 打開學術範本的輸出：分欄、分頁、圖說跟著圖，以及標楷體。開發時只用 LibreOffice 看過。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
