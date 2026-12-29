@@ -98,7 +98,7 @@ public static class MarkdownTemplateFile
     private static MarkdownLayout ReadLayout(JsonElement element, MarkdownLayout source)
     {
         RequireObject(element, "layout");
-        EnsureOnly(element, "margin", "marginTop", "marginRight", "marginBottom", "marginLeft", "blockGap", "firstLineIndent", "centerH1", "justifyBody", "accentH2", "drawH2Bar", "fillTableHeader", "quoteBarWidth");
+        EnsureOnly(element, "margin", "marginTop", "marginRight", "marginBottom", "marginLeft", "blockGap", "firstLineIndent", "centerH1", "justifyBody", "accentH2", "drawH2Bar", "fillTableHeader", "quoteBarWidth", "columns");
         bool overridesUniformMargin = element.TryGetProperty("margin", out _);
         double margin = Number(element, "margin", source.MarginPoints, 18, 144);
         return source with
@@ -115,8 +115,19 @@ public static class MarkdownTemplateFile
             AccentH2 = Boolean(element, "accentH2", source.AccentH2),
             DrawH2Bar = Boolean(element, "drawH2Bar", source.DrawH2Bar),
             FillTableHeader = Boolean(element, "fillTableHeader", source.FillTableHeader),
-            QuoteBarWidthPoints = Number(element, "quoteBarWidth", source.QuoteBarWidthPoints, 0.5, 12)
+            QuoteBarWidthPoints = Number(element, "quoteBarWidth", source.QuoteBarWidthPoints, 0.5, 12),
+            Columns = ReadColumns(element, source.Columns)
         };
+    }
+
+    /// <summary>Only the paper layout has the sizes that text columns need, so other bases stay in one column.</summary>
+    private static MarkdownColumnLayout? ReadColumns(JsonElement element, MarkdownColumnLayout? source)
+    {
+        if (!element.TryGetProperty("columns", out _)) return source;
+        int count = RequiredInt(element, "columns");
+        if (count is not (1 or 2)) throw new InvalidDataException("Template property 'columns' must be 1 or 2.");
+        if (source is not null) return source with { Count = count };
+        return count == 1 ? null : throw new InvalidDataException("Template property 'columns' can be 2 only with the academic base.");
     }
 
     private static MarkdownPalette ReadPalette(JsonElement element, MarkdownPalette source)
