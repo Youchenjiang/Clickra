@@ -9,6 +9,41 @@ For ordinary users, the supported import workflow is **a Word `.docx` template**
 
 The JSON format documented later in this file remains an internal/advanced interchange format for compatibility and automated workflows. It is not exposed as the normal template picker in the product UI.
 
+## Built-in templates
+
+| Template | Layout |
+| --- | --- |
+| Default | One column, Clickra colors, filled table headers. |
+| Minimal | One column, small margins, little decoration. |
+| Academic | Two-column paper in the IEEE conference layout, described below. |
+
+### Academic (two-column paper)
+
+The measurements follow the user's own Markdown → IEEE Word converter (`tool-scripts`, `text/md-to-ieee-docx`), so a paper looks the same whether it comes from that tool or from Clickra. All sizes below are at 100% text size.
+
+| Part | Rule |
+| --- | --- |
+| Page | Margins 54 pt top and bottom, 46.8 pt left and right. The paper-size choice still applies (the converter is always Letter). Page number in the middle of the footer, 9 pt. |
+| Columns | Two equal columns with an 18 pt gap. |
+| Text | Times New Roman and KaiU (written as `DFKai-SB` in Word), 9.5 pt on 12 pt lines, justified, first line indented by 16 pt, all text black. |
+| Title | The first level-one heading: 17 pt, centered, across the page. Later level-one headings look like level two. |
+| Headings | 11.5 pt, 10.5 pt, then 9.5 pt. Headings are not numbered. |
+| Tables | Three-line tables: 1.5 pt rules above and below, a 0.75 pt rule under the header, no fill. Text is 8.5 pt, or 7.5 pt from seven columns up. The header repeats after a break. A table of up to ten rows stays in one place when it fits. |
+| Code | 7.5 pt block; inline code 8.5 pt. The code-block theme choice still applies. |
+
+What goes across both columns is decided once, in `MarkdownPaperFlow`, and used by PDF and Word:
+
+- the title;
+- tables with four or more columns;
+- pictures wider than one column whose width is more than 1.35 times their height;
+- a heading right above one of these.
+
+Everything else stays in the columns. The columns above such an item end at about the same height; in Word this is a continuous section break, in PDF the renderer lays the text out more than once to find the height. A picture keeps its size when it is small and shrinks when it is wider than its space.
+
+Captions: a paragraph right above a table that starts like `表 1　名稱` or `Table 1. Name` becomes the table's caption, and the same kind of paragraph below a picture (`圖 1`, `Figure 1`) becomes the picture's. A sentence that only starts that way (`表 1 列出各項數量。`) stays body text. Without such a paragraph, the text in the picture's brackets is the caption, unless it is only a file name or a placeholder like `image`. Horizontal rules (`---`) are left out.
+
+Not taken over from the converter: abstract and subtitle options, `[[IMG:...]]` marks, and `<!--SUPP-->` blocks.
+
 ## Importing a Word template
 
 1. Start Markdown → PDF or Markdown → Word.
@@ -27,6 +62,8 @@ The importer currently extracts these semantic settings from `word/styles.xml` a
 - `basedOn` style inheritance and Word document defaults where applicable.
 
 Clickra does not copy arbitrary Word XML into the output. Unsupported decorative Word features remain governed by Clickra's renderer-neutral template defaults so PDF and DOCX stay semantically aligned. Paper size, text-size scaling, and code-block theme remain explicit conversion choices.
+
+The number of columns is not read: an imported Word template always gives one column, on the Minimal basis.
 
 The selected DOCX applies only to that conversion. It does not modify the original Word file or install a persistent template into Settings.
 
@@ -62,7 +99,8 @@ The data-only JSON format is retained for backward compatibility, tests, automat
     "accentH2": true,
     "drawH2Bar": true,
     "fillTableHeader": true,
-    "quoteBarWidth": 3
+    "quoteBarWidth": 3,
+    "columns": 1
   },
   "palette": {
     "body": "#334155",
@@ -140,6 +178,7 @@ All numeric layout values are in points.
 | `drawH2Bar` | `true` or `false`. |
 | `fillTableHeader` | `true` or `false`. |
 | `quoteBarWidth` | `0.5`–`12`. |
+| `columns` | `1` or `2`. Only a template with `"base": "academic"` can use `2`, and it does so unless it says `1`. The other rules of the paper layout stay with one column. |
 
 When `margin` is present, it remains the fallback for every side. A supplied side-specific margin overrides only that side; for example, `"margin": 48, "marginLeft": 72` means 48-point top/right/bottom margins and a 72-point left margin.
 
