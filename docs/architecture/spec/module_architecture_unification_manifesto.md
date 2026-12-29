@@ -126,7 +126,7 @@
    - **`Doc/` (文件領域)**：`Word/`, `Excel/`, `Ppt/`, `MarkdownPdf/`, `MarkdownWord/`，可設 `Shared/` 放 COM/Office/Markdown 共用底層工具與契約。
    - **`File/` (檔案組織領域)**：`BatchRename/`, `Classification/` (F2-22)。
    - **`Img/` (圖像處理領域)**：`ToPdf/`, `Compression/`, `FormatConvert/`, `Stitch/`，設 `Shared/` 放 `WicImageHelper.cs` 等專屬底層。
-   - **`Pdf/` (PDF 運算領域)**：`Compression/`, `Decrypt/`, `Merge/`, `Print/`, `Split/`, `ToImage/`, `Translation/`，可設 `Shared/`。
+   - **`Pdf/` (PDF 運算領域)**：`Compression/`, `Decrypt/`, `Merge/`, `Print/`, `Split/`, `ToImage/`, `ToPptx/`, `Translation/`，可設 `Shared/`。
    - **`Sys/` (系統核心領域)**：`HistoryTasks/`, `Settings/`。
 2. **三道機械化防線（CI 守門測試強制約束）**：
    - **防線一（領域根層純淨）**：一級領域根目錄（如 `Modules/Img/`）嚴禁存放任何 `.cs` 散落程式碼，只能存放子目錄。
