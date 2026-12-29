@@ -330,7 +330,7 @@ static partial class TestSuite
         {
             Language = "ja",
             OfficeEngineValue = ClickraSettings.OfficeEngineLibreOffice,
-            LibreOfficePath = "C:\\Fake\\soffice.exe",
+            LibreOfficePath = Path.Combine(Path.GetTempPath(), "Fake", "soffice.exe"),
             LibreOfficeRemovalPendingRestart = true,
             PdfCompressionImageLevel = 2,
             ImageCompressionLevel = 3,
