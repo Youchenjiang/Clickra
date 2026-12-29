@@ -114,7 +114,7 @@ jobs:
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
-          ./scripts/package_windows_cli.ps1 -PublishDir publish/ci/cli -OutDir tmp/win-cli-package
+          ./scripts/package_windows_cli.ps1 -SourceDir publish/ci/cli -OutDir tmp/win-cli-package
           Expand-Archive tmp/win-cli-package/clickra-cli-win-x64.zip -DestinationPath tmp/win-cli-extracted
 
       # Runs the released archive, not the publish folder, so a file missing from the archive fails here.

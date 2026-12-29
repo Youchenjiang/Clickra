@@ -68,7 +68,7 @@ jobs:
         if: matrix.name == 'CLI'
         shell: pwsh
         run: |
-          ./scripts/package_windows_cli.ps1 -PublishDir "publish/${{ matrix.output }}" -OutDir "publish"
+          ./scripts/package_windows_cli.ps1 -SourceDir "publish/${{ matrix.output }}" -OutDir "publish"
 
       - name: Upload ${{ matrix.name }} artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

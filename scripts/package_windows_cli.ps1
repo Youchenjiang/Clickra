@@ -2,18 +2,19 @@
 # Used by ci.yml and release.yml, so CI tests the same file that is released.
 param(
     [Parameter(Mandatory = $true)]
-    [string]$PublishDir,
+    [string]$SourceDir,
     [Parameter(Mandatory = $true)]
     [string]$OutDir
 )
 
+# Not named PublishDir: build_common.ps1 sets a variable of that name in this script.
 . "$PSScriptRoot/build_common.ps1"
 
 $stageDir = Join-Path ([System.IO.Path]::GetTempPath()) "clickra-cli-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 try {
-    Copy-Item "$PublishDir/Clickra.exe" $stageDir
-    Get-ChildItem $PublishDir -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName $stageDir }
+    Copy-Item "$SourceDir/Clickra.exe" $stageDir
+    Get-ChildItem $SourceDir -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName $stageDir }
     Copy-Item (Get-VcRuntimeFile) $stageDir
     Copy-Item (Join-Path (Split-Path $PSScriptRoot -Parent) $script:ThirdPartyNoticesFile) $stageDir
 
