@@ -58,6 +58,7 @@ TestSuite.RegisterOfficeWaitingTests(runner);
 TestSuite.RegisterOpeningOutsideTests(runner);
 TestSuite.RegisterClosingWhileWorkingTests(runner);
 TestSuite.RegisterSecretTextBoxTests(runner);
+TestSuite.RegisterPasswordPromptTests(runner);
 runner.RunGuard("All TestSuite Register* methods are invoked", () =>
     Clickra.Tests.Shared.TestRegistrationGuard.AssertAllRegisterMethodsInvoked(Path.Combine("tests", "Clickra.Desktop.Tests")));
 
