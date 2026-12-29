@@ -714,6 +714,8 @@
   "ui_run_stopped_summary_single": "This file was not converted. To run it again, open History and select Run again.",
   "ui_run_waiting": "Waiting",
   "ui_run_will_be_skipped": "Will be skipped",
+  "ui_secret_hide": "Hide what you typed",
+  "ui_secret_show": "Show what you typed",
   "ui_settings_about_about": "About",
   "ui_settings_about_everything_except_translation_runs_on": "Everything except translation runs on this computer",
   "ui_settings_about_github_project": "GitHub project",
