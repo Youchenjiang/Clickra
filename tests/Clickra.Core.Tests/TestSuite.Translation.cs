@@ -15,6 +15,8 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string TraditionalChinese = "zh-TW";
+
     private const string DfKaiSbFontName = "DFKai-SB";
     private const string CircledNumbersText = "①、②、③";
     private const string PrimaryEngineName = "primary";
@@ -167,18 +169,18 @@ static partial class TestSuite
                 PdfTranslateProcessor.PostProcessTranslation(
                     "The LLM sink keeps user@example.com",
                     "法學碩士的水槽會保留 user @ example . com",
-                    "zh-TW"));
+                    TraditionalChinese));
 
             Assert.Equal(
                 "參考文獻",
-                PdfTranslateProcessor.PostProcessTranslation("REFERENCES", "引用", "zh-TW"));
+                PdfTranslateProcessor.PostProcessTranslation("REFERENCES", "引用", TraditionalChinese));
 
             Assert.Equal(
                 "使用大型語言模型生成",
                 PdfTranslateProcessor.PostProcessTranslation(
                     "Generation with LLMs",
                     "大型語言模型一代",
-                    "zh-TW"));
+                    TraditionalChinese));
 
             Assert.Equal(
                 "使用大型语言模型生成",
@@ -192,7 +194,7 @@ static partial class TestSuite
                 PdfTranslateProcessor.PostProcessTranslation(
                     "automated test generation",
                     "自動測試一代",
-                    "zh-TW"));
+                    TraditionalChinese));
         });
 
         runner.Run("Formula literals are not rendered twice beside placeholders", () =>
@@ -273,7 +275,7 @@ static partial class TestSuite
                 Assert.Equal("identity", translator.Name);
                 Assert.Equal(
                     "Keep layout text unchanged.",
-                    translator.TranslateAsync("Keep layout text unchanged.", "zh-TW", CancellationToken.None)
+                    translator.TranslateAsync("Keep layout text unchanged.", TraditionalChinese, CancellationToken.None)
                         .GetAwaiter()
                         .GetResult());
             }));
@@ -285,7 +287,7 @@ static partial class TestSuite
                 Assert.Equal("synthetic-cjk", translator.Name);
                 string translated = translator.TranslateAsync(
                         "runtime features {v0}.",
-                        "zh-TW",
+                        TraditionalChinese,
                         CancellationToken.None)
                     .GetAwaiter()
                     .GetResult();
@@ -370,7 +372,7 @@ static partial class TestSuite
                 .Select(i => i == 25 ? "FAIL " + new string('x', 280) : $"item-{i} " + new string('x', 280))
                 .ToList();
 
-            var results = translator.TranslateBatchAsync(texts, "zh-TW", CancellationToken.None)
+            var results = translator.TranslateBatchAsync(texts, TraditionalChinese, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
 
@@ -389,7 +391,7 @@ static partial class TestSuite
             var ex = Assert.Throws<Exception>(() =>
                 translator.TranslateBatchAsync(
                         new List<string> { "ok", "FAIL" },
-                        "zh-TW",
+                        TraditionalChinese,
                         CancellationToken.None)
                     .GetAwaiter()
                     .GetResult());
@@ -403,7 +405,7 @@ static partial class TestSuite
             var (translator, primary, fallback) = CreateUnchangedFallbackTranslator();
             const string source = "ASTER: Natural and Multi-language Unit Test Generation with LLMs";
 
-            string result = translator.TranslateAsync(source, "zh-TW", CancellationToken.None)
+            string result = translator.TranslateAsync(source, TraditionalChinese, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
 
@@ -413,7 +415,7 @@ static partial class TestSuite
 
             var batch = translator.TranslateBatchAsync(
                     new List<string> { source },
-                    "zh-TW",
+                    TraditionalChinese,
                     CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
@@ -426,7 +428,7 @@ static partial class TestSuite
             var (translator, _, fallback) = CreateUnchangedFallbackTranslator();
             const string source = "ACM ISBN 979-8-4007-2426-8/26/04 https://doi.org/10.1145/3786583.3786868";
 
-            string result = translator.TranslateAsync(source, "zh-TW", CancellationToken.None)
+            string result = translator.TranslateAsync(source, TraditionalChinese, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
 
@@ -440,7 +442,7 @@ static partial class TestSuite
 
             string result = translator.TranslateAsync(
                     "B.3 CoppeliaSim",
-                    "zh-TW",
+                    TraditionalChinese,
                     CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
@@ -456,7 +458,7 @@ static partial class TestSuite
 
             string result = translator.TranslateAsync(
                     "B.3 Experimental Setup",
-                    "zh-TW",
+                    TraditionalChinese,
                     CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
@@ -511,7 +513,7 @@ static partial class TestSuite
             Assert.Throws<OperationCanceledException>(() =>
                 translator.TranslateBatchAsync(
                         new List<string> { "cancel me" },
-                        "zh-TW",
+                        TraditionalChinese,
                         cts.Token)
                     .GetAwaiter()
                     .GetResult());
@@ -529,7 +531,7 @@ static partial class TestSuite
 
                 var result = translator.TranslateBatchAsync(
                         new List<string> { "deadline test" },
-                        "zh-TW",
+                        TraditionalChinese,
                         CancellationToken.None)
                     .GetAwaiter()
                     .GetResult();
@@ -548,7 +550,7 @@ static partial class TestSuite
 
                 Assert.Throws<TimeoutException>(() => translator.TranslateBatchAsync(
                         new List<string> { "deadline test" },
-                        "zh-TW",
+                        TraditionalChinese,
                         CancellationToken.None)
                     .GetAwaiter()
                     .GetResult());
@@ -1055,7 +1057,7 @@ static partial class TestSuite
                 "Inline bold markers were not preserved by the layout tokenizer.");
             Assert.Equal(
                 "{b}程式碼覆蓋率:{/b} body",
-                PostProcessor.Process("{b}Code coverage:{/b} body", "{b}程式碼覆蓋率:{/b} body", "zh-TW"));
+                PostProcessor.Process("{b}Code coverage:{/b} body", "{b}程式碼覆蓋率:{/b} body", TraditionalChinese));
         });
 
         runner.Run("Uniform bold PDF paragraphs do not send per-line style markers", () =>
@@ -1080,19 +1082,19 @@ static partial class TestSuite
                 TranslationResultQualityGuard.FindProblem(
                     "{b}Important{/b} body",
                     "{b}重要}/b}正文",
-                    "zh-TW") != null,
+                    TraditionalChinese) != null,
                 "A corrupted closing bold marker must fail closed.");
             Assert.True(
                 TranslationResultQualityGuard.FindProblem(
                     "Despite this effort, usable tools remain scarce.",
                     "儘管付出了這樣的努力，儘管付出了這樣的努力，儘管付出了這樣的努力。",
-                    "zh-TW") != null,
+                    TraditionalChinese) != null,
                 "A tripled provider phrase must fail closed.");
             Assert.True(
                 TranslationResultQualityGuard.FindProblem(
                     "We evaluate standard and enterprise Java applications.",
                     "我們評估標準 as well as a 大型基準。",
-                    "zh-TW") != null,
+                    TraditionalChinese) != null,
                 "An English connective run in CJK output must fail closed.");
         });
 
@@ -1102,7 +1104,7 @@ static partial class TestSuite
                 PostProcessor.Process(
                     "Abstract—Implementing automated unit tests is important.",
                     "摘要：實作 自動化 單元 測試 是 一項 重要 但 耗時 的 活動 。",
-                    "zh-TW")));
+                    TraditionalChinese)));
 
         runner.Run("Academic table headers stay bypassed and bold", () =>
         {
@@ -1125,7 +1127,7 @@ static partial class TestSuite
             var results = PdfTranslationBatchRunner.TranslatePageBatches(
                 translator,
                 source,
-                "zh-TW",
+                TraditionalChinese,
                 new PdfTranslationBatchContext(0, 1, null, ""),
                 cancellationToken: CancellationToken.None);
 
@@ -1145,7 +1147,7 @@ static partial class TestSuite
                     PdfTranslationBatchRunner.TranslatePageBatches(
                         translator,
                         new List<string> { "hung" },
-                        "zh-TW",
+                        TraditionalChinese,
                         new PdfTranslationBatchContext(0, 1, null, ""),
                         cancellationToken: CancellationToken.None));
 
