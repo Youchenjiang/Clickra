@@ -159,10 +159,6 @@ static partial class TestSuite
                         && Math.Abs(academic.Layout.EffectiveMarginLeftPoints - 46.8) < 0.01
                         && Math.Abs(academic.Layout.FirstLineIndentPoints - 16d) < 0.01,
                 "Academic layout must use the 0.75/0.65 inch margins and first-line indent of a two-column paper.");
-            Assert.True(academic.Layout.Columns is { Count: 2 } && modern.Layout.Columns is null && minimal.Layout.Columns is null,
-                "Only Academic runs in two columns.");
-            Assert.True(academic.Layout.RuledTables && !modern.Layout.RuledTables && !minimal.Layout.RuledTables,
-                "Only Academic uses three-line tables.");
             Assert.True(academic.Layout.CenterH1 && academic.Layout.JustifyBody,
                 "Academic documents must center the title instead of reusing report-style heading alignment.");
             Assert.True(Math.Abs(academic.Layout.BlockGapPoints - 0d) < 0.01,

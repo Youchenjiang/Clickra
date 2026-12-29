@@ -32,6 +32,16 @@ static partial class TestSuite
 
     private static void RegisterPaperPlanTests(TestRunner runner)
     {
+        runner.Run("Markdown paper: only the Academic template is a paper", () =>
+        {
+            MarkdownLayout academic = MarkdownTemplateCatalog.Academic.Layout;
+            Assert.True(academic.Columns is { Count: 2 } && academic.RuledTables && academic.PageNumbers,
+                "Academic must have two columns, three-line tables and page numbers.");
+            Assert.True(new[] { MarkdownTemplateCatalog.Default, MarkdownTemplateCatalog.Minimal }
+                    .All(template => template.Layout is { Columns: null, RuledTables: false, PageNumbers: false }),
+                "Default and Minimal must stay in one column.");
+        });
+
         runner.Run("Markdown paper: the title and wide tables go across the page", () =>
         {
             IReadOnlyList<MarkdownFlowItem> items = PlanPaper(
@@ -42,7 +52,7 @@ static partial class TestSuite
 
         runner.Run("Markdown paper: a caption moves with its table and a sentence stays in the text", () =>
         {
-            Assert.True(PlanPaper($"表 1　各項數量\n\n{WideTable}").Single().Caption is not null, "A caption must belong to the table below it.");
+            Assert.True(PlanPaper($"表 1\u3000各項數量\n\n{WideTable}").Single().Caption is not null, "A caption must belong to the table below it.");
             Assert.True(PlanPaper($"Table 2. Results of each run.\n\n{WideTable}").Single().Caption is not null, "An English caption may end with a full stop.");
             IReadOnlyList<MarkdownFlowItem> sentence = PlanPaper($"表 1 列出各項數量。\n\n{WideTable}");
             Assert.True(sentence.Count == 2 && sentence[1].Caption is null, "A sentence about a table is body text.");
@@ -50,7 +60,7 @@ static partial class TestSuite
 
         runner.Run("Markdown paper: only pictures that are wide and larger than a column go across the page", () =>
         {
-            MarkdownFlowItem Figure(double width, double height, string text = "Flow") =>
+            static MarkdownFlowItem Figure(double width, double height, string text = "Flow") =>
                 PlanPaper($"![{text}](a.png)", ("a.png", width, height)).Single();
             Assert.True(Figure(900, 400) is { Kind: MarkdownFlowKind.Figure, AcrossPage: true }, "A wide picture must go across the page.");
             Assert.False(Figure(200, 80).AcrossPage, "A small picture must stay in its column.");
@@ -59,7 +69,7 @@ static partial class TestSuite
             Assert.True(Figure(900, 400, "a.png").Caption is null && Figure(900, 400, "image-20260101").Caption is null,
                 "A file name or a generated name is not a caption.");
             Assert.True(PlanPaper("![Flow](missing.png)").Single().Kind == MarkdownFlowKind.Block, "A missing picture stays body text.");
-            Assert.True(PlanPaper("![Flow](a.png)\n\n圖 1　流程", ("a.png", 900, 400)).Count == 1, "A written caption below the picture belongs to it.");
+            Assert.True(PlanPaper("![Flow](a.png)\n\n圖 1\u3000流程", ("a.png", 900, 400)).Count == 1, "A written caption below the picture belongs to it.");
         });
 
         runner.Run("Markdown paper: a JSON template can choose one or two columns", () =>
@@ -183,7 +193,7 @@ static partial class TestSuite
                 var firstOfLine = pdf.GetPage(1).Letters
                     .Where(letter => letter.BoundingBox.Bottom > 50 && letter.Value.Trim().Length > 0)
                     .GroupBy(letter => Math.Round(letter.StartBaseLine.Y))
-                    .Select(line => line.OrderBy(letter => letter.StartBaseLine.X).First().Value);
+                    .Select(line => line.MinBy(letter => letter.StartBaseLine.X)!.Value);
                 Assert.False(firstOfLine.Contains("，"), "A comma must stay with the text before it.");
             }));
     }
