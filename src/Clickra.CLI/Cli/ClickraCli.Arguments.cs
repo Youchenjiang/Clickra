@@ -73,7 +73,10 @@ namespace Clickra
                 Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
                 Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
             }
-            catch { }
+            catch
+            {
+                // No terminal to write to: the command still runs, only without printed text.
+            }
         }
 
         /// <summary>Writes an inline progress line to the console with ANSI colors and Unicode bar when supported.</summary>
