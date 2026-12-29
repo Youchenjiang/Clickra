@@ -52,6 +52,7 @@
 - 右鍵選單轉檔完成後的通知，以及點通知開啟 Clickra（[office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節第 7、8 項）。
 - 用過右鍵選單後關閉 Clickra，沒有留下背景程序（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 輸出檔名相同時的自動編號（4.2.1.0）。
+- 密碼欄在中文輸入法下直接打出英文，離開後恢復（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -194,6 +195,8 @@
     - [x] Linux 桌面版與安裝包（預覽：`clickra-desktop-linux-x64.AppImage`、`clickra-desktop-linux-arm64.AppImage`，GNOME；4.2.3.0 以前是 tar.gz）
 
     - [x] **階段：改用一般的安裝檔（`feat/unix-installers`，2026-12-29）**：macOS 改為 dmg、Linux 改為 AppImage；修正 Linux x64 桌面版在 Ubuntu 24.04 打不開（編譯環境固定在 Ubuntu 24.04 並檢查 glibc）；補上 Windows 命令列版缺少的 WebP 檔案。詳見 [unix_desktop_plan.md](specs/unix_desktop_plan.md) 第 8 節
+
+    - [x] **階段：密碼與金鑰欄位（`fix/password-box`，2026-12-30）**：游標在欄位裡時不使用輸入法、可以顯示輸入的內容、按 Enter 直接解鎖；規範見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 7 節
 
     - [x] macOS／Linux 的右鍵整合（預覽：macOS `NSServices`＋`ServicesMenu.strings`；Linux Nautilus／Nemo／KDE／Thunar 設定檔與設定頁開關）
 

@@ -55,6 +55,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - `TestSuite.OpeningOutside`：三個平台各自啟動的程式與失敗時的退路、記錄檔與問題回報；歷史列的開啟資料夾、再轉一次、繼續，在檔案、資料夾或磁碟機不見時的說明與按鈕（磁碟機只在 Windows 測）。
   - `TestSuite.ClosingWhileWorking`：關閉時的詢問、停止、在背景繼續、記住選擇、詢問時剛好做完、從系統匣叫回視窗。
 - 學術範本的 IEEE 雙欄（2026-12-30，`feat/academic-columns`）：`TestSuite.MarkdownPaper` 檢查哪些內容跨欄、圖表說明的判斷、Word 的分節與三線表、PDF 的欄位置與兩欄等高，以及 JSON 範本的 `columns`；`TestSuite.MarkdownWordFormat` 用內建範本檢查 Word 圖片不被切掉、編號清單重新起算、字型名稱與屬性順序。真正的 Word 只能實機驗（第 3.4 節）。
+- 密碼與金鑰欄位（2026-12-30，`fix/password-box`）：`TestSuite.SecretTextBox` 檢查輸入法只在游標停在欄位時關閉、眼睛用滑鼠與鍵盤都能切換、Enter 只送出一次，選字時的 Enter 不送出；`TestSuite.PasswordPrompts` 只用鍵盤，在精簡視窗、檔案列與「解密 PDF」卡片解開真的有密碼的 PDF。另有守衛：畫面上隱藏的欄位都要用 `SecretTextBox`。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
@@ -105,6 +106,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。**多螢幕混合縮放情境**：本機若僅有單一主要顯示器或無法動態切換多螢幕 Per-Monitor DPI，跨螢幕拖曳視窗時的 Avalonia RenderScaling 動態重繪、以及實體雙螢幕右鍵首次出現是否閃爍屬於無法在 Headless 環境完整自動覆蓋的限制，需仰賴實機多螢幕驗證（定位純函式已於 `Clickra.Desktop.Tests` 驗證）。
 - macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（從 dmg 取出的 `Clickra.app`、直接執行的 AppImage）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫，並確認啟動後右鍵設定檔指向 AppImage 檔案而不是暫存的掛載資料夾；**從瀏覽器下載後第一次開啟 dmg 與 App 的提示、各 Linux 桌面環境按兩下 AppImage 的反應**只能實機驗；**`ManagedGifEncoder`（macOS／Linux 共用 GIF 輸出）**：本機已通過 SkiaSharp GIF 解碼、少色無損（含透明與 ±1 相近色）、255/256/257 顏色邊界、LZW 邊界、漸層 PSNR 與 4000×3000 基準測試；**macOS `ImageIO`（HEIC 輸入輸出／TIFF 輸入）**：P/Invoke 封裝已建立，實機解編碼驗證標為「**待 CI 驗證**」；**Linux TIFF 輸入**：`BitMiracle.LibTiff.NET` 探測待 CI 驗證；**Intel Mac（`osx-x64`）CI runner `macos-15-intel` 預計於 2027-08-02 開始退場、2027-11-29 完全退役**（屆時須改由 Apple Silicon Rosetta 或實機驗證）；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
+- **密碼欄的輸入法**：測試環境沒有輸入法，只能檢查 Clickra 有要求關閉。要在 Windows 用中文輸入法試：右鍵精簡視窗與主視窗的密碼欄直接打出英文；離開欄位、換到別的程式再回來，輸入法和原來一樣。
 - **關閉後清掉右鍵選單殘留程序**：守衛只檢查 `Program.cs` 有呼叫；要在 Windows 用右鍵選單開一次、關掉視窗後立刻從設定解除安裝，確認不會顯示仍在執行。
 
 ### 3.5 沒有量測，或數字不能代表的
