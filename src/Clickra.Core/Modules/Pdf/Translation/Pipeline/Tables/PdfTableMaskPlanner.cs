@@ -39,15 +39,8 @@ internal static class PdfTableMaskPlanner
         IReadOnlyList<TableMaskRegion> regions,
         double minOverlapX = 30.0, double minOverlapY = 5.0)
     {
-        foreach (var region in regions)
-        {
-            if (ParagraphOverlapsTableMask(paraX0, paraY0, paraX1, paraY1,
-                    region.X0, region.Y0, region.X1, region.Y1, minOverlapX, minOverlapY))
-            {
-                return true;
-            }
-        }
-        return false;
+        var paragraph = new TableMaskRegion(paraX0, paraY0, paraX1, paraY1);
+        return regions.Any(region => ParagraphOverlapsTableMask(paragraph, region, minOverlapX, minOverlapY));
     }
 
     public static int MarkParagraphsInsideTableMasks(
@@ -134,12 +127,11 @@ internal static class PdfTableMaskPlanner
     }
 
     public static bool ParagraphOverlapsTableMask(
-        double paraX0, double paraY0, double paraX1, double paraY1,
-        double tableMaskX0, double tableMaskY0, double tableMaskX1, double tableMaskY1,
+        TableMaskRegion paragraph, TableMaskRegion tableMask,
         double minOverlapX = 30.0, double minOverlapY = 5.0)
     {
-        double overlapX = Math.Min(paraX1, tableMaskX1) - Math.Max(paraX0, tableMaskX0);
-        double overlapY = Math.Min(paraY1, tableMaskY1) - Math.Max(paraY0, tableMaskY0);
+        double overlapX = Math.Min(paragraph.X1, tableMask.X1) - Math.Max(paragraph.X0, tableMask.X0);
+        double overlapY = Math.Min(paragraph.Y1, tableMask.Y1) - Math.Max(paragraph.Y0, tableMask.Y0);
         return overlapX >= minOverlapX && overlapY >= minOverlapY;
     }
 

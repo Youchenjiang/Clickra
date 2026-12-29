@@ -19,17 +19,6 @@ namespace Clickra.Core.Diagnostics;
             }
         }
 
-        public static void LogMask(int page, double paraY0, double paraY1,
-            double mx0, double my0, double mx1, double my1,
-            double my1BeforeClamp, double renderedH)
-        {
-            string skipped = my0 >= my1 - 0.5 ? " -> SKIP" : "";
-            lock (_lock)
-            {
-                _lines.Add($"P{page} MASK paraY=[{paraY0:F1},{paraY1:F1}] mask=[{mx0:F1},{my0:F1},{mx1:F1},{my1:F1}] beforeClamp={my1BeforeClamp:F1} rendH={renderedH:F1} h={(my1 - my0):F1}{skipped}");
-            }
-        }
-
         public static void LogRender(RenderDebugInfo info)
         {
             string preview = info.Text.Replace('\r', ' ').Replace('\n', ' ').Trim();

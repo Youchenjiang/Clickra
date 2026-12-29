@@ -238,8 +238,7 @@ internal static class PdfOverlayMaskPlanner
                 !PdfMaskGeometry.ParagraphSharesColumnWithRegion(para.X0, para.X1, region, pageWidth, 15.0))
                 continue;
             if (PdfTableMaskPlanner.ParagraphOverlapsTableMask(
-                para.X0, para.Y0, para.X1, para.Y1,
-                region.X0, region.Y0, region.X1, region.Y1, 15.0, 3.0)) return true;
+                new TableMaskRegion(para.X0, para.Y0, para.X1, para.Y1), region, 15.0, 3.0)) return true;
         }
         return false;
     }
