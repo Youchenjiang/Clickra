@@ -15,6 +15,8 @@ internal static class OfficeEngineLock
     internal const string PowerPointMutexName = "Local\\ClickraEngineLock_PowerPoint_v1";
     internal const string LibreOfficeMutexName = "Local\\ClickraEngineLock_LibreOffice_v1";
 
+    private static readonly TimeSpan CancellationCheckInterval = TimeSpan.FromMilliseconds(100);
+
     private static readonly AsyncLocal<string?> CurrentWaitingEngineValue = new();
 
     internal static string? CurrentWaitingEngine => CurrentWaitingEngineValue.Value;
@@ -103,17 +105,16 @@ internal static class OfficeEngineLock
         }
     }
 
+    /// <summary>
+    /// Waits in short turns, because macOS and Linux cannot wait for a named mutex and a cancellation at once.
+    /// </summary>
     private static bool WaitForMutexOrCancel(Mutex mutex, CancellationToken cancellationToken)
     {
-        WaitHandle[] handles = [mutex, cancellationToken.WaitHandle];
         try
         {
-            int signaled = WaitHandle.WaitAny(handles);
-            if (signaled == 1)
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-            return signaled == 0;
+            while (!mutex.WaitOne(CancellationCheckInterval))
+                cancellationToken.ThrowIfCancellationRequested();
+            return true;
         }
         catch (AbandonedMutexException)
         {
