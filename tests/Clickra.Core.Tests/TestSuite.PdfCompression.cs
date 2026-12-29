@@ -22,10 +22,14 @@ static partial class TestSuite
     private const string LevelSmall = "small";
     private const string LevelBalanced = "balanced";
     private const string LevelHigh = "high";
+    private const string EnglishLocale = "en-US";
+    private const string ChineseLocale = "zh-TW";
 
     public static void RegisterPdfCompressionTests(TestRunner runner)
     {
         RegisterPdfCompressionOptionAndProcessorTests(runner);
+        RegisterPdfCompressionSummaryTests(runner);
+        RegisterPdfCompressionCorpusTests(runner);
         RegisterPdfCompressionOptimizationTests(runner);
         RegisterPdfCompressionPresetTests(runner);
         RegisterPdfCompressionUseCaseTests(runner);
@@ -80,12 +84,13 @@ static partial class TestSuite
             Assert.Equal(input, engine.InputPath);
             Assert.Equal(output, engine.OutputPath);
         }));
+    }
 
-        const string zhTwLocale = "zh-TW";
-
+    private static void RegisterPdfCompressionSummaryTests(TestRunner runner)
+    {
         runner.Run("PDF compression formats size reduction summary", () =>
         {
-            string summary = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 5_138_022, zhTwLocale);
+            string summary = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 5_138_022, ChineseLocale);
 
             Assert.True(summary.Contains("5.06 MB → 4.9 MB"), $"Expected before and after sizes in summary, got: {summary}");
             Assert.True(summary.Contains("小了 3%"), $"Expected a whole-percent reduction in summary, got: {summary}");
@@ -93,310 +98,273 @@ static partial class TestSuite
 
         runner.Run("PDF compression explains unchanged output size", () =>
         {
-            string summary = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, zhTwLocale);
+            string summary = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, ChineseLocale);
 
             Assert.True(summary.Contains("已經很難再壓縮"), $"Expected unchanged-size explanation, got: {summary}");
         });
 
         runner.Run("PDF compression reports partial and total image downsample failures honestly", () =>
         {
-            string partial = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 4_000_000, zhTwLocale, failedImages: 2);
+            string partial = NativePdfCompressionEngine.FormatCompressionSummary(5_308_416, 4_000_000, ChineseLocale, failedImages: 2);
             Assert.True(partial.Contains("2 張圖片沒有壓縮"), $"Expected partial failure count, got: {partial}");
 
-            string failedAll = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, zhTwLocale, failedImages: 1);
+            string failedAll = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, ChineseLocale, failedImages: 1);
             Assert.True(!failedAll.Contains("已經很難再壓縮"), $"Must not claim hardly compressible when images failed, got: {failedAll}");
             Assert.True(failedAll.Contains("1 張圖片沒有壓縮"), $"Expected failure count in unchanged summary, got: {failedAll}");
 
-            string failedEnOne = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, "en-US", failedImages: 1);
+            string failedEnOne = NativePdfCompressionEngine.FormatCompressionSummary(1024, 1200, EnglishLocale, failedImages: 1);
             Assert.True(failedEnOne.Contains("1 image couldn’t be compressed"), $"Expected singular English failure, got: {failedEnOne}");
         });
 
-        runner.Run("PDF compression sample corpus generates valid 7-category PDFs and parses via PdfPig", () =>
+        runner.Run("PDF compression explains why a file did not get smaller", TestPdfCompressionNoSavingsReasons);
+    }
+
+    private static void RegisterPdfCompressionCorpusTests(TestRunner runner)
+    {
+        runner.Run("PDF compression sample corpus generates valid 7-category PDFs and parses via PdfPig",
+            () => RunInTempDirectory("pdf-corpus", TestPdfCompressionCorpusIsValid));
+        runner.Run("PDF compression items A, B, and I shrink Flate/SMask/duplicates losslessly and never bloat",
+            () => RunInTempDirectory("pdf-abi", TestPdfCompressionCorpusSavings));
+        runner.Run("PDF compression unlocks an owner-restricted PDF even when it gets no smaller",
+            () => RunInTempDirectory("pdf-unlock", TestPdfCompressionUnlocksOwnerRestrictedPdf));
+        runner.Run("PDF compression keeps existing PNG row filters intact at high quality",
+            () => RunInTempDirectory("pdf-predictor", TestPdfCompressionPreservesPredictor));
+        runner.Run("PDF compression limits how far very high-DPI images shrink",
+            () => RunInTempDirectory("pdf-extreme-dpi", TestPdfCompressionLimitsExtremeDownscale));
+        runner.Run("PDF compression keeps anti-aliased screenshots lossless",
+            () => RunInTempDirectory("pdf-screenshot", TestPdfCompressionKeepsScreenshotsLossless));
+    }
+
+    private static void TestPdfCompressionNoSavingsReasons()
+    {
+        string textReason = NativePdfCompressionEngine.FormatCompressionSummary(
+            1024, 1024, ChineseLocale, 0, PdfCompressionNoSavingsReason.MainlyTextOrVectors);
+        string smallReason = NativePdfCompressionEngine.FormatCompressionSummary(
+            1024, 1024, EnglishLocale, 0, PdfCompressionNoSavingsReason.ImagesAlreadySmall);
+        string unsupportedReason = NativePdfCompressionEngine.FormatCompressionSummary(
+            1024, 1024, ChineseLocale, 0, PdfCompressionNoSavingsReason.UnsupportedImageFormats);
+        Assert.True(textReason.Contains("文字和線條圖", StringComparison.Ordinal), $"Unexpected text reason: {textReason}");
+        Assert.True(smallReason.Contains("already small", StringComparison.Ordinal), $"Unexpected small reason: {smallReason}");
+        Assert.True(unsupportedReason.Contains("無法壓縮的圖片格式", StringComparison.Ordinal), $"Unexpected unsupported reason: {unsupportedReason}");
+    }
+
+    private static void TestPdfCompressionCorpusIsValid(string tempDir)
+    {
+        IReadOnlyList<string> samples = PdfCompressionSampleCorpus.GenerateAll(tempDir);
+        Assert.True(samples.Count == 7, $"Expected 7 corpus samples, got {samples.Count}");
+        foreach (string sample in samples)
         {
-            string tempDir = Path.Combine(GetTestDataRoot(), $"pdf-corpus-{Guid.NewGuid():N}");
-            try
-            {
-                IReadOnlyList<string> samples = PdfCompressionSampleCorpus.GenerateAll(tempDir);
-                Assert.True(samples.Count == 7, $"Expected 7 corpus samples, got {samples.Count}");
-                foreach (string sample in samples)
-                {
-                    var breakdown = PdfCompressionBenchmark.InspectPdf(sample);
-                    Assert.True(breakdown.PageCount >= 1 && breakdown.FileBytes > 0, $"Invalid sample {sample}");
-                    int pigPages = PdfCompressionBenchmark.VerifyWithPdfPig(sample);
-                    Assert.True(pigPages == breakdown.PageCount, $"PdfPig page count mismatch for {sample}");
-                }
-            }
-            finally
-            {
-                if (Directory.Exists(tempDir))
-                    Directory.Delete(tempDir, recursive: true);
-            }
+            var breakdown = PdfCompressionBenchmark.InspectPdf(sample);
+            Assert.True(breakdown.PageCount >= 1 && breakdown.FileBytes > 0, $"Invalid sample {sample}");
+            int pigPages = PdfCompressionBenchmark.VerifyWithPdfPig(sample);
+            Assert.True(pigPages == breakdown.PageCount, $"PdfPig page count mismatch for {sample}");
+        }
+    }
+
+    private static void TestPdfCompressionCorpusSavings(string tempDir)
+    {
+        foreach (string sample in PdfCompressionSampleCorpus.GenerateAll(tempDir))
+        {
+            foreach (string level in new[] { LevelSmall, LevelBalanced, LevelHigh })
+                AssertCorpusSampleCompressesSafely(sample, level);
+        }
+
+        AssertCorpusSavings(tempDir, "01_poster_alpha", LevelHigh, 0.85);
+        AssertCorpusSavings(tempDir, "06_repeated_logo", LevelHigh, 0.30);
+        AssertCorpusSavings(tempDir, "02_scanned_doc", LevelBalanced, 0.75);
+        AssertCorpusSavings(tempDir, "03_photo_album", LevelBalanced, 0.30);
+        AssertCorpusSavings(tempDir, "07_same_size_grid", LevelBalanced, 0.50);
+
+        byte[] textIn = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only.pdf"));
+        byte[] textOut = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only_high.pdf"));
+        Assert.True(textIn.AsSpan().SequenceEqual(textOut), "Expected byte-for-byte original copy when output >= input.");
+    }
+
+    private static void AssertCorpusSampleCompressesSafely(string sample, string level)
+    {
+        string stem = Path.GetFileNameWithoutExtension(sample);
+        string output = CompressBeside(sample, level);
+
+        long inBytes = new FileInfo(sample).Length;
+        long outBytes = new FileInfo(output).Length;
+        Assert.True(outBytes <= inBytes, $"Output bloated for {stem} [{level}]: {inBytes} -> {outBytes}");
+        Assert.True(PdfCompressionBenchmark.VerifyWithPdfPig(output) == PdfCompressionBenchmark.InspectPdf(sample).PageCount,
+            $"PdfPig page count mismatch for {stem} [{level}]");
+        PdfCompressionBenchmark.VerifyAllStreamsDecode(output);
+
+        var diff = PdfCompressionBenchmark.CompareVisuals(sample, output, null);
+        bool expectLossless = level == LevelHigh || stem == "05_text_only";
+        Assert.True(!expectLossless || diff.MaxChannelDiff == 0,
+            $"Expected lossless visual identity for {stem} [{level}], got maxDiff={diff.MaxChannelDiff}");
+        if (stem == "04_charts_screenshots")
+            AssertImagesStayFlate(output, $"Expected {stem} [{level}] graphics to stay lossless Flate, never JPEG.");
+    }
+
+    private static void AssertCorpusSavings(string directory, string stem, string level, double maxRatio)
+    {
+        long inBytes = new FileInfo(Path.Combine(directory, $"{stem}.pdf")).Length;
+        long outBytes = new FileInfo(Path.Combine(directory, $"{stem}_{level}.pdf")).Length;
+        Assert.True(outBytes < inBytes * maxRatio,
+            $"Expected {stem} [{level}] to end below {maxRatio:P0} of its size, got {inBytes} -> {outBytes}");
+    }
+
+    private static void AssertImagesStayFlate(string pdfPath, string failureMessage) =>
+        Assert.True(
+            PdfCompressionBenchmark.InspectPdf(pdfPath).Images.All(im => im.Filter.Contains("Flate", StringComparison.OrdinalIgnoreCase)),
+            failureMessage);
+
+    /// <summary>Compresses into the same directory as <c>name_level.pdf</c> and returns that path.</summary>
+    private static string CompressBeside(string input, string level)
+    {
+        string output = Path.Combine(Path.GetDirectoryName(input)!, $"{Path.GetFileNameWithoutExtension(input)}_{level}.pdf");
+        new NativePdfCompressionEngine().Compress(input, output, new Dictionary<string, object> { { LevelKey, level } });
+        return output;
+    }
+
+    private static void TestPdfCompressionUnlocksOwnerRestrictedPdf(string tempDir)
+    {
+        string lockedInput = Path.Combine(tempDir, "owner_locked.pdf");
+        using (var lockedDoc = new PdfDocument())
+        {
+            var p = lockedDoc.AddPage();
+            using (var gfx = XGraphics.FromPdfPage(p))
+                gfx.DrawRectangle(XBrushes.SteelBlue, 20, 20, 100, 40);
+            lockedDoc.SecuritySettings.OwnerPassword = "owner-secret";
+            lockedDoc.SecuritySettings.PermitModifyDocument = false;
+            lockedDoc.Save(lockedInput);
+        }
+
+        using var reopened = PdfReader.Open(CompressBeside(lockedInput, LevelHigh), PdfDocumentOpenMode.Import);
+        Assert.True(reopened.SecurityHandler == null || reopened.SecurityHandler.Elements.Count == 0,
+            "Expected owner-encrypted PDF output to be unlocked even when output >= input.");
+    }
+
+    private static void TestPdfCompressionPreservesPredictor(string tempDir)
+    {
+        const int size = 64;
+        const int rowBytes = size * 3;
+        byte[] encoded = new byte[size * (rowBytes + 1)];
+        for (int i = 0; i < size * rowBytes; i++)
+        {
+            // Each row starts with a 0 byte: the "None" filter, under a /Predictor 15 tag.
+            encoded[i / rowBytes * (rowBytes + 1) + 1 + i % rowBytes] = (byte)((i * 17) & 0xFF);
+        }
+
+        string input = Path.Combine(tempDir, "predictor_preserved.pdf");
+        using (var doc = new PdfDocument())
+        {
+            var page = doc.AddPage();
+            PdfDictionary image = AddFlateRgbImage(doc, size, size, encoded);
+            var parms = new PdfDictionary(doc);
+            parms.Elements.SetInteger("/Predictor", 15);
+            parms.Elements.SetInteger("/Colors", 3);
+            parms.Elements.SetInteger(PdfKey.BitsPerComponent, 8);
+            parms.Elements.SetInteger("/Columns", size);
+            image.Elements[PdfKey.DecodeParms] = parms;
+            DrawImages(doc, page, "q 64 0 0 64 0 0 cm /Im1 Do Q\n", ("/Im1", image));
+            doc.Save(input);
+        }
+
+        string output = CompressBeside(input, LevelHigh);
+        PdfCompressionBenchmark.VerifyAllStreamsDecode(output);
+        Assert.True(PdfCompressionBenchmark.CompareVisuals(input, output, null).MaxChannelDiff == 0,
+            "Expected HighQuality to preserve /DecodeParms predictor stream with zero visual diff.");
+    }
+
+    private static void TestPdfCompressionLimitsExtremeDownscale(string tempDir)
+    {
+        byte[] badge = new byte[400 * 400 * 3];
+        for (int i = 0; i < badge.Length; i++)
+            badge[i] = (byte)((i * 13) & 0xFF);
+        byte[] logo = CreateRgbPixels(1200, 400, (x, y) => (
+            (byte)((x * 255 / 1200) ^ ((y >> 3) * 17)),
+            (byte)(y * 255 / 400),
+            (byte)(((x + y) * 19) & 0xFF)));
+
+        string input = Path.Combine(tempDir, "extreme_dpi.pdf");
+        using (var doc = new PdfDocument())
+        {
+            var page = doc.AddPage();
+            PdfDictionary badgeImage = AddFlateRgbImage(doc, 400, 400, badge);
+            PdfDictionary logoImage = AddFlateRgbImage(doc, 1200, 400, logo);
+            // ImBadge: 400px at 28.34pt -> 1016 DPI; ImLogo: 1200px at 24pt -> 3600 DPI
+            DrawImages(doc, page, "q 28.34 0 0 28.34 10 10 cm /ImBadge Do Q\nq 24 0 0 8 50 10 cm /ImLogo Do Q\n",
+                ("/ImBadge", badgeImage), ("/ImLogo", logoImage));
+            doc.Save(input);
+        }
+
+        var images = PdfCompressionBenchmark.InspectPdf(CompressBeside(input, LevelBalanced)).Images;
+        var outBadge = images.First(i => i.Width == i.Height);
+        var outLogo = images.First(i => i.Width > i.Height);
+        Assert.True(outBadge.Width >= 128 && outBadge.Height >= 128, $"Expected >=128px floor on 1016 DPI image, got {outBadge.Width}x{outBadge.Height}");
+        Assert.True(outLogo.Width >= 300 && outLogo.Height >= 128 && outLogo.Width < 1200,
+            $"Expected 3600 DPI 1200x400 image to apply 4x cap & 128px floor, got {outLogo.Width}x{outLogo.Height}");
+    }
+
+    private static void TestPdfCompressionKeepsScreenshotsLossless(string tempDir)
+    {
+        // 96% flat UI background, then an anti-aliased edge with more than 260 distinct colors.
+        byte[] screenshot = CreateRgbPixels(300, 300, (x, y) =>
+        {
+            if (y < 290)
+                return (245, 247, 250);
+            int v = (x + y * 3) % 270;
+            return ((byte)(v & 0xFF), (byte)((v >> 1) & 0xFF), (byte)((v * 7) & 0xFF));
         });
 
-        runner.Run("PDF compression items A, B, and I shrink Flate/SMask/duplicates losslessly and never bloat", () =>
+        string input = Path.Combine(tempDir, "aa_screenshot.pdf");
+        using (var doc = new PdfDocument())
         {
-            string tempDir = Path.Combine(GetTestDataRoot(), $"pdf-abi-{Guid.NewGuid():N}");
-            try
-            {
-                IReadOnlyList<string> samples = PdfCompressionSampleCorpus.GenerateAll(tempDir);
-                var engine = new NativePdfCompressionEngine();
+            var page = doc.AddPage();
+            DrawImages(doc, page, "q 72 0 0 72 10 10 cm /ImShot Do Q\n", ("/ImShot", AddFlateRgbImage(doc, 300, 300, screenshot)));
+            doc.Save(input);
+        }
 
-                foreach (string sample in samples)
-                {
-                    string name = Path.GetFileName(sample);
-                    long inBytes = new FileInfo(sample).Length;
+        string output = CompressBeside(input, LevelBalanced);
+        PdfCompressionBenchmark.VerifyAllStreamsDecode(output);
+        AssertImagesStayFlate(output, "Expected anti-aliased screenshot (>=70% top-16 coverage) to stay lossless Flate, never JPEG.");
+    }
 
-                    foreach (string level in new[] { LevelSmall, LevelBalanced, LevelHigh })
-                    {
-                        string outPath = Path.Combine(tempDir, $"{Path.GetFileNameWithoutExtension(name)}_{level}.pdf");
-                        engine.Compress(sample, outPath, new Dictionary<string, object> { { LevelKey, level } });
-                        long outBytes = new FileInfo(outPath).Length;
+    private static byte[] CreateRgbPixels(int width, int height, Func<int, int, (byte R, byte G, byte B)> colorAt)
+    {
+        byte[] pixels = new byte[width * height * 3];
+        for (int i = 0; i < width * height; i++)
+            (pixels[i * 3], pixels[i * 3 + 1], pixels[i * 3 + 2]) = colorAt(i % width, i / width);
+        return pixels;
+    }
 
-                        Assert.True(outBytes <= inBytes, $"Output bloated for {name} [{level}]: {inBytes} -> {outBytes}");
-                        int expectedPages = PdfCompressionBenchmark.InspectPdf(sample).PageCount;
-                        Assert.True(PdfCompressionBenchmark.VerifyWithPdfPig(outPath) == expectedPages,
-                            $"PdfPig page count mismatch for {name} [{level}]");
-                        PdfCompressionBenchmark.VerifyAllStreamsDecode(outPath);
+    private static PdfDictionary AddFlateRgbImage(PdfDocument doc, int width, int height, byte[] raw) =>
+        PdfCompressionSampleCorpus.AddImageXObject(
+            doc, width, height, PdfKey.DeviceRgb, PdfKey.FlateDecode, PdfLosslessStreamOptimizer.CompressZlibBest(raw));
 
-                        var diff = PdfCompressionBenchmark.CompareVisuals(sample, outPath, null);
-                        bool expectLossless = level == LevelHigh || name == "05_text_only.pdf";
-                        if (expectLossless)
-                        {
-                            Assert.True(diff.MaxChannelDiff == 0,
-                                $"Expected lossless visual identity for {name} [{level}], got maxDiff={diff.MaxChannelDiff}");
-                        }
-                        if (name == "04_charts_screenshots.pdf")
-                        {
-                            var outAudit = PdfCompressionBenchmark.InspectPdf(outPath);
-                            Assert.True(outAudit.Images.All(im => im.Filter.Contains("Flate", StringComparison.OrdinalIgnoreCase)),
-                                $"Expected 04_charts_screenshots [{level}] graphics to stay lossless Flate, never JPEG.");
-                        }
-                    }
-                }
+    /// <summary>Makes the images available to the page and draws them with <paramref name="content"/>.</summary>
+    private static void DrawImages(PdfDocument doc, PdfPage page, string content, params (string Name, PdfDictionary Image)[] images)
+    {
+        var xobjects = new PdfDictionary(doc);
+        foreach ((string name, PdfDictionary image) in images)
+            xobjects.Elements.SetReference(name, image);
+        var resources = new PdfDictionary(doc);
+        resources.Elements[PdfKey.XObject] = xobjects;
+        page.Elements["/Resources"] = resources;
 
-                long posterOut = new FileInfo(Path.Combine(tempDir, "01_poster_alpha_high.pdf")).Length;
-                long posterIn = new FileInfo(Path.Combine(tempDir, "01_poster_alpha.pdf")).Length;
-                Assert.True(posterOut < posterIn * 0.85, $"Expected >15% Flate+SMask lossless savings on 01_poster_alpha, got {posterIn} -> {posterOut}");
+        var contents = new PdfDictionary(doc);
+        contents.CreateStream(Encoding.ASCII.GetBytes(content));
+        doc.Internals.AddObject(contents);
+        page.Elements.SetReference("/Contents", contents);
+    }
 
-                long logoOut = new FileInfo(Path.Combine(tempDir, "06_repeated_logo_high.pdf")).Length;
-                long logoIn = new FileInfo(Path.Combine(tempDir, "06_repeated_logo.pdf")).Length;
-                Assert.True(logoOut < logoIn * 0.30, $"Expected >70% dedup savings on 06_repeated_logo, got {logoIn} -> {logoOut}");
-
-                byte[] textIn = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only.pdf"));
-                byte[] textOut = File.ReadAllBytes(Path.Combine(tempDir, "05_text_only_high.pdf"));
-                Assert.True(textIn.AsSpan().SequenceEqual(textOut), "Expected byte-for-byte original copy when output >= input.");
-
-                // Items G, C, D, E, F: JPEG scan, photo album, same-size grid, and lossless graphics
-                long scannedOut = new FileInfo(Path.Combine(tempDir, "02_scanned_doc_balanced.pdf")).Length;
-                long scannedIn = new FileInfo(Path.Combine(tempDir, "02_scanned_doc.pdf")).Length;
-                Assert.True(scannedOut < scannedIn * 0.75, $"Expected >25% savings on 02_scanned_doc at balanced, got {scannedIn} -> {scannedOut}");
-
-                long photoOut = new FileInfo(Path.Combine(tempDir, "03_photo_album_balanced.pdf")).Length;
-                long photoIn = new FileInfo(Path.Combine(tempDir, "03_photo_album.pdf")).Length;
-                Assert.True(photoOut < photoIn * 0.30, $"Expected >70% savings on 03_photo_album at balanced, got {photoIn} -> {photoOut}");
-
-                long gridOut = new FileInfo(Path.Combine(tempDir, "07_same_size_grid_balanced.pdf")).Length;
-                long gridIn = new FileInfo(Path.Combine(tempDir, "07_same_size_grid.pdf")).Length;
-                Assert.True(gridOut < gridIn * 0.50, $"Expected >50% savings on 07_same_size_grid at balanced, got {gridIn} -> {gridOut}");
-
-                // Owner-password-restricted PDF must output unlocked file even when output >= input
-                string lockedInput = Path.Combine(tempDir, "owner_locked.pdf");
-                string unlockedOutput = Path.Combine(tempDir, "owner_unlocked.pdf");
-                using (var lockedDoc = new PdfDocument())
-                {
-                    var p = lockedDoc.AddPage();
-                    using (var gfx = XGraphics.FromPdfPage(p))
-                        gfx.DrawRectangle(XBrushes.SteelBlue, 20, 20, 100, 40);
-                    lockedDoc.SecuritySettings.OwnerPassword = "owner-secret";
-                    lockedDoc.SecuritySettings.PermitModifyDocument = false;
-                    lockedDoc.Save(lockedInput);
-                }
-                engine.Compress(lockedInput, unlockedOutput, new Dictionary<string, object> { { LevelKey, LevelHigh } });
-                using var reopened = PdfSharp.Pdf.IO.PdfReader.Open(unlockedOutput, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-                Assert.True(reopened.SecurityHandler == null || reopened.SecurityHandler.Elements.Count == 0,
-                    "Expected owner-encrypted PDF output to be unlocked even when output >= input.");
-
-                // HighQuality must preserve existing /DecodeParms (/Predictor 15) without corrupting stream
-                string predInput = Path.Combine(tempDir, "predictor_preserved.pdf");
-                string predOutput = Path.Combine(tempDir, "predictor_preserved_high.pdf");
-                byte[] expectedRawPixels = new byte[64 * 64 * 3];
-                for (int i = 0; i < expectedRawPixels.Length; i++)
-                    expectedRawPixels[i] = (byte)((i * 17) & 0xFF);
-                using (var predDoc = new PdfDocument())
-                {
-                    var page = predDoc.AddPage();
-                    byte[] predEncoded = new byte[64 * (64 * 3 + 1)];
-                    for (int y = 0; y < 64; y++)
-                    {
-                        predEncoded[y * (64 * 3 + 1)] = 0; // None filter with Predictor 15 tag
-                        Buffer.BlockCopy(expectedRawPixels, y * 64 * 3, predEncoded, y * (64 * 3 + 1) + 1, 64 * 3);
-                    }
-                    byte[] compressedPred = Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(predEncoded);
-                    var imgDict = new PdfSharp.Pdf.PdfDictionary(predDoc);
-                    imgDict.Elements.SetName("/Type", "/XObject");
-                    imgDict.Elements.SetName("/Subtype", "/Image");
-                    imgDict.Elements.SetInteger("/Width", 64);
-                    imgDict.Elements.SetInteger("/Height", 64);
-                    imgDict.Elements.SetName("/ColorSpace", "/DeviceRGB");
-                    imgDict.Elements.SetInteger("/BitsPerComponent", 8);
-                    imgDict.Elements.SetName("/Filter", "/FlateDecode");
-                    var dp = new PdfSharp.Pdf.PdfDictionary(predDoc);
-                    dp.Elements.SetInteger("/Predictor", 15);
-                    dp.Elements.SetInteger("/Colors", 3);
-                    dp.Elements.SetInteger("/BitsPerComponent", 8);
-                    dp.Elements.SetInteger("/Columns", 64);
-                    imgDict.Elements["/DecodeParms"] = dp;
-                    imgDict.CreateStream(compressedPred);
-                    predDoc.Internals.AddObject(imgDict);
-                    var res = new PdfSharp.Pdf.PdfDictionary(predDoc);
-                    var xobjs = new PdfSharp.Pdf.PdfDictionary(predDoc);
-                    xobjs.Elements.SetReference("/Im1", imgDict);
-                    res.Elements["/XObject"] = xobjs;
-                    page.Elements["/Resources"] = res;
-                    var cs = new PdfSharp.Pdf.PdfDictionary(predDoc);
-                    cs.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 64 0 0 64 0 0 cm /Im1 Do Q\n"));
-                    predDoc.Internals.AddObject(cs);
-                    page.Elements.SetReference("/Contents", cs);
-                    predDoc.Save(predInput);
-                }
-                engine.Compress(predInput, predOutput, new Dictionary<string, object> { { LevelKey, LevelHigh } });
-                PdfCompressionBenchmark.VerifyAllStreamsDecode(predOutput);
-                Assert.True(PdfCompressionBenchmark.CompareVisuals(predInput, predOutput, null).MaxChannelDiff == 0,
-                    "Expected HighQuality to preserve /DecodeParms predictor stream with zero visual diff.");
-
-                // Extreme DPI (> 2400) stays untouched; 1016 DPI clamps to >= 128px / max 4x downscale
-                string extremeInput = Path.Combine(tempDir, "extreme_dpi.pdf");
-                string extremeOutput = Path.Combine(tempDir, "extreme_dpi_balanced.pdf");
-                using (var extDoc = new PdfDocument())
-                {
-                    var page = extDoc.AddPage();
-                    byte[] raw400 = new byte[400 * 400 * 3];
-                    for (int i = 0; i < raw400.Length; i++) raw400[i] = (byte)((i * 13) & 0xFF);
-                    var imBadge = new PdfSharp.Pdf.PdfDictionary(extDoc);
-                    imBadge.Elements.SetName("/Type", "/XObject");
-                    imBadge.Elements.SetName("/Subtype", "/Image");
-                    imBadge.Elements.SetInteger("/Width", 400);
-                    imBadge.Elements.SetInteger("/Height", 400);
-                    imBadge.Elements.SetName("/ColorSpace", "/DeviceRGB");
-                    imBadge.Elements.SetInteger("/BitsPerComponent", 8);
-                    imBadge.Elements.SetName("/Filter", "/FlateDecode");
-                    imBadge.CreateStream(Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(raw400));
-                    extDoc.Internals.AddObject(imBadge);
-
-                    byte[] rawLogo = new byte[1200 * 400 * 3];
-                    for (int y = 0; y < 400; y++)
-                    {
-                        for (int x = 0; x < 1200; x++)
-                        {
-                            int idx = (y * 1200 + x) * 3;
-                            rawLogo[idx] = (byte)((x * 255 / 1200) ^ ((y >> 3) * 17));
-                            rawLogo[idx + 1] = (byte)(y * 255 / 400);
-                            rawLogo[idx + 2] = (byte)(((x + y) * 19) & 0xFF);
-                        }
-                    }
-                    var imLogo = new PdfSharp.Pdf.PdfDictionary(extDoc);
-                    imLogo.Elements.SetName("/Type", "/XObject");
-                    imLogo.Elements.SetName("/Subtype", "/Image");
-                    imLogo.Elements.SetInteger("/Width", 1200);
-                    imLogo.Elements.SetInteger("/Height", 400);
-                    imLogo.Elements.SetName("/ColorSpace", "/DeviceRGB");
-                    imLogo.Elements.SetInteger("/BitsPerComponent", 8);
-                    imLogo.Elements.SetName("/Filter", "/FlateDecode");
-                    imLogo.CreateStream(Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(rawLogo));
-                    extDoc.Internals.AddObject(imLogo);
-
-                    var res = new PdfSharp.Pdf.PdfDictionary(extDoc);
-                    var xobjs = new PdfSharp.Pdf.PdfDictionary(extDoc);
-                    xobjs.Elements.SetReference("/ImBadge", imBadge);
-                    xobjs.Elements.SetReference("/ImLogo", imLogo);
-                    res.Elements["/XObject"] = xobjs;
-                    page.Elements["/Resources"] = res;
-                    // ImBadge: 400px at 28.34pt -> 1016 DPI (clamped to >=128px); ImLogo: 1200px at 24pt -> 3600 DPI (>2400, kept)
-                    var cs = new PdfSharp.Pdf.PdfDictionary(extDoc);
-                    cs.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 28.34 0 0 28.34 10 10 cm /ImBadge Do Q\nq 24 0 0 8 50 10 cm /ImLogo Do Q\n"));
-                    extDoc.Internals.AddObject(cs);
-                    page.Elements.SetReference("/Contents", cs);
-                    extDoc.Save(extremeInput);
-                }
-                engine.Compress(extremeInput, extremeOutput, new Dictionary<string, object> { { LevelKey, LevelBalanced } });
-                var extremeAudit = PdfCompressionBenchmark.InspectPdf(extremeOutput);
-                var outBadge = extremeAudit.Images.First(i => i.Width == i.Height);
-                var outLogo = extremeAudit.Images.First(i => i.Width > i.Height);
-                Assert.True(outBadge.Width >= 128 && outBadge.Height >= 128, $"Expected >=128px floor on 1016 DPI image, got {outBadge.Width}x{outBadge.Height}");
-                Assert.True(outLogo.Width >= 300 && outLogo.Height >= 128 && outLogo.Width < 1200,
-                    $"Expected 3600 DPI 1200x400 image to apply 4x cap & 128px floor, got {outLogo.Width}x{outLogo.Height}");
-
-                // Anti-aliased screenshot (>256 distinct colors, >=70% top-16 coverage) must stay lossless Flate
-                string uiShotInput = Path.Combine(tempDir, "aa_screenshot.pdf");
-                string uiShotOutput = Path.Combine(tempDir, "aa_screenshot_balanced.pdf");
-                using (var shotDoc = new PdfDocument())
-                {
-                    var page = shotDoc.AddPage();
-                    byte[] shotRaw = new byte[300 * 300 * 3];
-                    for (int y = 0; y < 300; y++)
-                    {
-                        for (int x = 0; x < 300; x++)
-                        {
-                            int idx = (y * 300 + x) * 3;
-                            if (y < 290)
-                            {
-                                // 96% flat UI background
-                                shotRaw[idx] = 245; shotRaw[idx + 1] = 247; shotRaw[idx + 2] = 250;
-                            }
-                            else
-                            {
-                                // 4% anti-aliased edge with >260 distinct colors
-                                int v = (x + y * 3) % 270;
-                                shotRaw[idx] = (byte)(v & 0xFF);
-                                shotRaw[idx + 1] = (byte)((v >> 1) & 0xFF);
-                                shotRaw[idx + 2] = (byte)((v * 7) & 0xFF);
-                            }
-                        }
-                    }
-                    var imShot = new PdfSharp.Pdf.PdfDictionary(shotDoc);
-                    imShot.Elements.SetName("/Type", "/XObject");
-                    imShot.Elements.SetName("/Subtype", "/Image");
-                    imShot.Elements.SetInteger("/Width", 300);
-                    imShot.Elements.SetInteger("/Height", 300);
-                    imShot.Elements.SetName("/ColorSpace", "/DeviceRGB");
-                    imShot.Elements.SetInteger("/BitsPerComponent", 8);
-                    imShot.Elements.SetName("/Filter", "/FlateDecode");
-                    imShot.CreateStream(Clickra.Core.Modules.Pdf.Compression.Processing.PdfLosslessStreamOptimizer.CompressZlibBest(shotRaw));
-                    shotDoc.Internals.AddObject(imShot);
-                    var res = new PdfSharp.Pdf.PdfDictionary(shotDoc);
-                    var xobjs = new PdfSharp.Pdf.PdfDictionary(shotDoc);
-                    xobjs.Elements.SetReference("/ImShot", imShot);
-                    res.Elements["/XObject"] = xobjs;
-                    page.Elements["/Resources"] = res;
-                    var cs = new PdfSharp.Pdf.PdfDictionary(shotDoc);
-                    cs.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 72 0 0 72 10 10 cm /ImShot Do Q\n"));
-                    shotDoc.Internals.AddObject(cs);
-                    page.Elements.SetReference("/Contents", cs);
-                    shotDoc.Save(uiShotInput);
-                }
-                engine.Compress(uiShotInput, uiShotOutput, new Dictionary<string, object> { { LevelKey, LevelBalanced } });
-                PdfCompressionBenchmark.VerifyAllStreamsDecode(uiShotOutput);
-                var shotAudit = PdfCompressionBenchmark.InspectPdf(uiShotOutput);
-                Assert.True(shotAudit.Images.All(im => im.Filter.Contains("Flate", StringComparison.OrdinalIgnoreCase)),
-                    "Expected anti-aliased screenshot (>=70% top-16 coverage) to stay lossless Flate, never JPEG.");
-
-                // Item H: no-savings reason messages
-                string textReason = NativePdfCompressionEngine.FormatCompressionSummary(
-                    1024, 1024, "zh-TW", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.MainlyTextOrVectors);
-                string smallReason = NativePdfCompressionEngine.FormatCompressionSummary(
-                    1024, 1024, "en-US", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.ImagesAlreadySmall);
-                string unsupportedReason = NativePdfCompressionEngine.FormatCompressionSummary(
-                    1024, 1024, "zh-TW", 0, Clickra.Core.Modules.Pdf.Compression.Processing.PdfCompressionNoSavingsReason.UnsupportedImageFormats);
-                Assert.True(textReason.Contains("文字和線條圖", StringComparison.Ordinal), $"Unexpected text reason: {textReason}");
-                Assert.True(smallReason.Contains("already small", StringComparison.Ordinal), $"Unexpected small reason: {smallReason}");
-                Assert.True(unsupportedReason.Contains("無法壓縮的圖片格式", StringComparison.Ordinal), $"Unexpected unsupported reason: {unsupportedReason}");
-            }
-            finally
-            {
-                if (Directory.Exists(tempDir))
-                    Directory.Delete(tempDir, recursive: true);
-            }
-        });
+    private static void RunInTempDirectory(string prefix, Action<string> test)
+    {
+        string tempDir = Path.Combine(GetTestDataRoot(), $"{prefix}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            test(tempDir);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
     }
 
     private static void AssertCompressionReducesSize(string input, string output, string level, string failureMessage)
@@ -417,7 +385,7 @@ static partial class TestSuite
         int descriptors = 0;
         foreach (var obj in doc.Internals.GetAllObjects())
         {
-            if (obj is PdfDictionary dict && dict.Elements.GetName("/Type") == "/FontDescriptor")
+            if (obj is PdfDictionary dict && dict.Elements.GetName(PdfKey.Type) == "/FontDescriptor")
             {
                 descriptors++;
                 Assert.True(dict.Elements.ContainsKey("/FontFile2"),
@@ -469,10 +437,10 @@ static partial class TestSuite
             bool foundImage = false;
             foreach (var obj in objects)
             {
-                if (obj is PdfDictionary dict && dict.Elements.GetName("/Subtype") == "/Image")
+                if (obj is PdfDictionary dict && dict.Elements.GetName(PdfKey.Subtype) == PdfKey.Image)
                 {
-                    int w = dict.Elements.GetInteger("/Width");
-                    int h = dict.Elements.GetInteger("/Height");
+                    int w = dict.Elements.GetInteger(PdfKey.Width);
+                    int h = dict.Elements.GetInteger(PdfKey.Height);
                     Assert.True(w < 1000, $"Expected image width to be downsampled from 1000, but got: {w}");
                     Assert.True(h < 1000, $"Expected image height to be downsampled from 1000, but got: {h}");
                     foundImage = true;
@@ -671,7 +639,7 @@ static partial class TestSuite
             string[] beforeDirs = Directory.Exists(tempRoot) ? Directory.GetDirectories(tempRoot) : Array.Empty<string>();
 
             var engine = new NativePdfCompressionEngine();
-            var options = new Dictionary<string, object> { { LevelKey, LevelBalanced }, { "language", "en-US" } };
+            var options = new Dictionary<string, object> { { LevelKey, LevelBalanced }, { "language", EnglishLocale } };
             using var cts = new CancellationTokenSource();
 
             Assert.Throws<OperationCanceledException>(() =>
@@ -693,7 +661,7 @@ static partial class TestSuite
         {
             CreateMultiImagePdf(input, imageCount: 6, width: 600, height: 600);
             var engine = new NativePdfCompressionEngine();
-            var options = new Dictionary<string, object> { { LevelKey, LevelBalanced }, { "language", "en-US" } };
+            var options = new Dictionary<string, object> { { LevelKey, LevelBalanced }, { "language", EnglishLocale } };
             var updates = new List<(int Progress, string Message)>();
 
             engine.Compress(input, output, options, (p, _, msg) => updates.Add((p, msg)));
@@ -788,10 +756,10 @@ static partial class TestSuite
         {
             if (obj is PdfDictionary dict && dict.Stream?.Value != null)
             {
-                string type = dict.Elements.GetName("/Type");
+                string type = dict.Elements.GetName(PdfKey.Type);
                 if (type == "/XRef" || type == "/ObjStm" || type == "/Metadata")
                     continue;
-                streams.Add((type, dict.Elements.GetName("/Subtype"), dict.Stream.Value));
+                streams.Add((type, dict.Elements.GetName(PdfKey.Subtype), dict.Stream.Value));
             }
         }
         return streams;
@@ -821,18 +789,18 @@ static partial class TestSuite
             }
 
             var img = new PdfDictionary(document);
-            img.Elements.SetName("/Type", "/XObject");
-            img.Elements.SetName("/Subtype", "/Image");
-            img.Elements.SetInteger("/Width", width);
-            img.Elements.SetInteger("/Height", height);
-            img.Elements.SetInteger("/BitsPerComponent", 8);
-            img.Elements.SetName("/ColorSpace", "/DeviceRGB");
+            img.Elements.SetName(PdfKey.Type, PdfKey.XObject);
+            img.Elements.SetName(PdfKey.Subtype, PdfKey.Image);
+            img.Elements.SetInteger(PdfKey.Width, width);
+            img.Elements.SetInteger(PdfKey.Height, height);
+            img.Elements.SetInteger(PdfKey.BitsPerComponent, 8);
+            img.Elements.SetName(PdfKey.ColorSpace, PdfKey.DeviceRgb);
             img.CreateStream(rgb);
             document.Internals.AddObject(img);
 
             var xobjects = new PdfDictionary(document);
             xobjects.Elements.SetReference("/Im0", img);
-            page.Resources.Elements["/XObject"] = xobjects;
+            page.Resources.Elements[PdfKey.XObject] = xobjects;
             SetPageContent(page, Encoding.ASCII.GetBytes("q 60 0 0 60 10 10 cm /Im0 Do Q"));
         }
         document.Save(path);
@@ -965,7 +933,7 @@ static partial class TestSuite
             content.CreateStream(bytes);
         else
             content.Stream.Value = bytes;
-        content.Elements.Remove("/Filter");
+        content.Elements.Remove(PdfKey.Filter);
     }
 
     private static PdfDictionary CreateFontFile(PdfDocument document, byte[] bytes)
@@ -980,7 +948,7 @@ static partial class TestSuite
     private static PdfDictionary CreateFontDescriptor(PdfDocument document, string fontName, PdfDictionary fontFile)
     {
         var descriptor = new PdfDictionary(document);
-        descriptor.Elements.SetName("/Type", "/FontDescriptor");
+        descriptor.Elements.SetName(PdfKey.Type, "/FontDescriptor");
         descriptor.Elements.SetName("/FontName", fontName);
         descriptor.Elements.SetInteger("/Flags", 4);
         descriptor.Elements.SetReference("/FontFile2", fontFile);
@@ -991,8 +959,8 @@ static partial class TestSuite
     private static PdfDictionary CreateFont(PdfDocument document, string fontName, PdfDictionary descriptor)
     {
         var font = new PdfDictionary(document);
-        font.Elements.SetName("/Type", "/Font");
-        font.Elements.SetName("/Subtype", "/TrueType");
+        font.Elements.SetName(PdfKey.Type, "/Font");
+        font.Elements.SetName(PdfKey.Subtype, "/TrueType");
         font.Elements.SetName("/BaseFont", fontName);
         font.Elements.SetReference("/FontDescriptor", descriptor);
         document.Internals.AddObject(font);
