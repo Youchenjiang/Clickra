@@ -15,8 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 安装包附上处理 WebP 图片所需的文件，修复部分电脑可能无法读写 WebP 的问题。
-- 只安装 Word、Excel 或 PowerPoint 其中一个时，也能从右键菜单转换对应的文件。
+- Markdown 转 Word 与 PDF 的学术模板改为 IEEE 双栏论文版面，较宽的表格与图片自动跨栏。
+- 修复 Markdown 转 Word 时图片被截断、编号列表接着前一个号码的问题。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

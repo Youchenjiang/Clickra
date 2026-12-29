@@ -15,8 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The app now comes with the file it needs for WebP images, which some computers did not have.
-- Converting from the right-click menu now works when only Word, Excel or PowerPoint is installed, for files of that program.
+- The Academic template for Markdown to Word and PDF is now a two-column paper in the IEEE layout, with wide tables and pictures across both columns.
+- Fixed pictures that were cut off and numbered lists that did not start again in Markdown to Word.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
