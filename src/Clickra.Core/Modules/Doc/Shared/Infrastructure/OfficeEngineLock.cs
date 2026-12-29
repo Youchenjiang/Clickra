@@ -17,6 +17,9 @@ internal static class OfficeEngineLock
 
     private static readonly TimeSpan CancellationCheckInterval = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>Held only while a program starts, so that the new process can be told apart from others.</summary>
+    internal static string GetStartMutexName(string appType) => $"Local\\ClickraOfficeStart_{appType}_v1";
+
     private static readonly AsyncLocal<string?> CurrentWaitingEngineValue = new();
 
     internal static string? CurrentWaitingEngine => CurrentWaitingEngineValue.Value;

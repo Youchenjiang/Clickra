@@ -10,13 +10,32 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 /// </summary>
 internal sealed class MicrosoftOfficeConversionStrategy : IOfficeConversionStrategy
 {
+    private readonly OfficeExportRunner _runner;
+    private readonly Func<string, bool> _isInstalled;
+    private readonly bool _isSupportedPlatform;
+
+    public MicrosoftOfficeConversionStrategy()
+        : this(OfficeExportRunner.Default, OfficeEngineDetector.IsMicrosoftOfficeReady, OperatingSystem.IsWindows())
+    {
+    }
+
+    internal MicrosoftOfficeConversionStrategy(
+        OfficeExportRunner runner,
+        Func<string, bool> isInstalled,
+        bool isSupportedPlatform)
+    {
+        _runner = runner;
+        _isInstalled = isInstalled;
+        _isSupportedPlatform = isSupportedPlatform;
+    }
+
     public string EngineName => ClickraSettings.OfficeEngineMicrosoft;
 
     public bool CanConvert(string appType) =>
-        OperatingSystem.IsWindows() && (appType is "Word" or "PowerPoint" or "Excel");
+        _isSupportedPlatform && (appType is "Word" or "PowerPoint" or "Excel");
 
     public bool IsReady(string appType, OfficeConversionSettings settings) =>
-        OperatingSystem.IsWindows() && OfficeEngineDetector.IsMicrosoftOfficeReady(appType);
+        _isSupportedPlatform && _isInstalled(appType);
 
     public void ConvertToPdf(
         OfficeConversionRequest request,
@@ -24,7 +43,7 @@ internal sealed class MicrosoftOfficeConversionStrategy : IOfficeConversionStrat
         Action<int, int, string>? onProgress,
         CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!_isSupportedPlatform)
         {
             throw new PlatformNotSupportedException("Microsoft Office COM conversion is only supported on Windows.");
         }
@@ -42,6 +61,12 @@ internal sealed class MicrosoftOfficeConversionStrategy : IOfficeConversionStrat
             return;
         }
 
-        PowerShellHelper.ExportMicrosoftOfficeToPdf(request, settings.Language, onProgress, cancellationToken);
+        if (string.Equals(request.AppType, "Excel", StringComparison.OrdinalIgnoreCase))
+        {
+            PowerShellHelper.ExportMicrosoftOfficeToPdf(request, settings.Language, onProgress, cancellationToken);
+            return;
+        }
+
+        _runner.Run(request, settings.Language, onProgress, cancellationToken);
     }
 }
