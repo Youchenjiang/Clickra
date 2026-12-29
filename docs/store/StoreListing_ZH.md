@@ -17,7 +17,7 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 ## What's new in this version
 - Word、Excel、PowerPoint 轉 PDF 改由 Clickra 直接控制 Office，不再於背景啟動 PowerShell，避免防護軟體因此跳出警告，也不必再等它啟動。
 - 從右鍵選單執行且不顯示視窗時，完成通知也改由 Clickra 自己送出，點一下會開啟那一筆工作。
-- 取消或逾時後，會結束 Clickra 在背景啟動的 Office，並刪除沒寫完的 PDF。
+- 取消或逾時後，會結束 Clickra 在背景啟動的 Office，並刪除沒寫完的 PDF。你自己開著的 PowerPoint 不會被關掉。
 - 有密碼的 Word 與 Excel 檔案會直接顯示無法處理，不再等到逾時。
 
 ## Product Features

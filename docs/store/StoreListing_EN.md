@@ -17,7 +17,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 ## What's new in this version
 - Converting Word, Excel and PowerPoint files to PDF now controls Office directly instead of starting PowerShell in the background. This avoids warnings from security software and the wait for PowerShell to start.
 - When you use the right-click menu without a window, the completion notification now comes from Clickra itself, and clicking it opens that job.
-- After you cancel or a file takes too long, Clickra closes the Office program it started and deletes the unfinished PDF.
+- After you cancel or a file takes too long, Clickra closes the Office program it started and deletes the unfinished PDF. A PowerPoint that you have open yourself is not closed.
 - Word and Excel files with a password now fail right away instead of waiting for the time limit.
 
 ## Product Features

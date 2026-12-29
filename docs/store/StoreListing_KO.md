@@ -17,7 +17,7 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 ## What's new in this version
 - Word, Excel, PowerPoint를 PDF로 변환할 때 백그라운드에서 PowerShell을 실행하지 않고 Clickra가 Office를 직접 제어합니다. 보안 프로그램의 경고를 피할 수 있고 PowerShell이 시작되기를 기다릴 필요도 없습니다.
 - 오른쪽 클릭 메뉴에서 창 없이 실행할 때 완료 알림도 Clickra가 직접 보내며, 클릭하면 해당 작업이 열립니다.
-- 취소하거나 시간이 초과되면 Clickra가 시작한 Office를 종료하고 완성되지 않은 PDF를 삭제합니다.
+- 취소하거나 시간이 초과되면 Clickra가 시작한 Office를 종료하고 완성되지 않은 PDF를 삭제합니다. 직접 열어 둔 PowerPoint는 닫지 않습니다.
 - 암호가 있는 Word와 Excel 파일은 시간 초과를 기다리지 않고 바로 처리할 수 없다고 표시됩니다.
 
 ## Product Features

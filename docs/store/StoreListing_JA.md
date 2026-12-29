@@ -17,7 +17,7 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ## What's new in this version
 - Word、Excel、PowerPoint から PDF への変換は、バックグラウンドで PowerShell を起動せず、Clickra が Office を直接操作するようになりました。セキュリティソフトの警告を避けられ、PowerShell の起動を待つ必要もありません。
 - 右クリックメニューからウィンドウを表示せずに実行したとき、完了通知も Clickra 自身が送るようになりました。クリックするとその作業が開きます。
-- キャンセルや時間切れのあと、Clickra が起動した Office を終了し、書きかけの PDF を削除します。
+- キャンセルや時間切れのあと、Clickra が起動した Office を終了し、書きかけの PDF を削除します。ご自身で開いている PowerPoint は閉じません。
 - パスワード付きの Word と Excel ファイルは、時間切れを待たずにすぐ処理できないと表示されます。
 
 ## Product Features
