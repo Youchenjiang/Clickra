@@ -11,4 +11,6 @@ public sealed record DesktopServices
     public static DesktopServices Default { get; } = new();
 
     public IPrinterDiscoveryService Printers { get; init; } = new SystemPrinterDiscoveryService();
+
+    public IExternalOpener External { get; init; } = new ExternalOpener();
 }

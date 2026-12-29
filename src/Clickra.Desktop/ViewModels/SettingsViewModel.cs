@@ -454,7 +454,7 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
-    public static void OpenLogsFolder()
+    public void OpenLogsFolder()
     {
         try
         {
@@ -462,7 +462,10 @@ public sealed class SettingsViewModel : ViewModelBase
             string fallbackDir = Directory.Exists(ClickraLog.LogsDirectory)
                 ? ClickraLog.LogsDirectory
                 : ClickraStorage.GetDataDir();
-            ExternalOpen.SelectInFolder(logPath ?? string.Empty, fallbackDir);
+            if (OperatingSystem.IsWindows() && File.Exists(logPath))
+                _services.External.Reveal(logPath);
+            else if (Directory.Exists(fallbackDir))
+                _services.External.Open(fallbackDir);
         }
         catch
         {
@@ -470,14 +473,14 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
-    public static void SendDiagnosticsEmail()
+    public void SendDiagnosticsEmail()
     {
         try
         {
             OpenLogsFolder();
             string timeText = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
             var (subjectText, bodyText) = Localization.BuildDiagnosticsEmail(ExternalOpen.AppVersion, timeText, useErrorLog: true);
-            ExternalOpen.Mail(subjectText, bodyText);
+            _services.External.Open(ExternalOpen.BuildMailUrl(subjectText, bodyText));
         }
         catch
         {
@@ -533,6 +536,4 @@ public sealed class SettingsViewModel : ViewModelBase
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2325", Justification = "Avalonia compiled XAML binding requires an instance property.")]
     public string AboutVersionText => $"Clickra {ExternalOpen.AppVersion}";
-
-    private static void OpenPath(string path) => ExternalOpen.Path(path);
 }

@@ -60,8 +60,8 @@ public partial class SettingsPage : UserControl
             vm.CustomOutputDir = path;
             vm.OutputDirKind = 3;
         };
-        ViewLogsButton.Click += (_, _) => SettingsViewModel.OpenLogsFolder();
-        SendReportButton.Click += (_, _) => SettingsViewModel.SendDiagnosticsEmail();
+        ViewLogsButton.Click += (_, _) => (DataContext as SettingsViewModel)?.OpenLogsFolder();
+        SendReportButton.Click += (_, _) => (DataContext as SettingsViewModel)?.SendDiagnosticsEmail();
         GitHubButton.Click += (_, _) => OpenExternalUri(RepositoryUrl);
         BuildContextMenuChecklist();
     }
@@ -90,7 +90,7 @@ public partial class SettingsPage : UserControl
         SubscribeToViewModel((TopLevel.GetTopLevel(this) as Window)?.DataContext as MainWindowViewModel ?? DataContext as MainWindowViewModel);
     }
 
-    private static void OpenExternalUri(string uri) => Clickra.Desktop.ViewModels.ExternalOpen.Path(uri);
+    private static void OpenExternalUri(string uri) => DesktopServices.Default.External.Open(uri);
 
     private void SubscribeToViewModel(MainWindowViewModel? vm)
     {

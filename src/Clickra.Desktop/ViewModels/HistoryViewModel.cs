@@ -53,7 +53,8 @@ public sealed class HistoryViewModel : HistoryRowHostBase
     /// <summary>Asks the user to confirm (title, body, confirm text, is destructive). Set by the page.</summary>
     public Func<string, string, string, bool, Task<bool>>? Confirm { get; set; }
 
-    public HistoryViewModel()
+    public HistoryViewModel(DesktopServices? services = null)
+        : base((services ?? DesktopServices.Default).External)
     {
         Refresh();
     }

@@ -930,7 +930,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
         if (Directory.Exists(dir))
         {
-            ExternalOpen.Path(dir);
+            _services.External.Open(dir);
         }
     }
 

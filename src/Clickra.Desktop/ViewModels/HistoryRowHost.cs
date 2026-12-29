@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Clickra.Desktop.L10n;
@@ -23,6 +22,11 @@ public abstract class HistoryRowHostBase : ViewModelBase, IHistoryRowHost
 {
     private enum NoticeSource { None, Folder, Rerun, Resume }
     private const string CountParam = "count";
+
+    protected HistoryRowHostBase(IExternalOpener external) => External = external;
+
+    /// <summary>Opens folders and files outside the app.</summary>
+    protected IExternalOpener External { get; }
 
     private HistoryRowViewModel? _noticeRow;
     private NoticeSource _noticeSource;
@@ -87,12 +91,12 @@ public abstract class HistoryRowHostBase : ViewModelBase, IHistoryRowHost
 
         if (File.Exists(target))
         {
-            RevealFile(target);
+            External.Reveal(target);
             return;
         }
         if (Directory.Exists(target))
         {
-            OpenPath(target);
+            External.Open(target);
             return;
         }
 
@@ -106,13 +110,13 @@ public abstract class HistoryRowHostBase : ViewModelBase, IHistoryRowHost
         string? folder = Path.GetDirectoryName(target);
         if (folder is not null && Directory.Exists(folder))
         {
-            OpenPath(folder);
+            External.Open(folder);
             Show(row, NoticeSource.Folder, Strings.F("ui_history_missing_opened_folder", ("name", Path.GetFileName(target))));
             return;
         }
 
         string? nearest = NearestExistingParent(folder);
-        if (nearest is not null) OpenPath(nearest);
+        if (nearest is not null) External.Open(nearest);
         string folderName = Path.GetFileName(folder?.TrimEnd('\\', '/')) ?? folder ?? "";
         if (nearest is null)
         {
@@ -280,29 +284,4 @@ public abstract class HistoryRowHostBase : ViewModelBase, IHistoryRowHost
         }
         return null;
     }
-
-    /// <summary>Opens the folder with the file selected (Windows); elsewhere just opens the folder.</summary>
-    protected static void RevealFile(string file)
-    {
-        try
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                Process.Start(new ProcessStartInfo(Clickra.Core.SystemPaths.Explorer, $"/select,\"{file}\"") { UseShellExecute = true })?.Dispose();
-                return;
-            }
-            if (OperatingSystem.IsMacOS())
-            {
-                Process.Start(Clickra.Core.SystemPaths.MacOpen, $"-R \"{file}\"")?.Dispose();
-                return;
-            }
-        }
-        catch
-        {
-            // fall through to opening the folder
-        }
-        if (Path.GetDirectoryName(file) is { } dir) OpenPath(dir);
-    }
-
-    protected static void OpenPath(string path) => ExternalOpen.Path(path);
 }
