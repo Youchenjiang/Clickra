@@ -64,7 +64,7 @@ internal static class ManagedPixelResizer
             Parallel.For(0, stripCount, options, s =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ProcessStrip(plan, s * StripRows);
+                ProcessStrip(s * StripRows, plan);
             });
         }
         else
@@ -72,7 +72,7 @@ internal static class ManagedPixelResizer
             for (int s = 0; s < stripCount; s++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ProcessStrip(plan, s * StripRows);
+                ProcessStrip(s * StripRows, plan);
             }
         }
 
@@ -117,7 +117,7 @@ internal static class ManagedPixelResizer
         return new AxisPlan(spans, weights, maxSpan);
     }
 
-    private static void ProcessStrip(in ResamplePlan plan, int dyStart)
+    private static void ProcessStrip(int dyStart, in ResamplePlan plan)
     {
         int dyEnd = Math.Min(plan.DstH, dyStart + StripRows);
         int syStart = plan.Y.Spans[dyStart].Start;
@@ -133,17 +133,17 @@ internal static class ManagedPixelResizer
             {
                 int hRowOffset = (sy - syStart) * horizRowLen;
                 if (plan.Channels == 1)
-                    ResampleHorizontalGray(plan, sy, horiz, hRowOffset);
+                    ResampleHorizontalGray(sy, horiz, hRowOffset, plan);
                 else
-                    ResampleHorizontalRgb(plan, sy, horiz, hRowOffset);
+                    ResampleHorizontalRgb(sy, horiz, hRowOffset, plan);
             }
 
             for (int dy = dyStart; dy < dyEnd; dy++)
             {
                 if (plan.Channels == 1)
-                    ResampleVerticalGray(plan, dy, horiz, syStart);
+                    ResampleVerticalGray(dy, horiz, syStart, plan);
                 else
-                    ResampleVerticalRgb(plan, dy, horiz, syStart);
+                    ResampleVerticalRgb(dy, horiz, syStart, plan);
             }
         }
         finally
@@ -152,7 +152,7 @@ internal static class ManagedPixelResizer
         }
     }
 
-    private static void ResampleHorizontalGray(in ResamplePlan plan, int sy, int[] horiz, int hRowOffset)
+    private static void ResampleHorizontalGray(int sy, int[] horiz, int hRowOffset, in ResamplePlan plan)
     {
         byte[] src = plan.Src;
         int[] xWeights = plan.X.Weights;
@@ -173,7 +173,7 @@ internal static class ManagedPixelResizer
         }
     }
 
-    private static void ResampleHorizontalRgb(in ResamplePlan plan, int sy, int[] horiz, int hRowOffset)
+    private static void ResampleHorizontalRgb(int sy, int[] horiz, int hRowOffset, in ResamplePlan plan)
     {
         byte[] src = plan.Src;
         int[] xWeights = plan.X.Weights;
@@ -212,7 +212,7 @@ internal static class ManagedPixelResizer
         public byte ToByte(long sum) => (byte)Math.Clamp((int)((sum + Half) / Denominator), 0, 255);
     }
 
-    private static RowBlend BuildRowBlend(in AxisPlan y, int dy, int syStart)
+    private static RowBlend BuildRowBlend(int dy, int syStart, in AxisPlan y)
     {
         AxisSpan span = y.Spans[dy];
         int weightBase = dy * y.MaxSpan;
@@ -223,9 +223,9 @@ internal static class ManagedPixelResizer
         return new RowBlend(weightBase, count, span.Start - syStart, (long)wSum << HorizFracBits);
     }
 
-    private static void ResampleVerticalGray(in ResamplePlan plan, int dy, int[] horiz, int syStart)
+    private static void ResampleVerticalGray(int dy, int[] horiz, int syStart, in ResamplePlan plan)
     {
-        RowBlend blend = BuildRowBlend(plan.Y, dy, syStart);
+        RowBlend blend = BuildRowBlend(dy, syStart, plan.Y);
         int[] yWeights = plan.Y.Weights;
         int rowLen = plan.DstW;
         int dRowOffset = dy * rowLen;
@@ -238,9 +238,9 @@ internal static class ManagedPixelResizer
         }
     }
 
-    private static void ResampleVerticalRgb(in ResamplePlan plan, int dy, int[] horiz, int syStart)
+    private static void ResampleVerticalRgb(int dy, int[] horiz, int syStart, in ResamplePlan plan)
     {
-        RowBlend blend = BuildRowBlend(plan.Y, dy, syStart);
+        RowBlend blend = BuildRowBlend(dy, syStart, plan.Y);
         byte[] dst = plan.Dst;
         int[] yWeights = plan.Y.Weights;
         int rowLen = plan.DstW * 3;
