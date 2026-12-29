@@ -2,7 +2,12 @@
 
 ## [v4.2.3.0] - 2026-12-29
 
-- **TODO**: Add changelog entry here
+- **Office 轉 PDF 不再啟動 PowerShell**：Word、Excel、PowerPoint 改由 Clickra 直接控制。以前會在背景啟動隱藏的 PowerShell，有些防護軟體會因此跳出警告，每次轉檔也要多等它啟動。
+- **安靜模式的完成通知也不再啟動 PowerShell**：通知改由 Clickra 自己送出，會顯示 Clickra 的名稱與圖示，點一下會開啟那一筆工作。
+- **取消或逾時後不會留下背景的 Office**：以前取消轉檔後，Word 或 Excel 可能留在背景；現在會結束 Clickra 自己啟動的那一個，並刪除沒寫完的 PDF。
+- **有密碼的 Word 與 Excel 檔案會直接回報失敗**：不再停在看不見的密碼視窗，等到兩分鐘逾時。
+- **修正 macOS 與 Linux 同時轉兩批 Office 檔案時，第二批會失敗**：現在會等 LibreOffice 空出來再繼續。
+- **每個 PR 都會編譯 Windows 桌面版並提供試用版**：以前只有發布時才會編譯。
 
 ## [v4.2.2.0] - 2026-12-29
 

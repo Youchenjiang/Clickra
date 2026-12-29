@@ -15,10 +15,10 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF 翻譯現在會使用你在翻譯選項中選的服務。以前選了「自訂 AI 服務」但沒有按「設為預設值」時，文字仍會送到 Google 翻譯，反過來也一樣。
-- 只在這次翻譯使用、沒有儲存的 API 金鑰，不會出現在記錄檔裡。
-- 關閉 Clickra 時會一併結束右鍵選單留下的背景程序，避免解除安裝時 Windows 顯示 Clickra 仍在執行。
-- PDF 翻譯時如果略過某個步驟，原因會寫進記錄檔，方便回報問題。
+- Word、Excel、PowerPoint 轉 PDF 改由 Clickra 直接控制 Office，不再於背景啟動 PowerShell，避免防護軟體因此跳出警告，也不必再等它啟動。
+- 從右鍵選單執行且不顯示視窗時，完成通知也改由 Clickra 自己送出，點一下會開啟那一筆工作。
+- 取消或逾時後，會結束 Clickra 在背景啟動的 Office，並刪除沒寫完的 PDF。
+- 有密碼的 Word 與 Excel 檔案會直接顯示無法處理，不再等到逾時。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
