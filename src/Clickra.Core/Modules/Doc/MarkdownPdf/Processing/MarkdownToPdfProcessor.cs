@@ -1185,6 +1185,7 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
         private XFont CreateFont(string text, double size, XFontStyleEx style, bool monospace = false)
         {
             string family = monospace ? _template.Typography.MonospaceFont : SelectFontFamily(text);
+            if (family == "KaiU" && style != XFontStyleEx.Regular) family = ClickraFontResolver.KaiUEmphasisFamily;
             return new XFont(family, size, style);
         }
 
