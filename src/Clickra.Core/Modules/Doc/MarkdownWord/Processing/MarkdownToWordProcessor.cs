@@ -560,7 +560,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             bool shadeCode = true)
         {
             string latin = code ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
-            string eastAsia = _template.Typography.CjkFont;
+            string eastAsia = WordFontName(_template.Typography.CjkFont);
             var rPr = new XElement(W + "rPr",
                 new XElement(W + "rFonts",
                     new XAttribute(W + "ascii", latin),
@@ -725,7 +725,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             }
 
             string latinFont = id == "CodeBlock" ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
-            string cjkFont = _template.Typography.CjkFont;
+            string cjkFont = WordFontName(_template.Typography.CjkFont);
 
             var rPr = new XElement(W + "rPr",
                 new XElement(W + "rFonts",
@@ -950,6 +950,11 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             }
             return builder.ToString().Trim();
         }
+
+        /// <summary>
+        /// Templates name the Kai font after its file; Word knows it only by its family name and would show another font.
+        /// </summary>
+        private static string WordFontName(string family) => family == "KaiU" ? "DFKai-SB" : family;
 
         private static string HalfPoints(double points) => Math.Max(2, (int)Math.Round(points * 2)).ToString();
         private static int PointsToTwips(double points) => Math.Max(0, (int)Math.Round(points * 20));
