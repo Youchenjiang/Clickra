@@ -15,12 +15,12 @@ namespace ClickraShell
     [StructLayout(LayoutKind.Sequential)]
     internal struct UniversalObject
     {
-        public IntPtr PrimaryVTable;
-        public IntPtr SelectionVTable;
+        internal IntPtr PrimaryVTable;
+        internal IntPtr SelectionVTable;
         public int RefCount;
         public ComObjectType Type;
         public int Data;
-        public IntPtr ShellItems;
+        internal IntPtr ShellItems;
     }
 
     [SuppressMessage("SonarQube", "S6640", Justification = "NativeAOT COM vtable interop requires unsafe code")]
@@ -320,7 +320,7 @@ namespace ClickraShell
             if (idx == -1) return 0;
             if (psi == IntPtr.Zero) psi = obj->ShellItems;
 
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = new();
             sb.Append(SubArgs[idx]);
             var files = GetFiles(psi);
             foreach (var f in files) sb.Append(" \"").Append(f).Append("\"");
