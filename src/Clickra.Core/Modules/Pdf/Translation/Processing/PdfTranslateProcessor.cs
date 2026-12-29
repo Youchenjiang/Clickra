@@ -4,12 +4,16 @@ using System.Threading;
 using Clickra.Core.Modules.Pdf.Translation.Model;
 using Clickra.Core.Modules.Pdf.Translation.Pipeline;
 using Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
+using Clickra.Core.Modules.Pdf.Translation.Translation;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Processing;
 
 public class PdfTranslateProcessor : SingleFileProcessorBase
 {
+    /// <summary>Holds the <see cref="TranslationEngineChoice"/> of this run; without it, the saved service is used.</summary>
+    internal const string EngineChoiceKey = "translation_engine_choice";
+
     protected override string GetOutputSuffix() => "_translated.pdf";
 
     protected override void ProcessSingleFile(
@@ -28,10 +32,14 @@ public class PdfTranslateProcessor : SingleFileProcessorBase
         {
             targetLang = langStr;
         }
-        string language = ExecutionLocalizationOptions.ReadLanguage(options);
-        string dataDirectory = ProcessorExecutionOptions.ReadDataDirectory(options);
-
-        PdfTranslationPipeline.TranslatePdf(fullPath, targetOutputPath, targetLang, language, dataDirectory, onProgress, cancellationToken);
+        PdfTranslationPipeline.TranslatePdf(
+            new PdfTranslationRequest(fullPath, targetOutputPath, targetLang)
+            {
+                Language = ExecutionLocalizationOptions.ReadLanguage(options),
+                Engine = options?.GetValueOrDefault(EngineChoiceKey) as TranslationEngineChoice
+            },
+            onProgress,
+            cancellationToken);
     }
 
     public static TranslationPageDiagnostics AnalyzePageParagraphDiagnostics(string inputPath, int pageNum) =>

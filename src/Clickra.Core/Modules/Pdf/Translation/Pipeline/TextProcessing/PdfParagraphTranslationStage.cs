@@ -8,14 +8,12 @@ internal static class PdfParagraphTranslationStage
 {
     public static PdfTranslationStageReport TranslatePages(
         IReadOnlyList<List<PdfParagraph>> pageParagraphs,
-        string inputPath,
+        ITranslationEngine translator,
         string targetLang,
         string language,
-        string dataDirectory,
         Action<int, int, string>? onProgress,
         CancellationToken cancellationToken)
     {
-        var translator = TranslationEngineFactory.Create();
         var report = new PdfTranslationStageReport { Provider = translator.Name };
         int totalPages = pageParagraphs.Count;
 

@@ -2,6 +2,7 @@ using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Pdf.Translation.Processing;
+using Clickra.Core.Modules.Pdf.Translation.Translation;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Application;
@@ -100,10 +101,18 @@ public sealed class TranslatePdfUseCase : PerFileConversionUseCaseBase
         string uiLanguage = plan.NormalizedOptions.TryGetValue(ExecutionLocalizationOptions.LanguageKey, out object? languageValue)
             ? languageValue?.ToString() ?? ClickraSettings.DefaultEmpty
             : ClickraSettings.DefaultEmpty;
-        string dataDirectory = plan.NormalizedOptions.TryGetValue(ProcessorExecutionOptions.DataDirectoryKey, out object? dataDirectoryValue)
-            ? dataDirectoryValue?.ToString() ?? string.Empty
-            : string.Empty;
-        return new TranslationExecutionState(targetLanguage, uiLanguage, dataDirectory);
+        return new TranslationExecutionState(targetLanguage, uiLanguage, ReadEngineChoice(plan.NormalizedOptions));
+    }
+
+    /// <summary>The service this run was planned with, which can differ from the saved one.</summary>
+    private static TranslationEngineChoice ReadEngineChoice(IReadOnlyDictionary<string, object> options)
+    {
+        string? Read(string key) => options.TryGetValue(key, out object? value) ? value?.ToString() : null;
+        return new TranslationEngineChoice(
+            Read(EngineOptionKey) ?? string.Empty,
+            Read(AiEndpointOptionKey),
+            Read(AiApiKeyOptionKey),
+            Read(AiModelOptionKey));
     }
 
     protected override async Task ExecuteFileAsync(
@@ -133,7 +142,7 @@ public sealed class TranslatePdfUseCase : PerFileConversionUseCaseBase
         {
             ["targetLang"] = state.TargetLanguage,
             [ExecutionLocalizationOptions.LanguageKey] = state.UiLanguage,
-            [ProcessorExecutionOptions.DataDirectoryKey] = state.DataDirectory
+            [PdfTranslateProcessor.EngineChoiceKey] = state.Engine
         };
         await Task.Run(
             () => processor.Process(
@@ -145,7 +154,8 @@ public sealed class TranslatePdfUseCase : PerFileConversionUseCaseBase
             cancellationToken);
     }
 
-    private readonly record struct TranslationExecutionState(string TargetLanguage, string UiLanguage, string DataDirectory);
+    private readonly record struct TranslationExecutionState(
+        string TargetLanguage, string UiLanguage, TranslationEngineChoice Engine);
 
     protected override ConversionFailureKind ClassifyFailure(Exception exception) =>
         ConversionFailureClassifier.Classify(exception);
