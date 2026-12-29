@@ -110,12 +110,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Verify all 7 doc and image actions (Windows)
+      - name: Package and extract the Windows CLI archive
+        if: matrix.expected == 'publish/ci/cli/Clickra.exe'
+        shell: pwsh
+        run: |
+          ./scripts/package_windows_cli.ps1 -PublishDir publish/ci/cli -OutDir tmp/win-cli-package
+          Expand-Archive tmp/win-cli-package/clickra-cli-win-x64.zip -DestinationPath tmp/win-cli-extracted
+
+      # Runs the released archive, not the publish folder, so a file missing from the archive fails here.
+      - name: Verify all 7 doc and image actions from extracted CLI archive (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force tmp\win-cli-probe | Out-Null
-          python scripts/verify_cli_parity.py --cli publish/ci/cli/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
+          python scripts/verify_cli_parity.py --cli tmp/win-cli-extracted/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
           if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
       - name: Run 7-sample PDF compression benchmark and pdf2img probe (Windows)
@@ -128,7 +136,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Windows sample generation failed" }
           New-Item -ItemType Directory -Force tmp\win-cli-probe\pdf2img | Out-Null
           foreach ($s in @("01_poster_alpha","04_charts_screenshots","05_text_only","09_cjk_nonembedded","10_forms_annots")) {
-            & publish\ci\cli\Clickra.exe pdf2img "tmp\win-cli-probe\pdfium-samples\samples\$s.pdf" -o tmp\win-cli-probe\pdf2img --quiet
+            & tmp\win-cli-extracted\Clickra.exe pdf2img "tmp\win-cli-probe\pdfium-samples\samples\$s.pdf" -o tmp\win-cli-probe\pdf2img --quiet
             if ($LASTEXITCODE -ne 0) { throw "Windows pdf2img failed on $s" }
           }
 
