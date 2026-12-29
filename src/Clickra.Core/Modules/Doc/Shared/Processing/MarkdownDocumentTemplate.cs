@@ -41,7 +41,11 @@ public sealed record MarkdownLayout(
     double? MarginTopPoints = null,
     double? MarginRightPoints = null,
     double? MarginBottomPoints = null,
-    double? MarginLeftPoints = null)
+    double? MarginLeftPoints = null,
+    MarkdownColumnLayout? Columns = null,
+    MarkdownBlockMetrics? Blocks = null,
+    bool RuledTables = false,
+    bool PageNumbers = false)
 {
     /// <summary>Top margin, falling back to the uniform margin.</summary>
     public double EffectiveMarginTopPoints => MarginTopPoints ?? MarginPoints;
@@ -52,6 +56,46 @@ public sealed record MarkdownLayout(
     /// <summary>Left margin, falling back to the uniform margin.</summary>
     public double EffectiveMarginLeftPoints => MarginLeftPoints ?? MarginPoints;
 }
+
+/// <summary>
+/// Paper-style page flow: body text runs in columns, while the title and items that do not fit one column
+/// go across the page. A layout without it stays in one column.
+/// </summary>
+/// <param name="Count">Number of text columns.</param>
+/// <param name="GapPoints">Space between two columns.</param>
+/// <param name="WideTableColumns">Tables with at least this many columns go across the page.</param>
+/// <param name="WidePictureRatio">Pictures wider than one column go across the page above this width-to-height ratio.</param>
+public sealed record MarkdownColumnLayout(
+    int Count,
+    double GapPoints,
+    int WideTableColumns,
+    double WidePictureRatio)
+{
+    /// <summary>Width of one text column inside the given space between the page margins.</summary>
+    public double ColumnWidthPoints(double contentWidthPoints) =>
+        (contentWidthPoints - (GapPoints * (Count - 1))) / Count;
+}
+
+/// <summary>
+/// Sizes in points of lists, quotes, code, tables, captions and headings for a template that sets its own.
+/// A template without them uses the shared sizes in <see cref="MarkdownResolvedLayout"/>.
+/// </summary>
+public sealed record MarkdownBlockMetrics(
+    double ListIndentPoints,
+    double QuoteIndentPoints,
+    double CodeFontSizePoints,
+    double InlineCodeFontSizePoints,
+    double CodeLineHeightPoints,
+    double CodeHorizontalPaddingPoints,
+    double CodeVerticalPaddingPoints,
+    double TableFontSizePoints,
+    double TableLineHeightPoints,
+    double TableHorizontalPaddingPoints,
+    double TableVerticalPaddingPoints,
+    double HeadingBeforePoints,
+    double HeadingAfterPoints,
+    double TitleAfterPoints,
+    double SurroundingGapPoints);
 
 /// <summary>Semantic colors used by the Markdown PDF and DOCX renderers.</summary>
 public sealed record MarkdownPalette(
@@ -102,10 +146,38 @@ public sealed record MarkdownResolvedLayout(
     double TableFontSizePoints,
     double TableLineHeightPoints,
     double TableHorizontalPaddingPoints,
-    double TableVerticalPaddingPoints)
+    double TableVerticalPaddingPoints,
+    double InlineCodeFontSizePoints,
+    double SurroundingGapPoints)
 {
     /// <summary>Resolves layout measurements in points at the given text scale.</summary>
-    public static MarkdownResolvedLayout Create(MarkdownDocumentTemplate template, double scale) => new(
+    public static MarkdownResolvedLayout Create(MarkdownDocumentTemplate template, double scale) =>
+        template.Layout.Blocks is { } blocks
+            ? CreateFromBlocks(template, blocks, scale)
+            : CreateShared(template, scale);
+
+    private static MarkdownResolvedLayout CreateFromBlocks(
+        MarkdownDocumentTemplate template, MarkdownBlockMetrics blocks, double scale) => new(
+        scale,
+        template.Typography.BodySizePoints * scale,
+        template.Typography.LineHeightPoints * scale,
+        template.Layout.BlockGapPoints * scale,
+        blocks.ListIndentPoints * scale,
+        ListAfterPoints: 0,
+        blocks.QuoteIndentPoints * scale,
+        QuoteVerticalPaddingPoints: 0,
+        blocks.CodeFontSizePoints * scale,
+        blocks.CodeLineHeightPoints * scale,
+        blocks.CodeHorizontalPaddingPoints * scale,
+        blocks.CodeVerticalPaddingPoints * scale,
+        blocks.TableFontSizePoints * scale,
+        blocks.TableLineHeightPoints * scale,
+        blocks.TableHorizontalPaddingPoints * scale,
+        blocks.TableVerticalPaddingPoints * scale,
+        blocks.InlineCodeFontSizePoints * scale,
+        blocks.SurroundingGapPoints * scale);
+
+    private static MarkdownResolvedLayout CreateShared(MarkdownDocumentTemplate template, double scale) => new(
         scale,
         template.Typography.BodySizePoints * scale,
         template.Typography.LineHeightPoints * scale,
@@ -121,7 +193,9 @@ public sealed record MarkdownResolvedLayout(
         (template.Id == MarkdownPdfOptions.ThemeDefault ? 11.25 : 9.5) * scale,
         (template.Id == MarkdownPdfOptions.ThemeDefault ? 18 : 13) * scale,
         (template.Id == MarkdownPdfOptions.ThemeDefault ? 9 : 8) * scale,
-        (template.Id == MarkdownPdfOptions.ThemeDefault ? 6.375 : 4) * scale);
+        (template.Id == MarkdownPdfOptions.ThemeDefault ? 6.375 : 4) * scale,
+        (template.Id == MarkdownPdfOptions.ThemeDefault ? 10.875 : 9.5) * scale,
+        SurroundingGapPoints: 0);
 
     /// <summary>Returns the font size in points for a Markdown heading level.</summary>
     public double HeadingSizePoints(MarkdownDocumentTemplate template, int level) => level switch
@@ -139,20 +213,27 @@ public sealed record MarkdownResolvedLayout(
         HeadingSizePoints(template, level) * 1.35;
 
     /// <summary>Returns spacing before a heading in points.</summary>
-    public double HeadingBeforePoints(MarkdownDocumentTemplate template, int level) =>
-        (template.Id == MarkdownPdfOptions.ThemeDefault && level == 1 ? 2 : 0) * Scale;
+    public double HeadingBeforePoints(MarkdownDocumentTemplate template, int level)
+    {
+        if (template.Layout.Blocks is { } blocks) return blocks.HeadingBeforePoints * Scale;
+        return (template.Id == MarkdownPdfOptions.ThemeDefault && level == 1 ? 2 : 0) * Scale;
+    }
 
     /// <summary>Returns spacing after a heading in points.</summary>
     public double HeadingAfterPoints(MarkdownDocumentTemplate template, int level)
     {
+        if (template.Layout.Blocks is { } blocks) return blocks.HeadingAfterPoints * Scale;
         if (template.Id == MarkdownPdfOptions.ThemeDefault && level == 1) return 14 * Scale;
         if (template.Id == MarkdownPdfOptions.ThemeDefault && level == 2) return 7.5 * Scale;
         return (level <= 2 ? 12 : 7) * Scale;
     }
 
     /// <summary>Returns spacing after a fenced code block in points.</summary>
-    public double CodeAfterPoints(MarkdownDocumentTemplate template) =>
-        (template.Id == MarkdownPdfOptions.ThemeDefault ? 13.5 : template.Layout.BlockGapPoints) * Scale;
+    public double CodeAfterPoints(MarkdownDocumentTemplate template)
+    {
+        if (template.Layout.Blocks is not null) return SurroundingGapPoints;
+        return (template.Id == MarkdownPdfOptions.ThemeDefault ? 13.5 : template.Layout.BlockGapPoints) * Scale;
+    }
 
     /// <summary>Returns the allocated height for a horizontal rule.</summary>
     public double RuleBlockHeightPoints(MarkdownDocumentTemplate template) =>
