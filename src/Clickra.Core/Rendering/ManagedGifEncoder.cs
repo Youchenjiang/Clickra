@@ -324,37 +324,26 @@ internal static class ManagedGifEncoder
         public ColorBox(List<(int Key, int Count)> items)
         {
             Items = items;
-            int minR = 31, maxR = 0, minG = 31, maxG = 0, minB = 31, maxB = 0;
+            // The first of the widest channels wins: red, then green, then blue.
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int range = GetRange(items, axis);
+                if (axis > 0 && range <= MaxRange) continue;
+                MaxRange = range;
+                _longestAxis = axis;
+            }
+        }
+
+        private static int GetRange(List<(int Key, int Count)> items, int axis)
+        {
+            int min = 31, max = 0;
             foreach (var (key, _) in items)
             {
-                int r = (key >> 10) & 31;
-                int g = (key >> 5) & 31;
-                int b = key & 31;
-                if (r < minR) minR = r;
-                if (r > maxR) maxR = r;
-                if (g < minG) minG = g;
-                if (g > maxG) maxG = g;
-                if (b < minB) minB = b;
-                if (b > maxB) maxB = b;
+                int channel = GetChannel(key, axis);
+                min = Math.Min(min, channel);
+                max = Math.Max(max, channel);
             }
-            int rangeR = maxR - minR;
-            int rangeG = maxG - minG;
-            int rangeB = maxB - minB;
-            if (rangeR >= rangeG && rangeR >= rangeB)
-            {
-                MaxRange = rangeR;
-                _longestAxis = 0;
-            }
-            else if (rangeG >= rangeB)
-            {
-                MaxRange = rangeG;
-                _longestAxis = 1;
-            }
-            else
-            {
-                MaxRange = rangeB;
-                _longestAxis = 2;
-            }
+            return max - min;
         }
 
         public (ColorBox, ColorBox) Split()
