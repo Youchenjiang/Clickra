@@ -1,6 +1,6 @@
 # macOS 與 Linux：補齊停用的功能與右鍵整合
 
-> 狀態：計畫中（2026-12-08 使用者決定：兩項放在同一個 PR）。
+> 狀態：已實作（4.1.2.0，2026-12-10）；選單實際外觀待實機確認。2026-12-08 使用者決定兩項放在同一個 PR。
 > 里程碑：[F1-17] v4.0.0 Unified Cross-Platform Modern GUI
 > 上層計畫：[unix_desktop_plan.md](unix_desktop_plan.md) 第 5 步，以及該計畫第 6 節「不在這個 PR 內」的圖片部分。
 > 寫本計畫前已對照 `AGENTS.md`、`.agent/guidelines.md`、`release_guideline.md`、`ROADMAP.md` 開頭。

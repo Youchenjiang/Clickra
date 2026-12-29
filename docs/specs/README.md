@@ -18,8 +18,8 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 | Specification | Target Scope | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **[v4_cross_platform_unification.md](v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0+` | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0） | Three-phase cross-platform unification RFC; macOS/Linux desktop, packaging, and shell integration pending. |
-| **[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0+` | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0） | Cross-platform era master implementation plan; macOS/Linux desktop, packaging, and shell integration pending. |
+| **[v4_cross_platform_unification.md](v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0+` | 三個階段都已發布；共用頁面預覽與合併縮圖延後 | Three-phase cross-platform unification RFC; macOS/Linux desktop, packaging, and shell integration released as unsigned previews. |
+| **[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0+` | 三個階段都已發布；共用頁面預覽與合併縮圖延後 | Cross-platform era master implementation plan; macOS/Linux desktop, packaging, and shell integration released as unsigned previews. |
 
 ### 計畫中（Planned）
 
