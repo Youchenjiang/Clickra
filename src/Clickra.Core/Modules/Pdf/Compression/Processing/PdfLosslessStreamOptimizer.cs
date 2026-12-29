@@ -30,6 +30,8 @@ internal static class PdfLosslessStreamOptimizer
     private const string KeyBitsPerComponent = "/BitsPerComponent";
     private const string KeyColorSpace = "/ColorSpace";
     private const string KeySMask = "/SMask";
+    private const string ImageSubtype = "/Image";
+    private const long MaxBatchDecodedBytes = 64 * 1024 * 1024L;
 
     private sealed class FlateStreamWorkItem
     {
@@ -44,103 +46,101 @@ internal static class PdfLosslessStreamOptimizer
         public int BestPredictor { get; set; }
     }
 
+    /// <summary>Reports how many streams are done; streams finish on several threads.</summary>
+    private sealed class StreamProgress(int total, Action<int, int>? onProgress)
+    {
+        private int _completed;
+
+        public void ReportOne() => onProgress?.Invoke(Interlocked.Increment(ref _completed), total);
+    }
+
     public static void RecompressFlateStreams(
         PdfDocument document,
         CancellationToken cancellationToken = default,
         Action<int, int>? onProgress = null,
         int maxDegreeOfParallelism = 0)
     {
+        List<PdfDictionary> candidates = CollectRecompressibleStreams(document, cancellationToken);
+        var progress = new StreamProgress(candidates.Count, onProgress);
+        var parallelOptions = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = maxDegreeOfParallelism > 0
+                ? maxDegreeOfParallelism
+                : Math.Clamp(Environment.ProcessorCount / 2, 2, 4),
+            CancellationToken = cancellationToken
+        };
+
+        int next = 0;
+        while (next < candidates.Count)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            List<FlateStreamWorkItem> batch = PrepareBatch(candidates, ref next, progress, cancellationToken);
+            Parallel.For(0, batch.Count, parallelOptions, i =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FindBestEncoding(batch[i], cancellationToken);
+                progress.ReportOne();
+            });
+
+            foreach (FlateStreamWorkItem item in batch)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (item.BestBytes != null)
+                    ApplyRecompressedStream(document, item, item.BestBytes);
+            }
+        }
+    }
+
+    private static List<PdfDictionary> CollectRecompressibleStreams(PdfDocument document, CancellationToken cancellationToken)
+    {
         var candidates = new List<PdfDictionary>();
         foreach (PdfObject obj in document.Internals.GetAllObjects())
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            if (obj is not PdfDictionary dict || dict.Stream?.Value == null)
-                continue;
-
-            string typeName = dict.Elements.GetName(KeyType);
-            if (typeName == "/Metadata" || typeName == "/ObjStm" || typeName == "/XRef")
-                continue;
-
-            if (!IsRecompressibleFilter(dict))
-                continue;
-
-            candidates.Add(dict);
+            if (obj is PdfDictionary { Stream.Value: not null } dict
+                && dict.Elements.GetName(KeyType) is not ("/Metadata" or "/ObjStm" or "/XRef")
+                && IsRecompressibleFilter(dict))
+            {
+                candidates.Add(dict);
+            }
         }
+        return candidates;
+    }
 
-        if (candidates.Count == 0)
-            return;
-
-        int total = candidates.Count;
-        int completedCount = 0;
-        int dop = maxDegreeOfParallelism > 0
-            ? maxDegreeOfParallelism
-            : Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
-
-        var parallelOptions = new ParallelOptions
-        {
-            MaxDegreeOfParallelism = dop,
-            CancellationToken = cancellationToken
-        };
-
-        const long maxBatchDecodedBytes = 64 * 1024 * 1024L;
+    /// <summary>Decodes streams until the batch holds enough bytes, so a large PDF is not kept in memory all at once.</summary>
+    private static List<FlateStreamWorkItem> PrepareBatch(
+        List<PdfDictionary> candidates, ref int next, StreamProgress progress, CancellationToken cancellationToken)
+    {
         var batch = new List<FlateStreamWorkItem>(32);
-        int idx = 0;
-
-        while (idx < total)
+        long batchDecodedBytes = 0;
+        while (next < candidates.Count && batchDecodedBytes < MaxBatchDecodedBytes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            batch.Clear();
-            long batchDecodedBytes = 0;
-
-            while (idx < total)
+            FlateStreamWorkItem? item = TryPrepareWorkItem(candidates[next++]);
+            if (item == null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                FlateStreamWorkItem? item = TryPrepareWorkItem(document, candidates[idx++]);
-                if (item != null)
-                {
-                    batch.Add(item);
-                    batchDecodedBytes += item.Decoded.Length;
-                    if (batchDecodedBytes >= maxBatchDecodedBytes)
-                        break;
-                }
-                else
-                {
-                    int done = Interlocked.Increment(ref completedCount);
-                    onProgress?.Invoke(done, total);
-                }
-            }
-
-            if (batch.Count == 0)
+                progress.ReportOne();
                 continue;
-
-            Parallel.For(0, batch.Count, parallelOptions, i =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                FlateStreamWorkItem item = batch[i];
-                int bestPredictor = 0;
-                byte[] bestBytes = item.HasDecodeParms || item.Width <= 0
-                    ? CompressZlibBest(item.Decoded, cancellationToken)
-                    : EncodeBestFlateWithOptionalPredictor(
-                        item.Decoded, item.Width, item.Height, item.Colors, null, out bestPredictor, cancellationToken);
-
-                if (bestBytes.Length < item.OriginalEncoded.Length)
-                {
-                    item.BestBytes = bestBytes;
-                    item.BestPredictor = bestPredictor;
-                }
-
-                int completed = Interlocked.Increment(ref completedCount);
-                onProgress?.Invoke(completed, total);
-            });
-
-            for (int i = 0; i < batch.Count; i++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                FlateStreamWorkItem item = batch[i];
-                if (item.BestBytes != null)
-                    ApplyRecompressedStream(document, item);
             }
+
+            batch.Add(item);
+            batchDecodedBytes += item.Decoded.Length;
+        }
+        return batch;
+    }
+
+    private static void FindBestEncoding(FlateStreamWorkItem item, CancellationToken cancellationToken)
+    {
+        int bestPredictor = 0;
+        byte[] bestBytes = item.HasDecodeParms || item.Width <= 0
+            ? CompressZlibBest(item.Decoded, cancellationToken)
+            : EncodeBestFlateWithOptionalPredictor(
+                item.Decoded, item.Width, item.Height, item.Colors, null, out bestPredictor, cancellationToken);
+
+        if (bestBytes.Length < item.OriginalEncoded.Length)
+        {
+            item.BestBytes = bestBytes;
+            item.BestPredictor = bestPredictor;
         }
     }
 
@@ -150,7 +150,7 @@ internal static class PdfLosslessStreamOptimizer
         if (filter == null)
             return !dict.Elements.ContainsKey(KeyDecodeParms)
                 && !dict.Elements.ContainsKey(KeyDecompressAlias)
-                && dict.Elements.GetName(KeySubtype) == "/Image";
+                && dict.Elements.GetName(KeySubtype) == ImageSubtype;
 
         if (filter is PdfName name)
             return name.Value == "/FlateDecode" || name.Value == "/Fl";
@@ -158,14 +158,14 @@ internal static class PdfLosslessStreamOptimizer
         return false;
     }
 
-    private static FlateStreamWorkItem? TryPrepareWorkItem(PdfDocument document, PdfDictionary dict)
+    private static FlateStreamWorkItem? TryPrepareWorkItem(PdfDictionary dict)
     {
-        byte[] originalEncoded = dict.Stream!.Value;
+        byte[] originalEncoded = dict.Stream.Value;
         if (originalEncoded.Length == 0)
             return null;
 
         bool hasDecodeParms = dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias);
-        byte[] decoded = Array.Empty<byte>();
+        byte[] decoded;
         try
         {
             decoded = hasDecodeParms ? DecompressZlibRaw(originalEncoded) : dict.Stream.UnfilteredValue;
@@ -183,12 +183,12 @@ internal static class PdfLosslessStreamOptimizer
         int colors = 0;
 
         if (!hasDecodeParms
-            && dict.Elements.GetName(KeySubtype) == "/Image"
+            && dict.Elements.GetName(KeySubtype) == ImageSubtype
             && dict.Elements.GetInteger(KeyBitsPerComponent) == 8)
         {
             int w = dict.Elements.GetInteger(KeyWidth);
             int h = dict.Elements.GetInteger(KeyHeight);
-            int c = ResolveColorChannelCount(document, dict.Elements[KeyColorSpace]);
+            int c = ResolveColorChannelCount(dict.Elements[KeyColorSpace], indexedChannels: 1);
             if (w > 0 && h > 0 && w <= 32768 && h <= 32768 && c > 0
                 && (long)w * h * c == decoded.Length)
             {
@@ -210,10 +210,10 @@ internal static class PdfLosslessStreamOptimizer
         };
     }
 
-    private static void ApplyRecompressedStream(PdfDocument document, FlateStreamWorkItem item)
+    private static void ApplyRecompressedStream(PdfDocument document, FlateStreamWorkItem item, byte[] bestBytes)
     {
         PdfDictionary dict = item.Dict;
-        dict.Stream!.Value = item.BestBytes!;
+        dict.Stream.Value = bestBytes;
         dict.Elements.SetName(KeyFilter, "/FlateDecode");
         if (item.HasDecodeParms)
             return;
@@ -405,8 +405,7 @@ internal static class PdfLosslessStreamOptimizer
                 if ((y & 15) == 0)
                     cancellationToken.ThrowIfCancellationRequested();
 
-                int srcRow = y * stride;
-                int prevRow = (y - 1) * stride;
+                var row = new FilterRow(y, stride, bpp);
                 int dstRow = y * (stride + 1);
 
                 byte bestType = 0;
@@ -414,7 +413,7 @@ internal static class PdfLosslessStreamOptimizer
 
                 for (byte filterType = 0; filterType <= 4; filterType++)
                 {
-                    int score = ApplyRowFilter(raw, srcRow, prevRow, y, stride, bpp, filterType, candidate);
+                    int score = ApplyRowFilter(raw, row, filterType, candidate);
                     if (score < bestScore)
                     {
                         bestScore = score;
@@ -434,16 +433,27 @@ internal static class PdfLosslessStreamOptimizer
         }
     }
 
-    private static int ApplyRowFilter(
-        byte[] raw, int srcRow, int prevRow, int y, int stride, int bpp, byte filterType, byte[] dst)
+    /// <summary>Where one image row sits in the raw pixels.</summary>
+    private readonly record struct FilterRow(int Y, int Stride, int BytesPerPixel)
     {
+        public int Start => Y * Stride;
+        public int PreviousStart => (Y - 1) * Stride;
+    }
+
+    private static int ApplyRowFilter(byte[] raw, in FilterRow row, byte filterType, byte[] dst)
+    {
+        int stride = row.Stride;
+        int bpp = row.BytesPerPixel;
+        int srcRow = row.Start;
+        int prevRow = row.PreviousStart;
+        bool hasPrevious = row.Y > 0;
         int score = 0;
         for (int x = 0; x < stride; x++)
         {
             byte cur = raw[srcRow + x];
             byte left = x >= bpp ? raw[srcRow + x - bpp] : (byte)0;
-            byte up = y > 0 ? raw[prevRow + x] : (byte)0;
-            byte upLeft = (y > 0 && x >= bpp) ? raw[prevRow + x - bpp] : (byte)0;
+            byte up = hasPrevious ? raw[prevRow + x] : (byte)0;
+            byte upLeft = (hasPrevious && x >= bpp) ? raw[prevRow + x - bpp] : (byte)0;
 
             byte pred = filterType switch
             {
@@ -471,7 +481,11 @@ internal static class PdfLosslessStreamOptimizer
         return pb <= pc ? b : c;
     }
 
-    private static int ResolveColorChannelCount(PdfDocument document, PdfItem? colorSpace)
+    /// <summary>
+    /// Bytes per pixel at 8 bits for a color space, or 0 when it is not known. An indexed image stores one byte per
+    /// pixel, but those bytes are palette positions, so callers that change pixel values pass 0 for it.
+    /// </summary>
+    internal static int ResolveColorChannelCount(PdfItem? colorSpace, int indexedChannels)
     {
         if (colorSpace is PdfReference csRef)
             colorSpace = csRef.Value;
@@ -496,7 +510,7 @@ internal static class PdfLosslessStreamOptimizer
                 case "/CalRGB":
                     return 3;
                 case "/Indexed":
-                    return 1;
+                    return indexedChannels;
                 case "/ICCBased" when arr.Elements.Count > 1:
                 {
                     PdfItem? iccItem = arr.Elements[1];
@@ -528,7 +542,7 @@ internal static class PdfLosslessStreamOptimizer
 
         foreach (PdfObject obj in document.Internals.GetAllObjects())
         {
-            if (obj is not PdfDictionary imgDict || imgDict.Elements.GetName(KeySubtype) != "/Image")
+            if (obj is not PdfDictionary imgDict || imgDict.Elements.GetName(KeySubtype) != ImageSubtype)
                 continue;
 
             if (imgDict.Elements[KeySMask] is not PdfReference smRef || smRef.Value is not PdfDictionary smDict)
@@ -560,19 +574,8 @@ internal static class PdfLosslessStreamOptimizer
         {
             foreach (string keyName in xobjects.Elements.KeyNames.Select(n => n.Value).ToList())
             {
-                if (xobjects.Elements[keyName] is not PdfReference imgRef || imgRef.Value is not PdfDictionary imgDict)
-                    continue;
-                if (imgDict.Elements.GetName(KeySubtype) != "/Image" || imgDict.Stream?.Value == null)
-                    continue;
-
-                int smaskObjNum = imgDict.Elements[KeySMask] is PdfReference smRef ? smRef.ObjectNumber : 0;
-                string key = BuildImageKey(imgDict, smaskObjNum);
-
-                if (!canonicalByKey.TryGetValue(key, out PdfReference? canonical))
-                {
-                    canonicalByKey[key] = imgRef;
-                }
-                else if (canonical.ObjectID != imgRef.ObjectID)
+                if (xobjects.Elements[keyName] is PdfReference imgRef
+                    && TryFindCanonicalImage(imgRef, canonicalByKey, out PdfReference canonical))
                 {
                     xobjects.Elements[keyName] = canonical;
                     duplicates.Add(imgRef);
@@ -581,6 +584,26 @@ internal static class PdfLosslessStreamOptimizer
         }
 
         RemoveUnreferencedObjects(document, duplicates);
+    }
+
+    /// <summary>True when an earlier image has the same content; the first of its kind is remembered instead.</summary>
+    private static bool TryFindCanonicalImage(
+        PdfReference imgRef, Dictionary<string, PdfReference> canonicalByKey, out PdfReference canonical)
+    {
+        canonical = imgRef;
+        if (imgRef.Value is not PdfDictionary { Stream.Value: not null } imgDict
+            || imgDict.Elements.GetName(KeySubtype) != ImageSubtype)
+        {
+            return false;
+        }
+
+        int smaskObjNum = imgDict.Elements[KeySMask] is PdfReference smRef ? smRef.ObjectNumber : 0;
+        string key = BuildImageKey(imgDict, smaskObjNum);
+        if (canonicalByKey.TryAdd(key, imgRef))
+            return false;
+
+        canonical = canonicalByKey[key];
+        return canonical.ObjectID != imgRef.ObjectID;
     }
 
     private static IEnumerable<PdfDictionary> EnumerateXObjectDictionaries(PdfDocument document)
@@ -609,7 +632,7 @@ internal static class PdfLosslessStreamOptimizer
 
     private static string BuildImageKey(PdfDictionary imgDict, int smaskObjectNumber)
     {
-        byte[] streamHash = SHA256.HashData(imgDict.Stream!.Value);
+        byte[] streamHash = SHA256.HashData(imgDict.Stream.Value);
         var sb = new StringBuilder(128);
         sb.Append(Convert.ToHexString(streamHash));
         sb.Append('|').Append(smaskObjectNumber);
