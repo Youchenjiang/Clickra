@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 /// <summary>A COM call that failed, with the member that was called and what the server said about it.</summary>
-internal sealed class ComCallException : Exception
+public sealed class ComCallException : Exception
 {
     public ComCallException(string member, int errorCode, string? description = null)
         : base(FormatMessage(errorCode, description))

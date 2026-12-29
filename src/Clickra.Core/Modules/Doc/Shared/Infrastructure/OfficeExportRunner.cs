@@ -75,18 +75,8 @@ internal sealed class OfficeExportRunner
         CancellationToken cancellationToken)
     {
         DateTime startedUtc = DateTime.UtcNow;
-        Task<Exception?> outcome = StartThread(export);
-        bool finished;
-        try
-        {
-            finished = outcome.Wait(_timeout, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            finished = false;
-        }
-
-        if (!finished)
+        Task<Exception?> outcome = StartThreadAsync(export);
+        if (!WaitForEnd(outcome, _timeout, cancellationToken))
         {
             Stop(export, outcome, request, startedUtc, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -104,8 +94,21 @@ internal sealed class OfficeExportRunner
             throw OfficeInteropFailure.Create(failure, request.AppType, language);
     }
 
+    /// <summary>Whether the export ended before the time was up or the user cancelled.</summary>
+    private static bool WaitForEnd(Task outcome, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return outcome.Wait(limit, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Office objects belong to the single-threaded apartment that created them.</summary>
-    private static Task<Exception?> StartThread(OfficeDocumentExport export)
+    private static Task<Exception?> StartThreadAsync(OfficeDocumentExport export)
     {
         var outcome = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -147,8 +150,9 @@ internal sealed class OfficeExportRunner
             ClickraLog.Warn(LogArea, $"{request.AppType} could not be ended after cancelling.", ex);
         }
 
-        // Without a process to end, the export stops by itself before its next step.
-        if (outcome.Wait(_stopGrace))
+        // Without a process to end, the export stops by itself before its next step. It gets this time even
+        // though the user already cancelled.
+        if (outcome.Wait(_stopGrace, CancellationToken.None))
             return;
 
         ClickraLog.Warn(
