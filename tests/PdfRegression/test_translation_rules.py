@@ -6,9 +6,7 @@ Run: python tests/PdfRegression/test_translation_rules.py
 import fitz
 import re
 import sys
-from pathlib import Path
-
-from pdf_test_common import SOURCE_DIR, SOURCE_MAP, TRANSLATED_DIR, TRANSLATED_MAP
+from pdf_test_common import CheckResults, SOURCE_DIR, SOURCE_MAP, TRANSLATED_DIR, TRANSLATED_MAP
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 ENG_RE = re.compile(r"[A-Za-z]{3,}")
@@ -26,23 +24,7 @@ REF_TERMINATORS = re.compile(
     re.IGNORECASE
 )
 
-passed = 0
-failed = 0
-errors = []
-
-
-def test(name, condition, detail=""):
-    global passed, failed
-    if condition:
-        passed += 1
-        print(f"  PASS: {name}")
-    else:
-        failed += 1
-        msg = f"  FAIL: {name}"
-        if detail:
-            msg += f" — {detail}"
-        print(msg)
-        errors.append(name)
+results = CheckResults()
 
 
 def get_diagram_regions(page):
@@ -72,7 +54,7 @@ def test_references_bypass(pdf_key):
     src_path = SOURCE_DIR / SOURCE_MAP[pdf_key]
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not src_path.exists() or not trans_path.exists():
-        test(f"{pdf_key}: references fixtures exist", False, f"{src_path} / {trans_path}")
+        results.check(f"{pdf_key}: references fixtures exist", False, f"{src_path} / {trans_path}")
         return
 
     src_doc = fitz.open(str(src_path))
@@ -81,8 +63,7 @@ def test_references_bypass(pdf_key):
     in_refs = False
     violations = []
 
-    for p in range(len(src_doc)):
-        src_page = src_doc[p]
+    for p, src_page in enumerate(src_doc):
         trans_page = trans_doc[p]
 
         for b in src_page.get_text("dict")["blocks"]:
@@ -108,8 +89,8 @@ def test_references_bypass(pdf_key):
                         if CJK_RE.search(trans_text):
                             violations.append(f"p{p+1}: '{line_text[:40]}'")
 
-    test(f"{pdf_key}: references not translated", len(violations) == 0,
-         f"{len(violations)} violations" if violations else "")
+    results.check(f"{pdf_key}: references not translated", len(violations) == 0,
+                  f"{len(violations)} violations" if violations else "")
 
     src_doc.close()
     trans_doc.close()
@@ -122,7 +103,7 @@ def test_author_block(pdf_key):
     print(f"\n--- §2.D Author block: {pdf_key} ---")
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not trans_path.exists():
-        test(f"{pdf_key}: author fixture exists", False, str(trans_path))
+        results.check(f"{pdf_key}: author fixture exists", False, str(trans_path))
         return
 
     trans_doc = fitz.open(str(trans_path))
@@ -135,12 +116,12 @@ def test_author_block(pdf_key):
         stripped = line.strip()
         if not stripped:
             continue
-        if CJK_RE.search(stripped) and ENG_RE.search(stripped):
-            if re.match(r"^[A-Z][a-z]+\s[A-Z]", stripped) or "@" in stripped:
-                author_violations.append(stripped)
+        is_author_line = re.match(r"^[A-Z][a-z]+\s[A-Z]", stripped) or "@" in stripped
+        if is_author_line and CJK_RE.search(stripped) and ENG_RE.search(stripped):
+            author_violations.append(stripped)
 
-    test(f"{pdf_key}: author names not translated", len(author_violations) == 0,
-         f"found: {author_violations[:3]}" if author_violations else "")
+    results.check(f"{pdf_key}: author names not translated", len(author_violations) == 0,
+                  f"found: {author_violations[:3]}" if author_violations else "")
 
     trans_doc.close()
 
@@ -153,7 +134,7 @@ def test_diagram_labels(pdf_key):
     src_path = SOURCE_DIR / SOURCE_MAP[pdf_key]
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not src_path.exists() or not trans_path.exists():
-        test(f"{pdf_key}: diagram fixtures exist", False, f"{src_path} / {trans_path}")
+        results.check(f"{pdf_key}: diagram fixtures exist", False, f"{src_path} / {trans_path}")
         return
 
     src_doc = fitz.open(str(src_path))
@@ -207,8 +188,8 @@ def test_diagram_labels(pdf_key):
                             total_violations += 1
                             break
 
-    test(f"{pdf_key}: diagram labels not translated", total_violations == 0,
-         f"{total_violations} labels translated" if total_violations else "")
+    results.check(f"{pdf_key}: diagram labels not translated", total_violations == 0,
+                  f"{total_violations} labels translated" if total_violations else "")
 
     src_doc.close()
     trans_doc.close()
@@ -221,7 +202,7 @@ def test_simplified_chars(pdf_key):
     print(f"\n--- §3.B Simplified chars: {pdf_key} ---")
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not trans_path.exists():
-        test(f"{pdf_key}: simplified-char fixture exists", False, str(trans_path))
+        results.check(f"{pdf_key}: simplified-char fixture exists", False, str(trans_path))
         return
 
     from opencc import OpenCC
@@ -231,16 +212,16 @@ def test_simplified_chars(pdf_key):
     total_simp = 0
     simp_details = []
 
-    for p in range(len(trans_doc)):
-        text = trans_doc[p].get_text()
+    for p, page in enumerate(trans_doc):
+        text = page.get_text()
         for c in text:
             if CJK_RE.match(c) and cc.convert(c) != c:
                 total_simp += 1
                 if len(simp_details) < 10:
                     simp_details.append(f"p{p+1}: {c} (U+{ord(c):04X})")
 
-    test(f"{pdf_key}: simplified chars < 10", total_simp < 10,
-         f"found {total_simp}: {simp_details[:5]}" if total_simp else "")
+    results.check(f"{pdf_key}: simplified chars < 10", total_simp < 10,
+                  f"found {total_simp}: {simp_details[:5]}" if total_simp else "")
 
     trans_doc.close()
 
@@ -252,22 +233,22 @@ def test_tofu(pdf_key):
     print(f"\n--- Tofu: {pdf_key} ---")
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not trans_path.exists():
-        test(f"{pdf_key}: tofu fixture exists", False, str(trans_path))
+        results.check(f"{pdf_key}: tofu fixture exists", False, str(trans_path))
         return
 
     trans_doc = fitz.open(str(trans_path))
     total_tofu = 0
     tofu_details = []
 
-    for p in range(len(trans_doc)):
-        text = trans_doc[p].get_text()
+    for p, page in enumerate(trans_doc):
+        text = page.get_text()
         tofu_count = text.count("\ufffd") + text.count("\x00")
         if tofu_count > 0:
             total_tofu += tofu_count
             tofu_details.append(f"p{p+1}: {tofu_count}")
 
-    test(f"{pdf_key}: no tofu", total_tofu == 0,
-         f"found {total_tofu} on {tofu_details}" if total_tofu else "")
+    results.check(f"{pdf_key}: no tofu", total_tofu == 0,
+                  f"found {total_tofu} on {tofu_details}" if total_tofu else "")
 
     trans_doc.close()
 
@@ -280,15 +261,15 @@ def test_integrity(pdf_key):
     src_path = SOURCE_DIR / SOURCE_MAP[pdf_key]
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not src_path.exists() or not trans_path.exists():
-        test(f"{pdf_key}: integrity fixtures exist", False, f"{src_path} / {trans_path}")
+        results.check(f"{pdf_key}: integrity fixtures exist", False, f"{src_path} / {trans_path}")
         return
 
     src_doc = fitz.open(str(src_path))
     trans_doc = fitz.open(str(trans_path))
 
-    test(f"{pdf_key}: translation exists", trans_path.exists())
-    test(f"{pdf_key}: page count matches", len(src_doc) == len(trans_doc),
-         f"src={len(src_doc)} trans={len(trans_doc)}")
+    results.check(f"{pdf_key}: translation exists", trans_path.exists())
+    results.check(f"{pdf_key}: page count matches", len(src_doc) == len(trans_doc),
+                  f"src={len(src_doc)} trans={len(trans_doc)}")
 
     src_doc.close()
     trans_doc.close()
@@ -310,12 +291,5 @@ if __name__ == "__main__":
         test_simplified_chars(key)
         test_tofu(key)
 
-    print("\n" + "=" * 60)
-    print(f"Results: {passed} passed, {failed} failed")
-    if errors:
-        print("Failed tests:")
-        for e in errors:
-            print(f"  - {e}")
-    print("=" * 60)
-    sys.exit(1 if failed else 0)
+    sys.exit(results.finish())
 

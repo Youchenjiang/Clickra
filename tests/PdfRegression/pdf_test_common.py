@@ -30,3 +30,29 @@ def require_file(path: Path, failures: list[str], label: str) -> bool:
     failures.append(f"{label}: missing file: {path}")
     return False
 
+
+class CheckResults:
+    """Counts checks, prints each result and the list of failed ones."""
+
+    def __init__(self) -> None:
+        self.passed = 0
+        self.errors: list[str] = []
+
+    def check(self, name: str, condition: bool, detail: str = "") -> None:
+        if condition:
+            self.passed += 1
+            print(f"  PASS: {name}")
+            return
+        self.errors.append(name)
+        print(f"  FAIL: {name} — {detail}" if detail else f"  FAIL: {name}")
+
+    def finish(self) -> int:
+        """Print the totals and return the exit code."""
+        print("\n" + "=" * 60)
+        print(f"Results: {self.passed} passed, {len(self.errors)} failed")
+        if self.errors:
+            print("Failed tests:")
+            for name in self.errors:
+                print(f"  - {name}")
+        print("=" * 60)
+        return 1 if self.errors else 0

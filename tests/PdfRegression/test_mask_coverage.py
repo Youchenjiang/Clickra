@@ -7,27 +7,11 @@ import fitz
 import re
 import sys
 
-from pdf_test_common import TRANSLATED_DIR, TRANSLATED_MAP
+from pdf_test_common import CheckResults, TRANSLATED_DIR, TRANSLATED_MAP
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
-passed = 0
-failed = 0
-errors = []
-
-
-def test(name, condition, detail=""):
-    global passed, failed
-    if condition:
-        passed += 1
-        print(f"  PASS: {name}")
-    else:
-        failed += 1
-        msg = f"  FAIL: {name}"
-        if detail:
-            msg += f" — {detail}"
-        print(msg)
-        errors.append(name)
+results = CheckResults()
 
 
 def get_white_rects(page):
@@ -40,9 +24,8 @@ def get_white_rects(page):
             r, g, b = fill[0], fill[1], fill[2]
             if r > 0.95 and g > 0.95 and b > 0.95:
                 rect = fitz.Rect(d["rect"])
-                if rect.width < page_w * 0.9 and rect.height < page_h * 0.9:
-                    if rect.width > 30 and rect.height > 10:
-                        rects.append(rect)
+                if 30 < rect.width < page_w * 0.9 and 10 < rect.height < page_h * 0.9:
+                    rects.append(rect)
     return rects
 
 
@@ -67,15 +50,14 @@ def check_partial_overlap(pdf_key):
     print(f"\n--- Partial mask overlap: {pdf_key} ---")
     trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
     if not trans_path.exists():
-        test(f"{pdf_key}: translated fixture exists", False, str(trans_path))
+        results.check(f"{pdf_key}: translated fixture exists", False, str(trans_path))
         return
 
     doc = fitz.open(str(trans_path))
     total = 0
     page_violations = []
 
-    for p in range(len(doc)):
-        page = doc[p]
+    for p, page in enumerate(doc):
         rects = get_white_rects(page)
         spans = get_cjk_spans(page)
         if not rects:
@@ -101,8 +83,8 @@ def check_partial_overlap(pdf_key):
             total += len(hits)
             page_violations.append((p + 1, len(hits), hits))
 
-    test(f"{pdf_key}: no partial mask overlap", total == 0,
-         f"{total} spans on {len(page_violations)} pages" if total else "")
+    results.check(f"{pdf_key}: no partial mask overlap", total == 0,
+                  f"{total} spans on {len(page_violations)} pages" if total else "")
 
     for pn, count, samples in page_violations:
         print(f"    p{pn} ({count}):")
@@ -120,12 +102,5 @@ if __name__ == "__main__":
     for key in TRANSLATED_MAP:
         check_partial_overlap(key)
 
-    print("\n" + "=" * 60)
-    print(f"Results: {passed} passed, {failed} failed")
-    if errors:
-        print("Failed tests:")
-        for e in errors:
-            print(f"  - {e}")
-    print("=" * 60)
-    sys.exit(1 if failed else 0)
+    sys.exit(results.finish())
 
