@@ -88,7 +88,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
 
     private int _copies = 1;
     private int _pagesPerSheet = 1;
-    private bool _isDuplex;
+    private PrintDuplexMode _duplex;
     private bool _hasPrinters = true;
     private string _paperName = "A4";
     private bool _darkenText;
@@ -123,8 +123,6 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         }
     }
     public bool HasMissingGlyphWarning => !string.IsNullOrEmpty(_missingGlyphWarningText);
-
-    public Func<string, string?, PrintPageSizesResult>? CustomPageSizesReader { get; set; }
 
     public bool HasMultipleFiles => _files.Count > 1;
     public int FileCount => _files.Count;
@@ -222,16 +220,12 @@ public sealed class PrintPreviewViewModel : ViewModelBase
     {
         get
         {
-            if (SheetCount == 0 || CurrentSheet is null) return "";
-            if (!_isDuplex)
-            {
-                return Strings.F("ui_print_sheet_of", ("no", _currentSheetIndex + 1), (CountParam, SheetCount));
-            }
+            if (CurrentFile is null || CurrentSheet is null) return "";
 
-            int paperNo = (_currentSheetIndex / 2) + 1;
-            int paperCount = (SheetCount + 1) / 2;
-            string key = CurrentSheet.IsBack ? "ui_print_sheet_back_of" : "ui_print_sheet_front_of";
-            return Strings.F(key, ("no", paperNo), (CountParam, paperCount));
+            var side = PrintBatchPlanner.DescribeSide(CurrentFile.PlannedSheets, _currentSheetIndex, _duplex);
+            string twoSidedKey = side.IsBack ? "ui_print_sheet_back_of" : "ui_print_sheet_front_of";
+            string key = _duplex == PrintDuplexMode.Simplex ? "ui_print_sheet_of" : twoSidedKey;
+            return Strings.F(key, ("no", side.PaperNumber), (CountParam, side.PaperCount));
         }
     }
 
@@ -286,7 +280,6 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         _copies = Math.Max(1, (int)options.Copies);
         _pagesPerSheet = options.PagesPerSheet;
         bool effectiveDuplex = options.CanDuplex && options.DuplexIndex > 0;
-        _isDuplex = effectiveDuplex;
         _paperName = options.PaperIndex >= 0 && options.PaperIndex < options.PaperSizes.Count
             ? options.PaperSizes[options.PaperIndex]
             : "A4";
@@ -298,6 +291,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         float portH = Math.Max(paperDim.WidthPt, paperDim.HeightPt);
 
         var printOptions = CreatePrintOptions(options, effectiveDuplex);
+        _duplex = printOptions.Duplex;
 
         // Cancel previous background update if still in-flight
         _updateCts?.Cancel();
@@ -306,7 +300,7 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         _updateCts = cts;
         var token = cts.Token;
 
-        if (CustomPageSizesReader != null || AreAllPageSizesCached(_filePaths))
+        if (AreAllPageSizesCached(_filePaths))
         {
             ApplyLayoutPlan(_filePaths, printOptions, portW, portH, options.PageBorder, effectiveDuplex);
         }
@@ -411,71 +405,34 @@ public sealed class PrintPreviewViewModel : ViewModelBase
         bool pageBorder,
         bool effectiveDuplex)
     {
-        var fileItems = new List<PrintPreviewFileItem>(filePaths.Count);
-        int totalSelectedPages = 0;
-        int totalPaperSheets = 0;
-        var skippedFiles = new List<string>();
+        PrintBatchPlan plan = PrintBatchPlanner.Plan(
+            filePaths.Select(file => (Path.GetFileName(file), GetAllPageSizes(file))).ToList(), portW, portH, printOptions);
 
-        foreach (string file in filePaths)
-        {
-            var (pages, totalDocPages) = ResolveFilePageSizes(file, printOptions.PageRange);
-            var plannedSheets = PrintLayoutPlanner.Plan(pages, portW, portH, printOptions);
-            var sheetVms = CreateSheetViewModels(plannedSheets, portW, portH, pageBorder);
-
-            int selCount = pages.Count;
-            totalSelectedPages += selCount;
-            if (selCount == 0)
-            {
-                skippedFiles.Add(Path.GetFileName(file));
-            }
-
-            int filePaperCount = PrintLayoutPlanner.PaperCount(plannedSheets, printOptions.Duplex);
-            totalPaperSheets += filePaperCount * _copies;
-
-            fileItems.Add(new PrintPreviewFileItem(file, totalDocPages, selCount, sheetVms, plannedSheets));
-        }
-
-        _files = fileItems;
+        _files = plan.Files
+            .Zip(filePaths, (planned, file) => new PrintPreviewFileItem(
+                file,
+                planned.TotalPages,
+                planned.SelectedPages.Count,
+                CreateSheetViewModels(planned.Sheets, portW, portH, pageBorder),
+                planned.Sheets))
+            .ToList();
         if (_currentFileIndex >= _files.Count) _currentFileIndex = Math.Max(0, _files.Count - 1);
         if (_currentSheetIndex >= SheetCount) _currentSheetIndex = Math.Max(0, SheetCount - 1);
 
-        _summaryText = BuildSummaryText(totalSelectedPages, totalPaperSheets, effectiveDuplex);
-        _skippedWarningText = BuildSkippedWarningText(skippedFiles);
+        _summaryText = BuildSummaryText(plan.TotalSelectedPages, plan.TotalPaper, effectiveDuplex);
+        _skippedWarningText = BuildSkippedWarningText(plan.SkippedNames);
 
-        _canPrint = totalSelectedPages > 0 && _hasPrinters;
-        _blockingText = totalSelectedPages == 0 && _files.Count > 0 ? Strings.T("ui_print_no_selected_pages") : "";
+        _canPrint = plan.TotalSelectedPages > 0 && _hasPrinters;
+        _blockingText = plan.TotalSelectedPages == 0 && _files.Count > 0 ? Strings.T("ui_print_no_selected_pages") : "";
 
         NotifyAllProperties();
         TriggerThumbnailRendering();
     }
 
-    private PrintPageSizesResult ResolveFilePageSizes(string file, string? pageRange)
-    {
-        if (CustomPageSizesReader != null)
-        {
-            return CustomPageSizesReader(file, pageRange);
-        }
-
-        IReadOnlyList<PrintPageSize> allPages = File.Exists(file)
+    private static IReadOnlyList<PrintPageSize> GetAllPageSizes(string file) =>
+        File.Exists(file)
             ? _pageSizesCache.GetOrAdd((file, File.GetLastWriteTimeUtc(file)), _ => PrintPreviewQuery.ReadAllPageSizes(file))
             : Array.Empty<PrintPageSize>();
-
-        if (allPages.Count == 0)
-        {
-            return new PrintPageSizesResult(Array.Empty<PrintPageSize>(), 0);
-        }
-
-        List<int> resolvedPages = PrintLayoutPlanner.ResolvePageNumbers(pageRange, allPages.Count);
-        var selected = new List<PrintPageSize>(resolvedPages.Count);
-        foreach (int pNum in resolvedPages)
-        {
-            if (pNum >= 1 && pNum <= allPages.Count)
-                selected.Add(allPages[pNum - 1]);
-            else
-                selected.Add(new PrintPageSize(pNum, 595.28f, 841.89f));
-        }
-        return new PrintPageSizesResult(selected, allPages.Count);
-    }
 
     private List<PrintSheetViewModel> CreateSheetViewModels(
         IReadOnlyList<PrintSheet> plannedSheets,

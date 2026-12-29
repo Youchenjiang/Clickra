@@ -24,26 +24,7 @@ public static class PrintPreviewQuery
     public static PrintPageSizesResult ReadPageSizes(string file, string? pageRange)
     {
         var allPages = ReadAllPageSizes(file);
-        if (allPages.Count == 0)
-        {
-            return new PrintPageSizesResult(Array.Empty<PrintPageSize>(), 0);
-        }
-
-        List<int> pages = PrintLayoutPlanner.ResolvePageNumbers(pageRange, allPages.Count);
-        var list = new List<PrintPageSize>(pages.Count);
-        foreach (int pageNum in pages)
-        {
-            if (pageNum >= 1 && pageNum <= allPages.Count)
-            {
-                list.Add(allPages[pageNum - 1]);
-            }
-            else
-            {
-                list.Add(new PrintPageSize(pageNum, 595.28f, 841.89f));
-            }
-        }
-
-        return new PrintPageSizesResult(list, allPages.Count);
+        return new PrintPageSizesResult(PrintBatchPlanner.SelectPages(allPages, pageRange), allPages.Count);
     }
 
     public static IReadOnlyList<PrintPageSize> ReadAllPageSizes(string file)
