@@ -161,7 +161,6 @@ public static class PrintLayoutPlanner
 | ui_print_size_fit | 符合紙張 | 适合纸张 | Fit to paper | 用紙に合わせる | 용지에 맞춤 |
 | ui_print_size_actual | 實際大小 | 实际大小 | Actual size | 実際のサイズ | 실제 크기 |
 | ui_print_size_custom | 自訂 | 自定义 | Custom | カスタム | 사용자 지정 |
-| ui_print_scale_percent | 縮放比例 | 缩放比例 | Scale | 拡大縮小率 | 배율 |
 | ui_print_size_fixed_multi | 每張 2 頁以上時，頁面會縮放到格子大小 | 每张 2 页以上时，页面会缩放到格子大小 | With 2 or more pages per sheet, pages are scaled to fit their spaces | 1 枚に 2 ページ以上のときは、ページを枠に合わせて縮小します | 한 장에 2페이지 이상이면 페이지를 칸에 맞게 줄입니다 |
 | ui_print_color | 色彩 | 色彩 | Color | カラー | 색상 |
 | ui_print_color_color | 彩色 | 彩色 | Color | カラー | 컬러 |
