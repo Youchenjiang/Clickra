@@ -13,7 +13,6 @@ internal static class PdfAnnotationPatternBuilder
         if (string.IsNullOrWhiteSpace(searchText)) return patterns;
 
         string cleanSearch = new string(searchText.Where(c => !char.IsWhiteSpace(c)).ToArray());
-        if (cleanSearch.Length == 0) return patterns;
 
         void AddPattern(string pattern)
         {
@@ -23,103 +22,88 @@ internal static class PdfAnnotationPatternBuilder
             }
         }
 
+        AddCitationPattern(AddPattern, cleanSearch);
+        AddRomanNumeralPatterns(AddPattern, cleanSearch);
+        AddListingPatterns(AddPattern, cleanSearch);
+        AddSectionLetterPattern(AddPattern, cleanSearch);
+        AddNumberOrTextPatterns(AddPattern, cleanSearch);
+        return patterns;
+    }
+
+    /// <summary>`[12]` out of a longer citation text.</summary>
+    private static void AddCitationPattern(Action<string> addPattern, string cleanSearch)
+    {
         int openBracket = cleanSearch.IndexOf('[');
         int closeBracket = cleanSearch.IndexOf(']');
         if (openBracket >= 0 && closeBracket > openBracket)
         {
-            AddPattern(cleanSearch.Substring(openBracket, closeBracket - openBracket + 1));
+            addPattern(cleanSearch.Substring(openBracket, closeBracket - openBracket + 1));
         }
+    }
 
-        var sectionRomanMatch = Regex.Match(
-            cleanSearch,
-            @"(?:Section\s*)?([IVXLCDM]{2,})\)?",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (sectionRomanMatch.Success)
+    private static void AddRomanNumeralPatterns(Action<string> addPattern, string cleanSearch)
+    {
+        string[] romanPatterns = [@"(?:Section\s*)?([IVXLCDM]{2,})\)?", @"^([IVXLCDM]{1,4})[,.]?$"];
+        foreach (string romanPattern in romanPatterns)
         {
-            string roman = sectionRomanMatch.Groups[1].Value.ToUpperInvariant();
-            AddRomanSectionPatterns(AddPattern, roman);
+            var match = Regex.Match(cleanSearch, romanPattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            if (match.Success) AddRomanSectionPatterns(addPattern, match.Groups[1].Value.ToUpperInvariant());
         }
+    }
 
-        var singleRomanMatch = Regex.Match(
-            cleanSearch,
-            @"^([IVXLCDM]{1,4})[,.]?$",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (singleRomanMatch.Success)
-        {
-            string roman = singleRomanMatch.Groups[1].Value.ToUpperInvariant();
-            AddRomanSectionPatterns(AddPattern, roman);
-        }
+    /// <summary>`3)`, a reference to a numbered listing.</summary>
+    private static void AddListingPatterns(Action<string> addPattern, string cleanSearch)
+    {
+        if (!IsNumberWithParenthesis(cleanSearch)) return;
 
-        if (Regex.IsMatch(cleanSearch, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1)))
-        {
-            string listingNum = new string(cleanSearch.Where(char.IsDigit).ToArray());
-            AddPattern(cleanSearch);
-            AddPattern($"{listingNum})");
-            AddPattern($"第{listingNum}");
-            AddPattern($"清單{listingNum}");
-            AddPattern($"清單 {listingNum}");
-        }
+        string listingNum = new string(cleanSearch.Where(char.IsDigit).ToArray());
+        addPattern(cleanSearch);
+        addPattern($"{listingNum})");
+        addPattern($"第{listingNum}");
+        addPattern($"清單{listingNum}");
+        addPattern($"清單 {listingNum}");
+    }
 
-        var sectionMatch = Regex.Match(
-            cleanSearch,
-            @"^([IVXLCDM]+)-([A-Z])\)?[,;.:]?$",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (sectionMatch.Success)
+    /// <summary>`IV-B`, alone or inside a longer text.</summary>
+    private static void AddSectionLetterPattern(Action<string> addPattern, string cleanSearch)
+    {
+        var section = Regex.Match(
+            cleanSearch, @"^([IVXLCDM]+)-([A-Z])\)?[,;.:]?$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        if (!section.Success)
         {
-            AddPattern($"{sectionMatch.Groups[1].Value}-{sectionMatch.Groups[2].Value}");
+            section = Regex.Match(
+                cleanSearch, @"([IVXLCDM]+)-([A-Z])\)?", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         }
-        else
-        {
-            var embeddedSection = Regex.Match(
-                cleanSearch,
-                @"([IVXLCDM]+)-([A-Z])\)?",
-                RegexOptions.IgnoreCase,
-                TimeSpan.FromSeconds(1));
-            if (embeddedSection.Success)
-            {
-                AddPattern($"{embeddedSection.Groups[1].Value}-{embeddedSection.Groups[2].Value}");
-            }
-        }
+        if (section.Success) addPattern($"{section.Groups[1].Value}-{section.Groups[2].Value}");
+    }
 
+    private static void AddNumberOrTextPatterns(Action<string> addPattern, string cleanSearch)
+    {
         string trimmed = cleanSearch.TrimEnd(')', ',', '.', ';', ':');
         string digitsOnly = new string(cleanSearch.Where(char.IsDigit).ToArray());
-        bool looksLikeFigureNum = digitsOnly.Length > 0 && digitsOnly.Length <= 2 &&
-            (cleanSearch.TrimEnd(')', ',', '.', ';', ':').All(char.IsDigit) ||
-             Regex.IsMatch(cleanSearch, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1)));
-        if (looksLikeFigureNum)
+        if (digitsOnly.Length is 1 or 2 && trimmed.All(char.IsDigit))
         {
-            foreach (var prefix in new[] { "圖", ":圖", "即圖", "表", "Fig.", "Figure", "Table" })
+            foreach (string prefix in new[] { "圖", ":圖", "即圖", "表", "Fig.", "Figure", "Table" })
             {
-                AddPattern(prefix + digitsOnly);
-                AddPattern(prefix + digitsOnly + ")");
+                addPattern(prefix + digitsOnly);
+                addPattern(prefix + digitsOnly + ")");
             }
-            if (cleanSearch.Contains(')'))
-            {
-                AddPattern(digitsOnly + ")");
-            }
-        }
-        else if (trimmed.Length > 0)
-        {
-            AddPattern(trimmed);
+            if (cleanSearch.Contains(')')) addPattern(digitsOnly + ")");
+            return;
         }
 
-        if (!looksLikeFigureNum)
-        {
-            AddPattern(cleanSearch);
-        }
+        addPattern(trimmed);
+        addPattern(cleanSearch);
 
-        var romanOrDigits = new string(cleanSearch.Where(c => char.IsDigit(c) || "IVXLCDMivxlcdm".Contains(c)).ToArray());
-        bool isBareNumber = cleanSearch.Length <= 3 && romanOrDigits.Length == cleanSearch.TrimEnd(')', ',', '.').Length;
-        if (!looksLikeFigureNum && (romanOrDigits.Length >= 2 || isBareNumber))
-        {
-            AddPattern(romanOrDigits);
-        }
-
-        return patterns;
+        string romanOrDigits = new string(
+            cleanSearch.Where(c => char.IsDigit(c) || "IVXLCDMivxlcdm".Contains(c)).ToArray());
+        bool isBareNumber = cleanSearch.Length <= 3 &&
+            romanOrDigits.Length == cleanSearch.TrimEnd(')', ',', '.').Length;
+        if (romanOrDigits.Length >= 2 || isBareNumber) addPattern(romanOrDigits);
     }
+
+    private static bool IsNumberWithParenthesis(string text) =>
+        Regex.IsMatch(text, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     public static bool CharEqualsNormalized(char c1, char c2)
     {
@@ -180,103 +164,55 @@ internal static class PdfAnnotationPatternBuilder
         if (string.IsNullOrWhiteSpace(raw)) return raw;
 
         string clean = new string(raw.Where(c => !char.IsWhiteSpace(c)).ToArray());
-        if (clean.Length == 0) return raw.Trim();
+        bool isShort = clean.Length <= 8;
 
         var citation = Regex.Match(clean, @"\[\d+\]", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (citation.Success) return citation.Value;
 
-        var tableRoman = Regex.Match(
-            clean,
-            @"(?:Table|TABLE)\s*([IVXLCDM]+)",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (tableRoman.Success)
-        {
-            return tableRoman.Groups[1].Value.ToUpperInvariant();
-        }
+        return ExtractRomanNumeral(clean, @"Table\s*([IVXLCDM]+)") ??
+            ExtractRomanNumeral(clean, @"Section\s*([IVXLCDM]+)\)?") ??
+            (isShort ? ExtractShortRomanNumeral(clean) : null) ??
+            ExtractSectionLetter(clean) ??
+            ExtractFigureNumber(clean) ??
+            (IsNumberWithParenthesis(clean) ? clean : null) ??
+            (isShort ? ExtractLoneDigit(clean) : null) ??
+            raw.Trim();
+    }
 
-        var sectionRoman = Regex.Match(
-            clean,
-            @"Section\s*([IVXLCDM]+)\)?",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (sectionRoman.Success)
-        {
-            return sectionRoman.Groups[1].Value.ToUpperInvariant();
-        }
+    private static string? ExtractRomanNumeral(string clean, string pattern)
+    {
+        var match = Regex.Match(clean, pattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        return match.Success ? match.Groups[1].Value.ToUpperInvariant() : null;
+    }
 
-        if (clean.Length <= 8)
-        {
-            var embeddedRoman = Regex.Match(
-                clean,
-                @"([IVXLCDM]{2,})\)?",
-                RegexOptions.IgnoreCase,
-                TimeSpan.FromSeconds(1));
-            if (embeddedRoman.Success)
-            {
-                return embeddedRoman.Groups[1].Value.ToUpperInvariant();
-            }
+    private static string? ExtractShortRomanNumeral(string clean) =>
+        ExtractRomanNumeral(clean, @"([IVXLCDM]{2,})\)?") ??
+        ExtractRomanNumeral(clean, @"^([IVXLCDM]{1,4})(?![IVXLCDM])");
 
-            var leadingRoman = Regex.Match(
-                clean,
-                @"^([IVXLCDM]{1,4})(?![IVXLCDM])",
-                RegexOptions.IgnoreCase,
-                TimeSpan.FromSeconds(1));
-            if (leadingRoman.Success)
-            {
-                return leadingRoman.Groups[1].Value.ToUpperInvariant();
-            }
-
-            var bareRomanPunct = Regex.Match(
-                clean,
-                @"^([IVXLCDM]{1,4})[,.]$",
-                RegexOptions.IgnoreCase,
-                TimeSpan.FromSeconds(1));
-            if (bareRomanPunct.Success)
-            {
-                return bareRomanPunct.Groups[1].Value.ToUpperInvariant();
-            }
-        }
-
+    private static string? ExtractSectionLetter(string clean)
+    {
         var section = Regex.Match(
-            clean,
-            @"([IVXLCDM]+)-([A-Z])\)?\.?",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (section.Success)
-        {
-            string core = $"{section.Groups[1].Value}-{section.Groups[2].Value}";
-            return clean.Contains(core + ")", StringComparison.OrdinalIgnoreCase) ? core + ")" : core;
-        }
+            clean, @"([IVXLCDM]+)-([A-Z])\)?\.?", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        if (!section.Success) return null;
 
+        string core = $"{section.Groups[1].Value}-{section.Groups[2].Value}";
+        return clean.Contains(core + ")", StringComparison.OrdinalIgnoreCase) ? core + ")" : core;
+    }
+
+    private static string? ExtractFigureNumber(string clean)
+    {
         var figure = Regex.Match(
-            clean,
-            @"(?:Figure|Fig\.?|圖)(\d+)\)?",
-            RegexOptions.IgnoreCase,
-            TimeSpan.FromSeconds(1));
-        if (figure.Success)
-        {
-            string num = figure.Groups[1].Value;
-            return clean.Contains(num + ")", StringComparison.Ordinal) ? num + ")" : num;
-        }
+            clean, @"(?:Figure|Fig\.?|圖)(\d+)\)?", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        if (!figure.Success) return null;
 
-        if (Regex.IsMatch(clean, @"^\d\)?$", RegexOptions.None, TimeSpan.FromSeconds(1)))
-        {
-            return clean;
-        }
+        string number = figure.Groups[1].Value;
+        return clean.Contains(number + ")", StringComparison.Ordinal) ? number + ")" : number;
+    }
 
-        if (Regex.IsMatch(clean, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1)))
-        {
-            return clean;
-        }
-
-        var loneDigit = Regex.Match(clean, @"(?<!\d)(\d)\)?(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(1));
-        if (loneDigit.Success && clean.Length <= 8)
-        {
-            return loneDigit.Value;
-        }
-
-        return raw.Trim();
+    private static string? ExtractLoneDigit(string clean)
+    {
+        var digit = Regex.Match(clean, @"(?<!\d)(\d)\)?(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(1));
+        return digit.Success ? digit.Value : null;
     }
 
     public static string RomanToChineseSectionNumeral(string roman)

@@ -408,18 +408,7 @@ internal static class PdfTranslatedParagraphRenderer
             {
                 try
                 {
-                    var matched = PdfAnnotationTextMatcher.FindAnnotationCharacters(
-                        renderedChars,
-                        annotInfo.Text,
-                        annotInfo.OccurrenceIndex,
-                        annotInfo.RelCenterX,
-                        annotInfo.RelCenterY,
-                        annotInfo.RelWidth,
-                        para.X0,
-                        para.Y0,
-                        para.Width,
-                        para.Height,
-                        annotInfo.FigureOccurrenceIndex);
+                    var matched = PdfAnnotationTextMatcher.FindAnnotationCharacters(renderedChars, annotInfo, para);
                     if (matched?.Count > 0)
                     {
                         double paddingX = 1.0;

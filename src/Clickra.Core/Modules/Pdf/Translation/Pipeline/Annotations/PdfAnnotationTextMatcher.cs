@@ -20,102 +20,89 @@ public static class PdfAnnotationTextMatcher
             annotCenterY);
     }
 
+    /// <summary>Finds the drawn characters a link of the source paragraph belongs to after translation.</summary>
     public static List<RenderedChar>? FindAnnotationCharacters(
         List<RenderedChar> renderedChars,
-        string searchText,
-        int occurrenceIdx,
-        double relCenterX,
-        double relCenterY,
-        double relWidth,
-        double paraX0,
-        double paraY0,
-        double paraWidth,
-        double paraHeight,
-        int figureOccurrenceIdx = -1)
+        ParagraphAnnotationInfo annotation,
+        PdfParagraph para)
     {
         if (renderedChars == null || renderedChars.Count == 0) return null;
 
         var cleanRendered = renderedChars.Where(rc => !char.IsWhiteSpace(rc.Character)).ToList();
         if (cleanRendered.Count == 0) return null;
 
-        double targetPdfX = paraX0 + relCenterX * paraWidth;
-        double targetPdfY = paraY0 + relCenterY * paraHeight;
+        var target = new AnnotationTarget(
+            para.X0 + annotation.RelCenterX * para.Width,
+            para.Y0 + annotation.RelCenterY * para.Height,
+            annotation.OccurrenceIndex,
+            annotation.FigureOccurrenceIndex >= 0 ? annotation.FigureOccurrenceIndex : annotation.OccurrenceIndex);
 
-        string figureDigits = new string(searchText.Where(char.IsDigit).ToArray());
-        if (figureDigits.Length > 0 && figureDigits.Length <= 2)
+        return FindFigureNumber(cleanRendered, annotation.Text, target) ??
+            FindSearchPattern(cleanRendered, annotation.Text, target) ??
+            FindSectionNumeral(cleanRendered, annotation.Text, target) ??
+            FindNearTarget(cleanRendered, target, annotation.RelWidth, para.Width);
+    }
+
+    /// <summary>Where the link sat in the source, and which of several equal texts it was.</summary>
+    private readonly record struct AnnotationTarget(double X, double Y, int Occurrence, int FigureOccurrence);
+
+    private static List<RenderedChar>? FindFigureNumber(
+        List<RenderedChar> chars, string searchText, AnnotationTarget target)
+    {
+        string digits = new string(searchText.Where(char.IsDigit).ToArray());
+        if (digits.Length is 0 or > 2) return null;
+
+        var figures = PdfAnnotationOccurrenceFinder.FindFigureRefOccurrences(
+            chars, digits, includeClosingParen: searchText.Contains(')'));
+        if (figures.Count > 0) return PickNearest(figures, target, target.FigureOccurrence);
+        if (digits.Length != 1) return null;
+
+        var looseFigures = PdfAnnotationOccurrenceFinder.FindLooseFigureDigitOccurrences(chars, digits);
+        if (looseFigures.Count > 0) return PickNearest(looseFigures, target, target.FigureOccurrence);
+
+        var numbers = PdfAnnotationOccurrenceFinder.FindTextOccurrences(chars, digits);
+        return numbers.Count > 0 ? PickNearest(numbers, target, target.Occurrence) : null;
+    }
+
+    private static List<RenderedChar>? FindSearchPattern(
+        List<RenderedChar> chars, string searchText, AnnotationTarget target)
+    {
+        foreach (string pattern in PdfAnnotationPatternBuilder.BuildAnnotationSearchPatterns(searchText))
         {
-            bool includeParen = searchText.Contains(')');
-            var figureOccurrences = PdfAnnotationOccurrenceFinder.FindFigureRefOccurrences(
-                cleanRendered, figureDigits, includeParen);
-            if (figureOccurrences.Count > 0)
-            {
-                return PdfAnnotationSpatialMatcher.PickOccurrenceBySpatialPosition(
-                    figureOccurrences, targetPdfX, targetPdfY,
-                    figureOccurrenceIdx >= 0 ? figureOccurrenceIdx : occurrenceIdx,
-                    preferVerticalAlignment: true);
-            }
-
-            if (figureDigits.Length == 1)
-            {
-                var looseFigure = PdfAnnotationOccurrenceFinder.FindLooseFigureDigitOccurrences(
-                    cleanRendered, figureDigits);
-                if (looseFigure.Count > 0)
-                {
-                    return PdfAnnotationSpatialMatcher.PickOccurrenceBySpatialPosition(
-                        looseFigure, targetPdfX, targetPdfY,
-                        figureOccurrenceIdx >= 0 ? figureOccurrenceIdx : occurrenceIdx,
-                        preferVerticalAlignment: true);
-                }
-
-                var digitOccurrences = PdfAnnotationOccurrenceFinder.FindTextOccurrences(cleanRendered, figureDigits);
-                if (digitOccurrences.Count > 0)
-                {
-                    return PdfAnnotationSpatialMatcher.PickOccurrenceBySpatialPosition(
-                        digitOccurrences, targetPdfX, targetPdfY, occurrenceIdx, preferVerticalAlignment: true);
-                }
-            }
-        }
-
-        var searchPatterns = PdfAnnotationPatternBuilder.BuildAnnotationSearchPatterns(searchText);
-        foreach (var pattern in searchPatterns)
-        {
-            var occurrences = PdfAnnotationOccurrenceFinder.FindTextOccurrences(cleanRendered, pattern);
+            var occurrences = PdfAnnotationOccurrenceFinder.FindTextOccurrences(chars, pattern);
             if (occurrences.Count > 0)
             {
-                bool preferVertical = PdfAnnotationPatternBuilder.PrefersVerticalAlignment(pattern);
-                return PdfAnnotationSpatialMatcher.PickOccurrenceBySpatialPosition(
-                    occurrences, targetPdfX, targetPdfY, occurrenceIdx, preferVerticalAlignment: preferVertical);
+                return PickNearest(
+                    occurrences, target, target.Occurrence, PdfAnnotationPatternBuilder.PrefersVerticalAlignment(pattern));
             }
         }
-
-        string romanSection = PdfAnnotationPatternBuilder.ExtractRomanSectionNumeral(searchText);
-        if (!string.IsNullOrEmpty(romanSection))
-        {
-            var sectionOccurrences = PdfAnnotationOccurrenceFinder.FindSectionRomanOccurrences(
-                cleanRendered, romanSection);
-            if (sectionOccurrences.Count > 0)
-            {
-                return PdfAnnotationSpatialMatcher.PickOccurrenceBySpatialPosition(
-                    sectionOccurrences, targetPdfX, targetPdfY, occurrenceIdx, preferVerticalAlignment: true);
-            }
-        }
-
-        var spatial = PdfAnnotationSpatialMatcher.MapRenderedCharsBySpatialPosition(
-            cleanRendered, targetPdfX, targetPdfY, relWidth, paraWidth);
-        if (spatial?.Count > 0)
-        {
-            double cx = spatial.Average(rc => (rc.Left + rc.Right) / 2.0);
-            double cy = spatial.Average(rc => (rc.Bottom + rc.Top) / 2.0);
-            double dx = cx - targetPdfX;
-            double dy = cy - targetPdfY;
-            if (Math.Sqrt(dx * dx + dy * dy) <= Math.Max(24.0, paraWidth * 0.15))
-            {
-                return spatial;
-            }
-        }
-
         return null;
     }
+
+    private static List<RenderedChar>? FindSectionNumeral(
+        List<RenderedChar> chars, string searchText, AnnotationTarget target)
+    {
+        string roman = PdfAnnotationPatternBuilder.ExtractRomanSectionNumeral(searchText);
+        var occurrences = PdfAnnotationOccurrenceFinder.FindSectionRomanOccurrences(chars, roman);
+        return occurrences.Count > 0 ? PickNearest(occurrences, target, target.Occurrence) : null;
+    }
+
+    private static List<RenderedChar>? FindNearTarget(
+        List<RenderedChar> chars, AnnotationTarget target, double relWidth, double paraWidth)
+    {
+        var nearest = PdfAnnotationSpatialMatcher.MapRenderedCharsBySpatialPosition(
+            chars, target.X, target.Y, relWidth, paraWidth);
+        if (nearest == null || nearest.Count == 0) return null;
+
+        double dx = nearest.Average(rc => (rc.Left + rc.Right) / 2.0) - target.X;
+        double dy = nearest.Average(rc => (rc.Bottom + rc.Top) / 2.0) - target.Y;
+        return Math.Sqrt(dx * dx + dy * dy) <= Math.Max(24.0, paraWidth * 0.15) ? nearest : null;
+    }
+
+    private static List<RenderedChar>? PickNearest(
+        List<List<RenderedChar>> occurrences, AnnotationTarget target, int occurrenceIndex, bool preferVertical = true) =>
+        PdfAnnotationSpatialMatcher.PickOccurrenceBySpatialPosition(
+            occurrences, target.X, target.Y, occurrenceIndex, preferVertical);
 
     public static string NormalizeAnnotationSearchText(string raw)
     {

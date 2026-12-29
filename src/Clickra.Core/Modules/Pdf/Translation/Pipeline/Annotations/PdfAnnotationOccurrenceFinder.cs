@@ -17,59 +17,23 @@ internal static class PdfAnnotationOccurrenceFinder
         {
             if (cleanRendered[i].Character != '第') continue;
 
-            int digitStart = i + 1;
-            while (digitStart < cleanRendered.Count && cleanRendered[digitStart].Character == ' ')
-            {
-                digitStart++;
-            }
-
-            if (digitStart + roman.Length > cleanRendered.Count) continue;
-
-            bool match = true;
-            for (int r = 0; r < roman.Length; r++)
-            {
-                if (!PdfAnnotationPatternBuilder.CharEqualsNormalized(cleanRendered[digitStart + r].Character, roman[r]))
-                {
-                    match = false;
-                    break;
-                }
-            }
-
-            if (match)
-            {
-                occurrences.Add(cleanRendered.GetRange(digitStart, roman.Length));
-            }
+            int numeralStart = SkipWhile(cleanRendered, i + 1, c => c == ' ');
+            if (MatchesAt(cleanRendered, numeralStart, roman, ignoreCase: true))
+                occurrences.Add(cleanRendered.GetRange(numeralStart, roman.Length));
         }
+        if (occurrences.Count > 0) return occurrences;
 
-        if (occurrences.Count == 0)
-        {
-            var plainOccurrences = FindTextOccurrences(cleanRendered, roman);
-            occurrences.AddRange(plainOccurrences);
-        }
+        occurrences.AddRange(FindTextOccurrences(cleanRendered, roman));
+        if (occurrences.Count > 0) return occurrences;
 
         string chinese = PdfAnnotationPatternBuilder.RomanToChineseSectionNumeral(roman);
-        if (occurrences.Count == 0 && !string.IsNullOrEmpty(chinese))
-        {
-            for (int i = 0; i < cleanRendered.Count; i++)
-            {
-                if (cleanRendered[i].Character != chinese[0]) continue;
-                if (i + chinese.Length > cleanRendered.Count) continue;
-                bool match = true;
-                for (int c = 0; c < chinese.Length; c++)
-                {
-                    if (cleanRendered[i + c].Character != chinese[c])
-                    {
-                        match = false;
-                        break;
-                    }
-                }
-                if (match)
-                {
-                    occurrences.Add(cleanRendered.GetRange(i, chinese.Length));
-                }
-            }
-        }
+        if (string.IsNullOrEmpty(chinese)) return occurrences;
 
+        for (int i = 0; i < cleanRendered.Count; i++)
+        {
+            if (MatchesAt(cleanRendered, i, chinese, ignoreCase: false))
+                occurrences.Add(cleanRendered.GetRange(i, chinese.Length));
+        }
         return occurrences;
     }
 
@@ -83,52 +47,20 @@ internal static class PdfAnnotationOccurrenceFinder
 
         for (int i = 0; i < cleanRendered.Count; i++)
         {
-            char c = cleanRendered[i].Character;
-            int digitStart;
-            if (c == '圖' || c == '图')
-            {
-                digitStart = i + 1;
-                while (digitStart < cleanRendered.Count &&
-                       (cleanRendered[digitStart].Character == ':' ||
-                        cleanRendered[digitStart].Character == '：'))
-                {
-                    digitStart++;
-                }
-            }
-            else if (IsEnglishFigurePrefix(cleanRendered, i, out digitStart))
-            {
-                // `Fig. 2`, `Figure 2(c)` and their translated `圖2`
-                // forms share the same exact-number span below.
-            }
-            else
+            // `Fig. 2`, `Figure 2(c)` and their translated `圖2` forms
+            // share the same exact-number span below.
+            if (!IsChineseFigurePrefix(cleanRendered, i, out int digitStart) &&
+                !IsEnglishFigurePrefix(cleanRendered, i, out digitStart))
             {
                 continue;
             }
-
-            if (digitStart + digits.Length > cleanRendered.Count) continue;
-
-            bool match = true;
-            for (int d = 0; d < digits.Length; d++)
-            {
-                if (cleanRendered[digitStart + d].Character != digits[d])
-                {
-                    match = false;
-                    break;
-                }
-            }
-            if (!match) continue;
+            if (!MatchesAt(cleanRendered, digitStart, digits, ignoreCase: false)) continue;
 
             int end = digitStart + digits.Length;
             if (includeClosingParen)
             {
-                for (int j = end; j < cleanRendered.Count; j++)
-                {
-                    if (cleanRendered[j].Character == ')')
-                    {
-                        end = j + 1;
-                        break;
-                    }
-                }
+                int closing = cleanRendered.FindIndex(end, c => c.Character == ')');
+                if (closing >= 0) end = closing + 1;
             }
 
             // The source PDF link rectangle normally covers the figure
@@ -142,6 +74,17 @@ internal static class PdfAnnotationOccurrenceFinder
 
         return occurrences;
     }
+
+    private static bool IsChineseFigurePrefix(List<RenderedChar> chars, int start, out int digitStart)
+    {
+        digitStart = start;
+        if (!IsChineseFigureSign(chars[start].Character)) return false;
+
+        digitStart = SkipWhile(chars, start + 1, c => c is ':' or '：');
+        return true;
+    }
+
+    private static bool IsChineseFigureSign(char c) => c is '圖' or '图';
 
     private static bool IsEnglishFigurePrefix(
         List<RenderedChar> chars,
@@ -184,28 +127,11 @@ internal static class PdfAnnotationOccurrenceFinder
 
         for (int i = 0; i <= cleanRendered.Count - cleanSearch.Length; i++)
         {
-            if (requireDigitBoundary && !IsStandaloneDigitOccurrence(cleanRendered, i, cleanSearch.Length))
-            {
-                continue;
-            }
-            if (requireRomanBoundary && !IsStandaloneRomanOccurrence(cleanRendered, i, cleanSearch.Length))
-            {
-                continue;
-            }
-
-            bool match = true;
-            for (int j = 0; j < cleanSearch.Length; j++)
-            {
-                if (!PdfAnnotationPatternBuilder.CharEqualsNormalized(cleanRendered[i + j].Character, cleanSearch[j]))
-                {
-                    match = false;
-                    break;
-                }
-            }
-            if (match)
-            {
+            bool standsAlone =
+                (!requireDigitBoundary || IsStandaloneDigitOccurrence(cleanRendered, i, cleanSearch.Length)) &&
+                (!requireRomanBoundary || IsStandaloneRomanOccurrence(cleanRendered, i, cleanSearch.Length));
+            if (standsAlone && MatchesAt(cleanRendered, i, cleanSearch, ignoreCase: true))
                 occurrences.Add(cleanRendered.GetRange(i, cleanSearch.Length));
-            }
         }
 
         return occurrences;
@@ -220,39 +146,49 @@ internal static class PdfAnnotationOccurrenceFinder
 
         for (int i = 0; i < cleanRendered.Count; i++)
         {
-            if (!char.IsDigit(cleanRendered[i].Character)) continue;
-            if (!IsStandaloneDigitOccurrence(cleanRendered, i, 1)) continue;
-
-            bool match = true;
-            for (int d = 0; d < digits.Length; d++)
+            if (!char.IsDigit(cleanRendered[i].Character) ||
+                !IsStandaloneDigitOccurrence(cleanRendered, i, 1) ||
+                !MatchesAt(cleanRendered, i, digits, ignoreCase: false))
             {
-                if (i + d >= cleanRendered.Count || cleanRendered[i + d].Character != digits[d])
-                {
-                    match = false;
-                    break;
-                }
-            }
-            if (!match) continue;
-
-            int figStart = i;
-            for (int back = 1; back <= 6 && i - back >= 0; back++)
-            {
-                char c = cleanRendered[i - back].Character;
-                if (c == '圖' || c == '图')
-                {
-                    figStart = i - back;
-                    break;
-                }
-                if (!char.IsPunctuation(c) && c != '即' && c != ':' && c != '：')
-                {
-                    break;
-                }
+                continue;
             }
 
+            int figStart = FindFigureSignBefore(cleanRendered, i);
             occurrences.Add(cleanRendered.GetRange(figStart, i + digits.Length - figStart));
         }
 
         return occurrences;
+    }
+
+    /// <summary>Position of a figure sign shortly before a number, or of the number itself when there is none.</summary>
+    private static int FindFigureSignBefore(List<RenderedChar> chars, int digitStart)
+    {
+        for (int i = digitStart - 1; i >= 0 && i >= digitStart - 6; i--)
+        {
+            char c = chars[i].Character;
+            if (IsChineseFigureSign(c)) return i;
+            if (!char.IsPunctuation(c) && c != '即') break;
+        }
+        return digitStart;
+    }
+
+    private static int SkipWhile(List<RenderedChar> chars, int start, Predicate<char> skip)
+    {
+        while (start < chars.Count && skip(chars[start].Character)) start++;
+        return start;
+    }
+
+    private static bool MatchesAt(List<RenderedChar> chars, int start, string text, bool ignoreCase)
+    {
+        if (start + text.Length > chars.Count) return false;
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = chars[start + i].Character;
+            bool same = ignoreCase ? PdfAnnotationPatternBuilder.CharEqualsNormalized(c, text[i]) : c == text[i];
+            if (!same) return false;
+        }
+        return true;
     }
 
     private static bool IsStandaloneDigitOccurrence(List<RenderedChar> chars, int start, int length)
