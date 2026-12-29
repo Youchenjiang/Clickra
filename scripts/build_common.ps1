@@ -16,6 +16,7 @@ $script:WebpRuntimeFiles = @(
     "libwebpdemux.dll",
     "libwebpmux.dll"
 )
+$script:VcRuntimeFile = "vcruntime140.dll"
 $script:ThirdPartyNoticesFile = "THIRD-PARTY-NOTICES.txt"
 
 # ------------------------------------------------------------------
@@ -277,6 +278,23 @@ function Add-VsInstallerToPath {
         $env:Path = "$vsInstallerDir;$env:Path"
         Write-Host "[SDK] Added VS Installer to PATH for vswhere.exe" -ForegroundColor Gray
     }
+}
+
+# libwebp needs the Visual C++ runtime, which Windows does not include. Visual Studio
+# has a copy that may be shipped next to a program.
+function Get-VcRuntimeFile {
+    Add-VsInstallerToPath
+    $candidates = & vswhere.exe -latest -products * -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\$($script:VcRuntimeFile)"
+    Assert-NativeSuccess
+    $newest = $candidates |
+        Where-Object { $_ } |
+        ForEach-Object { Get-Item $_ } |
+        Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending |
+        Select-Object -First 1
+    if (-not $newest) {
+        throw "Could not find the x64 $($script:VcRuntimeFile) in Visual Studio. Install the C++ workload."
+    }
+    return $newest.FullName
 }
 
 # Sign an MSIX package with the dev certificate, generating it when missing.

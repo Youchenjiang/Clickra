@@ -68,7 +68,7 @@ jobs:
         if: matrix.name == 'CLI'
         shell: pwsh
         run: |
-          Compress-Archive -Path "publish/${{ matrix.output }}/Clickra.exe" -DestinationPath "publish/clickra-cli-win-x64.zip" -Force
+          ./scripts/package_windows_cli.ps1 -SourceDir "publish/${{ matrix.output }}" -OutDir "publish"
 
       - name: Upload ${{ matrix.name }} artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -96,8 +96,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Not ubuntu-latest: a binary needs the glibc of the machine that builds it.
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             rid: linux-x64
             binary: Clickra
             archive: clickra-cli-linux-x64.tar.gz
@@ -152,22 +153,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Not ubuntu-latest: a binary needs the glibc of the machine that builds it.
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             rid: linux-x64
-            archive: clickra-desktop-linux-x64.tar.gz
+            package: clickra-desktop-linux-x64.AppImage
           - name: Linux ARM64
             os: ubuntu-24.04-arm
             rid: linux-arm64
-            archive: clickra-desktop-linux-arm64.tar.gz
+            package: clickra-desktop-linux-arm64.AppImage
           - name: macOS ARM64
             os: macos-latest
             rid: osx-arm64
-            archive: clickra-desktop-osx-arm64.zip
+            package: clickra-desktop-osx-arm64.dmg
           - name: macOS Intel
             os: macos-15-intel
             rid: osx-x64
-            archive: clickra-desktop-osx-x64.zip
+            package: clickra-desktop-osx-x64.dmg
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -184,16 +186,27 @@ jobs:
         run: |
           dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o "publish/desktop-${{ matrix.rid }}" -warnaserror
 
-      - name: Package Unix Desktop preview archive
+      - name: Install squashfs-tools for the AppImage
+        if: startsWith(matrix.rid, 'linux-')
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y squashfs-tools && exit 0
+            echo "apt-get attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
+          exit 1
+
+      - name: Package the desktop app (dmg or AppImage)
         shell: bash
         run: |
           bash scripts/package_unix_desktop.sh "${{ matrix.rid }}" "publish/desktop-${{ matrix.rid }}" "publish"
 
-      - name: Upload ${{ matrix.archive }} artifact
+      - name: Upload ${{ matrix.package }} artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ matrix.archive }}
-          path: publish/${{ matrix.archive }}
+          name: ${{ matrix.package }}
+          path: publish/${{ matrix.package }}
           if-no-files-found: error
           retention-days: 1
 
@@ -361,28 +374,28 @@ jobs:
           name: clickra-cli-osx-x64.tar.gz
           path: release-assets
 
-      - name: Download Linux Desktop preview archive
+      - name: Download Linux Desktop AppImage
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: clickra-desktop-linux-x64.tar.gz
+          name: clickra-desktop-linux-x64.AppImage
           path: release-assets
 
-      - name: Download Linux ARM64 Desktop preview archive
+      - name: Download Linux ARM64 Desktop AppImage
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: clickra-desktop-linux-arm64.tar.gz
+          name: clickra-desktop-linux-arm64.AppImage
           path: release-assets
 
-      - name: Download macOS Desktop preview archive
+      - name: Download macOS Desktop disk image
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: clickra-desktop-osx-arm64.zip
+          name: clickra-desktop-osx-arm64.dmg
           path: release-assets
 
-      - name: Download macOS Intel Desktop archive
+      - name: Download macOS Intel Desktop disk image
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: clickra-desktop-osx-x64.zip
+          name: clickra-desktop-osx-x64.dmg
           path: release-assets
 
       - name: Download .NET Tool package
@@ -445,8 +458,9 @@ jobs:
             ```bash
             dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json
             ```
-          - **Standalone NativeAOT Binaries**: Download the archive for your OS from Release Assets (`clickra-cli-linux-x64.tar.gz`, `clickra-cli-linux-arm64.tar.gz`, `clickra-cli-osx-arm64.tar.gz`, `clickra-cli-osx-x64.tar.gz`, `clickra-cli-win-x64.zip`).
-          - **macOS / Linux Desktop (Unsigned Preview)**: Download `clickra-desktop-osx-arm64.zip`, `clickra-desktop-osx-x64.zip`, `clickra-desktop-linux-x64.tar.gz`, or `clickra-desktop-linux-arm64.tar.gz` from Release Assets. macOS and Linux Desktop builds are unsigned previews (Windows MSIX/Store flows are unchanged; see README for macOS first-launch steps).
+          - **Command-line tool (no installation)**: Download the archive for your OS from Release Assets, extract it, and keep its files together (`clickra-cli-linux-x64.tar.gz`, `clickra-cli-linux-arm64.tar.gz`, `clickra-cli-osx-arm64.tar.gz`, `clickra-cli-osx-x64.tar.gz`, `clickra-cli-win-x64.zip`).
+          - **macOS Desktop (Unsigned Preview)**: Open `clickra-desktop-osx-arm64.dmg` (Apple Silicon) or `clickra-desktop-osx-x64.dmg` (Intel) and drag Clickra to Applications. macOS blocks the first launch because the app is not notarized; the README has the steps to allow it.
+          - **Linux Desktop (Unsigned Preview)**: Download `clickra-desktop-linux-x64.AppImage` or `clickra-desktop-linux-arm64.AppImage`, allow it to run as a program, and open it. It needs Ubuntu 24.04, Debian 13, Fedora 40, or newer.
 
           GitHub direct-download MSIX publication is disabled until a production code-signing provider is explicitly selected, integrated, and validated. No unsigned or untrusted MSIX asset is published here.
           EOF
@@ -459,10 +473,10 @@ jobs:
             release-assets/clickra-cli-osx-arm64.tar.gz \
             release-assets/clickra-cli-osx-x64.tar.gz \
             release-assets/clickra-cli-win-x64.zip \
-            release-assets/clickra-desktop-linux-x64.tar.gz \
-            release-assets/clickra-desktop-linux-arm64.tar.gz \
-            release-assets/clickra-desktop-osx-arm64.zip \
-            release-assets/clickra-desktop-osx-x64.zip
+            release-assets/clickra-desktop-linux-x64.AppImage \
+            release-assets/clickra-desktop-linux-arm64.AppImage \
+            release-assets/clickra-desktop-osx-arm64.dmg \
+            release-assets/clickra-desktop-osx-x64.dmg
       - name: Verify GitHub Release body and assets
         shell: bash
         env:

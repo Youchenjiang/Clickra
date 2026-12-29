@@ -113,5 +113,39 @@ static partial class TestSuite
                     Directory.Delete(tempHome, recursive: true);
             }
         });
+
+        runner.Run("Relaunch path is the AppImage file only when Clickra itself runs from the mounted folder", TestRelaunchPath);
+
+        runner.RunGuard("Relaunch path: the desktop app never keeps the path of the running process",
+            TestDesktopUsesRelaunchPath);
+    }
+
+    private static void TestDesktopUsesRelaunchPath()
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        string desktopDir = Path.Combine(root, "src", "Clickra.Desktop");
+        foreach (string file in Directory.EnumerateFiles(desktopDir, "*.cs", SearchOption.AllDirectories))
+        {
+            Assert.False(File.ReadAllText(file).Contains("Environment.ProcessPath", StringComparison.Ordinal),
+                $"{Path.GetRelativePath(root, file)} must use AppExecutable.RelaunchPath: an AppImage's process path is gone after it closes.");
+        }
+    }
+
+    private static void TestRelaunchPath()
+    {
+        const string AppImage = "/home/me/Downloads/clickra-desktop-linux-x64.AppImage";
+        const string MountedFolder = "/home/me/.cache/.mount_clickrAbCdEf";
+        const string MountedExe = MountedFolder + "/usr/lib/clickra/Clickra.Desktop";
+        const string InstalledExe = "/opt/clickra/Clickra.Desktop";
+
+        Assert.Equal(AppImage, AppExecutable.ResolveRelaunchPath(MountedExe, AppImage, MountedFolder));
+        Assert.Equal(AppImage, AppExecutable.ResolveRelaunchPath(MountedExe, AppImage, MountedFolder + "/"));
+        Assert.Equal(InstalledExe, AppExecutable.ResolveRelaunchPath(InstalledExe, null, null));
+
+        // Another program's AppImage started this Clickra, so its variables say nothing about us.
+        Assert.Equal(InstalledExe, AppExecutable.ResolveRelaunchPath(InstalledExe, "/home/me/files.AppImage", MountedFolder));
+        Assert.Equal(MountedFolder + "2/Clickra.Desktop",
+            AppExecutable.ResolveRelaunchPath(MountedFolder + "2/Clickra.Desktop", AppImage, MountedFolder));
+        Assert.True(AppExecutable.ResolveRelaunchPath(null, AppImage, MountedFolder) is null, "No process path means no path to start.");
     }
 }

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ "$#" -ne 3 ]]; then
-  echo "Usage: $0 <rid: linux-x64|osx-arm64> <publish_dir> <out_dir>" >&2
+  echo "Usage: $0 <rid: linux-x64|linux-arm64|osx-arm64|osx-x64> <publish_dir> <out_dir>" >&2
   exit 1
 fi
 
@@ -16,6 +16,7 @@ if [[ ! -f "$PUBLISH_DIR/Clickra" ]]; then
   exit 1
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
@@ -32,6 +33,7 @@ case "$RID" in
       exit 1
     fi
     find "$PUBLISH_DIR" -maxdepth 1 -name '*.so*' -exec cp -P {} "$STAGE_DIR/" \;
+    bash "$SCRIPT_DIR/check_glibc_floor.sh" "$STAGE_DIR"
     ;;
   osx-arm64|osx-x64)
     if [[ ! -f "$PUBLISH_DIR/libSkiaSharp.dylib" ]]; then
@@ -42,7 +44,7 @@ case "$RID" in
     codesign --force --sign - "$STAGE_DIR"/lib*.dylib "$STAGE_DIR/Clickra"
     ;;
   *)
-    echo "ERROR: Unsupported RID: $RID (expected linux-x64 or osx-arm64)" >&2
+    echo "ERROR: Unsupported RID: $RID (expected linux-x64, linux-arm64, osx-arm64, or osx-x64)" >&2
     exit 1
     ;;
 esac

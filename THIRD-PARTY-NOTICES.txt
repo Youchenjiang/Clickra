@@ -279,3 +279,22 @@ Third-party components bundled inside PDFium:
 - PartitionAlloc / Chromium base - BSD 3-Clause
 - HarfBuzz (where enabled) - Old MIT
 - fdlibm - Sun Microsystems / Freely Distributable
+
+
+
+AppImage type2-runtime 20251108
+Source: https://github.com/AppImage/type2-runtime
+License: MIT
+
+Distributed only in the Linux Desktop AppImage, as the program at the start of the file.
+The runtime contains code from musl libc (MIT), libfuse (LGPL 2.1), squashfuse (BSD 2-Clause),
+libzstd (BSD 3-Clause) and zlib (zlib License). The source repository above explains how to
+get and build the source of the runtime and of these components.
+
+
+Microsoft Visual C++ Runtime (vcruntime140.dll)
+Source: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+License: Microsoft Visual Studio distributable code
+
+Distributed only in the Windows CLI archive, unmodified, because libwebp needs it.
+Copyright (c) Microsoft Corporation. All rights reserved.

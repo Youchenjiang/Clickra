@@ -192,12 +192,12 @@ public partial class App : Application
 
         desktop.MainWindow = new MainWindow { DataContext = vm };
 
-        if (OperatingSystem.IsLinux() && Environment.ProcessPath is { Length: > 0 } processPath)
+        if (OperatingSystem.IsLinux() && Clickra.Core.AppExecutable.RelaunchPath is { Length: > 0 } executablePath)
         {
             try
             {
                 Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.RefreshExecutablePathIfInstalled(
-                    processPath,
+                    executablePath,
                     Clickra.Desktop.L10n.Strings.T("ui_context_menu_entry"));
             }
             catch

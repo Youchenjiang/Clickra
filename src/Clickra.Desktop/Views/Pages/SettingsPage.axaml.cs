@@ -294,7 +294,7 @@ public partial class SettingsPage : UserControl
         {
             if (enabled)
             {
-                string exePath = Environment.ProcessPath ?? string.Empty;
+                string exePath = Clickra.Core.AppExecutable.RelaunchPath ?? string.Empty;
                 Clickra.Core.Modules.Sys.Settings.Application.LinuxContextMenuService.Install(exePath, Strings.T("ui_context_menu_entry"));
             }
             else
