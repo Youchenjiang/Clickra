@@ -127,7 +127,7 @@ static partial class TestSuite
             var resolver = new ClickraFontResolver();
             foreach (var family in new[] { "DFKai-SB", "DFKai", "kaiu" })
             {
-                var face = resolver.ResolveTypeface(family, isBold: true, isItalic: true);
+                var face = resolver.ResolveTypeface(family, bold: true, italic: true);
                 Assert.True(face?.FaceName == "kaiu",
                     $"Expected {family} to resolve to kaiu, got {face?.FaceName ?? "<null>"}.");
                 if (face is not null)
