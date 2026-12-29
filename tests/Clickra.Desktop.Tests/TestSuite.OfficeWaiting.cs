@@ -15,6 +15,7 @@ static partial class TestSuite
 {
     private const string PowerPointToPdfCommand = "ppt2pdf";
     private const string PowerPointName = "PowerPoint";
+    private const string SlidesName = "a.pptx";
 
     public static void RegisterOfficeWaitingTests(TestRunner runner)
     {
@@ -28,12 +29,12 @@ static partial class TestSuite
     private static void TestSmallWindowWithoutOfficeTool() => RunOnUiThread(async _ =>
     {
         var backend = new BusyEngineBackend();
-        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(false), backend, PowerPointToPdfCommand, "a.pptx", "b.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(false), backend, PowerPointToPdfCommand, SlidesName, "b.pptx");
 
         await window.StartAsync();
 
         Assert.Equal(CompactWindowState.MissingOfficeTool, window.State);
-        Assert.Equal(Strings.F("ui_compact_missing_office_files", ("name", "a.pptx"), ("count", 2)), window.MissingOfficeFilesText);
+        Assert.Equal(Strings.F("ui_compact_missing_office_files", ("name", SlidesName), ("count", 2)), window.MissingOfficeFilesText);
         Assert.True(!backend.Started.Task.IsCompleted, "Nothing may be converted without an Office tool.");
     });
 
@@ -58,7 +59,7 @@ static partial class TestSuite
     private static void TestSmallWindowWaitsForBusyPowerPoint() => RunOnUiThread(async ct =>
     {
         var backend = new BusyEngineBackend();
-        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), backend, PowerPointToPdfCommand, "a.pptx", "b.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), backend, PowerPointToPdfCommand, SlidesName, "b.pptx");
         bool closesItself = false;
         window.SucceededAutoCloseRequested += (_, _) => closesItself = true;
 
@@ -81,7 +82,7 @@ static partial class TestSuite
 
     private static void TestSmallWindowStopsWhileWaiting() => RunOnUiThread(async ct =>
     {
-        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), new BusyEngineBackend(), PowerPointToPdfCommand, "a.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), new BusyEngineBackend(), PowerPointToPdfCommand, SlidesName);
 
         Task run = window.StartAsync();
         await WaitUntilAsync(() => window.IsWaitingForEngine, ct);
@@ -99,7 +100,7 @@ static partial class TestSuite
         using var answer = new ManualResetEventSlim();
         var engines = new FakeEngines(true) { Answer = answer };
         var backend = new BusyEngineBackend();
-        CompactProgressViewModel window = OpenSmallWindow(engines, backend, PowerPointToPdfCommand, "a.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(engines, backend, PowerPointToPdfCommand, SlidesName);
 
         Task run = window.StartAsync();
         await WaitUntilAsync(() => engines.Asked, ct);

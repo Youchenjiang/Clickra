@@ -89,10 +89,10 @@ static partial class TestSuite
         var work = new FakeWork { FileCount = 4, FileIndex = 1, Percent = 25 };
 
         new RunningCloseFlow(window).DecideAsync(work).GetAwaiter().GetResult();
-        Assert.Equal(TrayText(25, 2, 4), window.HiddenText);
+        Assert.Equal(ProgressText(25, 2, 4), window.HiddenText);
 
         work.MoveTo(fileIndex: 3, percent: 75);
-        Assert.Equal(TrayText(75, 4, 4), window.TrayText);
+        Assert.Equal(ProgressText(75, 4, 4), window.TrayText);
         window.StopFromTray!();
         Assert.Equal(1, work.StopRequests);
         work.End();
@@ -150,7 +150,7 @@ static partial class TestSuite
         Assert.Equal(1, work.StopRequests);
     });
 
-    private static string TrayText(int percent, int current, int total) => Strings.F("ui_tray_processing_n_of_total",
+    private static string ProgressText(int percent, int current, int total) => Strings.F("ui_tray_processing_n_of_total",
         ("percent", percent.ToString(Strings.Culture)), ("current", current), ("total", total));
 
     private static void WithCloseSetting(CloseWhileRunning setting, Action test)

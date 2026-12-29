@@ -17,6 +17,7 @@ static partial class TestSuite
     private const string FirstFile = "first.txt";
     private const string SecondFile = "second.txt";
     private const string GoneFile = "gone.txt";
+    private const string CountParam = "count";
 
     public static void RegisterOpeningOutsideTests(TestRunner runner)
     {
@@ -185,12 +186,12 @@ static partial class TestSuite
         Assert.True(requests.Single().SequenceEqual([first, second]), "Every file must be converted again.");
 
         Assert.Equal(Strings.F("ui_history_missing_file", ("name", GoneFile)), Press(gone).Notice);
-        Assert.Equal(Strings.F("ui_history_missing_all", ("count", 2)), Press(gone, gone + "2").Notice);
+        Assert.Equal(Strings.F("ui_history_missing_all", (CountParam, 2)), Press(gone, gone + "2").Notice);
         Assert.Equal(1, requests.Count, "Missing files must not start anything.");
 
         HistoryRowViewModel some = Press(first, gone, second);
-        Assert.Equal(Strings.F("ui_history_missing_some", ("total", 3), ("count", 1), ("names", GoneFile)), some.Notice);
-        Assert.Equal(Strings.F("ui_history_missing_process_others", ("count", 2)), some.NoticeActionText);
+        Assert.Equal(Strings.F("ui_history_missing_some", ("total", 3), (CountParam, 1), ("names", GoneFile)), some.Notice);
+        Assert.Equal(Strings.F("ui_history_missing_process_others", (CountParam, 2)), some.NoticeActionText);
         busy = true;
         some.RunNoticeAction();
         Assert.Equal(busyText, some.Notice);
@@ -220,7 +221,7 @@ static partial class TestSuite
 
         HistoryViewModel some = Press(first, gone, second);
         HistoryRowViewModel row = some.ParkedRows.Single();
-        Assert.Equal(Strings.F("ui_history_resume_missing_some", ("total", 2), ("count", 1), ("names", GoneFile)), row.Notice);
+        Assert.Equal(Strings.F("ui_history_resume_missing_some", ("total", 2), (CountParam, 1), ("names", GoneFile)), row.Notice);
         Assert.Equal(1, resumed.Count, "The task must stay parked until the user chooses.");
         row.RunNoticeAction();
         Assert.True(resumed.Count == 2 && resumed[1].SequenceEqual([first, second]), "The missing file must be left out.");
