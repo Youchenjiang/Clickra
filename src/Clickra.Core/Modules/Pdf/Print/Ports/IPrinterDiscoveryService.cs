@@ -10,6 +10,18 @@ namespace Clickra.Core.Modules.Pdf.Print.Ports;
 public interface IPrinterDiscoveryService
 {
     /// <summary>
+    /// Whether the printers are already known, so that a list can be shown without waiting.
+    /// </summary>
+    bool HasCache => true;
+
+    /// <summary>
+    /// Looks the printers up in the background, so that the first list appears at once.
+    /// </summary>
+    void WarmUp()
+    {
+    }
+
+    /// <summary>
     /// Gets all installed printer names.
     /// </summary>
     IReadOnlyList<string> GetInstalledPrinters();
@@ -70,21 +82,20 @@ public sealed class SystemPrinterDiscoveryService : IPrinterDiscoveryService
         }
     }
 
-    public static bool HasCache => CacheHolder.IsCacheAvailable;
+    public bool HasCache => CacheHolder.IsCacheAvailable;
 
-    public static void WarmUp()
+    public void WarmUp()
     {
         System.Threading.Tasks.Task.Run(() =>
         {
             try
             {
-                var service = new SystemPrinterDiscoveryService();
-                service.GetInstalledPrinters();
-                var def = service.GetDefaultPrinter();
+                GetInstalledPrinters();
+                var def = GetDefaultPrinter();
                 if (!string.IsNullOrEmpty(def))
                 {
-                    service.CanDuplex(def);
-                    service.GetSupportedPaperSizes(def);
+                    CanDuplex(def);
+                    GetSupportedPaperSizes(def);
                 }
             }
             catch

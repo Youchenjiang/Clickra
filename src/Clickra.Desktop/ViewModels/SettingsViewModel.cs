@@ -20,6 +20,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private int _outputDirKind = 0;
     private string _customOutputDir = "";
     private readonly string _startupLanguage = Strings.Language;
+    private readonly DesktopServices _services;
 
     private static readonly string[] Themes = [ClickraSettings.DesktopThemeLight, ClickraSettings.DesktopThemeDark, ClickraSettings.DesktopThemeSystem];
     private static readonly string[] Languages = ["", "zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"];
@@ -28,8 +29,9 @@ public sealed class SettingsViewModel : ViewModelBase
     private static readonly string[] MarkdownPapers = ["a4", "letter"];
     private static readonly string[] MarkdownTextSizes = ["small", "standard", "large"];
 
-    public SettingsViewModel()
+    public SettingsViewModel(DesktopServices? services = null)
     {
+        _services = services ?? DesktopServices.Default;
         LoadSettings();
         _themeIndex = Math.Max(0, Array.IndexOf(Themes, SettingsController.DesktopTheme));
         ApplyTheme(_themeIndex);
@@ -239,10 +241,10 @@ public sealed class SettingsViewModel : ViewModelBase
     // ----- Print: printer choices loaded once when opening settings; first item (system default) stored as empty string -----
     private IReadOnlyList<string>? _printerChoices;
     public IReadOnlyList<string> PrinterChoices => _printerChoices ??= LoadPrinterChoices();
-    private static IReadOnlyList<string> LoadPrinterChoices()
+    private List<string> LoadPrinterChoices()
     {
         var list = new List<string> { Strings.T("ui_settings_defaults_system_default_printer") };
-        try { list.AddRange(new Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService().GetInstalledPrinters()); }
+        try { list.AddRange(_services.Printers.GetInstalledPrinters()); }
         catch { /* no printing support */ }
         return list;
     }

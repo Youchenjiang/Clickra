@@ -69,11 +69,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private CancellationTokenSource? _prepCts;
     private TaskCompletionSource<PasswordPromptResult>? _passwordWait;
     private bool _started;
+    private readonly DesktopServices _services;
 
     internal Func<int, string, bool, CancellationToken, Task<PasswordPromptResult>>? HandedOffPasswordPrompt { get; set; }
 
-    public CompactProgressViewModel(string command, IReadOnlyList<string> files)
+    public CompactProgressViewModel(string command, IReadOnlyList<string> files, DesktopServices? services = null)
     {
+        _services = services ?? DesktopServices.Default;
         Command = command;
         var filtered = files.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
         Files = filtered;
@@ -412,7 +414,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public void PreparePrintOptions()
     {
-        var options = new ActionOptionsViewModel();
+        var options = new ActionOptionsViewModel(_services.Printers);
         options.Reset("print-pdf");
         var preview = PrintPreview;
         preview.Update(Files, options);
@@ -587,7 +589,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         int height,
         Action<ActionOptionsViewModel>? beforeBuild = null)
     {
-        var options = new ActionOptionsViewModel();
+        var options = new ActionOptionsViewModel(_services.Printers);
         options.Reset(command);
         string actionName = Strings.T(actionNameKey);
         string GetStartText() => options.BlockingText.Length > 0

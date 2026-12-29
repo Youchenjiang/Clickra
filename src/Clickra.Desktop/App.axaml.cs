@@ -4,7 +4,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Clickra.Core.Application;
 using Clickra.Core.Diagnostics;
-using Clickra.Core.Modules.Pdf.Print.Ports;
 using Clickra.Desktop.ViewModels;
 using Clickra.Desktop.Views;
 
@@ -112,7 +111,7 @@ public partial class App : Application
         string command,
         System.Collections.Generic.IReadOnlyList<string> files)
     {
-        SystemPrinterDiscoveryService.WarmUp();
+        DesktopServices.Default.Printers.WarmUp();
         var vm = new MainWindowViewModel();
         vm.Convert.PrepareRerun(command, files);
         desktop.MainWindow = new MainWindow { DataContext = vm };
@@ -126,7 +125,7 @@ public partial class App : Application
     {
         compactVm.OpenFullWindowRequested += (_, _) =>
         {
-            SystemPrinterDiscoveryService.WarmUp();
+            DesktopServices.Default.Printers.WarmUp();
             MainWindowViewModel fullVm = CreateFullViewModelFromCompact(compactVm, command);
             if (compactVm.Execution.IsRunning)
             {
@@ -169,7 +168,7 @@ public partial class App : Application
         IClassicDesktopStyleApplicationLifetime desktop,
         StartupArguments startup)
     {
-        SystemPrinterDiscoveryService.WarmUp();
+        DesktopServices.Default.Printers.WarmUp();
         var vm = new MainWindowViewModel();
         if (startup.ShowTaskId is { Length: > 0 } taskId)
         {
