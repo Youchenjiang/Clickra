@@ -31,6 +31,7 @@ static partial class TestSuite
     private const string WordStyleElement = "style";
     private const string WordStyleIdAttributeName = "styleId";
     private const string WordHeading1Style = "Heading1";
+    private const string WordKaiFont = "DFKai-SB";
     private const string WordPageMarginsElement = "pgMar";
     private const string WordNormalStyle = "Normal";
     private const string WordFirstLineAttributeName = "firstLine";
@@ -264,8 +265,8 @@ static partial class TestSuite
                     "Minimal DOCX must use its configured Latin font.");
                 Assert.True(academicStyles.Contains(WordTimesNewRoman, StringComparison.Ordinal),
                     "Academic DOCX must use its configured Latin font.");
-                Assert.True(academicStyles.Contains("KaiU", StringComparison.Ordinal),
-                    "Academic DOCX must use the conventional Traditional Chinese KaiU family rather than JhengHei.");
+                Assert.True(academicStyles.Contains(WordKaiFont, StringComparison.Ordinal) && !academicStyles.Contains("KaiU", StringComparison.Ordinal),
+                    "Academic DOCX must name the Traditional Chinese Kai font as Word knows it.");
                 XDocument academicStylesXml = XDocument.Parse(academicStyles);
                 XElement heading1Style = academicStylesXml.Descendants(w + WordStyleElement)
                     .Single(style => style.Attribute(w + WordStyleIdAttributeName)?.Value == WordHeading1Style);
@@ -533,7 +534,7 @@ static partial class TestSuite
                     .First(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordNormalStyle);
 
                 Assert.Equal(WordTimesNewRoman, normal.Descendants(w + WordRunFontsElement).Single().Attribute(w + "ascii")!.Value);
-                Assert.Equal("KaiU", normal.Descendants(w + WordRunFontsElement).Single().Attribute(w + WordEastAsiaAttributeName)!.Value);
+                Assert.Equal(WordKaiFont, normal.Descendants(w + WordRunFontsElement).Single().Attribute(w + WordEastAsiaAttributeName)!.Value);
                 Assert.Equal("36", heading1.Descendants(w + "sz").Single().Attribute(w + "val")!.Value);
                 Assert.Equal("center", heading1.Descendants(w + "jc").Single().Attribute(w + "val")!.Value);
                 Assert.Equal("1800", margins.Attribute(w + "left")!.Value);
@@ -802,7 +803,7 @@ static partial class TestSuite
             var minorFont = new XElement(a + "minorFont",
                 new XElement(a + "latin", new XAttribute(WordTypefaceAttributeName, latinTypeface)),
                 new XElement(a + "ea", new XAttribute(WordTypefaceAttributeName, "")),
-                new XElement(a + "font", new XAttribute("script", "Hant"), new XAttribute(WordTypefaceAttributeName, "DFKai-SB")));
+                new XElement(a + "font", new XAttribute("script", "Hant"), new XAttribute(WordTypefaceAttributeName, WordKaiFont)));
             if (multipleEastAsiaFonts)
                 minorFont.Add(new XElement(a + "font", new XAttribute("script", "Jpan"), new XAttribute(WordTypefaceAttributeName, "MS Gothic")));
 

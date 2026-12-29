@@ -81,6 +81,7 @@ TestSuite.RegisterImageConvertTests(runner);
 TestSuite.RegisterImageCompressionTests(runner);
 TestSuite.RegisterMarkdownToPdfTests(runner);
 TestSuite.RegisterMarkdownToWordTests(runner);
+TestSuite.RegisterMarkdownWordFormatTests(runner);
 TestSuite.RegisterMarkdownUiIntegrationTests(runner);
 TestSuite.RegisterSettingsRegistryTests(runner);
 TestSuite.RegisterHistoryFeedTests(runner);
