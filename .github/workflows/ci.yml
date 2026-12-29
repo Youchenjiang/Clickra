@@ -1226,7 +1226,9 @@ jobs:
 
       - name: Run tests and measure coverage
         shell: pwsh
-        run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
+        run: |
+          ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
+          Get-Content tmp/coverage/coverage_by_file.md | Select-String -SimpleMatch 'src/Clickra.Desktop/ViewModels/' -Raw
 
       - name: Run 7-sample PDF compression benchmark (Windows)
         shell: pwsh
