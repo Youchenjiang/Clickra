@@ -45,10 +45,11 @@ behavior. Do not infer a Store submission from a successful manual dispatch run.
 
 ## 3. GitHub Release notes
 
-For a tag-triggered release, the workflow looks up the PR associated with the tagged merge
-commit and uses that PR body as the GitHub Release notes. Because any PR that modifies
-release paths bumps the version and triggers this workflow on merge, PR bodies should summarize
-the changes cleanly in public-facing language.
+For a tag-triggered release, the workflow extracts the `What's new in this version` section from
+`docs/store/StoreListing_EN.md` as the GitHub Release notes (shared with the English Microsoft
+Store release notes). Because any PR that modifies release paths bumps the version and triggers
+this workflow on merge, `StoreListing_*.md`, `CHANGELOG.md`, and PR bodies should summarize the
+changes cleanly in public-facing language without guaranteeing unchanged scope.
 
 Until the planned SignPath Foundation direct-signing integration is complete, GitHub Release
 is metadata/release-history only and must not imply that a direct-download MSIX is available.

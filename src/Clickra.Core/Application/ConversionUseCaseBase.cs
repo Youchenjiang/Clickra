@@ -62,6 +62,23 @@ public abstract class ConversionUseCaseBase : IConversionUseCase
         return ValidateOptions(request);
     }
 
+    /// <summary>
+    /// Numbers planned outputs that match a selected input, an earlier output in the batch, or an existing file,
+    /// e.g. "a (2).pdf", so planning never points at a file the user already has.
+    /// </summary>
+    protected static List<string> ResolveUniqueOutputs(
+        IReadOnlyList<string> inputs,
+        IReadOnlyList<string> plannedOutputs) =>
+        Modules.Img.Shared.Application.ImageOutputSafety.ResolveUniqueOutputs(inputs, plannedOutputs);
+
+    /// <summary>Reserves the output of one input for the running job and returns its final path.</summary>
+    protected static string ReserveOutput(ConversionPlan plan, int index) =>
+        Modules.Img.Shared.Application.OutputNameScope.Current?.ClaimPlanned(plan, index) ?? plan.Outputs[index];
+
+    /// <summary>Records the files one input really produced, and notes any that had to be renamed.</summary>
+    protected static IReadOnlyList<string> CompleteOutput(string input, string output) =>
+        Modules.Img.Shared.Application.OutputNameScope.Current?.CompleteFile(input, output) ?? new[] { output };
+
     protected (Stopwatch Stopwatch, ConversionTaskLifecycle? Lifecycle) StartExecution(
         ConversionPlan plan,
         IConversionInteraction interaction,

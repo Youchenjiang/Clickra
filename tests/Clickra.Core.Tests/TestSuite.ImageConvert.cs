@@ -236,7 +236,7 @@ static partial class TestSuite
                 }
             }));
 
-        runner.Run("Image format use case honors shared output directory and collision safety", () =>
+        runner.Run("Image format use case honors shared output directory and auto-renames collisions", () =>
             RunWithTempDirectory(tempDir =>
             {
                 string firstDir = Path.Combine(tempDir, FirstDirectoryName);
@@ -248,14 +248,13 @@ static partial class TestSuite
                 string second = CreateTestImage(secondDir, "photo.gif", ImageFormat.Gif);
                 var useCase = new ImageFormatConvertUseCase(CmdImgToJpg);
 
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    useCase.Plan(new ConversionRequest(
-                        CmdImgToJpg,
-                        new[] { first, second },
-                        OutputOverride: outputDir)));
+                ConversionPlan plan = useCase.Plan(new ConversionRequest(
+                    CmdImgToJpg,
+                    new[] { first, second },
+                    OutputOverride: outputDir));
 
-                Assert.True(ex.Message.Contains(PhotoJpg, StringComparison.OrdinalIgnoreCase),
-                    "Collision error should identify the conflicting target path.");
+                Assert.Equal(Path.Combine(outputDir, PhotoJpg), plan.Outputs[0]);
+                Assert.Equal(Path.Combine(outputDir, "photo (2).jpg"), plan.Outputs[1]);
             }));
 
         runner.Run("Image format use case can run without task tracking", () =>
@@ -306,21 +305,22 @@ static partial class TestSuite
                 Assert.Equal(Path.Combine(Path.GetFullPath(outputDir), ImgStitchUseCase.OutputFileName), plan.Outputs[0]);
             }));
 
-        runner.Run("ImgStitch use case rejects output that overwrites a selected input", () =>
+        runner.Run("ImgStitch use case auto-renames output instead of overwriting a selected input", () =>
             RunWithTempDirectory(tempDir =>
             {
                 string first = CreateTestImage(tempDir, ImgStitchUseCase.OutputFileName, ImageFormat.Png);
                 string second = CreateTestImage(tempDir, "second.jpg", ImageFormat.Jpeg);
                 byte[] original = File.ReadAllBytes(first);
 
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    new ImgStitchUseCase().Plan(new ConversionRequest(
-                        ImgStitchUseCase.CommandName,
-                        new[] { first, second })));
-                Assert.True(ex.Message.Contains(ImgStitchUseCase.OutputFileName, StringComparison.OrdinalIgnoreCase),
-                    "Collision error should identify the selected stitch input that would be overwritten.");
+                ConversionPlan plan = new ImgStitchUseCase().Plan(new ConversionRequest(
+                    ImgStitchUseCase.CommandName,
+                    new[] { first, second }));
+                Assert.True(!string.Equals(plan.Outputs[0], first, StringComparison.OrdinalIgnoreCase),
+                    "Auto-rename must not overwrite the selected stitch input.");
+                Assert.True(Path.GetFileName(plan.Outputs[0]).Contains(" (2)", StringComparison.Ordinal),
+                    $"Expected numeric suffix in stitched output, got '{plan.Outputs[0]}'.");
                 Assert.True(File.ReadAllBytes(first).SequenceEqual(original),
-                    "Rejected stitch planning must leave selected inputs untouched.");
+                    "Stitch planning must leave selected inputs untouched.");
             }));
 
         runner.Run("ImgStitch use case can run without task tracking", () =>
@@ -424,7 +424,7 @@ static partial class TestSuite
                 Assert.Equal(Path.Combine(Path.GetFullPath(outputDir), "input.pdf"), plan.Outputs[0]);
             }));
 
-        runner.Run("Img2Pdf use case rejects colliding shared outputs", () =>
+        runner.Run("Img2Pdf use case auto-renames colliding shared outputs", () =>
             RunWithTempDirectory(tempDir =>
             {
                 string firstDir = Path.Combine(tempDir, FirstDirectoryName);
@@ -435,13 +435,12 @@ static partial class TestSuite
                 string second = CreateTestImage(secondDir, PhotoJpg, ImageFormat.Jpeg);
                 string outputDir = Path.Combine(tempDir, "out");
 
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    new Img2PdfUseCase().Plan(new ConversionRequest(
-                        Img2PdfUseCase.CommandName,
-                        new[] { first, second },
-                        OutputOverride: outputDir)));
-                Assert.True(ex.Message.Contains("photo.pdf", StringComparison.OrdinalIgnoreCase),
-                    "Collision error should identify the shared img2pdf output path.");
+                ConversionPlan plan = new Img2PdfUseCase().Plan(new ConversionRequest(
+                    Img2PdfUseCase.CommandName,
+                    new[] { first, second },
+                    OutputOverride: outputDir));
+                Assert.Equal(Path.Combine(outputDir, "photo.pdf"), plan.Outputs[0]);
+                Assert.Equal(Path.Combine(outputDir, "photo (2).pdf"), plan.Outputs[1]);
             }));
 
         runner.Run("Img2Pdf use case can run without task tracking", () =>
@@ -506,16 +505,15 @@ static partial class TestSuite
                 Assert.True(heicPlan.Outputs[0].EndsWith(ExtHeic, StringComparison.OrdinalIgnoreCase), $"Expected .heic output, got {heicPlan.Outputs[0]}.");
             }));
 
-        runner.Run("Image format use case rejects colliding image outputs", () =>
+        runner.Run("Image format use case auto-renames colliding image outputs", () =>
             RunWithTempDirectory(tempDir =>
             {
                 string png = CreateTestImage(tempDir, PhotoPng, ImageFormat.Png);
                 string gif = CreateTestImage(tempDir, "photo.gif", ImageFormat.Gif);
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    new ImageFormatConvertUseCase(CmdImgToJpg).Plan(
-                        new ConversionRequest(CmdImgToJpg, new[] { png, gif })));
-                Assert.True(ex.Message.Contains(PhotoJpg, StringComparison.OrdinalIgnoreCase), "Collision error should identify the conflicting output path.");
-                Assert.False(ex.Message.Contains("{0}", StringComparison.Ordinal), "Collision error should substitute the output path placeholder.");
+                ConversionPlan plan = new ImageFormatConvertUseCase(CmdImgToJpg).Plan(
+                    new ConversionRequest(CmdImgToJpg, new[] { png, gif }));
+                Assert.Equal(Path.Combine(tempDir, PhotoJpg), plan.Outputs[0]);
+                Assert.Equal(Path.Combine(tempDir, "photo (2).jpg"), plan.Outputs[1]);
             }));
 
         runner.Run("Image format use case rejects outputs that overwrite selected inputs", () =>

@@ -45,6 +45,18 @@ static partial class TestSuite
         runner.Run("MergePdf: produces no output when less than two files remain", TestMergePdfUnlockLessThanTwoFilesRemaining);
         runner.Run("SplitPdf: unlocks password-protected file and splits", TestSplitPdfUnlockSuccessAndSkip);
         runner.Run("PdfToImage: unlocks password-protected file and converts", TestPdfToImageUnlockSuccessAndSkip);
+        runner.Run("SplitPdf: names the parts of a password-protected file after that file", () =>
+            AssertUnlockedOutputsKeepSourceName(
+                new Clickra.Core.Modules.Pdf.Split.Application.SplitPdfUseCase(),
+                Clickra.Core.Modules.Pdf.Split.Application.SplitPdfUseCase.CommandName,
+                new Dictionary<string, object> { ["pages"] = "all" },
+                "_page_001.pdf"));
+        runner.Run("PdfToImage: names the images of a password-protected file after that file", () =>
+            AssertUnlockedOutputsKeepSourceName(
+                new Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageUseCase(),
+                Clickra.Core.Modules.Pdf.ToImage.Application.PdfToImageUseCase.CommandName,
+                new Dictionary<string, object> { ["format"] = "jpg" },
+                ".jpg"));
         runner.Run("DecryptPdf: skips unencrypted files and decrypts protected files", TestDecryptPdfMixedWithUnencrypted);
         runner.Run("DecryptPdf: fails when all files are unencrypted", TestDecryptPdfAllUnencrypted);
         runner.Run("PdfUnlockStep: two files with same password ask only once", TestSamePasswordAcrossTwoFilesAskedOnce);
@@ -562,6 +574,29 @@ static partial class TestSuite
                 Assert.Equal(files[1], resultSkip.SkippedFiles[0].Path);
             });
 
+    /// <summary>
+    /// The processor reads an unlocked temporary copy with a random name, so outputs it names itself
+    /// must still start with the name of the file the user picked.
+    /// </summary>
+    private static void AssertUnlockedOutputsKeepSourceName(
+        IConversionUseCase useCase,
+        string command,
+        Dictionary<string, object> options,
+        string expectedSuffix) =>
+        RunWithTempFilesAndOutDir(
+            "unlock-name",
+            () => [CreateTestPdf("unlock-name", SampleUnlockValue)],
+            (files, outDir) =>
+            {
+                var plan = CreateUnlockTestPlan(useCase, command, files, outDir, options);
+                var result = useCase.ExecuteAsync(plan, new MockPasswordInteraction(SampleUnlockValue), progress: null).GetAwaiter().GetResult();
+
+                Assert.True(result.Status == ConversionResultStatus.Succeeded, $"{command} must succeed when the password is provided.");
+                Assert.Equal(
+                    Path.GetFileNameWithoutExtension(files[0]) + expectedSuffix,
+                    string.Join(", ", Directory.GetFiles(outDir).Select(Path.GetFileName)));
+            });
+
     private static void TestDecryptPdfMixedWithUnencrypted() =>
         RunWithTempFilesAndOutDir(
             "dec-test",
@@ -900,6 +935,7 @@ static partial class TestSuite
 
     private static string CreateInlineEncryptPdfFromPdfSharp(string path, bool withBookmarks, string password = "")
     {
+        EnsureFontResolver();
         using (var doc = new PdfDocument())
         {
             var page = doc.AddPage();

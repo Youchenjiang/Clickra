@@ -42,6 +42,8 @@ public struct HistoryEntry
     public int CurrentIndex { get; set; }
     public int Pid { get; set; }
     public string ParkedSince { get; set; }
+    /// <summary>Notices for the files finished so far; only kept while the task can still be resumed.</summary>
+    public string Notices { get; set; }
 }
 
 /// <summary>Request contract for completing a task execution.</summary>
@@ -74,6 +76,7 @@ internal sealed record TaskFileData
     internal long ElapsedMs { get; init; } = -1;
     internal int Pid { get; init; }
     internal string? ParkedSince { get; init; }
+    internal string? Notices { get; init; }
 }
 
 internal sealed record LegacyActiveRecordCompletion

@@ -22,11 +22,12 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
             throw new InvalidOperationException(validation.Error);
 
         var inputs = request.InputFiles.ToList();
-        List<string> outputs = inputs
+        List<string> requestedOutputs = inputs
             .Select(input => Path.Combine(
                 StoragePathController.GetOutputDirectory(input),
                 Path.GetFileNameWithoutExtension(input) + ".pdf"))
             .ToList();
+        List<string> outputs = ResolveUniqueOutputs(inputs, requestedOutputs);
 
         return new ConversionPlan(
             Command,
@@ -37,7 +38,10 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
             ExistingTaskId: request.ExistingTaskId,
             BestEffortTaskPersistence: request.BestEffortTaskPersistence,
             TrackTaskLifecycle: request.TrackTaskLifecycle,
-            TaskLifecycleRepository: request.TaskLifecycleRepository);
+            TaskLifecycleRepository: request.TaskLifecycleRepository)
+        {
+            RequestedOutputs = requestedOutputs
+        };
     }
 
     private static IReadOnlyDictionary<string, object> SnapshotSavedOptions(IReadOnlyDictionary<string, object>? requestOptions)
@@ -76,6 +80,7 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
             observer);
 
         int completedFiles = 0;
+        IReadOnlyList<string> outputs = plan.Outputs;
         return await ConversionLifecycleResultRunner.RunAsync(
             new ConversionLifecycleRunContext(
                 plan, stopwatch, lifecycle, string.Join(";", plan.Outputs), false),
@@ -85,10 +90,23 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
                 if (readinessError is not null)
                     throw new InvalidOperationException(readinessError);
 
-                await ExecuteBatchAsync(plan, progress, cancellationToken);
+                outputs = Enumerable.Range(0, plan.Inputs.Count).Select(index => ReserveOutput(plan, index)).ToArray();
+                try
+                {
+                    await ExecuteBatchAsync(plan with { Outputs = outputs }, progress, cancellationToken);
+                }
+                finally
+                {
+                    // The engine converts the whole batch, so after a failure the files on disk show what was done.
+                    for (int i = 0; i < outputs.Count; i++)
+                    {
+                        if (System.IO.File.Exists(outputs[i])) CompleteOutput(plan.Inputs[i], outputs[i]);
+                    }
+                }
                 completedFiles = plan.Inputs.Count;
             },
-            () => completedFiles);
+            () => completedFiles,
+            effectiveOutputs: () => outputs);
     }
 
     protected static void ReportProgress(

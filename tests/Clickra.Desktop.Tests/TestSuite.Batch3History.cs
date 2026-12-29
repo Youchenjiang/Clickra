@@ -16,6 +16,68 @@ static partial class TestSuite
     {
         runner.Run("Batch 3 history: HistoryViewModel groups, filters, expands, reruns, and clears", TestHistoryViewModelFilterGroupingAndClear);
         runner.Run("Batch 3 history: HistoryViewModel parked resume respects IsBusy and Stop cancels", TestHistoryViewModelParkedResumeAndStop);
+        runner.Run("Renamed output: the result list and the History row name the new file", TestRenamedOutputIsShownInResultsAndHistory);
+        runner.Run("Renamed output: the quiet notification carries the notice and escapes every quote", TestQuietNotificationCarriesNotices);
+    }
+
+    private static void TestRenamedOutputIsShownInResultsAndHistory()
+    {
+        const string renamedName = "renamed_compressed (2).pdf";
+        string dir = Path.Combine(Path.GetTempPath(), "clickra_renamed_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        string inputPdf = CreateValidPdf(Path.Combine(dir, "renamed.pdf"), pages: 1);
+        string existing = Path.Combine(outDir, "renamed_compressed.pdf");
+        File.WriteAllText(existing, "existing");
+
+        var prevOut = SettingsController.OutputDirectory;
+        try
+        {
+            SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, outDir);
+            RunOnUiThread(async ct =>
+            {
+                var convertVm = new ConvertViewModel();
+                convertVm.AddFiles([inputPdf]);
+                SelectCommand(convertVm, CompressPdfCommand);
+                await convertVm.StartConversionAsync();
+                ConversionJobItemViewModel job = convertVm.QueueItems[0];
+                await WaitUntilAsync(() => !convertVm.HasActiveQueueJobs, ct);
+
+                ExecutionResultItemViewModel item = job.Session.ResultItems.Single();
+                Assert.True(item.Succeeded && item.HasNotice, "A renamed output must show a notice on its result.");
+                Assert.True(item.DetailText.Contains(renamedName, StringComparison.Ordinal), $"Result must name the new file, got '{item.DetailText}'.");
+                Assert.True(File.ReadAllText(existing) == "existing", "The file that was already there must stay as it was.");
+
+                var history = new HistoryViewModel();
+                history.Refresh();
+                HistoryRowViewModel row = history.Groups.SelectMany(group => group.Rows)
+                    .First(r => r.OutputPath.EndsWith(renamedName, StringComparison.Ordinal));
+                Assert.True(File.Exists(row.OutputPath), "History must point to the file that was written.");
+                Assert.True(row.HasSuccessNote && row.HasReasonDetail, "The History row must show why the file was renamed.");
+                Assert.True(row.SuccessNote.Contains(renamedName, StringComparison.Ordinal), $"History must name the new file, got '{row.SuccessNote}'.");
+            });
+        }
+        finally
+        {
+            SettingsController.OutputDirectory = prevOut;
+            TryDeleteDir(dir);
+        }
+    }
+
+    private static void TestQuietNotificationCarriesNotices()
+    {
+        const string trickyName = "a\u2019; b \u2018\u201Cc\u201D & 'd'.pdf";
+        string notices = ConversionExecutionSession.SummarizeNotices([trickyName, "second", trickyName, "third"]);
+        Assert.Equal(trickyName + "\nsecond\n…", notices);
+
+        string xml = QuietContextMenuRunner.BuildToastXml("Clickra", "done", "--show-task \"1\"", notices);
+        Assert.True(xml.All(c => c is not ('\'' or '\n' or (>= '\u2018' and <= '\u201F'))), $"No quote or line break may reach PowerShell unescaped: {xml}");
+        string[] texts = System.Xml.Linq.XDocument.Parse(xml).Descendants("text").Select(node => node.Value).ToArray();
+        Assert.Equal(3, texts.Length);
+        Assert.Equal(notices, texts[2]);
+
+        string plain = QuietContextMenuRunner.BuildToastXml("Clickra", "done", null, "");
+        Assert.Equal(2, System.Xml.Linq.XDocument.Parse(plain).Descendants("text").Count());
     }
 
     private static void TestHistoryViewModelFilterGroupingAndClear()

@@ -6,13 +6,15 @@ on:
 
 permissions:
   contents: read
-  # Write is needed to auto-assign the PR author when no assignee is set.
-  pull-requests: write
 
 jobs:
   conventional-policy:
     name: PR and commit policy
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # Write is needed to auto-assign the PR author when no assignee is set.
+      pull-requests: write
     steps:
       - name: Validate PR title and commit messages
         uses: actions/github-script@v8
@@ -270,3 +272,33 @@ jobs:
               .addRaw(`- **Remaining Unconsumed Keys**: \`${currentCount}\`\n`)
               .addRaw(`- **Policy**: \`Monotonically shrinking\` (PRs adding new unconsumed keys are blocked)\n`)
               .write();
+
+  release-text-governance:
+    name: Release text governance (N1-N6)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check N1-N6 release text rules
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          git fetch origin "${{ github.base_ref }}" --unshallow || git fetch origin "${{ github.base_ref }}"
+          PR_BODY_EDITED_AT=$(gh api graphql -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){createdAt lastEditedAt}}}' -F owner="${{ github.repository_owner }}" -F name="${{ github.event.repository.name }}" -F number="${{ github.event.pull_request.number }}" --jq '.data.repository.pullRequest | (.lastEditedAt // .createdAt)')
+          if ! OUTPUT=$(python scripts/release_text_guard.py --base "origin/${{ github.base_ref }}" --head HEAD --pr-updated-at "$PR_BODY_EDITED_AT" 2>&1); then
+            if [ "$IS_DRAFT" = "true" ]; then
+              echo "::warning::Draft PR release-text check (must resolve before marking ready for review):"
+              echo "$OUTPUT"
+            else
+              echo "$OUTPUT" >&2
+              exit 1
+            fi
+          fi

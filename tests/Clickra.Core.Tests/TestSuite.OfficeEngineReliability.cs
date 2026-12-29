@@ -62,6 +62,13 @@ static partial class TestSuite
                 "report.docx",
                 "fixture"));
 
+        runner.Run("Office to PDF planning numbers outputs instead of replacing existing PDFs", () =>
+        {
+            AssertOfficePlanningKeepsExistingPdf(new WordToPdfUseCase(), WordToPdfUseCase.CommandName, ".docx", ".doc");
+            AssertOfficePlanningKeepsExistingPdf(new ExcelToPdfUseCase(), ExcelToPdfUseCase.CommandName, ".xlsx", ".xls");
+            AssertOfficePlanningKeepsExistingPdf(new PptToPdfUseCase(), PptToPdfUseCase.CommandName, ".pptx", ".ppt");
+        });
+
         runner.Run("Office conversion planning snapshots saved execution settings", () =>
             WithRestoredOfficeSettings(() =>
             {

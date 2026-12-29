@@ -43,14 +43,19 @@ internal static class TaskQueueStore
         });
     }
 
-    internal static void SetIndex(string taskId, int index)
+    internal static void SetIndex(string taskId, int index) =>
+        Update(taskId, data => data with { CurrentIndex = index });
+
+    internal static void SetFinished(string taskId, string outputPaths, string notices) =>
+        Update(taskId, data => data with { OutputPath = outputPaths, Notices = notices });
+
+    private static void Update(string taskId, Func<TaskFileData, TaskFileData> change)
     {
         StorageRuntime.RunWithMutex(() =>
         {
             HistoryEntry? entry = TaskRecordStore.Read(taskId);
             if (!entry.HasValue) return;
-            TaskFileData data = TaskRecordStore.FromEntry(entry.Value, entry.Value.Status) with { CurrentIndex = index };
-            TaskRecordStore.Write(data);
+            TaskRecordStore.Write(change(TaskRecordStore.FromEntry(entry.Value, entry.Value.Status)));
         });
     }
 

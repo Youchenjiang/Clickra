@@ -6,7 +6,7 @@
 
 - 只讀檢查預設允許；本地檔案修改只有在使用者要求修改時才允許。
 - 建立/切換/刪除分支、commit、push/force-push、建立/修改/合併/關閉 PR、建立里程碑、修改 PR 的里程碑、resolve review thread、建立/修改/刪除 release、dispatch/rerun/cancel workflow，以及 Microsoft Store/Partner Center 寫入，都必須在**當次對話**取得對應的明確授權（其中建立里程碑與修改 PR 的里程碑僅能經由 `python scripts/pr_tool.py milestone` 執行）。
-- 授權是逐項的，不可推論擴張。例如「force-push `v3.6.3.0` tag」只授權該 tag 操作，不授權開分支、開 PR、改 workflow、合併 PR 或提交商店。
+- 授權是逐項的，不可推論擴張。例如「force-push `v3.6.3.0` tag」只授權該 tag 操作，不授權開分支、開 PR、改 workflow、合併 PR 或提交商店。使用者也可明確給予單一分支範圍的持續推送授權（例：2026-12-27 授權 `feat/unix-arch-coverage` 在合併前可自由透過 `pr_tool.py push` 推送，但仍不含 force-push、合併、version bump、tag、release、Store 寫入、rerun workflow、resolve thread）；此類授權僅限所指名的分支，不得類推至其他分支。
 - **使用者意圖嚴格解讀（Strict Intent Interpretation）**：使用者給出「修」、「改」、「處理」等指令時，其授權範圍**嚴格限定於本地程式碼編輯與修復**。嚴禁將其推論為關閉既有 PR、放棄分支、建立替代 PR 或執行其他生命週期操作。
 - **嚴禁擅自關閉或廢棄 PR（PR Lifecycle Red Line）**：既有 PR 除非使用者在對話中以明確字眼要求（例如「關閉 PR」、「close PR」、「放棄 PR」），否則**嚴禁自主執行 `gh pr close` 或廢棄分支**。CI 失敗、靜態分析報錯、Reviewer 反饋一律在原分支追加修復 commit。
 - **外部變更操作零容忍自主執行**：嚴禁自主執行未經授權的外部變更指令（包括但不限於 `gh pr close`、`gh pr edit`、`gh pr merge`、`git push --delete`、`git push --force`）。
@@ -72,7 +72,10 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
   4. Body 必須與 Header 留空一行，且必須是以英文寫成的編號列表並以 `1. ` 開頭（例如：`1. Add helper method.`）。
 - **版本號同步與 PR 門禁 (Auto-Tag-Release)**：依據 `pr_preflight.py` 與 CI (`.github/workflows/ci.yml`) 的自動發布架構，凡是有修改 `src/` 或 `packaging/` 影響發布二進位內容的 PR，**必須在該 PR 內直接執行版號遞增**（透過 `scripts/bump_version.ps1`，不可停留在遠端已釋出的 Tag 版本），並同步更新 manifests、`CHANGELOG.md` 及 `StoreListing_*.md`。純文件、腳本或 CI 工具修改則不強制升版。版本格式與同步 surfaces 以 `docs/development/release/release_guideline.md` 為準。
 - **禁止未授權升版**：嚴禁在未經使用者明確同意前自行決定升版類型。任何版號變更——包括執行 `scripts/bump_version.ps1` 的級別（Major / Minor / Patch）——都必須先在對話中向使用者說明升版理由與影響範圍，取得明確授權後方可執行。若使用者未表態，一律視為不同意，不得擅自升版。
-- **PR 描述格式**：PR body 與 commit body 是兩套不同規則；必須使用 `.github/pull_request_template.md`。PR 必須包含簡潔的 `Summary` / `Changes` / `Validation` 以及包含六大面向的 `Review Checklist`。tag-triggered release workflow 會使用合併後的 PR body 作為 GitHub Release notes，因此請確保內容具備 public-facing、簡潔、聚焦整版變更的特性。不得把 provenance refs、commit-hash ledger、ancestry math、逐 job CI 流水帳或 rollout policy narration 塞進 PR body。
+- **PR 描述格式與發布文字把關**：PR body 與 commit body 是兩套不同規則；必須使用 `.github/pull_request_template.md`。PR 必須包含簡潔的 `Summary` / `Changes` / `Validation` 以及包含六大面向的 `Review Checklist`。不得把 provenance refs、commit-hash ledger、ancestry math、逐 job CI 流水帳或 rollout policy narration 塞進 PR body。`.github/workflows/release.yml` 是從 `docs/store/StoreListing_EN.md` 的「What's new in this version」區段取文字作為 GitHub Release notes（與 Store 英文新功能一份兩用），而不是使用 PR body。
+- **發布文字定稿與對照紅線**：版號可以早升，但三份對外文字（PR 內文、`CHANGELOG.md` 當前版本區段、5 個語系的 `docs/store/StoreListing_*.md`「What's new」）的定稿是「轉為正式 PR 之前」的固定步驟；轉正式前必須重跑發布文字檢查（N1–N6）。說明文字只寫改了什麼，不得保證未變更的範圍（例如「維持不變」「不受影響」）。回報「可以合併」之前，必須實際讀過 PR 內文、`CHANGELOG` 當前區段與 5 個語系的「What's new」，與該 PR 的 `feat`／`fix` commit 清單逐項對照，並在回報中寫出對照結果。
+- **升版確認紅線**：升版類型（Major／Minor／Patch）必須單獨向使用者提出並取得同意，不得與推送、開 PR 等其他授權合併在同一次確認中。提出版本號之前，必須先對照使用者已定下的版本條件（例如「某版本之前必須完成某事」）；有衝突時先指出衝突，再請使用者決定。
+- **本機安裝版本確認紅線**：本機打包安裝（`build_msix` → `reinstall_msix`）所用的版本必須是已確定的版本；版本尚未經使用者單獨確認時，不得建置並安裝到使用者的電腦，因為 MSIX 已安裝的高版本無法直接降回。
 - **PR 標題規範**：PR 標題必須使用一般人能理解的描述性文字（例如 `refactor(cli): split dashboard event handlers`），嚴禁寫 roadmap 代號（如 `R1-3`）、內部編號或只有專案成員才懂的術語；roadmap 編號一律放在 milestone/labels 中，不得出現在標題或 body 開頭。標題同樣須符合 policy 的 `type(scope): subject` 格式與 72 字元限制。
 - **CI 自動打標發布與分支規範**：PR 合併至 `main` 後，CI（`auto-tag-release` job）會自動檢查版本號；若為尚未建立的新版本，CI 會自動建立 `vX.Y.Z.0` Tag 並觸發 `release.yml` 執行打包與商店上架。因此無須再手動切換 release-preparation 分支或手動推送 Tag。嚴禁直接 push 到 `main` 分支。
 

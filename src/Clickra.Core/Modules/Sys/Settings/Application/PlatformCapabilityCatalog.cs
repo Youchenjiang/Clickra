@@ -97,8 +97,8 @@ public static class PlatformCapabilityCatalog
         ["excel2pdf"] = ActionAvailability.RequiresLibreOffice,
         ["ppt2pdf"] = ActionAvailability.RequiresLibreOffice,
 
-        // Windows-only GIF/HEIC image encoding (2 image variants)
-        ["img-to-gif"] = ActionAvailability.Unavailable,
+        // Cross-platform GIF encoding; HEIC is enabled separately on macOS.
+        ["img-to-gif"] = ActionAvailability.Available,
         ["img-to-heic"] = ActionAvailability.Unavailable,
     };
 
@@ -160,6 +160,13 @@ public static class PlatformCapabilityCatalog
         if (platform == DesktopPlatform.Windows)
             return new PlatformActionCapability(command ?? string.Empty, ActionAvailability.Available, null);
 
+        if (platform == DesktopPlatform.MacOS && string.Equals(command, "img-to-heic", StringComparison.OrdinalIgnoreCase))
+        {
+            bool available = CanUseMacImageIo(encode: true, tiff: false);
+            return new PlatformActionCapability(command ?? string.Empty, available ? ActionAvailability.Available : ActionAvailability.Unavailable,
+                available ? null : ReasonPdfImageFormatUnavailableKey);
+        }
+
         if (!NonWindowsCapabilities.TryGetValue(command ?? string.Empty, out ActionAvailability availability))
             availability = ActionAvailability.Unavailable;
 
@@ -181,10 +188,28 @@ public static class PlatformCapabilityCatalog
 
     /// <summary>
     /// Returns whether <paramref name="extension"/> is supported as an input on <paramref name="platform"/>.
-    /// Non-Windows platforms cannot decode TIFF or HEIC/HEIF via SkiaSharp.
+    /// Linux cannot decode TIFF or HEIC/HEIF; macOS uses ImageIO when available.
     /// </summary>
-    public static bool IsInputExtensionSupported(string? extension, DesktopPlatform platform) =>
-        platform == DesktopPlatform.Windows
-        || string.IsNullOrEmpty(extension)
-        || !NonWindowsUnsupportedImageExtensions.Contains(extension);
+    public static bool IsInputExtensionSupported(string? extension, DesktopPlatform platform)
+    {
+        if (platform == DesktopPlatform.Windows || string.IsNullOrEmpty(extension)
+            || !NonWindowsUnsupportedImageExtensions.Contains(extension))
+            return true;
+
+        return platform == DesktopPlatform.MacOS && CanUseMacImageIo(encode: false,
+            tiff: extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) || extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool CanUseMacImageIo(bool encode, bool tiff)
+    {
+        // A foreign-platform lookup describes the platform contract; on macOS probe the actual codec.
+        if (!OperatingSystem.IsMacOS()) return true;
+#if !WINDOWS
+        if (encode) return Clickra.Core.Rendering.MacImageIoInterop.CanEncodeHeic();
+        return tiff ? Clickra.Core.Rendering.MacImageIoInterop.CanDecodeUti(Clickra.Core.Rendering.MacImageIoInterop.UtiTiff)
+            : Clickra.Core.Rendering.MacImageIoInterop.CanDecodeHeic();
+#else
+        return false;
+#endif
+    }
 }

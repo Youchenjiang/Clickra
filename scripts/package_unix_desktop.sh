@@ -29,7 +29,7 @@ STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
 case "$RID" in
-  osx-arm64)
+  osx-arm64|osx-x64)
     DYLIB_LIST="$(find "$PUBLISH_DIR" -maxdepth 1 -name '*.dylib')"
     if [[ -z "$DYLIB_LIST" ]]; then
       echo "ERROR: Missing native .dylib libraries in $PUBLISH_DIR" >&2
@@ -121,11 +121,11 @@ EOF
     codesign --force --deep --sign - "$APP_DIR"
     codesign --verify --deep --strict "$APP_DIR"
 
-    ARCHIVE="$OUT_DIR/clickra-desktop-osx-arm64.zip"
+    ARCHIVE="$OUT_DIR/clickra-desktop-$RID.zip"
     rm -f "$ARCHIVE"
     ditto -c -k --sequesterRsrc --keepParent "$APP_DIR" "$ARCHIVE"
 
-    ARCHIVE_LIST="$OUT_DIR/clickra-desktop-osx-arm64.contents.txt"
+    ARCHIVE_LIST="$OUT_DIR/clickra-desktop-$RID.contents.txt"
     unzip -l "$ARCHIVE" > "$ARCHIVE_LIST"
     if ! grep -q "Clickra.app/Contents/MacOS/Clickra.Desktop" "$ARCHIVE_LIST"; then
       echo "ERROR: Archive missing Clickra.Desktop executable" >&2
@@ -143,14 +143,14 @@ EOF
     echo "Packaged macOS preview archive: $ARCHIVE"
     ;;
 
-  linux-x64)
+  linux-x64|linux-arm64)
     SO_LIST="$(find "$PUBLISH_DIR" -maxdepth 1 -name '*.so')"
     if [[ -z "$SO_LIST" ]]; then
       echo "ERROR: Missing native .so libraries in $PUBLISH_DIR" >&2
       exit 1
     fi
 
-    PKG_NAME="clickra-desktop-linux-x64"
+    PKG_NAME="clickra-desktop-$RID"
     PKG_DIR="$STAGE_DIR/$PKG_NAME"
     mkdir -p "$PKG_DIR"
     cp -a "$PUBLISH_DIR/." "$PKG_DIR/"

@@ -166,7 +166,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     }
 
     public bool ShowAutoCloseHint => IsSucceeded && !HasFallbackNotice && !IsPointerHovered;
-    public string FallbackNoticeText => Execution.ResultItems.FirstOrDefault(r => r.HasNotice)?.DetailText ?? "";
+    public string FallbackNoticeText => ConversionExecutionSession.SummarizeNotices(
+        Execution.ResultItems.Where(r => r.HasNotice).Select(r => r.DetailText));
     public bool HasFallbackNotice => !string.IsNullOrEmpty(FallbackNoticeText);
 
     public string CurrentFileName
@@ -909,7 +910,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         _isStopped = true;
         Execution.ResultSummary = Strings.T("ui_run_stopped");
-        Execution.ResultDetail = Strings.F("ui_run_stopped_summary_none", ("left", Files.Count));
+        Execution.ResultDetail = Files.Count == 1
+            ? Strings.T("ui_run_stopped_summary_single")
+            : Strings.F("ui_run_stopped_summary_none", ("left", Files.Count));
         HighlightFileName = "";
         HighlightReason = "";
         OnPropertyChanged(nameof(IsStoppedOutcome));

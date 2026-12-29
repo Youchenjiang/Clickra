@@ -218,6 +218,7 @@ static partial class TestSuite
             }
         });
         RegisterSplitFailureTests(runner);
+        RegisterSplitOutputNameTests(runner);
     }
 
     private static void TestSplitUseCaseOwnsWorkflow()
@@ -312,10 +313,46 @@ static partial class TestSuite
     {
         runner.Run("PdfSplitProcessor multi-segment split fails loudly on out-of-range segment",
             () => AssertSplitFails("1-2; 99", "Expected an out-of-range multi-segment spec to throw instead of silently succeeding."));
-
-        runner.Run("PdfSplitProcessor multi-segment split rejects colliding output names",
-            () => AssertSplitFails("1-2; 1,2", "Expected colliding segment output names to throw instead of overwriting."));
     }
+
+    /// <summary>Registers the split tests that keep files already using a part's name.</summary>
+    private static void RegisterSplitOutputNameTests(TestRunner runner)
+    {
+        runner.Run("PdfSplitProcessor numbers per-page outputs instead of replacing existing files",
+            () => AssertSplitKeepsExisting("all", "input_page_002.pdf",
+                ("input_page_001.pdf", 1), ("input_page_002 (2).pdf", 1), ("input_page_003.pdf", 1)));
+
+        runner.Run("PdfSplitProcessor numbers part outputs instead of replacing existing files",
+            () => AssertSplitKeepsExisting("1-2; 3", "input_1-2.pdf",
+                ("input_1-2 (2).pdf", 2), ("input_3-3.pdf", 1)));
+
+        runner.Run("PdfSplitProcessor numbers parts that share the same first and last page",
+            () => AssertSplitKeepsExisting("1-3; 1,3", "unrelated.pdf",
+                ("input_1-3.pdf", 3), ("input_1-3 (2).pdf", 2)));
+    }
+
+    /// <summary>Splits a 3-page input.pdf beside an existing file; that file must stay as it was and
+    /// each expected part must hold the given number of pages.</summary>
+    private static void AssertSplitKeepsExisting(string spec, string existingName, params (string Name, int Pages)[] expected) =>
+        RunWithTempDirectory(tempDir =>
+        {
+            string inputPath = CreateTempPdf(tempDir, "input.pdf", 3);
+            string existingPath = Path.Combine(tempDir, existingName);
+            File.WriteAllText(existingPath, "existing");
+
+            new PdfSplitProcessor().Process(
+                new List<string> { inputPath },
+                Path.Combine(tempDir, "unused.pdf"),
+                new Dictionary<string, object> { [SplitPagesOptionKey] = spec });
+
+            Assert.Equal("existing", File.ReadAllText(existingPath));
+            Assert.Equal(expected.Length + 2, Directory.GetFiles(tempDir).Length);
+            foreach (var (name, pages) in expected)
+            {
+                using var part = PdfReader.Open(Path.Combine(tempDir, name), PdfDocumentOpenMode.Import);
+                Assert.Equal(pages, part.PageCount);
+            }
+        });
 
     /// <summary>Asserts that splitting a 3-page temp PDF with the given spec throws.</summary>
     /// <remarks>Everything lives in one unique temp directory so the segment

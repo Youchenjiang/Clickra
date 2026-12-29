@@ -293,7 +293,7 @@ public sealed class HistoryViewModel : HistoryRowHostBase
 
         // Stopping a parked task cannot be undone, so ask first.
         if (Confirm is not null &&
-            !await Confirm(Strings.T("ui_history_parked_stop_this_task"), Strings.T("ui_history_parked_the_remaining_files_wont_be"), Strings.T("ui_common_stop"), false))
+            !await Confirm(Strings.T("ui_history_parked_stop_this_task"), Strings.T("ui_history_parked_the_remaining_files_wont_be"), Strings.T("ui_common_cancel_rest"), false))
             return;
         try { _presentation.CancelParked(row.Id); }
         catch { /* best effort */ }

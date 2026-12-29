@@ -142,6 +142,11 @@ public sealed class HistoryRowViewModel : ViewModelBase
     public string ErrorDetail => GetErrorDetail();
     public bool HasErrorDetail => ErrorDetail.Length > 0;
 
+    /// <summary>What a finished task had to say, e.g. which output was renamed and to what.</summary>
+    public string SuccessNote => IsSuccess ? Item.ErrorMessage.Trim() : "";
+    public bool HasSuccessNote => SuccessNote.Length > 0;
+    public bool HasReasonDetail => HasErrorDetail || HasSuccessNote;
+
     private string GetErrorDetail()
     {
         if (State != HistoryRowState.Failed) return "";

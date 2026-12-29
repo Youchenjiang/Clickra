@@ -141,7 +141,8 @@
                 <TextBlock Grid.Row="1" Grid.Column="1" Classes="detailValue" Text="{Binding OutputText}" IsVisible="{Binding HasOutput}" />
                 <TextBlock Grid.Row="2" Classes="detailLabel" Text="{l:T ui_history_row_time}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Classes="detailValue" Text="{Binding TimeDetail}" />
-                <TextBlock Grid.Row="3" Classes="detailLabel" Text="{l:T ui_history_row_reason}" IsVisible="{Binding HasErrorDetail}" />
+                <TextBlock Grid.Row="3" Classes="detailLabel" Text="{l:T ui_history_row_reason}" IsVisible="{Binding HasReasonDetail}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Classes="detailValue" Text="{Binding SuccessNote}" IsVisible="{Binding HasSuccessNote}" />
                 <TextBlock Grid.Row="3" Grid.Column="1" Classes="detailValue" Text="{Binding ErrorDetail}"
                            Foreground="{DynamicResource Clk.Danger}" IsVisible="{Binding HasErrorDetail}" />
             </Grid>

@@ -118,9 +118,9 @@
                         <TextBlock Grid.Column="1" Text="{Binding PasswordTitleText}" FontSize="15" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock Text="{Binding PasswordSubtitleText}" Classes="caption" TextTrimming="CharacterEllipsis"
+                    <TextBlock Text="{Binding PasswordSubtitleText}" Classes="caption" TextWrapping="Wrap"
                                IsVisible="{Binding !HasPasswordError}" />
-                    <TextBlock Text="{Binding PasswordError}" Foreground="{DynamicResource Clk.Danger}" FontSize="12"
+                    <TextBlock Text="{Binding PasswordError}" Foreground="{DynamicResource Clk.Danger}" FontSize="12" TextWrapping="Wrap"
                                IsVisible="{Binding HasPasswordError}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
                         <TextBox Grid.Column="0" Name="PasswordBox" Text="{Binding PasswordInput}" PasswordChar="●"
@@ -129,12 +129,15 @@
                                 Command="{Binding SubmitPassword}" MinHeight="34" Padding="14,0" FontSize="13" />
                     </Grid>
                 </StackPanel>
-                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Grid.Column="0" Text="{l:T ui_compact_password_close_skips}" Classes="caption"
-                               VerticalAlignment="Center" IsVisible="{Binding ShowCloseSkipsHint}" />
-                    <Button Grid.Column="0" Classes="secondary" Content="{l:T ui_password_skip_this_file}"
-                            Command="{Binding SkipPassword}" IsVisible="{Binding CanSkipPassword}"
-                            MinHeight="34" Padding="14,0" FontSize="13" />
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanSkipPassword}">
+                        <Button Classes="secondary" Content="{l:T ui_password_skip_this_file}"
+                                Command="{Binding SkipPassword}"
+                                MinHeight="34" Padding="14,0" FontSize="13" />
+                        <Button Classes="secondary" Content="{l:T ui_common_cancel_rest}"
+                                Command="{Binding Stop}"
+                                MinHeight="34" Padding="14,0" FontSize="13" />
+                    </StackPanel>
                     <Button Grid.Column="2" Classes="secondary" Command="{Binding OpenOutputFolder}"
                             IsVisible="{Binding HasSucceededOutputs}" MinHeight="34" Padding="12,0" FontSize="13">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -238,13 +241,13 @@
                             </Canvas>
                         </Viewbox>
                         <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontSize="16" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasHighlightFile}">
+                    <TextBlock FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasHighlightFile}">
                         <Run Text="{Binding HighlightFilePrefix}" />
                         <Run Text="{Binding HighlightReason}" Foreground="{DynamicResource Clk.Danger}" />
                     </TextBlock>
-                    <TextBlock Text="{Binding ResultDetail}" FontSize="13" TextTrimming="CharacterEllipsis"
+                    <TextBlock Text="{Binding ResultDetail}" FontSize="13" TextWrapping="Wrap"
                                IsVisible="{Binding ShowStoppedDetail}" />
                     <TextBlock Text="{Binding OthersSavedText}" Classes="caption"
                                IsVisible="{Binding HasSucceededOutputs}" TextTrimming="CharacterEllipsis"

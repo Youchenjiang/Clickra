@@ -29,7 +29,7 @@ static partial class TestSuite
     /// <summary>Words the writing guide (section 2) retired; the zh-TW text must use the agreed word instead.</summary>
     private static readonly string[] RetiredTraditionalChineseWords =
     {
-        "你", "您", "...", "轉換中", "已取消", "暫停中", "取消操作", "來源資料夾", "可能已被移動或刪除", "讀到：", "保持原樣", "印表機預設",
+        "你", "您", "...", "轉換中", "已終止", "沒有完成", "已停止", "暫停中", "取消操作", "來源資料夾", "可能已被移動或刪除", "讀到：", "保持原樣", "印表機預設",
     };
 
     public static void RegisterDesktopLocalizationTests(TestRunner runner)

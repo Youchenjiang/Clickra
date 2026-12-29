@@ -16,11 +16,14 @@ public sealed record CloseChoice(CloseWhileRunning Action, bool Remember);
 /// <summary>Small modal dialogs built in code. Buttons: primary at the right, cancel to its left (spec 7).</summary>
 public static class Dialogs
 {
+    /// <summary>Style class shared by secondary buttons and secondary text (Styles/Controls.axaml).</summary>
+    private const string SecondaryClass = "secondary";
+
     public static async Task<bool> ConfirmAsync(Window owner, string title, string body, string confirmText, bool danger)
     {
         Window dialog = CreateWindow(owner, 400);
         var cancel = new Button { Content = Strings.T("ui_common_cancel"), MinHeight = 36, Padding = new Thickness(18, 0) };
-        cancel.Classes.Add("secondary");
+        cancel.Classes.Add(SecondaryClass);
         var confirm = new Button { Content = confirmText, MinHeight = 36, Padding = new Thickness(18, 0), FontSize = 14 };
         confirm.Classes.Add(danger ? "danger" : "primary");
         cancel.Click += (_, _) => dialog.Close(false);
@@ -60,7 +63,7 @@ public static class Dialogs
 
         Button background = ChoiceButton(Strings.T("ui_close_continue_in_background"),
             "M3,5 H21 V16 H3 Z M8,20 H16 M12,16 V20", accent: true);
-        Button stop = ChoiceButton(remaining > 0 ? Strings.F("ui_close_stop_remaining", ("count", remaining)) : Strings.T("ui_common_stop"),
+        Button stop = ChoiceButton(remaining > 0 ? Strings.F("ui_close_stop_remaining", ("count", remaining)) : Strings.T("ui_close_cancel_task"),
             "M12,3 A9,9 0 1 1 11.99,3 Z M9,9 H15 V15 H9 Z", accent: false);
         background.Click += (_, _) => dialog.Close(new CloseChoice(CloseWhileRunning.Background, remember.IsChecked == true));
         stop.Click += (_, _) => dialog.Close(new CloseChoice(CloseWhileRunning.Stop, remember.IsChecked == true));
@@ -82,6 +85,37 @@ public static class Dialogs
             },
         };
         return dialog.ShowDialog<CloseChoice?>(owner);
+    }
+
+    public static Task<bool> AskPasswordCloseAsync(Window owner, int remaining)
+    {
+        Window dialog = CreateWindow(owner, 420);
+        string title = remaining > 1
+            ? Strings.F("ui_compact_password_close_title_multi", ("count", remaining))
+            : Strings.T("ui_compact_password_close_title_single");
+
+        var cancelRest = new Button { Content = Strings.T("ui_common_cancel_rest"), Classes = { "primary" }, MinHeight = 36, Padding = new Thickness(16, 0) };
+        var goBack = new Button { Content = Strings.T("ui_compact_password_close_back"), Classes = { SecondaryClass }, MinHeight = 36, Padding = new Thickness(16, 0) };
+        cancelRest.Click += (_, _) => dialog.Close(true);
+        goBack.Click += (_, _) => dialog.Close(false);
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(24, 20, 24, 20),
+            Spacing = 14,
+            Children =
+            {
+                new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { goBack, cancelRest },
+                },
+            },
+        };
+        return dialog.ShowDialog<bool>(owner);
     }
 
     private static Button ChoiceButton(string text, string icon, bool accent)
@@ -113,7 +147,7 @@ public static class Dialogs
                 Children = { glyph, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } },
             },
         };
-        button.Classes.Add("secondary");
+        button.Classes.Add(SecondaryClass);
         if (accent) button.Bind(Button.BorderBrushProperty, button.GetResourceObservable("Clk.Accent"));
         return button;
     }
@@ -121,7 +155,7 @@ public static class Dialogs
     private static TextBlock Secondary(string text)
     {
         var block = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap };
-        block.Classes.Add("secondary");
+        block.Classes.Add(SecondaryClass);
         return block;
     }
 

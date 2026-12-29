@@ -317,17 +317,19 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         int resumeStartIndex,
         Func<string, bool>? hadOpenPassword)
     {
+        var noticeMap = result.FileNotices
+            .GroupBy(n => n.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(n => n.Message)), StringComparer.OrdinalIgnoreCase);
         if (result.Status == ConversionExecutionPresentationStatus.Canceled)
         {
-            ApplyStoppedResults(files, _fileIndex, resumeStartIndex);
+            ApplyStoppedResults(files, _fileIndex, resumeStartIndex, noticeMap);
             return ConversionExecutionOutcome.Stopped;
         }
         if (result.Status == ConversionExecutionPresentationStatus.Parked)
         {
             int left = Math.Max(0, files.Length - _parkedAt);
             ResultSummary = Strings.F("ui_run_paused_remaining", ("count", left));
-            foreach (string file in files.Take(_parkedAt).Skip(resumeStartIndex))
-                ResultItems.Add(new ExecutionResultItemViewModel(file, true, Strings.T("ui_result_done")));
+            AddDoneItems(files.Take(_parkedAt).Skip(resumeStartIndex), noticeMap);
             return ConversionExecutionOutcome.Parked;
         }
 
@@ -341,9 +343,6 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         }
 
         var skippedMap = result.SkippedFiles.ToDictionary(s => s.Path, s => s, StringComparer.OrdinalIgnoreCase);
-        var noticeMap = result.FileNotices
-            .GroupBy(n => n.Path, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().Message, StringComparer.OrdinalIgnoreCase);
         int succeeded = AppendProcessedResults(result, files, plannedOutputs, skippedMap, noticeMap, error, hadOpenPassword);
         int skipped = AppendSkippedResults(files, skippedMap);
         int failed = files.Length - succeeded - skipped;
@@ -364,16 +363,31 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void ApplyStoppedResults(string[] files, int doneCount, int resumeStartIndex)
+    private void AddDoneItems(IEnumerable<string> files, IReadOnlyDictionary<string, string>? noticeMap)
+    {
+        foreach (string file in files)
+        {
+            string? notice = noticeMap?.GetValueOrDefault(file);
+            ResultItems.Add(new ExecutionResultItemViewModel(file, true, notice ?? Strings.T("ui_result_done"), hasNotice: notice is not null));
+        }
+    }
+
+    private void ApplyStoppedResults(
+        string[] files,
+        int doneCount,
+        int resumeStartIndex,
+        IReadOnlyDictionary<string, string>? noticeMap = null)
     {
         int done = Math.Clamp(doneCount, 0, files.Length);
         int left = Math.Max(0, files.Length - done);
         ResultSummary = Strings.T(done > 0 ? "ui_run_stopped_2" : "ui_run_stopped");
-        ResultDetail = done > 0
-            ? Strings.F("ui_run_stopped_summary", ("done", done), ("left", left))
-            : Strings.F("ui_run_stopped_summary_none", ("left", left));
-        foreach (string file in files.Take(done).Skip(resumeStartIndex))
-            ResultItems.Add(new ExecutionResultItemViewModel(file, true, Strings.T("ui_result_done")));
+        if (done > 0)
+            ResultDetail = Strings.F("ui_run_stopped_summary", ("done", done), ("left", left));
+        else if (files.Length == 1)
+            ResultDetail = Strings.T("ui_run_stopped_summary_single");
+        else
+            ResultDetail = Strings.F("ui_run_stopped_summary_none", ("left", left));
+        AddDoneItems(files.Take(done).Skip(resumeStartIndex), noticeMap);
     }
 
     private int AppendProcessedResults(
@@ -386,7 +400,6 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         Func<string, bool>? hadOpenPassword)
     {
         bool ok = result.Status == ConversionExecutionPresentationStatus.Succeeded;
-        bool perFile = plannedOutputs.Count == files.Count;
         int succeeded = 0;
 
         for (int i = 0; i < files.Count; i++)
@@ -394,7 +407,7 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
             string file = files[i];
             if (skippedMap.ContainsKey(file) || HasResultItem(file)) continue;
 
-            bool fileOk = ok || (perFile && File.Exists(plannedOutputs[i]) && result.Outputs.Contains(plannedOutputs[i], StringComparer.OrdinalIgnoreCase));
+            bool fileOk = ok || IsFinishedBeforeFailure(result, plannedOutputs, files.Count, i);
             if (AddProcessedFileResult(file, fileOk, noticeMap, error, hadOpenPassword))
             {
                 succeeded++;
@@ -402,6 +415,22 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         }
 
         return succeeded;
+    }
+
+    /// <summary>
+    /// Whether file <paramref name="index"/> of a failed job was already done. Jobs that work file by file
+    /// count finished files; Office converts the whole batch at once, so there the output on disk decides.
+    /// </summary>
+    private static bool IsFinishedBeforeFailure(
+        ConversionExecutionPresentationResult result,
+        IReadOnlyList<string> plannedOutputs,
+        int fileCount,
+        int index)
+    {
+        if (result.CompletedFiles > 0) return index < result.CompletedFiles;
+        if (plannedOutputs.Count != fileCount) return false;
+        string output = result.Outputs.Count == fileCount ? result.Outputs[index] : plannedOutputs[index];
+        return File.Exists(output) && result.Outputs.Contains(output, StringComparer.OrdinalIgnoreCase);
     }
 
     private bool AddProcessedFileResult(
@@ -486,6 +515,15 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         ResultSummary = ok
             ? Strings.Count("ui_result_renamed_count", count)
             : Strings.F("ui_result_renamed_some", ("done", count), ("unchanged", renamed.Count - count));
+    }
+
+    /// <summary>Up to two notices, one per line, for the compact window and the quiet-mode notification.</summary>
+    public static string SummarizeNotices(IEnumerable<string> notices)
+    {
+        const int maxNotices = 2;
+        string[] distinct = notices.Distinct(StringComparer.Ordinal).ToArray();
+        string text = string.Join("\n", distinct.Take(maxNotices));
+        return distinct.Length > maxNotices ? text + "\n…" : text;
     }
 
     private static string FirstLine(string? text) =>

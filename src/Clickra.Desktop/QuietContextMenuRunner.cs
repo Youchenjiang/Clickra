@@ -9,6 +9,7 @@ using Clickra.Core.Diagnostics;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Presentation.Convert;
 using Clickra.Desktop.L10n;
+using Clickra.Desktop.ViewModels;
 
 namespace Clickra.Desktop;
 
@@ -67,6 +68,7 @@ public static class QuietContextMenuRunner
     {
         if (!SettingsController.NotificationsEnabled) return;
 
+        string notices = ConversionExecutionSession.SummarizeNotices(result.FileNotices.Select(n => n.Message));
         List<string> passwordSkipped = result.SkippedFiles
             .Where(s => s.Reason != ConversionSkipReason.NotEncrypted)
             .Select(s => s.Path)
@@ -79,14 +81,14 @@ public static class QuietContextMenuRunner
             string launchArgs = !string.IsNullOrWhiteSpace(result.TaskId)
                 ? BuildShowTaskArguments(result.TaskId)!
                 : BuildOpenActionArguments(command, passwordSkipped);
-            ShowToast(AppName, body, launchArgs);
+            ShowToast(AppName, body, launchArgs, notices);
             return;
         }
 
         string? taskArgs = BuildShowTaskArguments(result.TaskId);
         if (result.Status == ConversionExecutionPresentationStatus.Succeeded)
         {
-            ShowToast(AppName, Strings.Count("ui_result_done_count", files.Count), taskArgs);
+            ShowToast(AppName, Strings.Count("ui_result_done_count", files.Count), taskArgs, notices);
             return;
         }
 
@@ -124,22 +126,27 @@ public static class QuietContextMenuRunner
         return opts;
     }
 
-    private static void ShowToast(string title, string body, string? launchArgs = null)
+    /// <summary>
+    /// The notification as XML. It is passed inside a quoted PowerShell string, so every character
+    /// PowerShell reads as a quote is written as a character code.
+    /// </summary>
+    public static string BuildToastXml(string title, string body, string? launchArgs, string notices)
+    {
+        string launchAttr = string.IsNullOrEmpty(launchArgs)
+            ? string.Empty
+            : $" launch=\"{EscapeXml(launchArgs)}\"";
+        string noticeText = notices.Length > 0 ? $"<text>{EscapeXml(notices)}</text>" : string.Empty;
+        return $"<toast{launchAttr}><visual><binding template=\"ToastGeneric\">" +
+               $"<text>{EscapeXml(title)}</text><text>{EscapeXml(body)}</text>{noticeText}" +
+               "</binding></visual></toast>";
+    }
+
+    private static void ShowToast(string title, string body, string? launchArgs = null, string notices = "")
     {
         if (!OperatingSystem.IsWindows()) return;
         try
         {
-            string safeTitle = EscapeXml(title);
-            string safeBody = EscapeXml(body);
-            string launchAttr = string.IsNullOrEmpty(launchArgs)
-                ? string.Empty
-                : $" launch=\"{EscapeXml(launchArgs)}\"";
-
-            string xml =
-                $"<toast{launchAttr}><visual><binding template=\"ToastGeneric\">" +
-                $"<text>{safeTitle}</text><text>{safeBody}</text>" +
-                "</binding></visual></toast>";
-            string escapedXml = xml.Replace("'", "''");
+            string escapedXml = BuildToastXml(title, body, launchArgs, notices);
 
             string psScript =
                 "$ErrorActionPreference = 'Stop'; " +
@@ -174,10 +181,15 @@ public static class QuietContextMenuRunner
         }
     }
 
-    private static string EscapeXml(string text) =>
-        text.Replace("&", "&amp;", StringComparison.Ordinal)
+    private static string EscapeXml(string text)
+    {
+        string escaped = text.Replace("&", "&amp;", StringComparison.Ordinal)
             .Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(">", "&gt;", StringComparison.Ordinal)
             .Replace("\"", "&quot;", StringComparison.Ordinal)
-            .Replace("'", "&apos;", StringComparison.Ordinal);
+            .Replace("'", "&apos;", StringComparison.Ordinal)
+            .Replace("\n", "&#10;", StringComparison.Ordinal);
+        // PowerShell also ends a quoted string at a curly quote, and file names may contain one.
+        return string.Concat(escaped.Select(c => c is >= '\u2018' and <= '\u201F' ? $"&#{(int)c};" : c.ToString()));
+    }
 }

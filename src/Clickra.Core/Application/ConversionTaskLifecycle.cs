@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Clickra.Core.Diagnostics;
+using Clickra.Core.Modules.Img.Shared.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Storage;
 
 namespace Clickra.Core.Application;
@@ -145,6 +147,21 @@ public sealed class ConversionTaskLifecycle
     public void RecordFileStarting(int fileIndex) =>
         RunStorage(() => _repository.SetIndex(TaskId, fileIndex));
 
+    /// <summary>Keeps the outputs and notices so far, so they are still known if the task is paused.</summary>
+    internal void RecordFileFinished() =>
+        RunStorage(() => _repository.SetFinished(
+            TaskId,
+            new TaskFinishedFiles(OutputNameScope.Current?.FinishedOutputs ?? "", ConversionFileNoticeScope.SaveCurrent())));
+
+    /// <summary>Brings back what the task had finished before it was paused.</summary>
+    internal void RestoreFinishedFiles() =>
+        RunStorage(() =>
+        {
+            TaskFinishedFiles finished = _repository.GetFinished(TaskId);
+            OutputNameScope.Current?.RestoreFinishedOutputs(finished.OutputPaths);
+            ConversionFileNoticeScope.Restore(finished.Notices);
+        });
+
     public void Delete() => RunStorage(() => _repository.Delete(TaskId));
 
     private void Complete(bool isSuccess, string error, string outputPath, string? endTime)
@@ -218,6 +235,14 @@ public sealed class ConversionTaskLifecycle
 
         void ITaskLifecycleRepository.Delete(string taskId) =>
             ClickraStorage.DeleteTask(taskId);
+
+        void ITaskLifecycleRepository.SetFinished(string taskId, TaskFinishedFiles finished) =>
+            ClickraStorage.SetTaskFinished(taskId, finished.OutputPaths, finished.Notices);
+
+        TaskFinishedFiles ITaskLifecycleRepository.GetFinished(string taskId) =>
+            ClickraStorage.GetTask(taskId) is { } task
+                ? new TaskFinishedFiles(task.OutputPath ?? "", task.Notices ?? "")
+                : TaskFinishedFiles.None;
     }
 }
 
@@ -258,17 +283,28 @@ internal static class ConversionLifecycleResultRunner
         string lang = plan.NormalizedOptions.TryGetValue(ConversionRequest.LanguageOptionKey, out object? langVal)
             ? Convert.ToString(langVal) ?? ""
             : "";
+        if (string.IsNullOrWhiteSpace(lang)) lang = SettingsController.Language;
         using var noticeScope = ConversionFileNoticeScope.Begin(lang);
+        using var outputNames = OutputNameScope.Begin(plan.Inputs, lang);
 
         try
         {
-            await executeAsync(lifecycle);
-            IReadOnlyList<FileNoticeInfo> notices = noticeScope.Snapshot();
-            string? reason = completionReason?.Invoke();
-            if (string.IsNullOrEmpty(reason) && notices.Count > 0)
+            if (plan.ResumeStartIndex > 0) lifecycle?.RestoreFinishedFiles();
+            try
             {
-                reason = string.Join("; ", notices.Select(n => n.Message).Distinct(StringComparer.Ordinal));
+                await executeAsync(lifecycle);
             }
+            finally
+            {
+                // History lists the files that were really written; before the first one, the planned names.
+                if (outputNames.FinishedOutputs is { Length: > 0 } written) outputRecord = written;
+            }
+            IReadOnlyList<FileNoticeInfo> notices = noticeScope.Snapshot();
+            string reason = string.Join("; ", notices
+                .Select(n => n.Message)
+                .Prepend(completionReason?.Invoke() ?? "")
+                .Where(text => text.Length > 0)
+                .Distinct(StringComparer.Ordinal));
             if (string.IsNullOrEmpty(reason))
                 lifecycle?.CompleteSuccess(outputRecord);
             else

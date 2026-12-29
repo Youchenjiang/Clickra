@@ -42,7 +42,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         string Format,
         string? Password,
         string BaseDir,
-        string BaseFileName,
+        string SourcePath,
         string TargetOutputPath,
         int ProgressBase,
         int TotalProgressMax,
@@ -87,7 +87,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             Directory.CreateDirectory(baseDir);
         }
 
-        string baseFileName = Path.GetFileNameWithoutExtension(fullPath);
+        string sourcePath = ProcessorExecutionOptions.ReadSourcePath(options, fullPath);
         var ctx = new RenderContext(
             fullPath,
             targetPages,
@@ -95,7 +95,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             parsed.Format,
             parsed.Password,
             baseDir,
-            baseFileName,
+            sourcePath,
             targetOutputPath,
             progressBase,
             totalProgressMax,
@@ -199,7 +199,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             ctx.OnProgress?.Invoke(ctx.ProgressBase + 85, ctx.TotalProgressMax, ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_progress_stitching"));
 
             using var stitched = StitchBitmaps(bitmaps);
-            string finalOutputPath = ResolveStitchedOutputPath(ctx.TargetOutputPath, ctx.BaseDir, ctx.BaseFileName, ctx.Format);
+            string finalOutputPath = ResolveWholeOutputPath(ctx, "_stitched");
             SaveImage(stitched, finalOutputPath, ctx.Format);
         }
         finally
@@ -250,7 +250,7 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             ctx.OnProgress?.Invoke(ctx.ProgressBase + 85, ctx.TotalProgressMax, ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_progress_stitching"));
 
             using IBitmapImage stitched = StitchImagesCrossPlatform(images);
-            string finalOutputPath = ResolveStitchedOutputPath(ctx.TargetOutputPath, ctx.BaseDir, ctx.BaseFileName, ctx.Format);
+            string finalOutputPath = ResolveWholeOutputPath(ctx, "_stitched");
             BitmapServiceProvider.Current.SaveToFile(stitched, finalOutputPath, ResolveClickraImageFormat(ctx.Format), 90, ctx.Language);
         }
         finally
@@ -272,7 +272,6 @@ public class PdfToImageProcessor : SingleFileProcessorBase
 
     private static void ProcessPerPageMode(RenderContext ctx, HashSet<MissingGlyphScript> missingScripts)
     {
-        string ext = "." + ctx.Format;
         bool singlePage = ctx.Pages.Count == 1;
 
         for (int i = 0; i < ctx.Pages.Count; i++)
@@ -283,8 +282,8 @@ public class PdfToImageProcessor : SingleFileProcessorBase
             ctx.OnProgress?.Invoke(prog, ctx.TotalProgressMax, ExecutionLocalizationOptions.Text(ctx.Language, "core_to_image_progress_saving_page", ("page", pageNum), ("current", i + 1), ("total", ctx.Pages.Count)));
 
             string outPath = singlePage
-                ? ResolveSinglePageOutputPath(ctx, ext)
-                : Path.Combine(ctx.BaseDir, $"{ctx.BaseFileName}_page_{pageNum:D3}{ext}");
+                ? ResolveWholeOutputPath(ctx, "")
+                : ResolveNamedOutputPath(ctx, $"_page_{pageNum:D3}");
 
 #if WINDOWS
             _ = missingScripts;
@@ -352,24 +351,19 @@ public class PdfToImageProcessor : SingleFileProcessorBase
         };
 #endif
 
-    private static string ResolveSinglePageOutputPath(RenderContext ctx, string ext)
-    {
-        if (ctx.TargetOutputPath.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
-        {
-            return ctx.TargetOutputPath;
-        }
-        return Path.Combine(ctx.BaseDir, $"{ctx.BaseFileName}{ext}");
-    }
+    /// <summary>
+    /// Path for a result that is one image. The planned path is used when it already has the chosen format's
+    /// extension; otherwise the name comes from the source file, because planning always assumes PNG.
+    /// </summary>
+    private static string ResolveWholeOutputPath(RenderContext ctx, string suffix) =>
+        ctx.TargetOutputPath.EndsWith("." + ctx.Format, StringComparison.OrdinalIgnoreCase)
+            ? ctx.TargetOutputPath
+            : ResolveNamedOutputPath(ctx, suffix);
 
-    private static string ResolveStitchedOutputPath(string targetOutputPath, string baseDir, string baseFileName, string format)
-    {
-        string ext = "." + format;
-        if (targetOutputPath.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
-        {
-            return targetOutputPath;
-        }
-        return Path.Combine(baseDir, $"{baseFileName}_stitched{ext}");
-    }
+    private static string ResolveNamedOutputPath(RenderContext ctx, string suffix) =>
+        ResolveFreeOutputPath(
+            ctx.SourcePath,
+            Path.Combine(ctx.BaseDir, $"{Path.GetFileNameWithoutExtension(ctx.SourcePath)}{suffix}.{ctx.Format}"));
 
     /// <summary>
     /// Renders a single 1-based page of a PDF document to a Bitmap at the requested DPI.

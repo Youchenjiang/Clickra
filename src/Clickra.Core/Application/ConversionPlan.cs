@@ -15,6 +15,12 @@ public sealed record ConversionPlan(
     bool TrackTaskLifecycle = true,
     ITaskLifecycleRepository? TaskLifecycleRepository = null)
 {
+    /// <summary>
+    /// Output paths before numbering, one per entry in <see cref="Outputs"/>. Execution reserves the first
+    /// free name from here; when null, <see cref="Outputs"/> is used as it is.
+    /// </summary>
+    public IReadOnlyList<string>? RequestedOutputs { get; init; }
+
     /// <summary>Backwards-compatible constructor for existing compiled binaries.</summary>
     public ConversionPlan(
         string command,

@@ -352,9 +352,11 @@ static partial class TestSuite
         }
     }
 
+    // Test artifacts are disposable and must not depend on the application's
+    // LocalApplicationData directory or its packaged-execution redirection.
     internal static string GetTestDataRoot() =>
         Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Path.GetTempPath(),
             "Clickra",
             "TestRuns");
 
