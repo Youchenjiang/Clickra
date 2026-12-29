@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.2.5.0] - 2026-12-30
+
+- **TODO**: Add changelog entry here
+
 ## [v4.2.4.0] - 2026-12-29
 
 - **macOS 桌面版改成 dmg**：打開後把 Clickra 拖到「應用程式」就裝好了，不必再解壓縮。Apple Silicon 與 Intel 都有；仍是未公證的預覽版，第一次開啟要在系統設定放行。
