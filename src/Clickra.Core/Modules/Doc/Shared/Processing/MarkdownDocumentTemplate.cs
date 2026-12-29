@@ -279,17 +279,30 @@ public static class MarkdownTemplateCatalog
             new(55, 65, 81), new(31, 41, 55), new(75, 85, 99),
             new(249, 250, 251), new(229, 231, 235)));
 
-    /// <summary>Thesis-style document template with academic typography and margins.</summary>
+    /// <summary>
+    /// Two-column paper in the IEEE conference layout: title across the page, 9.5 pt body in two columns,
+    /// three-line tables, and wide tables and pictures across both columns.
+    /// </summary>
     public static MarkdownDocumentTemplate Academic { get; } = new(
         MarkdownPdfOptions.ThemeAcademic,
         new MarkdownTypography(
-            "Times New Roman", "KaiU", "Courier New", 12, 18,
-            new MarkdownHeadingScale(18, 16, 14, 12, 12, 12)),
+            "Times New Roman", "KaiU", "Courier New", 9.5, 12,
+            new MarkdownHeadingScale(17, 11.5, 10.5, 9.5, 9.5, 9.5)),
         new MarkdownLayout(
-            72, 0, FirstLineIndentPoints: 24, CenterH1: true, JustifyBody: true,
+            54, 0, FirstLineIndentPoints: 16, CenterH1: true, JustifyBody: true,
             AccentH2: false, DrawH2Bar: false, FillTableHeader: false, QuoteBarWidthPoints: 0.75,
-            MarginTopPoints: 70.87, MarginRightPoints: 56.69, MarginBottomPoints: 70.87, MarginLeftPoints: 85.04),
+            MarginTopPoints: 54, MarginRightPoints: 46.8, MarginBottomPoints: 54, MarginLeftPoints: 46.8,
+            Columns: new MarkdownColumnLayout(Count: 2, GapPoints: 18, WideTableColumns: 4, WidePictureRatio: 1.35),
+            Blocks: new MarkdownBlockMetrics(
+                ListIndentPoints: 14, QuoteIndentPoints: 12,
+                CodeFontSizePoints: 7.5, InlineCodeFontSizePoints: 8.5, CodeLineHeightPoints: 10,
+                CodeHorizontalPaddingPoints: 6, CodeVerticalPaddingPoints: 4,
+                TableFontSizePoints: 8.5, TableLineHeightPoints: 11,
+                TableHorizontalPaddingPoints: 3, TableVerticalPaddingPoints: 1.75,
+                HeadingBeforePoints: 8, HeadingAfterPoints: 2.5, TitleAfterPoints: 8,
+                SurroundingGapPoints: 5),
+            RuledTables: true, PageNumbers: true),
         new MarkdownPalette(
-            new(24, 24, 27), new(0, 0, 0), new(0, 0, 0),
+            new(0, 0, 0), new(0, 0, 0), new(0, 0, 0),
             new(255, 255, 255), new(115, 115, 115)));
 }
