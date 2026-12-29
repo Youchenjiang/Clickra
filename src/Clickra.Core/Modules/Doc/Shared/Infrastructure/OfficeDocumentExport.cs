@@ -6,7 +6,7 @@ using Clickra.Core.Modules.Doc.Shared.Application;
 namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 /// <summary>
-/// The steps that turn one document into a PDF with Word. Runs on a thread of its own;
+/// The steps that turn one document into a PDF with Word or Excel. Runs on a thread of its own;
 /// the thread that waits for it may ask it to stop.
 /// </summary>
 internal sealed class OfficeDocumentExport
@@ -19,6 +19,7 @@ internal sealed class OfficeDocumentExport
     private const string LogArea = "OfficeInterop";
     private const int WordAlertsNone = 0;
     private const int WordPdfFormat = 17;
+    private const int ExcelPdfFormat = 0;
 
     /// <summary>
     /// Given as the password when opening a file. Without one, Office asks for it in a dialog nobody can see
@@ -59,6 +60,9 @@ internal sealed class OfficeDocumentExport
             case "Word":
                 ExportWithWord();
                 break;
+            case "Excel":
+                ExportWithExcel();
+                break;
             default:
                 throw new NotSupportedException(_request.AppType);
         }
@@ -67,6 +71,10 @@ internal sealed class OfficeDocumentExport
     /// <summary>ConfirmConversions is off: opening an older format must not ask how to convert it.</summary>
     private void ExportWithWord() =>
         ExportWithOwnApplication("Documents", WordAlertsNone, false, _request.OutputPdfPath, WordPdfFormat);
+
+    /// <summary>UpdateLinks is left to Excel, which does not ask while its messages are off.</summary>
+    private void ExportWithExcel() =>
+        ExportWithOwnApplication("Workbooks", false, Type.Missing, ExcelPdfFormat, _request.OutputPdfPath);
 
     /// <summary>Word and Excel take the same steps and differ only in a few values.</summary>
     private void ExportWithOwnApplication(

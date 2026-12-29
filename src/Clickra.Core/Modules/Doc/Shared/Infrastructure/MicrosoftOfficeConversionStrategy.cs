@@ -61,12 +61,6 @@ internal sealed class MicrosoftOfficeConversionStrategy : IOfficeConversionStrat
             return;
         }
 
-        if (string.Equals(request.AppType, "Excel", StringComparison.OrdinalIgnoreCase))
-        {
-            PowerShellHelper.ExportMicrosoftOfficeToPdf(request, settings.Language, onProgress, cancellationToken);
-            return;
-        }
-
         _runner.Run(request, settings.Language, onProgress, cancellationToken);
     }
 }
