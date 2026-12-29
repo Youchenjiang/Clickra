@@ -129,7 +129,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Windows CLI archive needs a library that a clean Windows does not have" }
 
       # Runs the released archive, not the publish folder, so a file missing from the archive fails here.
-      - name: Verify all 7 doc and image actions from extracted CLI archive (Windows)
+      - name: Verify all 8 doc, PDF, and image actions from extracted CLI archive (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
@@ -230,7 +230,7 @@ jobs:
           tar -xzf "tmp/unix-cli-package/clickra-cli-${{ matrix.rid }}.tar.gz" -C tmp/unix-cli-extracted
           ls -la tmp/unix-cli-extracted
 
-      - name: Verify all 7 doc and image actions from extracted CLI archive (Unix)
+      - name: Verify all 8 doc, PDF, and image actions from extracted CLI archive (Unix)
         if: matrix.kind == 'publish'
         shell: bash
         run: |
