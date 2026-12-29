@@ -98,6 +98,15 @@ static partial class TestSuite
             Assert.Equal(downloaded, releaseText.Split(" release-assets/clickra-").Length - 1);
         });
 
+        runner.RunGuard("Universal package: macOS and Linux desktop downloads are a dmg and an AppImage",
+            TestUnixDesktopPackages);
+
+        runner.RunGuard("Universal package: Linux downloads are built for the oldest supported system",
+            TestLinuxBuildsUseThePinnedImage);
+
+        runner.RunGuard("Universal package: the Windows CLI archive is tested with every file it needs",
+            TestWindowsCliArchive);
+
         runner.RunGuard("Universal package: the .NET tool can be republished without touching the Release or the Store",
             TestToolPackageCanBeRepublishedAlone);
 
@@ -128,6 +137,76 @@ static partial class TestSuite
             Assert.False(pdfToImgText.Contains("Windows.Data.Pdf", StringComparison.Ordinal),
                 "PdfToImageProcessor must delegate through IPdfPageRenderer without direct Windows.Data.Pdf calls.");
         });
+    }
+
+    private static string ReadRepoFile(params string[] parts)
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        return File.ReadAllText(Path.Combine([root, .. parts]));
+    }
+
+    private static void TestUnixDesktopPackages()
+    {
+        string release = ReadRepoFile(".github", "workflows", "release.yml");
+        string script = ReadRepoFile("scripts", "package_unix_desktop.sh");
+
+        foreach (string package in new[]
+                 {
+                     "clickra-desktop-osx-arm64.dmg", "clickra-desktop-osx-x64.dmg",
+                     "clickra-desktop-linux-x64.AppImage", "clickra-desktop-linux-arm64.AppImage",
+                 })
+        {
+            Assert.True(release.Contains($"package: {package}", StringComparison.Ordinal), $"release.yml must build {package}.");
+            Assert.True(release.Contains($" release-assets/{package}", StringComparison.Ordinal), $"release.yml must publish {package}.");
+        }
+
+        Assert.True(script.Contains("ln -s /Applications", StringComparison.Ordinal),
+            "The disk image must hold a link to Applications, so installing is one drag.");
+        Assert.True(script.Contains("sha256sum --check", StringComparison.Ordinal) &&
+                    script.Contains("releases/download/$APPIMAGE_RUNTIME_VERSION/", StringComparison.Ordinal),
+            "The AppImage runtime must come from a pinned version and match its checksum.");
+    }
+
+    private static void TestLinuxBuildsUseThePinnedImage()
+    {
+        foreach (string workflow in new[] { "ci.yml", "release.yml" })
+        {
+            string[] lines = ReadRepoFile(".github", "workflows", workflow).ReplaceLineEndings("\n").Split('\n');
+            int packaged = 0;
+            for (int i = 1; i < lines.Length; i++)
+            {
+                // The PDFium probe lists the system first and packages nothing.
+                if (lines[i].Trim() != "rid: linux-x64" || lines[i - 1].TrimStart().StartsWith("- os:", StringComparison.Ordinal)) continue;
+                string legText = string.Join('\n', lines[Math.Max(0, i - 3)..i]);
+                Assert.True(legText.Contains("os: ubuntu-24.04", StringComparison.Ordinal),
+                    $"{workflow} line {i + 1}: a Linux download must be built on ubuntu-24.04, or it needs a newer glibc than users have.");
+                packaged++;
+            }
+
+            Assert.Equal(2, packaged);
+        }
+
+        foreach (string script in new[] { "package_unix_cli.sh", "package_unix_desktop.sh" })
+        {
+            Assert.True(ReadRepoFile("scripts", script).Contains("check_glibc_floor.sh", StringComparison.Ordinal),
+                $"{script} must check which glibc the binaries need.");
+        }
+    }
+
+    private static void TestWindowsCliArchive()
+    {
+        const string PackageScript = "scripts/package_windows_cli.ps1";
+        string ci = ReadRepoFile(".github", "workflows", "ci.yml");
+        string script = ReadRepoFile("scripts", "package_windows_cli.ps1");
+
+        Assert.True(ReadRepoFile(".github", "workflows", "release.yml").Contains(PackageScript, StringComparison.Ordinal) &&
+                    ci.Contains(PackageScript, StringComparison.Ordinal),
+            "CI and the release must build the Windows CLI archive with the same script.");
+        Assert.True(ci.Contains("verify_cli_parity.py --cli tmp/win-cli-extracted/Clickra.exe", StringComparison.Ordinal),
+            "CI must run the Windows checks from the extracted archive, not from the publish folder.");
+        Assert.True(script.Contains("$script:WebpRuntimeFiles", StringComparison.Ordinal) &&
+                    script.Contains("$script:VcRuntimeFile", StringComparison.Ordinal),
+            "The Windows CLI archive must hold libwebp and the Visual C++ runtime.");
     }
 
     private static void TestToolPackageCanBeRepublishedAlone()
