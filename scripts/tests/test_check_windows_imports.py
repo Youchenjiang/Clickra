@@ -55,8 +55,9 @@ class WindowsImportsTests(unittest.TestCase):
         self.assertEqual(imports.read_imports(make_library()), [])
 
     def test_rejects_other_files(self) -> None:
+        data = b"not a library".ljust(0x100, b"\0")
         with self.assertRaises(ValueError):
-            imports.read_imports(b"not a library".ljust(0x100, b"\0"))
+            imports.read_imports(data)
 
     def test_missing_runtime_is_reported_even_when_this_computer_has_it(self) -> None:
         self.add("libwebp.dll", "KERNEL32.dll", "VCRUNTIME140.dll")
