@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
+using System.Security;
 using System.Threading.Tasks;
 using Clickra.Core;
 using Clickra.Core.Application;
@@ -126,10 +126,7 @@ public static class QuietContextMenuRunner
         return opts;
     }
 
-    /// <summary>
-    /// The notification as XML. It is passed inside a quoted PowerShell string, so every character
-    /// PowerShell reads as a quote is written as a character code.
-    /// </summary>
+    /// <summary>The notification as XML. Windows hands <paramref name="launchArgs"/> to Clickra when it is clicked.</summary>
     public static string BuildToastXml(string title, string body, string? launchArgs, string notices)
     {
         string launchAttr = string.IsNullOrEmpty(launchArgs)
@@ -143,47 +140,18 @@ public static class QuietContextMenuRunner
 
     private static void ShowToast(string title, string body, string? launchArgs = null, string notices = "")
     {
-        if (!OperatingSystem.IsWindows()) return;
+#if WINDOWS
         try
         {
-            string escapedXml = BuildToastXml(title, body, launchArgs, notices);
-
-            string psScript =
-                "$ErrorActionPreference = 'Stop'; " +
-                "try { " +
-                "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; " +
-                "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; " +
-                "$doc = [Windows.Data.Xml.Dom.XmlDocument]::new(); " +
-                $"$doc.LoadXml('{escapedXml}'); " +
-                "$toast = [Windows.UI.Notifications.ToastNotification]::new($doc); " +
-                "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Clickra').Show($toast); " +
-                "} catch { }";
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = SystemPaths.PowerShell,
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -Command \"{psScript.Replace("\"", "\\\"")}\"",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            using Process? proc = Process.Start(psi);
-            proc?.WaitForExit(4000);
+            Platform.WindowsToast.Show(BuildToastXml(title, body, launchArgs, notices));
         }
-        catch
+        catch (Exception ex)
         {
-            // Notifications are best-effort and must never fail a completed conversion.
+            // A missing notification must never fail a completed conversion.
+            ClickraLog.Warn("Notification", "Could not show the notification.", ex);
         }
+#endif
     }
 
-    private static string EscapeXml(string text)
-    {
-        string escaped = text.Replace("&", "&amp;", StringComparison.Ordinal)
-            .Replace("<", "&lt;", StringComparison.Ordinal)
-            .Replace(">", "&gt;", StringComparison.Ordinal)
-            .Replace("\"", "&quot;", StringComparison.Ordinal)
-            .Replace("'", "&apos;", StringComparison.Ordinal)
-            .Replace("\n", "&#10;", StringComparison.Ordinal);
-        // PowerShell also ends a quoted string at a curly quote, and file names may contain one.
-        return string.Concat(escaped.Select(c => c is >= '\u2018' and <= '\u201F' ? $"&#{(int)c};" : c.ToString()));
-    }
+    private static string EscapeXml(string text) => SecurityElement.Escape(text);
 }
