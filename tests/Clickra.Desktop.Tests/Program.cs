@@ -54,6 +54,7 @@ TestSuite.RegisterBatch3HistoryTests(runner);
 TestSuite.RegisterBatch3SettingsAndMainWindowTests(runner);
 TestSuite.RegisterBatch3OrderAndPrintPreviewTests(runner);
 TestSuite.RegisterPrinterStateTests(runner);
+TestSuite.RegisterOfficeWaitingTests(runner);
 runner.RunGuard("All TestSuite Register* methods are invoked", () =>
     Clickra.Tests.Shared.TestRegistrationGuard.AssertAllRegisterMethodsInvoked(Path.Combine("tests", "Clickra.Desktop.Tests")));
 
