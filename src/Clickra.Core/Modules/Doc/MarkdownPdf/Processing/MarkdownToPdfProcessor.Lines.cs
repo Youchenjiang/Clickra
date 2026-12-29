@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Clickra.Core.Modules.Doc.Shared.Processing;
 
 namespace Clickra.Core.Modules.Doc.MarkdownPdf.Processing;
 
@@ -9,8 +10,6 @@ public sealed partial class MarkdownToPdfProcessor
     /// <summary>Line breaking for justified and centered text.</summary>
     private sealed partial class Renderer
     {
-        private const string NoLineStart = "，。、；：？！）」』】》〉〕…—～％,.;:!?)]}%";
-        private const string NoLineEnd = "（「『【《〈〔([{";
         private const int MaxPiecesMovedDown = 4;
 
         /// <summary>One line of text. The last line of a paragraph and a line before a hard break are not stretched.</summary>
@@ -84,7 +83,7 @@ public sealed partial class MarkdownToPdfProcessor
             char end = left[^1];
             char start = right[0];
             if (char.IsWhiteSpace(end) || char.IsWhiteSpace(start)) return false;
-            if (NoLineStart.Contains(start) || NoLineEnd.Contains(end)) return true;
+            if (MarkdownPunctuation.NoLineStart.Contains(start) || MarkdownPunctuation.NoLineEnd.Contains(end)) return true;
             return end != '-' && !IsCjkTypographyChar(end) && !IsCjkTypographyChar(start);
         }
 
