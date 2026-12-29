@@ -16,7 +16,7 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 
 ## What's new in this version
 - 輸入 PDF 密碼時不再停在中文輸入法，直接打出英文與數字。
-- 可以顯示輸入的密碼，輸入後按 Enter 就開始解鎖。
+- 可以顯示輸入的密碼，輸入後按 Enter 就開始解鎖；密碼不正確時可以直接重打。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

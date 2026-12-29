@@ -16,7 +16,7 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 
 ## What's new in this version
 - 输入 PDF 密码时不再停在中文输入法，直接打出英文和数字。
-- 可以显示输入的密码，输入后按 Enter 就开始解锁。
+- 可以显示输入的密码，输入后按 Enter 就开始解锁；密码不正确时可以直接重新输入。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

@@ -16,7 +16,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
 - Typing a PDF password no longer goes through a Chinese, Japanese or Korean input method, so letters and numbers go in as typed.
-- You can show the password you typed, and press Enter to unlock the file.
+- You can show the password you typed, and press Enter to unlock the file. After a wrong password you can type again right away.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
