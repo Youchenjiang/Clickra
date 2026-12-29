@@ -6,8 +6,8 @@ using System.Runtime.InteropServices;
 using Clickra.Core;
 using Clickra.Core.Processors;
 
-namespace Clickra
-{
+namespace Clickra;
+
     partial class ClickraCli
     {
         private static int _lastProgressLineLength;
@@ -241,4 +241,3 @@ namespace Clickra
             }
         }
     }
-}
