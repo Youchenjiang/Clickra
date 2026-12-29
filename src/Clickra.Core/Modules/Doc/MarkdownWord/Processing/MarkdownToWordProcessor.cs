@@ -822,7 +822,8 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                 var num = new XElement(W + "num",
                     new XAttribute(W + "numId", instance.NumberingId),
                     new XElement(W + "abstractNumId", new XAttribute(W + "val", instance.Ordered ? 1 : 0)));
-                if (instance.Start != 1)
+                // Lists share one definition, so without a start of its own a list counts on from the one before it.
+                if (instance.Ordered)
                 {
                     num.Add(new XElement(W + "lvlOverride",
                         new XAttribute(W + "ilvl", instance.Level),
