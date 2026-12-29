@@ -73,7 +73,11 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     internal Func<int, string, bool, CancellationToken, Task<PasswordPromptResult>>? HandedOffPasswordPrompt { get; set; }
 
-    public CompactProgressViewModel(string command, IReadOnlyList<string> files, DesktopServices? services = null)
+    public CompactProgressViewModel(
+        string command,
+        IReadOnlyList<string> files,
+        DesktopServices? services = null,
+        ConversionExecutionSession? execution = null)
     {
         _services = services ?? DesktopServices.Default;
         Command = command;
@@ -81,7 +85,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         Files = filtered;
         _currentFileName = filtered.Count > 0 ? Path.GetFileName(filtered[0]) : string.Empty;
         FeatureIcon = FeatureIcons.Get(command);
-        Execution = new ConversionExecutionSession();
+        Execution = execution ?? new ConversionExecutionSession();
         Execution.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent))
@@ -770,7 +774,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             if (IsOfficeCommand(Command))
             {
-                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(), prepCts.Token);
+                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(_services.OfficeEngines), prepCts.Token);
                 if (_stopRequested)
                 {
                     ApplyPreparationStopped();

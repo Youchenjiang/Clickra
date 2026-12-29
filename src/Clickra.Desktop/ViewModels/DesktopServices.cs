@@ -1,3 +1,4 @@
+using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Pdf.Print.Ports;
 
 namespace Clickra.Desktop.ViewModels;
@@ -11,6 +12,9 @@ public sealed record DesktopServices
     public static DesktopServices Default { get; } = new();
 
     public IPrinterDiscoveryService Printers { get; init; } = new SystemPrinterDiscoveryService();
+
+    /// <summary>The Office engines to count on; null means the ones installed on this computer.</summary>
+    public IOfficeEngineSource? OfficeEngines { get; init; }
 
     public IExternalOpener External { get; init; } = new ExternalOpener();
 }
