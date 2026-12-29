@@ -785,7 +785,7 @@ jobs:
           # Clickra refreshed these entries when it started. They must name the AppImage, not the folder it was mounted in.
           for entry in "$CM_XDG"/nautilus/scripts/* "$CM_XDG/nemo/actions/clickra.nemo_action" "$CM_XDG/kio/servicemenus/clickra.desktop" "$CM_XDG/Thunar/sendto/clickra.desktop"; do
             if ! grep -qF "$BIN" "$entry" || grep -qF "/.mount_" "$entry"; then
-              echo "ERROR: right-click entry does not start the AppImage: $entry" | tee -a tmp/unix-probe/smoke.log
+              echo "ERROR: right-click entry does not start the AppImage: $entry" | tee -a tmp/unix-probe/smoke.log >&2
               rc=1
             fi
           done
