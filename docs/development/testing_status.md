@@ -48,6 +48,13 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 輸出檔名相同時自動編號（2026-12-29，PR #281）：Office 轉 PDF 的規劃（三個動作、既有 `(2)` 時接續編號）、PDF 分割（每頁一份、多段、頁碼範圍相同的兩段），以及 PDF 轉圖片（逐頁、單頁、拼接）都檢查既有檔案內容沒有被改動。`TestSuite.OutputNaming` 另外涵蓋：一個工作在另一個工作寫檔前規劃並完成、檔名被其他程序鎖住、取消後釋放檔名、三種改名原因的說明與歷史紀錄、分割檔的實際檔名，以及暫停後繼續時的檔名與說明；`TestSuite.PdfUnlockStep` 涵蓋有密碼的 PDF 分割與轉圖片的檔名；桌面測試涵蓋結果清單、歷史紀錄與安靜模式通知的內容。還沒測：真正的 Microsoft Office、網路磁碟機上由兩台電腦同時處理同一個資料夾、改名後超過路徑長度上限。
 - 技術債清理（2026-12-29，`refactor/tech-debt`）：PDF 壓縮的長測試拆成六個獨立測試（樣本、壓縮幅度、解除擁有者限制、保留列濾波、極高解析度、螢幕截圖），斷言與門檻不變。`TestSuite.UseCaseSettingsInjection` 用只存在記憶體裡的設定檢查九個用例，並防止用例再直接讀全域設定。`TestSuite.Translation` 完整翻譯一份 PDF，確認使用的是當次選的服務而不是儲存的服務；`TestSuite.ClickraLog` 確認只給這一次用的金鑰不會寫進日誌。發布流程另有守衛：附件檢查讀取的資料夾必須是下載附件的資料夾，單獨補發 .NET 工具的流程不能更動 Release 或 Store。
 - Office 改走 COM（2026-12-29，`refactor/office-com-direct`）：`TestSuite.AutomationObject` 以 C# 寫的假自動化物件，經由真正的 COM 指標檢查參數、參考計數、錯誤與忙碌重試，在 Windows 上另外控制系統內建的物件；`TestSuite.OfficeExport` 用假的 Office 檢查三個程式的呼叫順序、使用者開著的 PowerPoint、進度、失敗、取消、逾時、哪一個行程可以結束，以及引擎選擇與 LibreOffice 備援。另有守衛：`src/` 不得出現 PowerShell。桌面測試檢查通知的文字與啟動參數；真的送出通知與點選只能實機驗。
+- 依電腦狀態而定的行為（2026-12-29，`refactor/test-seams`）：`DesktopServices` 把印表機、Office 引擎與外部開啟交給畫面邏輯，測試改給假的；`IOfficeEngineSource` 讓 Core 的用例也能換。
+  - `TestSuite.OfficeEngineState`（Core）：沒有任何引擎、選了沒裝的引擎、設定頁的摘要、引擎忙碌時的等待與取消。
+  - `TestSuite.OfficeWaiting`：精簡視窗沒有 Office 工具時不開始轉檔；PowerPoint 忙碌時的文字、輪到後繼續並自動關閉；等待中與檢查中按停止。
+  - `TestSuite.PrinterStates`：沒有印表機、列印服務出錯、還在找印表機、儲存的印表機已移除、只能單面列印，以及設定頁的清單。
+  - `TestSuite.OpeningOutside`：三個平台各自啟動的程式與失敗時的退路、記錄檔與問題回報；歷史列的開啟資料夾、再轉一次、繼續，在檔案、資料夾或磁碟機不見時的說明與按鈕（磁碟機只在 Windows 測）。
+  - `TestSuite.ClosingWhileWorking`：關閉時的詢問、停止、在背景繼續、記住選擇、詢問時剛好做完、從系統匣叫回視窗。
+- Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
 
@@ -56,24 +63,20 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | 檔案 | 行／分支 | 缺什麼 | 為什麼還沒做 |
 | :--- | ---: | :--- | :--- |
 | `ConvertViewModel.cs` | 57.9%／34.0% | 例外分支：檔案中途不見、輸出資料夾不能寫、動作清單在處理中更新、重跑與接回的邊界、拖放進行中的各種組合 | 一般流程已測；例外情境要逐一造，數量多 |
-| `CompactProgressViewModel.cs` | 63.6%／44.1% | 「等 PowerPoint 空出來」與「沒有 Office 轉檔工具」兩個狀態 | 需要能假裝引擎忙碌或不存在的接點（待接縫） |
-| `ActionOptionsViewModel.cs` | 68.5%／50.0% | 列印：沒有實體印表機時的選項與參數 | 需要可替換的印表機來源（待接縫）；目前依本機實際印表機驗證 |
-| `HistoryRowHost.cs` | 11.5%／9.7% | 檔案不見時重新指定、開啟所在資料夾、各列操作 | 會開系統的檔案挑選視窗（待接縫） |
 | `SettingsViewModel.cs` | 56.4%／32.0% | LibreOffice 下載與移除、翻譯金鑰驗證、各設定的錯誤回饋 | 牽涉網路與外部程式 |
 | `HistoryViewModel.cs`、`HistoryRowViewModel.cs` | 約 60%／約 43% | 暫停工作的各種原因文字、失敗原因分類的顯示 | 尚未排 |
 | `ConversionJobItemViewModel.cs` | 73.0%／38.8% | 每種狀態下文字與按鈕的全部組合 | 尚未排 |
-| `ExternalOpen.cs`、`ConversionSession.cs` | 0% | 開啟檔案、資料夾、網址 | 會真的開外部程式（待接縫） |
 
 ### 3.2 待接縫（要改 `src/` 才測得到）
 
-改 `src/` 的 PR 必須升版並上架，所以這些累積成一批再做，升版類型由使用者決定。
+目前沒有。改 `src/` 的 PR 必須升版並上架，之後發現的先記在這裡，累積成一批再做。
 
-- 引擎狀態來源：讓測試能假裝「PowerPoint 被佔用」「沒有任何 Office 轉檔工具」。
-- 印表機來源：讓測試能提供假的印表機清單與能力。
-- 檔案挑選與外部開啟：`HistoryRowHost` 的重新指定檔案、`ExternalOpen`。
-- 主視窗關閉時的詢問：邏輯寫在 `MainWindow.axaml.cs`（畫面的程式碼），要搬到邏輯層才測得到。
+已經做掉的接縫：
 
-已經做掉的接縫（4.0.2.0）：完成列的計時、執行後端。
+- 4.0.2.0：完成列的計時、執行後端。
+- 2026-12-29（`refactor/test-seams`）：引擎狀態（`IOfficeEngineSource`）、印表機來源（`IPrinterDiscoveryService`）、外部開啟（`IExternalOpener`）、關閉視窗時的詢問（`RunningCloseFlow`，視窗只負責顯示對話框與系統匣）。
+
+不做成接縫：選檔案與選資料夾的視窗只在畫面的程式碼裡（`ConvertPage`、`SettingsPage`、`MarkdownOptionsView`），選完後的處理已在邏輯層測試。歷史列不再提供「重新指定檔案」，只會說明缺了什麼並提供處理其他檔案。
 
 ### 3.3 Core
 

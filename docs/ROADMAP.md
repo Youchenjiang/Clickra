@@ -41,8 +41,8 @@
 1. **跨平台剩餘項目（規則為 4.2 之前完成）：已於 4.2.1.0 完成**（PR #281，2026-12-29 發布）：Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、macOS／Linux GIF 輸出、macOS HEIC／TIFF 支援；仍不做項目為 Linux HEIC（無相容授權方案）與 macOS 簽章（維持未簽章預覽），見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
 2. **技術債清理（`refactor/tech-debt`）：已完成**：技術債表的 `D4`、`D5`、`D12–D21` 全部結案（2026-12-29），轉檔結果不變；同一分支另修正翻譯沒有使用當次所選服務的問題，以及發布流程的附件檢查。使用者另指示一併清完 SonarCloud 的 302 個與 DeepSource 的 42 個舊問題（`D29`、`D30`），並處理沒人呼叫的程式（`D31`）；架構圖仍是 3.x 版面，需在 Windows 重畫（`D32`）。
 3. **Office 改走 COM（`refactor/office-com-direct`）：已於 4.2.3.0 發布（PR #284，2026-12-29）**：Word／Excel／PowerPoint 轉 PDF 與右鍵完成通知都不再啟動 PowerShell（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節）。使用者已在自己的 Windows 上確認真正的 Office 轉檔正常（2026-12-29）；右鍵完成通知還沒確認。
-4. **補測試與商店版缺檔**：
-   - 補齊受測接縫：引擎狀態（PowerPoint 忙碌、沒有 Office 工具）、印表機來源、檔案挑選與外部開啟、主視窗關閉時的詢問；原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除（詳見 [testing_status.md](development/testing_status.md) 第 3.2 節）。
+4. **補測試與商店版缺檔（`refactor/test-seams`）：已完成**，發現的兩個問題記在 `D34`、`D35`：
+   - 補齊受測接縫：引擎狀態（PowerPoint 忙碌、沒有 Office 工具）、印表機來源、外部開啟、關閉視窗時的詢問都已可替換並補上測試（`refactor/test-seams`，見 [testing_status.md](development/testing_status.md) 第 2 節）；檔案挑選視窗在畫面的程式碼裡，仍不測。原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除。
    - 商店版沒有附 `vcruntime140.dll`（`D33`）：已改為隨附，並在 CI 檢查。
 5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
 6. **合併縮圖與預覽、功能圖示（4.0 延後的項目）**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。這是 [4.0 上線前清單](specs/v4_cross_platform_master_plan.md) 第 12、14 項與原訂順序第 7 步，縮小 4.0 範圍時延後；做完後 `[F1-17]` 才打勾。
