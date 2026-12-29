@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.2.6.0] - 2026-12-30
+
+- **TODO**: Add changelog entry here
+
 ## [v4.2.5.0] - 2026-12-30
 
 - **商店版附上 WebP 需要的檔案**：WebP 圖片需要 Visual C++ 執行檔（`vcruntime140.dll`），以前安裝套件沒有附；沒有從其他程式裝過它的電腦，可能無法讀寫 WebP。現在會一起安裝，缺少時也不能打包。
