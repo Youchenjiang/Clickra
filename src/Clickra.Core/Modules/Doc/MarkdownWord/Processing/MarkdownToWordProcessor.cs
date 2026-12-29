@@ -59,6 +59,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         private const string XmlEncodingName = "UTF-8";
         private const string NormalStyleName = "Normal";
         private const string QuoteStyleName = "Quote";
+        private const string ParagraphStyleElementName = "pStyle";
         private const string SpacingElementName = "spacing";
         private const string AfterAttributeName = "after";
         private const string LineRuleAttributeName = "lineRule";
@@ -802,7 +803,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
 
         private XElement ParagraphProperties(string style, int indentTwips, bool bodyParagraph = false)
         {
-            var pPr = new XElement(W + "pPr", new XElement(W + "pStyle", new XAttribute(W + "val", style)));
+            var pPr = new XElement(W + "pPr", StyleReference(style));
             if (indentTwips > 0) pPr.Add(new XElement(W + "ind", new XAttribute(W + "left", indentTwips)));
             else if (bodyParagraph && _template.Layout.FirstLineIndentPoints > 0)
                 pPr.Add(new XElement(W + "ind", new XAttribute(W + "firstLine", PointsToTwips(_template.Layout.FirstLineIndentPoints * _scale))));
@@ -839,18 +840,23 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                         new XAttribute(W + SpaceAttributeName, PointsToTwips(columns.GapPoints))));
         }
 
+        private static XElement PartType(string partName, string wordType) => new(
+            XNamespace.Get("http://schemas.openxmlformats.org/package/2006/content-types") + "Override",
+            new XAttribute("PartName", partName),
+            new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml." + wordType));
+
         private XDocument CreateContentTypes()
         {
             XNamespace ct = "http://schemas.openxmlformats.org/package/2006/content-types";
             var types = new XElement(ct + "Types",
                 new XElement(ct + "Default", new XAttribute("Extension", "rels"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-package.relationships+xml")),
                 new XElement(ct + "Default", new XAttribute("Extension", "xml"), new XAttribute(ContentTypeAttributeName, "application/xml")),
-                new XElement(ct + "Override", new XAttribute("PartName", "/word/document.xml"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")),
-                new XElement(ct + "Override", new XAttribute("PartName", "/word/styles.xml"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml")));
+                PartType("/word/document.xml", "document.main+xml"),
+                PartType("/word/styles.xml", "styles+xml"));
             if (_numberingInstances.Count > 0)
-                types.Add(new XElement(ct + "Override", new XAttribute("PartName", "/word/numbering.xml"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml")));
+                types.Add(PartType("/word/numbering.xml", "numbering+xml"));
             if (_template.Layout.PageNumbers)
-                types.Add(new XElement(ct + "Override", new XAttribute("PartName", "/word/" + FooterFileName), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml")));
+                types.Add(PartType("/word/" + FooterFileName, "footer+xml"));
             foreach (ImagePart image in _images.GroupBy(i => Path.GetExtension(i.FileName), StringComparer.OrdinalIgnoreCase).Select(g => g.First()))
                 types.Add(new XElement(ct + "Default", new XAttribute("Extension", Path.GetExtension(image.FileName).TrimStart('.')), new XAttribute(ContentTypeAttributeName, image.ContentType)));
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), types);
@@ -1004,6 +1010,12 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         /// Templates name the Kai font after its file; Word knows it only by its family name and would show another font.
         /// </summary>
         private static string WordFontName(string family) => family == "KaiU" ? "DFKai-SB" : family;
+
+        private static XElement StyleReference(string style) =>
+            new(W + ParagraphStyleElementName, new XAttribute(W + "val", style));
+
+        /// <summary>Text and pictures use this width from now on: the page, or one column of it.</summary>
+        private void UseWidth(double widthPoints) => _flowWidthPoints = widthPoints;
 
         private static string HalfPoints(double points) => Math.Max(2, (int)Math.Round(points * 2)).ToString();
         private static int PointsToTwips(double points) => Math.Max(0, (int)Math.Round(points * 20));

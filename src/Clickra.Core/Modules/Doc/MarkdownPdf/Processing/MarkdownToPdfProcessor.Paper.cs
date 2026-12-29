@@ -279,11 +279,11 @@ public sealed partial class MarkdownToPdfProcessor
 
         private void RenderCentered(ContainerInline? inline, double size, double lineHeight)
         {
-            foreach (TextLine line in LayOutCentered(inline, size))
+            foreach (List<InlineDrawPiece> pieces in LayOutCentered(inline, size).Select(line => line.Pieces))
             {
                 EnsureSpace(lineHeight);
-                double x = _left + ((_width - line.Pieces.Sum(piece => piece.Width)) / 2);
-                foreach (InlineDrawPiece piece in line.Pieces)
+                double x = _left + ((_width - pieces.Sum(piece => piece.Width)) / 2);
+                foreach (InlineDrawPiece piece in pieces)
                 {
                     DrawJustifiedPiece(piece, x, lineHeight);
                     x += piece.Width;

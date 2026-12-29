@@ -58,7 +58,7 @@ public sealed partial class MarkdownToWordProcessor
                     sectionStart = body.Elements().Count();
                 }
                 acrossPage = item.AcrossPage;
-                _flowWidthPoints = acrossPage ? pageWidth : columnWidth;
+                UseWidth(acrossPage ? pageWidth : columnWidth);
                 AppendPaperItem(item, body);
             }
             body.Add(CreateSectionProperties(acrossPage ? null : columns, isFirstSection));
@@ -105,7 +105,7 @@ public sealed partial class MarkdownToWordProcessor
 
         private void AppendFigure(MarkdownFlowItem item, XElement body)
         {
-            var properties = new XElement(W + "pPr", new XElement(W + "pStyle", new XAttribute(W + "val", FigureStyleName)));
+            var properties = new XElement(W + "pPr", StyleReference(FigureStyleName));
             if (item.Caption is not null) properties.Add(new XElement(W + "keepNext"));
             var picture = new XElement(W + "p", properties);
             TryAddImage(picture, item.PictureUrl);
@@ -115,7 +115,7 @@ public sealed partial class MarkdownToWordProcessor
 
         private XElement CreateCaption(ContainerInline caption, bool isAboveItem)
         {
-            var properties = new XElement(W + "pPr", new XElement(W + "pStyle", new XAttribute(W + "val", CaptionStyleName)));
+            var properties = new XElement(W + "pPr", StyleReference(CaptionStyleName));
             if (isAboveItem)
             {
                 properties.Add(
@@ -132,7 +132,7 @@ public sealed partial class MarkdownToWordProcessor
         /// <summary>An empty line of the given height. Word has no space before or after a table of its own.</summary>
         private static XElement CreateGapParagraph(double heightPoints) =>
             new(W + "p", new XElement(W + "pPr",
-                new XElement(W + "pStyle", new XAttribute(W + "val", NormalStyleName)),
+                StyleReference(NormalStyleName),
                 CreateExactSpacing(0, 0, heightPoints)));
 
         private static XElement CreateExactSpacing(double beforePoints, double afterPoints, double linePoints) =>
@@ -190,7 +190,7 @@ public sealed partial class MarkdownToWordProcessor
             foreach (XElement row in table.Elements(W + "tr").SkipLast(1))
             {
                 foreach (XElement properties in row.Elements(W + "tc").Elements(W + "p").Elements(W + "pPr"))
-                    properties.Element(W + "pStyle")!.AddAfterSelf(new XElement(W + "keepNext"));
+                    properties.Element(W + ParagraphStyleElementName)!.AddAfterSelf(new XElement(W + "keepNext"));
             }
         }
 
@@ -263,7 +263,7 @@ public sealed partial class MarkdownToWordProcessor
                     new XElement(W + "t", "1")));
             var paragraph = new XElement(W + "p",
                 new XElement(W + "pPr",
-                    new XElement(W + "pStyle", new XAttribute(W + "val", NormalStyleName)),
+                    StyleReference(NormalStyleName),
                     new XElement(W + "jc", new XAttribute(W + "val", "center"))),
                 number);
             return new XDocument(

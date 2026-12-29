@@ -91,9 +91,10 @@ internal static class MarkdownPaperFlow
         List<Block> blocks = document.Where(block => block is not ThematicBreakBlock).ToList();
         var items = new List<MarkdownFlowItem>(blocks.Count);
         bool titleFound = false;
-        for (int i = 0; i < blocks.Count; i++)
+        int next = 0;
+        while (next < blocks.Count)
         {
-            Block block = blocks[i];
+            Block block = blocks[next++];
             if (!titleFound && block is HeadingBlock { Level: 1 })
             {
                 titleFound = true;
@@ -106,8 +107,8 @@ internal static class MarkdownPaperFlow
             else if (block is ParagraphBlock paragraph && FindOnlyPicture(paragraph) is { Url: not null } picture
                 && measurePicture(picture.Url) is { } size)
             {
-                ContainerInline? caption = FindFigureCaption(picture, i + 1 < blocks.Count ? blocks[i + 1] : null, out bool usesNext);
-                if (usesNext) i++;
+                ContainerInline? caption = FindFigureCaption(picture, blocks.ElementAtOrDefault(next), out bool usesNext);
+                if (usesNext) next++;
                 bool across = size.WidthPoints > columnWidth
                     && size.WidthPoints / Math.Max(size.HeightPoints, 0.01) > columns.WidePictureRatio;
                 items.Add(new MarkdownFlowItem(MarkdownFlowKind.Figure, block, across) { Caption = caption, PictureUrl = picture.Url });
