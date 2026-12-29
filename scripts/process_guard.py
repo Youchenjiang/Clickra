@@ -173,6 +173,7 @@ def invoke(argv, *, capture=True, env=None, timeout=30):
     if env is not None and not isinstance(env, dict):
         raise ValueError("invalid environment")
     effective_env = direct_network_env(env)
+    # git and gh write UTF-8. Windows would otherwise decode it with the system code page and garble it.
     return subprocess.run([executable(argv[0]), *argv[1:]], text=True,
-                          capture_output=capture, env=effective_env, timeout=timeout,
-                          check=False, shell=False)
+                          encoding="utf-8", errors="replace", capture_output=capture,
+                          env=effective_env, timeout=timeout, check=False, shell=False)
