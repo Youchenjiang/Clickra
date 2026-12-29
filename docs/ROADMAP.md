@@ -393,6 +393,8 @@
 
     - 同步提供 Markdown → Word（DOCX），PDF / DOCX 共用文件樣式模型與 DOCX 範本匯入，避免兩種輸出各自維護排版規格。
 
+    - 學術範本改成 IEEE 雙欄論文版面（`feat/academic-columns`，2026-12-30）：PDF 與 Word 都是雙欄、標題與寬的圖表跨欄、表格為三線表、頁尾有頁碼，尺寸依使用者自己的 `md-to-ieee-docx` 工具；同時修正 Word 輸出的圖片被切掉、第二個編號清單接續前一個的號碼、「1. A. 作者」的「A.」不見，以及標楷體的名稱與粗體。
+
     - 紙張、文字縮放、程式碼主題與範本採單次轉換 preflight；NativeAOT Dashboard 的主要轉換動作固定於 viewport 底部，新增功能只擴充可捲動卡片區，不增加視窗高度或要求使用者捲到底才能執行。
 
 - [x] **[F2-21] Folder & File Batch Renaming**：資料夾與檔案批次命名（v3.18.0）。支援自訂流水號與位數補零、前後綴、字串與正則表達式尋找替換、大小寫轉換、副檔名修改、建立/修改時間戳插入、衝突檢測與兩階段循環安全交換更名（`A ⇄ B`）。支援 CLI 命令 `Clickra batch-rename`。
@@ -637,6 +639,7 @@
 | D33 | ✅ | Windows 安裝套件沒有附 Visual C++ 執行檔（`vcruntime140.dll`） | `scripts/build_common.ps1`、`packaging/msix/` | 2026-12-29 檢查命令列版時發現（`feat/unix-installers`）：`libwebp.dll` 需要它，但 Windows 沒有內建；沒裝過 Visual C++ 可轉散發套件的電腦可能無法讀寫 WebP。命令列版的 zip 已補上。同日於 `refactor/test-seams` 結案：4.2.4.0 的打包紀錄確認 Store 套件沒有這個檔案，而四個 `libwebp*`／`libsharpyuv` 執行檔的匯入表都需要它；選擇隨附檔案，因為命令列版已用同一種做法，也不必讓 Store 另外下載相依套件。缺檔就不能打包；CI 用 `scripts/add_vc_runtime.ps1` 檢查 `libwebp.dll` 沒有它就載入失敗、有它就能載入，並用 `scripts/check_windows_imports.py` 檢查其他執行檔 |
 | D34 | ✅ | 只裝一部分 Microsoft Office 的電腦，右鍵精簡視窗會說「找不到 Office 轉檔工具」 | `src/Clickra.Desktop/ViewModels/CompactProgressViewModel.cs`（`PrepareRunAsync`） | 2026-12-29 補測試時發現（`refactor/test-seams`）：轉檔前檢查的是 Word、Excel、PowerPoint 三個都有，所以只有 Word、又沒有 LibreOffice 時，Word 檔也不會開始轉；主視窗與安靜模式只檢查需要的那一個，不受影響。同一分支結案（依使用者指示一併修正）：改用 `LibreOfficeSettingsController.HasEngineFor`，只看該檔案需要的程式或 LibreOffice；先補了修正前會失敗的測試 |
 | D35 | ⚪ | macOS／Linux 打不開路徑含有 `"` 的資料夾 | `src/Clickra.Desktop/ViewModels/ExternalOpener.cs` | 2026-12-29 補測試時發現（`refactor/test-seams`）：參數是一整串加引號的文字，路徑本身有引號就會斷開；改用 `ArgumentList`。Windows 檔名不能有引號，不受影響 |
+| D36 | ⚪ | 沒有 Windows 中文字型的電腦，Markdown 轉 PDF 的中文變成方框 | `src/Clickra.Core/Fonts/ClickraFontResolver.cs`、`PlatformFontResolver` | 2026-12-30 改學術範本時發現（`feat/academic-columns`）：字型只依 Windows 檔名尋找（`kaiu.ttf`、`msjh.ttc`），找不到就退回沒有中文字的字型；在 Linux 上改動前的版本也一樣，預設與學術範本都會。macOS 用同一段程式，沒有實際試過。需要改找各系統自帶的中文字型（如 macOS 的「標楷體-繁」、Linux 的 Noto CJK）。Word 輸出只寫字型名稱，不受影響 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 

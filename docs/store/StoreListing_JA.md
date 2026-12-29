@@ -1,6 +1,6 @@
 # Microsoft Store リスト - 日本語
 
-以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v4.2.5.0 対応）。
+以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v4.2.6.0 対応）。
 
 ---
 
@@ -15,8 +15,8 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- WebP 画像の処理に必要なファイルをアプリに含めました。一部のパソコンで WebP を読み書きできない場合がある問題を修正しました。
-- Word、Excel、PowerPoint のいずれか 1 つだけがインストールされている場合も、対応するファイルを右クリックメニューから変換できるようになりました。
+- Markdown から Word・PDF への変換で、学術テンプレートが IEEE 形式の 2 段組みになり、三線表とページ番号が付きました。幅の広い表と画像は 2 段にまたがって表示されます。
+- Markdown から Word への変換で、画像が途中で切れる問題と、番号付きリストの番号が前のリストから続いてしまう問題を修正しました。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

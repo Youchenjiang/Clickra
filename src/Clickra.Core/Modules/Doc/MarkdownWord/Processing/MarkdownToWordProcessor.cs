@@ -19,7 +19,7 @@ using Clickra.Core.Modules.Doc.MarkdownWord.Application;
 namespace Clickra.Core.Modules.Doc.MarkdownWord.Processing;
 
 /// <summary>Converts Markdown to a self-contained DOCX using Markdig and WordprocessingML.</summary>
-public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
+public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
 {
     protected override string TargetFormatName => "Word";
 
@@ -54,11 +54,12 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
         CancellationToken cancellationToken) =>
         onProgress?.Invoke(100, 100, ExecutionLocalizationOptions.Text(Language, "md_progress_done", ("name", Path.GetFileName(outputPath ?? ""))));
 
-    private sealed class DocxWriter
+    private sealed partial class DocxWriter
     {
         private const string XmlEncodingName = "UTF-8";
         private const string NormalStyleName = "Normal";
         private const string QuoteStyleName = "Quote";
+        private const string ParagraphStyleElementName = "pStyle";
         private const string SpacingElementName = "spacing";
         private const string AfterAttributeName = "after";
         private const string LineRuleAttributeName = "lineRule";
@@ -92,6 +93,8 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
         private readonly List<NumberingInstance> _numberingInstances = new();
         private int _nextRelationshipId = 1;
         private int _nextNumberingId = 1;
+        private double _flowWidthPoints;
+        private double _inlineCodeSizePoints;
 
         /// <summary>Initializes a DOCX writer from the resolved Markdown template and presentation options.</summary>
         public DocxWriter(
@@ -107,18 +110,27 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             _lightCode = profile.LightCode;
             _baseDirectory = baseDirectory;
             _token = token;
+            _flowWidthPoints = UsablePageWidthPoints;
+            _inlineCodeSizePoints = _layout.InlineCodeFontSizePoints;
         }
 
         /// <summary>Writes the parsed Markdown document and related package parts to a DOCX file.</summary>
         public void Save(MarkdownDocument document, string outputPath)
         {
             var body = new XElement(W + "body");
-            foreach (Block block in document)
+            if (_template.Layout.Columns is { } columns)
             {
-                _token.ThrowIfCancellationRequested();
-                RenderBlock(block, body, 0);
+                AppendPaper(document, body, columns);
             }
-            body.Add(CreateSectionProperties());
+            else
+            {
+                foreach (Block block in document)
+                {
+                    _token.ThrowIfCancellationRequested();
+                    RenderBlock(block, body, 0);
+                }
+                body.Add(CreateSectionProperties());
+            }
 
             var root = new XElement(W + "document",
                 new XAttribute(XNamespace.Xmlns + "w", W),
@@ -127,6 +139,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                 new XAttribute(XNamespace.Xmlns + "a", A),
                 new XAttribute(XNamespace.Xmlns + "pic", PIC),
                 body);
+            WordPropertyOrder.Apply(root);
 
             string tempPath = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
             using FileBackupScope backupScope = FileBackupScope.Create(outputPath);
@@ -141,6 +154,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     WriteXml(archive, "word/document.xml", new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), root));
                     WriteXml(archive, "word/styles.xml", CreateStyles());
                     if (_numberingInstances.Count > 0) WriteXml(archive, "word/numbering.xml", CreateNumbering());
+                    if (_template.Layout.PageNumbers) WriteXml(archive, "word/" + FooterFileName, CreateFooter());
                     WriteXml(archive, "word/_rels/document.xml.rels", CreateDocumentRelationships());
                     foreach (ImagePart image in _images)
                     {
@@ -167,7 +181,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             int blockIndentTwips = 0,
             int containerWidthTwips = 0)
         {
-            if (containerWidthTwips <= 0) containerWidthTwips = PointsToTwips(UsablePageWidthPoints);
+            if (containerWidthTwips <= 0) containerWidthTwips = PointsToTwips(_flowWidthPoints);
             switch (block)
             {
                 case HeadingBlock heading:
@@ -297,6 +311,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             if (numberingId is not null)
             {
                 pPr.Element(W + "ind")?.Remove();
+                pPr.Element(W + SpacingElementName)?.Remove();
                 int textIndent = indentTwips + PointsToTwips((numberingLevel + 1) * _layout.ListIndentPoints);
                 pPr.Add(new XElement(W + "ind",
                     new XAttribute(W + "left", textIndent),
@@ -308,10 +323,25 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     new XAttribute(W + AfterAttributeName, 0),
                     new XAttribute(W + "line", PointsToTwips(_layout.BodyLineHeightPoints)),
                     new XAttribute(W + LineRuleAttributeName, ExactLineRuleValue)));
+                if (JustifiesLists) pPr.Add(new XElement(W + "jc", new XAttribute(W + "val", "both")));
             }
             var p = new XElement(W + "p", pPr);
             AppendInlines(p, inline, false, false, null);
+            if (p.Descendants(W + "drawing").Any()) LetLinesGrow(pPr);
             return p;
+        }
+
+        /// <summary>Word cuts a picture off at an exact line height, so a paragraph with a picture grows with it.</summary>
+        private void LetLinesGrow(XElement paragraphProperties)
+        {
+            XElement? spacing = paragraphProperties.Element(W + SpacingElementName);
+            if (spacing is null)
+            {
+                spacing = new XElement(W + SpacingElementName,
+                    new XAttribute(W + "line", PointsToTwips(_layout.BodyLineHeightPoints)));
+                paragraphProperties.Add(spacing);
+            }
+            spacing.SetAttributeValue(W + LineRuleAttributeName, "atLeast");
         }
 
         private XElement CreateTextParagraph(string text, string style, int indentTwips = 0, bool bodyParagraph = false) =>
@@ -322,6 +352,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             string background = _lightCode ? "F1F5F9" : "0F172A";
             string foreground = _lightCode ? _template.Palette.Strong.Hex : "F1F5F9";
             var pPr = ParagraphProperties("CodeBlock", indentTwips);
+            if (_template.Layout.Blocks is not null) KeepCodeInsideColumn(pPr, indentTwips);
             pPr.Add(new XElement(W + "shd", new XAttribute(W + "val", ClearShadingValue), new XAttribute(W + "fill", background)));
             pPr.Add(new XElement(W + "pBdr",
                 CodePaddingBorder("top", _layout.CodeVerticalPaddingPoints, background),
@@ -391,13 +422,15 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
         {
             int columnCount = Math.Max(1, table.OfType<TableRow>().Select(row => row.Count).DefaultIfEmpty(1).Max());
             int tableWidth = Math.Max(1, containerWidthTwips - indentTwips);
-            IReadOnlyList<double> fractions = MarkdownTableColumnSizer.ResolveFractions(table, columnCount);
+            bool ruled = _template.Layout.RuledTables;
+            IReadOnlyList<double> fractions = MarkdownTableColumnSizer.ResolveFractions(
+                table, columnCount, ruled ? MarkdownPaperFlow.MaxTableCellUnits : double.PositiveInfinity);
             int[] columnWidths = fractions.Select(fraction => Math.Max(1, (int)Math.Round(tableWidth * fraction))).ToArray();
             int widthDelta = tableWidth - columnWidths.Sum();
             if (columnWidths.Length > 0) columnWidths[^1] += widthDelta;
             var element = new XElement(W + "tbl",
                 new XElement(W + "tblPr",
-                    new XElement(W + "tblStyle", new XAttribute(W + "val", "TableGrid")),
+                    new XElement(W + "tblStyle", new XAttribute(W + "val", ruled ? RuledTableStyleName : "TableGrid")),
                     new XElement(W + "tblW", new XAttribute(W + "w", tableWidth), new XAttribute(W + "type", "dxa")),
                     indentTwips > 0
                         ? new XElement(W + "tblInd", new XAttribute(W + "w", indentTwips), new XAttribute(W + "type", "dxa"))
@@ -414,29 +447,32 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             foreach (Block rowBlock in table)
             {
                 var row = (TableRow)rowBlock;
-                var tr = new XElement(W + "tr");
+                var tr = new XElement(W + "tr", ruled ? CreateRuledRowProperties(row) : null);
                 int columnIndex = 0;
                 foreach (Block cellBlock in row)
                 {
                     var cell = (TableCell)cellBlock;
                     int columnWidth = columnWidths[Math.Min(columnIndex, columnWidths.Length - 1)];
-                    tr.Add(CreateTableCell(row, cell, columnWidth));
+                    tr.Add(CreateTableCell(row, cell, columnWidth, columnCount, isLastRow: ReferenceEquals(rowBlock, table.LastChild)));
                     columnIndex++;
                 }
                 element.Add(tr);
             }
+            if (ruled && MarkdownPaperFlow.StaysTogether(table)) KeepRowsTogether(element);
             return element;
         }
 
-        private XElement CreateTableCell(TableRow row, TableCell cell, int columnWidth)
+        private XElement CreateTableCell(TableRow row, TableCell cell, int columnWidth, int columnCount, bool isLastRow)
         {
-            var tc = new XElement(W + "tc", CreateTableCellProperties(row, columnWidth));
+            var tc = new XElement(W + "tc", CreateTableCellProperties(row, columnWidth, isLastRow));
+            string style = TableStyleName(row.IsHeader, columnCount);
+            _inlineCodeSizePoints = Math.Min(_layout.InlineCodeFontSizePoints, TableTextSizePoints(columnCount));
             bool added = false;
             foreach (Block child in cell)
             {
                 if (child is ParagraphBlock paragraph)
                 {
-                    XElement p = CreateInlineParagraph(paragraph.Inline, row.IsHeader ? "TableHeader" : "TableText");
+                    XElement p = CreateInlineParagraph(paragraph.Inline, style);
                     if (row.IsHeader) MakeRunsBold(p);
                     tc.Add(p);
                     added = true;
@@ -448,14 +484,16 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     added = true;
                 }
             }
-            if (!added) tc.Add(CreateTextParagraph("", row.IsHeader ? "TableHeader" : "TableText"));
+            if (!added) tc.Add(CreateTextParagraph("", style));
+            _inlineCodeSizePoints = _layout.InlineCodeFontSizePoints;
             return tc;
         }
 
-        private XElement CreateTableCellProperties(TableRow row, int columnWidth)
+        private XElement CreateTableCellProperties(TableRow row, int columnWidth, bool isLastRow)
         {
             var tcPr = new XElement(W + "tcPr",
                 new XElement(W + "tcW", new XAttribute(W + "w", columnWidth), new XAttribute(W + "type", "dxa")));
+            if (_template.Layout.RuledTables) tcPr.Add(CreateRuledCellBorders(row.IsHeader, isLastRow));
             if (row.IsHeader && _template.Layout.FillTableHeader)
                 tcPr.Add(new XElement(W + "shd", new XAttribute(W + "val", ClearShadingValue), new XAttribute(W + "fill", _template.Palette.SoftAccent.Hex)));
             else if (_template.Id == MarkdownPdfOptions.ThemeDefault)
@@ -546,7 +584,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             bool shadeCode = true)
         {
             string latin = code ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
-            string eastAsia = _template.Typography.CjkFont;
+            string eastAsia = WordFontName(_template.Typography.CjkFont);
             var rPr = new XElement(W + "rPr",
                 new XElement(W + "rFonts",
                     new XAttribute(W + "ascii", latin),
@@ -554,9 +592,10 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     new XAttribute(W + "eastAsia", eastAsia)));
             if (code)
             {
+                double codeSize = shadeCode ? _inlineCodeSizePoints : _layout.CodeFontSizePoints;
                 rPr.Add(
-                    new XElement(W + "sz", new XAttribute(W + "val", HalfPoints(_layout.CodeFontSizePoints))),
-                    new XElement(W + "szCs", new XAttribute(W + "val", HalfPoints(_layout.CodeFontSizePoints))));
+                    new XElement(W + "sz", new XAttribute(W + "val", HalfPoints(codeSize))),
+                    new XElement(W + "szCs", new XAttribute(W + "val", HalfPoints(codeSize))));
             }
             if (bold) rPr.Add(new XElement(W + "b"));
             if (italic) rPr.Add(new XElement(W + "i"));
@@ -567,19 +606,21 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                 new XElement(W + "t", new XAttribute(XNamespace.Xml + SpaceAttributeName, "preserve"), text));
         }
 
+        private static string GetImageContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".bmp" => "image/bmp",
+            ".tif" or ".tiff" => "image/tiff",
+            _ => ""
+        };
+
         private bool TryAddImage(XElement paragraph, string? url)
         {
             if (!TryResolveLocalImagePath(url, out string path)) return false;
             string extension = Path.GetExtension(path).ToLowerInvariant();
-            string contentType = extension switch
-            {
-                ".png" => "image/png",
-                ".jpg" or ".jpeg" => "image/jpeg",
-                ".gif" => "image/gif",
-                ".bmp" => "image/bmp",
-                ".tif" or ".tiff" => "image/tiff",
-                _ => ""
-            };
+            string contentType = GetImageContentType(path);
             if (contentType.Length == 0) return false;
 
             string fileName = $"image{_images.Count + 1}{extension}";
@@ -618,12 +659,16 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
         private (long Cx, long Cy) GetImageExtent(string path)
         {
             var meta = Clickra.Core.Rendering.BitmapServiceProvider.Current.GetMetadata(path);
-            double usablePoints = UsablePageWidthPoints;
+            if (_template.Layout.Columns is not null) return GetPaperPictureExtent(meta);
+            double usablePoints = _flowWidthPoints;
             double widthPoints = Math.Min(usablePoints, meta.Width * 72d / Math.Max(meta.HorizontalDpi, 96));
             double scale = widthPoints / Math.Max(1, meta.Width * 72d / Math.Max(meta.HorizontalDpi, 96));
             double heightPoints = meta.Height * 72d / Math.Max(meta.VerticalDpi, 96) * scale;
-            return ((long)Math.Round(widthPoints * 12700), (long)Math.Round(heightPoints * 12700));
+            return ToExtent(widthPoints, heightPoints);
         }
+
+        private static (long Cx, long Cy) ToExtent(double widthPoints, double heightPoints) =>
+            ((long)Math.Round(widthPoints * 12700), (long)Math.Round(heightPoints * 12700));
 
         private double UsablePageWidthPoints =>
             (_paper == MarkdownPdfOptions.PaperLetter ? 612 : 595.28)
@@ -654,20 +699,24 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                 CreateParagraphStyle(NormalStyleName, NormalStyleName, _layout.BodySizePoints, _template.Palette.Body.Hex, false),
                 CreateParagraphStyle(QuoteStyleName, QuoteStyleName, _layout.BodySizePoints, _template.Palette.Body.Hex, false),
                 CreateParagraphStyle("CodeBlock", "Code Block", _layout.CodeFontSizePoints, _template.Palette.Strong.Hex, false,
-                    lineHeightPoints: _layout.CodeLineHeightPoints, afterPoints: _layout.CodeAfterPoints(_template)),
+                    lineHeightPoints: _layout.CodeLineHeightPoints, afterPoints: _layout.CodeAfterPoints(_template),
+                    beforePoints: _layout.SurroundingGapPoints),
                 CreateParagraphStyle("TableText", "Table Text", _layout.TableFontSizePoints, _template.Palette.Body.Hex, false,
                     lineHeightPoints: _layout.TableLineHeightPoints, afterPoints: 0),
                 CreateParagraphStyle("TableHeader", "Table Header", _layout.TableFontSizePoints, _template.Palette.Body.Hex, true,
                     lineHeightPoints: _layout.TableLineHeightPoints, afterPoints: 0));
 
+            if (_template.Layout.Columns is not null) AddPaperStyles(styles);
             for (int level = 1; level <= 6; level++)
             {
-                double size = _layout.HeadingSizePoints(_template, level);
+                int sizeLevel = SectionHeadingLevel(level);
+                double size = _layout.HeadingSizePoints(_template, sizeLevel);
                 string color = level == 2 && _template.Layout.AccentH2 ? _template.Palette.Accent.Hex : _template.Palette.Strong.Hex;
                 styles.Add(CreateParagraphStyle(
                     $"Heading{level}", $"Heading {level}", size, color, true, keepNext: true,
-                    lineHeightPoints: _layout.HeadingLineHeightPoints(_template, level),
-                    afterPoints: _layout.HeadingAfterPoints(_template, level)));
+                    lineHeightPoints: _layout.HeadingLineHeightPoints(_template, sizeLevel),
+                    afterPoints: _layout.HeadingAfterPoints(_template, level),
+                    beforePoints: _layout.HeadingBeforePoints(_template, level)));
             }
             styles.Add(new XElement(W + "style",
                 new XAttribute(W + "type", "table"),
@@ -677,6 +726,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     new XElement(W + "tblBorders",
                         TableBorder("top"), TableBorder("left"), TableBorder(BottomSideName), TableBorder(RightSideName),
                         TableBorder("insideH"), TableBorder("insideV")))));
+            WordPropertyOrder.Apply(styles);
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), styles);
         }
 
@@ -684,21 +734,19 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
         private XElement CreateParagraphStyle(
             string id, string name, double size, string color, bool bold,
             int leftIndent = 0, bool keepNext = false,
-            double? lineHeightPoints = null, double? afterPoints = null)
+            double? lineHeightPoints = null, double? afterPoints = null, double beforePoints = 0)
         {
             double lineHeight = lineHeightPoints ?? _layout.BodyLineHeightPoints;
             double after = afterPoints ?? _layout.BlockGapPoints;
             var pPr = new XElement(W + "pPr",
                 new XElement(W + SpacingElementName,
-                    id == "Heading1" && _layout.HeadingBeforePoints(_template, 1) > 0
-                        ? new XAttribute(W + "before", PointsToTwips(_layout.HeadingBeforePoints(_template, 1)))
-                        : null,
+                    beforePoints > 0 ? new XAttribute(W + "before", PointsToTwips(beforePoints)) : null,
                     new XAttribute(W + AfterAttributeName, PointsToTwips(after)),
                     new XAttribute(W + "line", PointsToTwips(lineHeight)),
                     new XAttribute(W + LineRuleAttributeName, ExactLineRuleValue)));
             if (leftIndent > 0) pPr.Add(new XElement(W + "ind", new XAttribute(W + "left", leftIndent)));
             if (keepNext) pPr.Add(new XElement(W + "keepNext"));
-            if (id == "Heading1" && _template.Layout.CenterH1)
+            if (id == TitleStyleId && _template.Layout.CenterH1)
                 pPr.Add(new XElement(W + "jc", new XAttribute(W + "val", "center")));
             if (id == "Heading2" && _template.Layout.DrawH2Bar)
             {
@@ -711,7 +759,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             }
 
             string latinFont = id == "CodeBlock" ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
-            string cjkFont = _template.Typography.CjkFont;
+            string cjkFont = WordFontName(_template.Typography.CjkFont);
 
             var rPr = new XElement(W + "rPr",
                 new XElement(W + "rFonts",
@@ -755,7 +803,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
 
         private XElement ParagraphProperties(string style, int indentTwips, bool bodyParagraph = false)
         {
-            var pPr = new XElement(W + "pPr", new XElement(W + "pStyle", new XAttribute(W + "val", style)));
+            var pPr = new XElement(W + "pPr", StyleReference(style));
             if (indentTwips > 0) pPr.Add(new XElement(W + "ind", new XAttribute(W + "left", indentTwips)));
             else if (bodyParagraph && _template.Layout.FirstLineIndentPoints > 0)
                 pPr.Add(new XElement(W + "ind", new XAttribute(W + "firstLine", PointsToTwips(_template.Layout.FirstLineIndentPoints * _scale))));
@@ -769,19 +817,33 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             return pPr;
         }
 
-        private XElement CreateSectionProperties()
+        private XElement CreateSectionProperties(MarkdownColumnLayout? columns = null, bool isFirst = true)
         {
             int width = _paper == MarkdownPdfOptions.PaperLetter ? 12240 : 11906;
             int height = _paper == MarkdownPdfOptions.PaperLetter ? 15840 : 16838;
             return new XElement(W + "sectPr",
+                isFirst && _template.Layout.PageNumbers
+                    ? new XElement(W + "footerReference", new XAttribute(W + "type", "default"), new XAttribute(R + "id", FooterRelationshipId))
+                    : null,
+                isFirst ? null : new XElement(W + "type", new XAttribute(W + "val", "continuous")),
                 new XElement(W + "pgSz", new XAttribute(W + "w", width), new XAttribute(W + "h", height)),
                 new XElement(W + "pgMar",
                     new XAttribute(W + "top", PointsToTwips(_template.Layout.EffectiveMarginTopPoints)),
                     new XAttribute(W + RightSideName, PointsToTwips(_template.Layout.EffectiveMarginRightPoints)),
                     new XAttribute(W + BottomSideName, PointsToTwips(_template.Layout.EffectiveMarginBottomPoints)),
                     new XAttribute(W + "left", PointsToTwips(_template.Layout.EffectiveMarginLeftPoints)),
-                    new XAttribute(W + "header", 720), new XAttribute(W + "footer", 720), new XAttribute(W + "gutter", 0)));
+                    new XAttribute(W + "header", 720), new XAttribute(W + "footer", 720), new XAttribute(W + "gutter", 0)),
+                columns is null
+                    ? null
+                    : new XElement(W + "cols",
+                        new XAttribute(W + "num", columns.Count),
+                        new XAttribute(W + SpaceAttributeName, PointsToTwips(columns.GapPoints))));
         }
+
+        private static XElement PartType(string partName, string wordType) => new(
+            XNamespace.Get("http://schemas.openxmlformats.org/package/2006/content-types") + "Override",
+            new XAttribute("PartName", partName),
+            new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml." + wordType));
 
         private XDocument CreateContentTypes()
         {
@@ -789,10 +851,12 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             var types = new XElement(ct + "Types",
                 new XElement(ct + "Default", new XAttribute("Extension", "rels"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-package.relationships+xml")),
                 new XElement(ct + "Default", new XAttribute("Extension", "xml"), new XAttribute(ContentTypeAttributeName, "application/xml")),
-                new XElement(ct + "Override", new XAttribute("PartName", "/word/document.xml"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")),
-                new XElement(ct + "Override", new XAttribute("PartName", "/word/styles.xml"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml")));
+                PartType("/word/document.xml", "document.main+xml"),
+                PartType("/word/styles.xml", "styles+xml"));
             if (_numberingInstances.Count > 0)
-                types.Add(new XElement(ct + "Override", new XAttribute("PartName", "/word/numbering.xml"), new XAttribute(ContentTypeAttributeName, "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml")));
+                types.Add(PartType("/word/numbering.xml", "numbering+xml"));
+            if (_template.Layout.PageNumbers)
+                types.Add(PartType("/word/" + FooterFileName, "footer+xml"));
             foreach (ImagePart image in _images.GroupBy(i => Path.GetExtension(i.FileName), StringComparer.OrdinalIgnoreCase).Select(g => g.First()))
                 types.Add(new XElement(ct + "Default", new XAttribute("Extension", Path.GetExtension(image.FileName).TrimStart('.')), new XAttribute(ContentTypeAttributeName, image.ContentType)));
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), types);
@@ -808,7 +872,8 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                 var num = new XElement(W + "num",
                     new XAttribute(W + "numId", instance.NumberingId),
                     new XElement(W + "abstractNumId", new XAttribute(W + "val", instance.Ordered ? 1 : 0)));
-                if (instance.Start != 1)
+                // Lists share one definition, so without a start of its own a list counts on from the one before it.
+                if (instance.Ordered)
                 {
                     num.Add(new XElement(W + "lvlOverride",
                         new XAttribute(W + "ilvl", instance.Level),
@@ -873,6 +938,11 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     new XAttribute("Id", "rIdNumbering"),
                     new XAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"),
                     new XAttribute(TargetAttributeName, "numbering.xml")));
+            if (_template.Layout.PageNumbers)
+                root.Add(new XElement(rel + RelationshipElementName,
+                    new XAttribute("Id", FooterRelationshipId),
+                    new XAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer"),
+                    new XAttribute(TargetAttributeName, FooterFileName)));
             foreach (Relationship relationship in _relationships)
             {
                 var element = new XElement(rel + RelationshipElementName,
@@ -935,6 +1005,17 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             }
             return builder.ToString().Trim();
         }
+
+        /// <summary>
+        /// Templates name the Kai font after its file; Word knows it only by its family name and would show another font.
+        /// </summary>
+        private static string WordFontName(string family) => family == "KaiU" ? "DFKai-SB" : family;
+
+        private static XElement StyleReference(string style) =>
+            new(W + ParagraphStyleElementName, new XAttribute(W + "val", style));
+
+        /// <summary>Text and pictures use this width from now on: the page, or one column of it.</summary>
+        private void UseWidth(double widthPoints) => _flowWidthPoints = widthPoints;
 
         private static string HalfPoints(double points) => Math.Max(2, (int)Math.Round(points * 2)).ToString();
         private static int PointsToTwips(double points) => Math.Max(0, (int)Math.Round(points * 20));

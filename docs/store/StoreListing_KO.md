@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.5.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.6.0 기준).
 
 ---
 
@@ -15,8 +15,8 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- WebP 이미지 처리에 필요한 파일을 앱에 포함했습니다. 일부 컴퓨터에서 WebP를 읽거나 쓰지 못할 수 있던 문제를 수정했습니다.
-- Word, Excel, PowerPoint 중 하나만 설치되어 있어도 해당 파일을 마우스 오른쪽 버튼 메뉴에서 변환할 수 있습니다.
+- Markdown을 Word와 PDF로 변환할 때 학술 템플릿이 IEEE 형식의 2단 논문 레이아웃으로 바뀌고 삼선표와 쪽 번호가 추가되었습니다. 넓은 표와 그림은 두 단에 걸쳐 표시됩니다.
+- Markdown을 Word로 변환할 때 그림이 잘리는 문제와 번호 목록이 이전 번호에서 이어지는 문제를 수정했습니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

@@ -151,23 +151,23 @@ static partial class TestSuite
                 "Minimal and Academic tables must remain visually quieter than Clickra Default.");
             Assert.Equal("Times New Roman", academic.Typography.LatinFont);
             Assert.Equal("KaiU", academic.Typography.CjkFont);
-            Assert.True(Math.Abs(academic.Typography.BodySizePoints - 12d) < 0.01 && Math.Abs(academic.Typography.LineHeightPoints - 18d) < 0.01,
-                "Academic body typography must use conventional 12pt text with 18pt leading.");
-            Assert.True(Math.Abs(academic.Layout.EffectiveMarginTopPoints - 70.87) < 0.01
-                        && Math.Abs(academic.Layout.EffectiveMarginRightPoints - 56.69) < 0.01
-                        && Math.Abs(academic.Layout.EffectiveMarginBottomPoints - 70.87) < 0.01
-                        && Math.Abs(academic.Layout.EffectiveMarginLeftPoints - 85.04) < 0.01
-                        && Math.Abs(academic.Layout.FirstLineIndentPoints - 24d) < 0.01,
-                "Academic layout must use 2.5/2/2.5/3 cm thesis margins and a two-em first-line indent.");
+            Assert.True(Math.Abs(academic.Typography.BodySizePoints - 9.5) < 0.01 && Math.Abs(academic.Typography.LineHeightPoints - 12d) < 0.01,
+                "Academic body typography must use the 9.5pt text of a two-column paper with 12pt leading.");
+            Assert.True(Math.Abs(academic.Layout.EffectiveMarginTopPoints - 54d) < 0.01
+                        && Math.Abs(academic.Layout.EffectiveMarginRightPoints - 46.8) < 0.01
+                        && Math.Abs(academic.Layout.EffectiveMarginBottomPoints - 54d) < 0.01
+                        && Math.Abs(academic.Layout.EffectiveMarginLeftPoints - 46.8) < 0.01
+                        && Math.Abs(academic.Layout.FirstLineIndentPoints - 16d) < 0.01,
+                "Academic layout must use the 0.75/0.65 inch margins and first-line indent of a two-column paper.");
             Assert.True(academic.Layout.CenterH1 && academic.Layout.JustifyBody,
-                "Academic documents must center a single-line level-one title instead of reusing report-style heading alignment.");
+                "Academic documents must center the title instead of reusing report-style heading alignment.");
             Assert.True(Math.Abs(academic.Layout.BlockGapPoints - 0d) < 0.01,
                 "Academic paragraphs must rely on first-line indentation instead of large card-like gaps.");
-            Assert.True(Math.Abs(academic.Typography.Headings.H1 - 18d) < 0.01
-                        && Math.Abs(academic.Typography.Headings.H2 - 16d) < 0.01
-                        && Math.Abs(academic.Typography.Headings.H3 - 14d) < 0.01
-                        && Math.Abs(academic.Typography.Headings.H4 - 12d) < 0.01,
-                "Academic heading sizes must follow a restrained thesis hierarchy.");
+            Assert.True(Math.Abs(academic.Typography.Headings.H1 - 17d) < 0.01
+                        && Math.Abs(academic.Typography.Headings.H2 - 11.5) < 0.01
+                        && Math.Abs(academic.Typography.Headings.H3 - 10.5) < 0.01
+                        && Math.Abs(academic.Typography.Headings.H4 - 9.5) < 0.01,
+                "Academic heading sizes must follow the restrained hierarchy of a two-column paper.");
             Assert.Equal("000000", academic.Palette.Strong.Hex);
             Assert.Equal("000000", academic.Palette.Accent.Hex);
             Assert.True(academic.Layout.MarginPoints > modern.Layout.MarginPoints && modern.Layout.MarginPoints > minimal.Layout.MarginPoints,
@@ -449,8 +449,8 @@ static partial class TestSuite
                 using var pdf = UglyToad.PdfPig.PdfDocument.Open(output);
                 var page = pdf.GetPage(1);
                 double paragraphLeft = page.Letters.First(letter => letter.Value == "Z").BoundingBox.Left;
-                Assert.True(paragraphLeft > 106 && paragraphLeft < 112,
-                    $"Academic body first line must begin near the 3 cm left thesis margin + 24pt indent; actual={paragraphLeft:0.##}.");
+                Assert.True(paragraphLeft > 60 && paragraphLeft < 66,
+                    $"Academic body first line must begin near the 46.8pt left margin + 16pt indent; actual={paragraphLeft:0.##}.");
             }));
 
         runner.Run("Markdown to PDF: Academic fully justifies wrapped body lines", () =>
@@ -459,7 +459,7 @@ static partial class TestSuite
                 string input = Path.Combine(tempDir, "academic-justify.md");
                 string output = Path.Combine(tempDir, "academic-justify.pdf");
                 File.WriteAllText(input,
-                    "# Academic\n\nZebra begins a deliberately long academic paragraph whose first physical line must be expanded across the available thesis measure while the final line remains naturally ragged. " +
+                    "# Academic\n\nZebra begins a deliberately long academic paragraph whose first physical line must be expanded across the first column while the final line remains naturally ragged. " +
                     "Additional carefully spaced words force several wraps so the geometry check observes a real non-final justified line rather than a short paragraph.");
 
                 ConvertMarkdownToPdf(input, output,
@@ -472,9 +472,11 @@ static partial class TestSuite
                     .Where(letter => Math.Abs(letter.BoundingBox.Bottom - zebra.BoundingBox.Bottom) < 1.5)
                     .ToList();
                 double rightmostGlyph = firstBodyLine.Max(letter => letter.BoundingBox.Right);
-                double expectedRight = page.Width - MarkdownTemplateCatalog.Academic.Layout.EffectiveMarginRightPoints;
-                Assert.True(rightmostGlyph > expectedRight - 8 && rightmostGlyph <= expectedRight + 2,
-                    $"Academic wrapped body lines must visually reach the thesis right margin; rightmost={rightmostGlyph:0.##}, expected={expectedRight:0.##}.");
+                MarkdownLayout layout = MarkdownTemplateCatalog.Academic.Layout;
+                double expectedRight = layout.EffectiveMarginLeftPoints + layout.Columns!.ColumnWidthPoints(
+                    page.Width - layout.EffectiveMarginLeftPoints - layout.EffectiveMarginRightPoints);
+                Assert.True(rightmostGlyph > expectedRight - 3 && rightmostGlyph <= expectedRight + 2,
+                    $"Academic wrapped body lines must visually reach the right edge of their column; rightmost={rightmostGlyph:0.##}, expected={expectedRight:0.##}.");
             }));
 
         runner.Run("Markdown to PDF: Academic CJK justification keeps punctuation attached", () =>
@@ -517,8 +519,8 @@ static partial class TestSuite
 
                 using var pdf = UglyToad.PdfPig.PdfDocument.Open(output);
                 double quoteLeft = pdf.GetPage(1).Letters.First(letter => letter.Value == "Q").BoundingBox.Left;
-                Assert.True(quoteLeft > 98 && quoteLeft < 105,
-                    $"Academic quote text must use only the quote inset, not the 24pt body first-line indent; actual={quoteLeft:0.##}.");
+                Assert.True(quoteLeft > 56 && quoteLeft < 62,
+                    $"Academic quote text must use only the quote inset, not the body first-line indent; actual={quoteLeft:0.##}.");
             }));
 
         runner.Run("Markdown to PDF: Academic does not indent later list paragraphs as body prose", () =>

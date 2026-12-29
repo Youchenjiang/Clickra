@@ -31,6 +31,8 @@ static partial class TestSuite
     private const string WordStyleElement = "style";
     private const string WordStyleIdAttributeName = "styleId";
     private const string WordHeading1Style = "Heading1";
+    private const string WordTitleStyle = "Title";
+    private const string WordKaiFont = "DFKai-SB";
     private const string WordPageMarginsElement = "pgMar";
     private const string WordNormalStyle = "Normal";
     private const string WordFirstLineAttributeName = "firstLine";
@@ -264,32 +266,32 @@ static partial class TestSuite
                     "Minimal DOCX must use its configured Latin font.");
                 Assert.True(academicStyles.Contains(WordTimesNewRoman, StringComparison.Ordinal),
                     "Academic DOCX must use its configured Latin font.");
-                Assert.True(academicStyles.Contains("KaiU", StringComparison.Ordinal),
-                    "Academic DOCX must use the conventional Traditional Chinese KaiU family rather than JhengHei.");
+                Assert.True(academicStyles.Contains(WordKaiFont, StringComparison.Ordinal) && !academicStyles.Contains("KaiU", StringComparison.Ordinal),
+                    "Academic DOCX must name the Traditional Chinese Kai font as Word knows it.");
                 XDocument academicStylesXml = XDocument.Parse(academicStyles);
-                XElement heading1Style = academicStylesXml.Descendants(w + WordStyleElement)
-                    .Single(style => style.Attribute(w + WordStyleIdAttributeName)?.Value == WordHeading1Style);
-                Assert.Equal("center", heading1Style.Descendants(w + "jc").Single().Attribute(w + "val")!.Value);
-                XElement heading1Spacing = heading1Style.Descendants(w + "spacing").Single();
-                Assert.Equal("486", heading1Spacing.Attribute(w + "line")?.Value ?? "");
-                Assert.Equal("exact", heading1Spacing.Attribute(w + "lineRule")?.Value ?? "");
-                Assert.Equal("240", heading1Spacing.Attribute(w + "after")?.Value ?? "");
+                XElement titleStyle = academicStylesXml.Descendants(w + WordStyleElement)
+                    .Single(style => style.Attribute(w + WordStyleIdAttributeName)?.Value == WordTitleStyle);
+                Assert.Equal("center", titleStyle.Descendants(w + "jc").Single().Attribute(w + "val")!.Value);
+                XElement titleSpacing = titleStyle.Descendants(w + "spacing").Single();
+                Assert.Equal("459", titleSpacing.Attribute(w + "line")?.Value ?? "");
+                Assert.Equal("exact", titleSpacing.Attribute(w + "lineRule")?.Value ?? "");
+                Assert.Equal("160", titleSpacing.Attribute(w + "after")?.Value ?? "");
 
                 XDocument minimalDocument = ReadXml(minimal, WordDocumentPart);
                 XDocument academicDocument = ReadXml(academic, WordDocumentPart);
                 XElement academicHeading = academicDocument.Descendants(w + "p")
-                    .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordHeading1Style);
+                    .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordTitleStyle);
                 Assert.True(academicHeading.Descendants(w + "rPr").All(rPr => rPr.Element(w + "sz") is null),
                     "Heading runs must inherit Heading style size instead of overriding it with body text size.");
-                XElement academicMargins = academicDocument.Descendants(w + WordPageMarginsElement).Single();
+                XElement academicMargins = academicDocument.Descendants(w + WordPageMarginsElement).First();
                 string minimalMargin = minimalDocument.Descendants(w + WordPageMarginsElement).Single().Attribute(w + "left")!.Value;
                 string academicMargin = academicMargins.Attribute(w + "left")!.Value;
                 Assert.False(minimalMargin == academicMargin,
                     "Minimal and Academic DOCX templates must use different page margins.");
-                Assert.Equal("1701", academicMargins.Attribute(w + "left")!.Value);
-                Assert.Equal("1134", academicMargins.Attribute(w + WordRightSideName)!.Value);
-                Assert.Equal("1417", academicMargins.Attribute(w + "top")!.Value);
-                Assert.Equal("1417", academicMargins.Attribute(w + WordBottomSideName)!.Value);
+                Assert.Equal("936", academicMargins.Attribute(w + "left")!.Value);
+                Assert.Equal("936", academicMargins.Attribute(w + WordRightSideName)!.Value);
+                Assert.Equal("1080", academicMargins.Attribute(w + "top")!.Value);
+                Assert.Equal("1080", academicMargins.Attribute(w + WordBottomSideName)!.Value);
                 var bodyParagraphs = academicDocument.Descendants(w + "p")
                     .Where(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordNormalStyle)
                     .ToList();
@@ -297,8 +299,8 @@ static partial class TestSuite
                     .Select(p => p.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + WordFirstLineAttributeName)?.Value)
                     .Where(value => value is not null)
                     .ToList();
-                Assert.True(bodyIndents.Count >= 2 && bodyIndents.All(value => value == "480"),
-                    "Academic DOCX body paragraphs must use a 24pt first-line indent without applying it to every Normal-style container.");
+                Assert.True(bodyIndents.Count >= 2 && bodyIndents.All(value => value == "320"),
+                    "Academic DOCX body paragraphs must use a 16pt first-line indent without applying it to every Normal-style container.");
                 Assert.True(bodyParagraphs.Count >= 2
                             && bodyParagraphs.All(p => p.Element(w + "pPr")?.Element(w + "jc")?.Attribute(w + "val")?.Value == "both"),
                     "Academic DOCX body paragraphs must be fully justified.");
@@ -414,8 +416,8 @@ static partial class TestSuite
 
                 XDocument document = ReadXml(archive, WordDocumentPart);
                 XNamespace w = WordprocessingNamespace;
-                XElement margins = document.Descendants(w + WordPageMarginsElement).Single();
-                Assert.True(new[] { "top", WordRightSideName, WordBottomSideName, "left" }.All(name => margins.Attribute(w + name)?.Value == "960"),
+                List<XElement> margins = document.Descendants(w + WordPageMarginsElement).ToList();
+                Assert.True(margins.Count > 0 && margins.All(section => new[] { "top", WordRightSideName, WordBottomSideName, "left" }.All(name => section.Attribute(w + name)?.Value == "960")),
                     "A legacy uniform custom margin must still set all four DOCX margins.");
             }));
 
@@ -533,7 +535,7 @@ static partial class TestSuite
                     .First(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordNormalStyle);
 
                 Assert.Equal(WordTimesNewRoman, normal.Descendants(w + WordRunFontsElement).Single().Attribute(w + "ascii")!.Value);
-                Assert.Equal("KaiU", normal.Descendants(w + WordRunFontsElement).Single().Attribute(w + WordEastAsiaAttributeName)!.Value);
+                Assert.Equal(WordKaiFont, normal.Descendants(w + WordRunFontsElement).Single().Attribute(w + WordEastAsiaAttributeName)!.Value);
                 Assert.Equal("36", heading1.Descendants(w + "sz").Single().Attribute(w + "val")!.Value);
                 Assert.Equal("center", heading1.Descendants(w + "jc").Single().Attribute(w + "val")!.Value);
                 Assert.Equal("1800", margins.Attribute(w + "left")!.Value);
@@ -567,13 +569,11 @@ static partial class TestSuite
                     .Single(p => p.Descendants(w + "t").Any(t => t.Value.Contains("Second list paragraph", StringComparison.Ordinal)));
                 Assert.True(firstListParagraph.Element(w + "pPr")?.Element(w + "numPr") is not null,
                     "The first paragraph in a Markdown list item must use genuine Word numbering.");
-                Assert.Equal("400", continuationParagraph.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + "left")?.Value ?? "");
+                Assert.Equal("280", continuationParagraph.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + "left")?.Value ?? "");
                 Assert.True(firstListParagraph.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + WordFirstLineAttributeName) is null
                             && continuationParagraph.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + WordFirstLineAttributeName) is null,
                     "Academic list paragraphs must not inherit the ordinary body first-line indent.");
-                Assert.True(firstListParagraph.Element(w + "pPr")?.Element(w + "jc") is null
-                            && continuationParagraph.Element(w + "pPr")?.Element(w + "jc") is null,
-                    "Academic list paragraphs must not inherit ordinary-body justification.");
+                Assert.Equal("both", firstListParagraph.Element(w + "pPr")?.Element(w + "jc")?.Attribute(w + "val")?.Value ?? "");
                 XElement quote = document.Descendants(w + "p")
                     .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == "Quote");
                 Assert.True(quote.Element(w + "pPr")?.Element(w + "jc") is null,
@@ -672,7 +672,7 @@ static partial class TestSuite
                 XNamespace w = WordprocessingNamespace;
                 XElement body = document.Descendants(w + "p")
                     .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordNormalStyle);
-                Assert.Equal("538", body.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + WordFirstLineAttributeName)?.Value ?? "");
+                Assert.Equal("358", body.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + WordFirstLineAttributeName)?.Value ?? "");
             }));
 
         runner.Run("Markdown to Word: preserves full-width punctuation and real list semantics", () =>
@@ -802,7 +802,7 @@ static partial class TestSuite
             var minorFont = new XElement(a + "minorFont",
                 new XElement(a + "latin", new XAttribute(WordTypefaceAttributeName, latinTypeface)),
                 new XElement(a + "ea", new XAttribute(WordTypefaceAttributeName, "")),
-                new XElement(a + "font", new XAttribute("script", "Hant"), new XAttribute(WordTypefaceAttributeName, "DFKai-SB")));
+                new XElement(a + "font", new XAttribute("script", "Hant"), new XAttribute(WordTypefaceAttributeName, WordKaiFont)));
             if (multipleEastAsiaFonts)
                 minorFont.Add(new XElement(a + "font", new XAttribute("script", "Jpan"), new XAttribute(WordTypefaceAttributeName, "MS Gothic")));
 

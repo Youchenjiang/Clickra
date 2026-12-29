@@ -14,7 +14,10 @@ namespace Clickra.Core.Modules.Doc.Shared.Processing;
 internal static class MarkdownTableColumnSizer
 {
     /// <summary>Computes normalized table column width fractions from cell content for both PDF and DOCX layout.</summary>
-    public static IReadOnlyList<double> ResolveFractions(Table table, int columnCount)
+    /// <param name="table">Table to measure.</param>
+    /// <param name="columnCount">Number of columns.</param>
+    /// <param name="maxCellUnits">Longer cells count as this wide, so one long cell cannot squeeze the other columns.</param>
+    public static IReadOnlyList<double> ResolveFractions(Table table, int columnCount, double maxCellUnits = double.PositiveInfinity)
     {
         if (columnCount <= 0) return Array.Empty<double>();
 
@@ -24,7 +27,7 @@ internal static class MarkdownTableColumnSizer
             for (int column = 0; column < Math.Min(columnCount, row.Count); column++)
             {
                 if (row[column] is not TableCell cell) continue;
-                scores[column] = Math.Max(scores[column], 5 + MeasureCellUnits(cell));
+                scores[column] = Math.Max(scores[column], 5 + Math.Min(MeasureCellUnits(cell), maxCellUnits));
             }
         }
 

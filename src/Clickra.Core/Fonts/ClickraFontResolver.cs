@@ -16,6 +16,12 @@ namespace Clickra.Core.Fonts;
         private const string NotoSansTcFace = "notosanstc";
         private const string PMingLiUFace = "pmingliu";
 
+        /// <summary>
+        /// Family name for bold and italic Kai text in documents. The font has no such files, so PDFsharp thickens
+        /// and slants the regular one; translated PDFs keep the plain face under its usual name.
+        /// </summary>
+        public const string KaiUEmphasisFamily = "KaiU Emphasis";
+
         /// <summary>Maps a template font family to a supported canonical font name.</summary>
         public static bool TryGetCanonicalTemplateFamily(string familyName, out string canonicalFamily)
         {
@@ -62,6 +68,7 @@ namespace Clickra.Core.Fonts;
         /// <summary>Font names to look for, in order: the first rule with a matching part wins.</summary>
         private static readonly FamilyRule[] FamilyRules =
         [
+            new(KaiUFace, Emphasis.Simulated, "kaiu emphasis"),
             // CJK translation output must use the real regular KaiU face.
             // Bold is simulated by the renderer so no unsupported CJK
             // bold face (or tofu-producing fallback) is embedded.

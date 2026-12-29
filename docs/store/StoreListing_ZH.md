@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.2.5.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.2.6.0。
 
 ---
 
@@ -15,8 +15,8 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 安裝套件附上處理 WebP 圖片所需的檔案，修正部分電腦可能無法讀寫 WebP 的問題。
-- 只安裝 Word、Excel 或 PowerPoint 其中一個時，也能從右鍵選單轉換對應的檔案。
+- Markdown 轉 Word 與 PDF 的學術範本改成 IEEE 雙欄論文版面，有三線表與頁碼，寬的表格與圖片自動跨欄。
+- 修正 Markdown 轉 Word 時圖片被切掉、編號清單接著前一個號碼的問題。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
