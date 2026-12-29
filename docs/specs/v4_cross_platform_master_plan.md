@@ -210,7 +210,7 @@ flowchart LR
 6. **發佈流程**：
    - [x] 啟動器（`ClickraLauncher`）改為優先開 `Clickra.Desktop`（`4.0.0.0` 完成，舊介面已於 `4.0.2.0` 移除）。
    - [x] `release.yml` 發佈 `Clickra.Desktop`（Windows `-r win-x64`，使用 Windows PDF 引擎）並打包進 MSIX；`build_store.ps1` 同步。
-   - [ ] macOS／Linux 桌面套件（App Bundle／AppImage）與 CI 矩陣，以及兩平台右鍵整合（4.0 先發 Windows，此項尚未完成）。
+   - [x] macOS／Linux 桌面套件（dmg／AppImage）與 CI 矩陣，以及兩平台右鍵整合（未簽章預覽；安裝檔見 [unix_desktop_plan.md](unix_desktop_plan.md) 第 8 節）。
 7. [x] **體積**：`4.0.0.0` 單一 MSIX 下載大小約 40.4 MB（符合 50 MB 上限；後續裁剪持續追蹤於 [ROADMAP.md](../ROADMAP.md#目前待辦順序)）。
 8. [x] **舊介面退場**：已於 `4.0.2.0` 刪除 `src/Clickra.Fluent`、`Clickra.CLI` 舊視窗與相關封裝／CI／語系鍵（見 [remove_legacy_ui_plan.md](remove_legacy_ui_plan.md)）。
    - **執行紀錄**：舊介面原始碼已於 `4.0.2.0` 刪除，早於 [v4_cross_platform_unification.md](v4_cross_platform_unification.md) 第 6 節原訂的「三平台通過驗收與打包」條件；理由是舊介面本來只能在 Windows 執行，刪除不影響 macOS／Linux，且 4.0 起安裝檔已不含舊介面。
@@ -269,8 +269,8 @@ flowchart LR
 | **All Platforms** | .NET Global Tool | **GitHub Packages (NuGet)** | `dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json` |
 | **Windows** | 完整桌面應用 | **Microsoft Store / WinGet** | `winget install Clickra` |
 | **Windows** | 免安裝 CLI | **GitHub Releases ZIP / Scoop** | `scoop install clickra` |
-| **macOS** | CLI + App Bundle | **Homebrew Tap / Releases DMG** | `brew install youchenjiang/tap/clickra` |
-| **Linux** | CLI + AppImage | **GitHub Tarball / Flathub / AUR** | `sudo tar -xzf clickra-*.tar.gz -C /usr/local/bin` |
+| **macOS** | CLI + App Bundle | **Homebrew Tap / Releases DMG** | 從 GitHub Releases 下載 `clickra-desktop-osx-*.dmg`；`brew install youchenjiang/tap/clickra`（尚未提供） |
+| **Linux** | CLI + AppImage | **GitHub Releases AppImage、Tarball（CLI）/ Flathub / AUR** | 從 GitHub Releases 下載 `clickra-desktop-linux-*.AppImage`；Flathub 與 AUR 尚未提供 |
 
 ---
 

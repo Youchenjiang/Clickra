@@ -56,8 +56,8 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 **第 4 步：打包與發佈（本次 PR 範圍）**
 
 - 共用腳本：`scripts/package_unix_desktop.sh`（CI 與 `release.yml` 共用）。
-- macOS：`Clickra.app/Contents/{MacOS,Resources,Info.plist}`（Apple Silicon `osx-arm64`，內建 ad-hoc `codesign -s -` 暫不簽章、支援高解析度，版本取自 `src/Directory.Build.props`、圖示 `.icns` 由現有產品圖示產生），以 `ditto` 壓成 `clickra-desktop-osx-arm64.zip`。
-- Linux：x64 tarball（`clickra-desktop-linux-x64.tar.gz`，含執行檔、必要原生函式庫、`.desktop`、圖示、簡短 README；保留執行權限）。
+- macOS：`Clickra.app/Contents/{MacOS,Resources,Info.plist}`（Apple Silicon `osx-arm64`，內建 ad-hoc `codesign -s -` 暫不簽章、支援高解析度，版本取自 `src/Directory.Build.props`、圖示 `.icns` 由現有產品圖示產生），以 `ditto` 壓成 `clickra-desktop-osx-arm64.zip`。**2026-12-29 起改為 dmg，見第 8 節。**
+- Linux：x64 tarball（`clickra-desktop-linux-x64.tar.gz`，含執行檔、必要原生函式庫、`.desktop`、圖示、簡短 README；保留執行權限）。**2026-12-29 起改為 AppImage，見第 8 節。**
 - 僅 GitHub Release：`.github/workflows/release.yml` 建置並上傳上述兩個壓縮檔，Release 說明標註「macOS／Linux 桌面版為預覽，未簽章」；Store 與 MSIX 流程不受影響。
 - README 的安裝段落同步更新（含 macOS 首次開啟未簽章 App 的系統設定放行步驟與可用／不可用動作列表）。
 
@@ -83,7 +83,7 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 1. **第一版的功能範圍。** 可啟動、可用不依賴 Windows 的功能（`merge-pdf`、`decrypt-pdf`、`translate-pdf`、`md2pdf`、`batch-rename`、`split-pdf` 無縮圖、以及本機已安裝 LibreOffice 時的 Office 轉 PDF）；其餘動作在清單中停用並顯示原因，發佈時標示為預覽版。圖片功能與 PDF 轉圖的跨平台化不在本 PR，之後另立項目。
 2. **macOS 的簽章與公證。** 暫不簽章，於使用說明寫明首次開啟的系統放行步驟。
 3. **實機驗收方式。** 驗證以 CI 自動檢查與截圖（`unix-desktop-probe`）為準，非 Windows 桌面端標示為預覽版。
-4. **Linux 支援範圍與封裝格式。** 只保證 GNOME 桌面環境，以 tarball 發佈。
+4. **Linux 支援範圍與封裝格式。** 只保證 GNOME 桌面環境，以 tarball 發佈（2026-12-29 使用者要求改成一般的安裝檔，見第 8 節）。
 
 ## 6. 不在這個 PR 內
 
@@ -108,3 +108,20 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 版本號：開 PR 前依 release_guideline 第 2 節決定，須經使用者同意。（Clickra 多了兩個可以使用桌面介面的平台，屬於「多會做一件事」；合併後 Windows 版也會跟著上架一版。）
 
 第 1 步盤點回報後、第 3 個提交後、第 5 個提交後，各停一次。
+
+## 8. 改用一般的安裝檔（2026-12-29）
+
+使用者 2026-12-29 要求：桌面版不要再用壓縮檔，「改成一般的安裝檔」。分支：`feat/unix-installers`。
+
+| 平台 | 以前 | 現在 | 使用者怎麼裝 |
+| :--- | :--- | :--- | :--- |
+| macOS（arm64、x64） | `Clickra.app` 壓成 zip | `clickra-desktop-osx-*.dmg` | 開啟後把 Clickra 拖到「應用程式」 |
+| Linux（x64、arm64） | tar.gz | `clickra-desktop-linux-*.AppImage` | 設為可執行後直接開啟 |
+
+- **dmg**：用 macOS 內建的 `hdiutil`，內容是 `Clickra.app` 和指向 `/Applications` 的連結。打包後會重新掛載，檢查簽章與檔案。dmg 不會改變第一次開啟的警告，macOS 仍是未公證的預覽版（使用者 2026-12-17 決定，見 [unix_arch_coverage_plan.md](unix_arch_coverage_plan.md) 第 7 節）。
+- **AppImage**：由 AppImage 專案的 `type2-runtime`（固定版本 `20251108` 並核對 SHA-256）加上 squashfs 映像組成，只需要 `squashfs-tools`。`AppRun` 是指向執行檔的連結，中間沒有額外的腳本。使用者的系統需要 FUSE（`fusermount3`），Ubuntu 桌面版已內建。
+- **路徑**：AppImage 執行時掛載在暫存資料夾，關閉後就消失。右鍵選單與變更語言後的重新開啟改用 `AppExecutable.RelaunchPath`，寫入的是 AppImage 檔案本身的位置。
+- **系統版本**：執行檔需要編譯機器的 glibc。`ubuntu-latest` 換到較新的系統後，4.2.0.0 到 4.2.3.0 的 Linux x64 桌面版需要 glibc 2.43，在 Ubuntu 24.04 打不開。Linux 下載檔固定在 `ubuntu-24.04` 編譯，打包時由 `scripts/check_glibc_floor.sh` 檢查，需要超過 glibc 2.39 就停止。
+- **命令列版**：維持壓縮檔，因為執行檔旁邊必須有函式庫檔案。Windows 的 zip 以前只有 `Clickra.exe`，少了 WebP 需要的檔案；現在補上，並改為從解壓縮後的檔案跑 CI 檢查。
+
+只能實機確認的項目：從瀏覽器下載後第一次開啟 dmg 與 App 的提示、各 Linux 桌面環境按兩下 AppImage 的反應。

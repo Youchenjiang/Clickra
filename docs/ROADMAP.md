@@ -181,9 +181,11 @@
 
     - [x] 刪除舊介面原始碼（4.0.2.0，[remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）
 
-    - [x] macOS 桌面版與安裝包（預覽：`Clickra.app` + `clickra-desktop-osx-arm64.zip`，ad-hoc 簽章）
+    - [x] macOS 桌面版與安裝包（預覽：`clickra-desktop-osx-arm64.dmg`、`clickra-desktop-osx-x64.dmg`，ad-hoc 簽章；4.2.3.0 以前是 zip）
 
-    - [x] Linux 桌面版與安裝包（預覽：`clickra-desktop-linux-x64.tar.gz`，GNOME）
+    - [x] Linux 桌面版與安裝包（預覽：`clickra-desktop-linux-x64.AppImage`、`clickra-desktop-linux-arm64.AppImage`，GNOME；4.2.3.0 以前是 tar.gz）
+
+    - [x] **階段：改用一般的安裝檔（`feat/unix-installers`，2026-12-29）**：macOS 改為 dmg、Linux 改為 AppImage；修正 Linux x64 桌面版在 Ubuntu 24.04 打不開（編譯環境固定在 Ubuntu 24.04 並檢查 glibc）；補上 Windows 命令列版缺少的 WebP 檔案。詳見 [unix_desktop_plan.md](specs/unix_desktop_plan.md) 第 8 節
 
     - [x] macOS／Linux 的右鍵整合（預覽：macOS `NSServices`＋`ServicesMenu.strings`；Linux Nautilus／Nemo／KDE／Thunar 設定檔與設定頁開關）
 
@@ -624,6 +626,7 @@
 | D30 | ✅ | DeepSource 主線 42 個舊問題（17 種，多為寫法） | `src/ClickraShell/`、`src/Clickra.CLI/Cli/`、`src/Clickra.Core/`、`tests/PdfRegression/` | 2026-12-29 已結案（`refactor/tech-debt`）：全部修正，PR #282 掃描新列出的 30 個也一併處理；CLI 收到錯誤輸入時改為正常結束，結束碼仍為 1 |
 | D31 | ✅ | 4.0 移除舊介面後沒人呼叫的程式，以及被吞掉的錯誤 | `ConversionTaskCleanup`、`DashboardPresentationController`、`PdfPrintPreviewQuery`、`PrintTextKeys`、`PrintBatchPlanner`、`ClickraShellProcess` | 2026-12-29 已結案（`refactor/tech-debt`）：前四個移除；列印預覽改用 `PrintBatchPlanner`，不再自己算一次；桌面版結束時重新呼叫 `ClickraShellProcess`，補回 4.0 漏接的步驟（清掉右鍵選單殘留程序，避免解除安裝時顯示仍在執行）；PDF 翻譯略過的步驟寫入記錄檔 |
 | D32 | ⚪ | 架構圖仍畫 3.x 的 Fluent 與原生視窗，沒有桌面版 | `scripts/architecture/generate_layers.py`、`docs/architecture/diagrams/` | 2026-12-29 盤點時發現：卡片清單要依 4.x 重寫，且產生器需要在 Windows 以 MSBuild 建置整個方案才能讀出引用關係，因此未併入 `refactor/tech-debt` |
+| D33 | ⚪ | Windows 安裝套件沒有附 Visual C++ 執行檔（`vcruntime140.dll`） | `scripts/build_common.ps1`、`packaging/msix/` | 2026-12-29 檢查命令列版時發現（`feat/unix-installers`）：`libwebp.dll` 需要它，但 Windows 沒有內建；沒裝過 Visual C++ 可轉散發套件的電腦可能無法讀寫 WebP。命令列版的 zip 已補上；Store 套件要先在乾淨的 Windows 上確認，再決定隨附檔案或宣告相依套件 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
