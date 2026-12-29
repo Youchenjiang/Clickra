@@ -657,7 +657,18 @@ jobs:
           set -o pipefail
           dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
 
-      - name: Package Unix Desktop preview archive
+      - name: Install packaging and display tools (Linux)
+        if: startsWith(matrix.rid, 'linux-')
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y squashfs-tools fuse3 xvfb openbox scrot xdotool libice6 libsm6 libfontconfig1 && exit 0
+            echo "apt-get attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
+          exit 1
+
+      - name: Package the desktop app (dmg or AppImage)
         shell: bash
         run: |
           bash scripts/package_unix_desktop.sh "${{ matrix.rid }}" "publish/ci/desktop-${{ matrix.rid }}" "tmp/unix-package"
@@ -667,19 +678,13 @@ jobs:
         if: startsWith(matrix.rid, 'linux-')
         shell: bash
         run: |
-          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
-          tar -xzf "tmp/unix-package/clickra-desktop-${{ matrix.rid }}.tar.gz" -C tmp/unix-unpacked
-          BIN="$PWD/tmp/unix-unpacked/clickra-desktop-${{ matrix.rid }}/Clickra.Desktop"
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+          BIN="$PWD/tmp/unix-package/clickra-desktop-${{ matrix.rid }}.AppImage"
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
           python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
           cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
-          for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y xvfb openbox scrot xdotool libice6 libsm6 libfontconfig1 && break
-            echo "apt-get attempt $attempt failed, retrying in 5s..."
-            sleep 5
-          done
           Xvfb :99 -screen 0 1280x800x24 &
           XVFB_PID=$!
           export DISPLAY=:99
@@ -777,6 +782,13 @@ jobs:
           printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Application\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/Thunar/sendto/clickra.desktop"
           XDG_DATA_HOME="$CM_XDG" launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-home.png" "" || rc=1
           XDG_DATA_HOME="$CM_XDG" CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-settings.png" "" || rc=1
+          # Clickra refreshed these entries when it started. They must name the AppImage, not the folder it was mounted in.
+          for entry in "$CM_XDG"/nautilus/scripts/* "$CM_XDG/nemo/actions/clickra.nemo_action" "$CM_XDG/kio/servicemenus/clickra.desktop" "$CM_XDG/Thunar/sendto/clickra.desktop"; do
+            if ! grep -qF "$BIN" "$entry" || grep -qF "/.mount_" "$entry"; then
+              echo "ERROR: right-click entry does not start the AppImage: $entry" | tee -a tmp/unix-probe/smoke.log
+              rc=1
+            fi
+          done
 
           # Section 5 right-click integration probe (4 Linux file managers + unsupported file)
           {
@@ -837,8 +849,10 @@ jobs:
         if: startsWith(matrix.rid, 'osx-')
         shell: bash
         run: |
-          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked
-          ditto -x -k "tmp/unix-package/clickra-desktop-${{ matrix.rid }}.zip" tmp/unix-unpacked
+          mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked tmp/unix-dmg
+          hdiutil attach "tmp/unix-package/clickra-desktop-${{ matrix.rid }}.dmg" -readonly -nobrowse -mountpoint tmp/unix-dmg
+          ditto tmp/unix-dmg/Clickra.app tmp/unix-unpacked/Clickra.app
+          hdiutil detach tmp/unix-dmg || hdiutil detach tmp/unix-dmg -force
           BIN="$PWD/tmp/unix-unpacked/Clickra.app/Contents/MacOS/Clickra.Desktop"
           printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
           printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
