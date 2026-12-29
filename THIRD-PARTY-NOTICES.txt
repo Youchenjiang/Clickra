@@ -296,5 +296,5 @@ Microsoft Visual C++ Runtime (vcruntime140.dll)
 Source: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
 License: Microsoft Visual Studio distributable code
 
-Distributed only in the Windows CLI archive, unmodified, because libwebp needs it.
+Distributed only in the Windows packages and the Windows CLI archive, unmodified, because libwebp needs it.
 Copyright (c) Microsoft Corporation. All rights reserved.

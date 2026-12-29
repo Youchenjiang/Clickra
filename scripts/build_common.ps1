@@ -122,6 +122,7 @@ function Copy-AssemblyLayout {
             Copy-Item "$Root/src/Clickra.Desktop/Assets/Fonts/OFL.txt" "$LayoutDir/Assets/Fonts/OFL.txt"
         }
     }
+    Copy-Item (Get-VcRuntimeFile) "$LayoutDir/"
     Copy-Item "$Root/$($script:ThirdPartyNoticesFile)" "$LayoutDir/"
     foreach ($bin in $ExtraBinaries) {
         Copy-Item "$PublishDir/$bin" "$LayoutDir/"
@@ -188,6 +189,7 @@ function Test-LayoutComplete {
         "resources.pri",
         "app.ico",
         "app.png",
+        $script:VcRuntimeFile,
         $script:ThirdPartyNoticesFile
     ) + $script:WebpRuntimeFiles
     $missing = $required | Where-Object { -not (Test-Path "$LayoutDir/$_") }
