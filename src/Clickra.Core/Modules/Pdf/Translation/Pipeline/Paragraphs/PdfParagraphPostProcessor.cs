@@ -16,36 +16,33 @@ internal static class PdfParagraphPostProcessor
         List<PdfParagraph> paragraphs,
         Func<PdfParagraph, bool> isHeadingParagraph)
     {
-        if (paragraphs.Count <= 1) return;
-
-        bool mergedAny = true;
-        while (mergedAny)
+        // A merged paragraph is taller, so the pairs are looked up again from the top of the page.
+        bool merged;
+        do
         {
-            mergedAny = false;
-            // Sort by Y1 descending (top to bottom on the page)
-            var sorted = paragraphs.OrderByDescending(p => p.Y1).ToList();
-
-            for (int i = 0; i < sorted.Count - 1; i++)
-            {
-                var p1 = sorted[i];
-                if (!CanStartVerticalMerge(p1, isHeadingParagraph)) continue;
-
-                for (int j = i + 1; j < sorted.Count; j++)
-                {
-                    var p2 = sorted[j];
-                    if (!CanMergeVerticalPair(p1, p2)) continue;
-
-                    // Merge p2 into p1
-                    p1.MergeWith(p2);
-
-                    // Remove p2 from the lists
-                    paragraphs.Remove(p2);
-                    mergedAny = true;
-                    break;
-                }
-                if (mergedAny) break;
-            }
+            merged = TryMergeOneVerticalPair(paragraphs, isHeadingParagraph);
         }
+        while (merged);
+    }
+
+    private static bool TryMergeOneVerticalPair(
+        List<PdfParagraph> paragraphs, Func<PdfParagraph, bool> isHeadingParagraph)
+    {
+        // Sort by Y1 descending (top to bottom on the page)
+        var sorted = paragraphs.OrderByDescending(p => p.Y1).ToList();
+        for (int i = 0; i < sorted.Count - 1; i++)
+        {
+            var upper = sorted[i];
+            if (!CanStartVerticalMerge(upper, isHeadingParagraph)) continue;
+
+            var lower = sorted.Skip(i + 1).FirstOrDefault(candidate => CanMergeVerticalPair(upper, candidate));
+            if (lower == null) continue;
+
+            upper.MergeWith(lower);
+            paragraphs.Remove(lower);
+            return true;
+        }
+        return false;
     }
 
     private static bool CanStartVerticalMerge(PdfParagraph paragraph, Func<PdfParagraph, bool> isHeadingParagraph)

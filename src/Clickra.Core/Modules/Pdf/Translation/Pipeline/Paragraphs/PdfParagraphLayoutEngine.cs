@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using Clickra.Core.Modules.Pdf.Translation.Model;
 using PdfSharp.Drawing;
 
@@ -11,141 +9,140 @@ internal static class PdfParagraphLayoutEngine
 {
     public static List<string> TokenizeTranslatedText(string text)
     {
-        var list = new List<string>();
-        var sb = new StringBuilder();
+        var tokens = new List<string>();
+        int wordStart = 0;
         int i = 0;
-        int len = text.Length;
-        while (i < len)
+        while (i < text.Length)
         {
-            if (TryTokenizeSpecialTag(text, len, list, sb, ref i))
-                continue;
-
-            char c = text[i];
-            if (c == '\n' || c == '\r')
+            int length = GetSeparateTokenLength(text, i);
+            if (length == 0)
             {
-                if (sb.Length > 0) { list.Add(sb.ToString()); sb.Clear(); }
-                list.Add("\n");
-                if (c == '\r' && i + 1 < len && text[i + 1] == '\n') i++;
                 i++;
                 continue;
             }
 
-            if (FontUtilities.IsCjkCharacter(c) || FontUtilities.IsLatinExtendedOrSymbol(c) || c == ' ')
-            {
-                if (sb.Length > 0) { list.Add(sb.ToString()); sb.Clear(); }
-                list.Add(c.ToString());
-                i++;
-                continue;
-            }
-
-            sb.Append(c);
-            i++;
+            if (i > wordStart) tokens.Add(text[wordStart..i]);
+            tokens.Add(text[i] is '\n' or '\r' ? "\n" : text.Substring(i, length));
+            i += length;
+            wordStart = i;
         }
-        if (sb.Length > 0) list.Add(sb.ToString());
-        return list;
+        if (text.Length > wordStart) tokens.Add(text[wordStart..]);
+        return tokens;
     }
 
-    private static bool TryTokenizeSpecialTag(string text, int len, List<string> list, StringBuilder sb, ref int i)
+    /// <summary>Length of a token that never joins its neighbors: a style tag, a formula mark, a line
+    /// break, a space or a CJK character. Zero when the character is part of an ordinary word.</summary>
+    private static int GetSeparateTokenLength(string text, int index)
     {
-        if (TryTokenizeBoldTag(text, list, sb, ref i)) return true;
-        return TryTokenizeVariableTag(text, len, list, sb, ref i);
-    }
+        ReadOnlySpan<char> rest = text.AsSpan(index);
+        if (rest.StartsWith("{b}")) return 3;
+        if (rest.StartsWith("{/b}")) return 4;
+        if (rest.StartsWith("{v") && rest.Length > 2)
+        {
+            int end = rest.IndexOf('}');
+            if (end >= 0) return end + 1;
+        }
+        if (rest.StartsWith("\r\n")) return 2;
 
-    private static bool TryTokenizeBoldTag(string text, List<string> list, StringBuilder sb, ref int i)
-    {
-        if (text.AsSpan(i).StartsWith("{b}"))
-        {
-            if (sb.Length > 0) { list.Add(sb.ToString()); sb.Clear(); }
-            list.Add("{b}");
-            i += 3;
-            return true;
-        }
-        if (text.AsSpan(i).StartsWith("{/b}"))
-        {
-            if (sb.Length > 0) { list.Add(sb.ToString()); sb.Clear(); }
-            list.Add("{/b}");
-            i += 4;
-            return true;
-        }
-        return false;
-    }
-
-    private static bool TryTokenizeVariableTag(string text, int len, List<string> list, StringBuilder sb, ref int i)
-    {
-        if (text[i] == '{' && i + 2 < len && text[i + 1] == 'v')
-        {
-            int j = text.IndexOf('}', i);
-            if (j != -1)
-            {
-                if (sb.Length > 0) { list.Add(sb.ToString()); sb.Clear(); }
-                list.Add(text.Substring(i, j - i + 1));
-                i = j + 1;
-                return true;
-            }
-        }
-        return false;
+        char c = rest[0];
+        bool standsAlone = c is '\n' or '\r' or ' ' ||
+            FontUtilities.IsCjkCharacter(c) || FontUtilities.IsLatinExtendedOrSymbol(c);
+        return standsAlone ? 1 : 0;
     }
 
     public static List<PdfLayoutRow> LayoutParagraph(List<string> tokens, XFont font, List<MathFormula> formulas, double maxWidth, double fontSize, double averageFontSize, XGraphics gfx)
     {
-        var rows = new List<PdfLayoutRow>();
-        var currentRow = new PdfLayoutRow();
-        double currentX = 0;
-
+        var builder = new RowBuilder(maxWidth);
         foreach (var token in tokens)
         {
             if (token == "\n")
             {
-                rows.Add(currentRow);
-                currentRow = new PdfLayoutRow();
-                currentX = 0;
-                continue;
+                builder.StartRow();
             }
-
-            if (token is "{b}" or "{/b}")
+            else if (token is "{b}" or "{/b}")
             {
-                currentRow.Elements.Add(new PdfLayoutElement
+                builder.AddStyleMarker(token);
+            }
+            else
+            {
+                var measured = MeasureTokenWidth(new TokenMeasureOptions(token, font, formulas, fontSize, averageFontSize, gfx));
+                AddMeasuredToken(builder, token, measured, font, gfx);
+            }
+        }
+        return builder.Finish();
+    }
+
+    private static void AddMeasuredToken(
+        RowBuilder builder, string token, MeasuredTokenInfo measured, XFont font, XGraphics gfx)
+    {
+        if (measured.Width > builder.MaxWidth && !measured.IsFormula)
+        {
+            var parts = SplitAfterBreakCharacters(token);
+            if (parts.Count > 1)
+            {
+                foreach (string part in parts)
                 {
-                    Text = token,
-                    IsStyleMarker = true,
-                    StyleBold = token == "{b}",
-                    Width = 0
-                });
-                continue;
+                    double width = gfx.MeasureString(FontUtilities.NormalizeMathValue(part), font).Width;
+                    builder.Add(new PdfLayoutElement { Text = part, IsFormula = false, FormulaId = -1, Width = width });
+                }
+                return;
             }
-
-            var measured = MeasureTokenWidth(new TokenMeasureOptions(token, font, formulas, fontSize, averageFontSize, gfx));
-            bool isFormula = measured.IsFormula;
-            int formulaId = measured.FormulaId;
-            double width = measured.Width;
-
-            if (width > maxWidth && !isFormula && token.Length > 1 && token != " " &&
-                TrySplitOverlongToken(token, font, maxWidth, gfx, ref currentRow, ref rows, ref currentX))
-            {
-                continue;
-            }
-
-            if (currentX + width > maxWidth && currentRow.Elements.Count > 0)
-            {
-                rows.Add(currentRow);
-                currentRow = new PdfLayoutRow();
-                currentX = 0;
-                if (token == " ") continue;
-            }
-
-            currentRow.Elements.Add(new PdfLayoutElement
-            {
-                Text = token,
-                IsFormula = isFormula,
-                FormulaId = formulaId,
-                Width = width
-            });
-            currentX += width;
         }
 
-        if (currentRow.Elements.Count > 0) rows.Add(currentRow);
+        // A space that would open a new row is left out.
+        if (token == " " && builder.NeedsNewRowFor(measured.Width))
+        {
+            builder.StartRow();
+            return;
+        }
 
-        return rows;
+        builder.Add(new PdfLayoutElement
+        {
+            Text = token,
+            IsFormula = measured.IsFormula,
+            FormulaId = measured.FormulaId,
+            Width = measured.Width
+        });
+    }
+
+    /// <summary>Fills rows from left to right and opens a new one when the next element does not fit.</summary>
+    private sealed class RowBuilder(double maxWidth)
+    {
+        private readonly List<PdfLayoutRow> _rows = [];
+        private PdfLayoutRow _current = new();
+        private double _x;
+
+        public double MaxWidth { get; } = maxWidth;
+
+        public bool NeedsNewRowFor(double width) => _x + width > MaxWidth && _current.Elements.Count > 0;
+
+        public void StartRow()
+        {
+            _rows.Add(_current);
+            _current = new PdfLayoutRow();
+            _x = 0;
+        }
+
+        public void AddStyleMarker(string token) => _current.Elements.Add(new PdfLayoutElement
+        {
+            Text = token,
+            IsStyleMarker = true,
+            StyleBold = token == "{b}",
+            Width = 0
+        });
+
+        public void Add(PdfLayoutElement element)
+        {
+            if (NeedsNewRowFor(element.Width)) StartRow();
+            _current.Elements.Add(element);
+            _x += element.Width;
+        }
+
+        public List<PdfLayoutRow> Finish()
+        {
+            if (_current.Elements.Count > 0) _rows.Add(_current);
+            return _rows;
+        }
     }
 
     private readonly record struct TokenMeasureOptions(
@@ -199,49 +196,19 @@ internal static class PdfParagraphLayoutEngine
         return new MeasuredTokenInfo(false, -1, opts.Gfx.MeasureString(FontUtilities.NormalizeMathValue(opts.Token), opts.Font).Width);
     }
 
-    private static bool TrySplitOverlongToken(
-        string token,
-        XFont font,
-        double maxWidth,
-        XGraphics gfx,
-        ref PdfLayoutRow currentRow,
-        ref List<PdfLayoutRow> rows,
-        ref double currentX)
+    /// <summary>Splits a long address or name after each character a line may break at.</summary>
+    private static List<string> SplitAfterBreakCharacters(string token)
     {
-        char[] breakChars = ['/', '-', '.', '_', '='];
-        var subTokens = new List<string>();
-        var sb2 = new StringBuilder();
-        foreach (char ch in token)
+        var parts = new List<string>();
+        int start = 0;
+        for (int i = 0; i < token.Length; i++)
         {
-            if (Array.IndexOf(breakChars, ch) >= 0)
-            {
-                sb2.Append(ch);
-                subTokens.Add(sb2.ToString());
-                sb2.Clear();
-            }
-            else
-            {
-                sb2.Append(ch);
-            }
-        }
-        if (sb2.Length > 0) subTokens.Add(sb2.ToString());
+            if (token[i] is not ('/' or '-' or '.' or '_' or '=')) continue;
 
-        if (subTokens.Count > 1)
-        {
-            foreach (var sub in subTokens)
-            {
-                double subWidth = gfx.MeasureString(FontUtilities.NormalizeMathValue(sub), font).Width;
-                if (currentX + subWidth > maxWidth && currentRow.Elements.Count > 0)
-                {
-                    rows.Add(currentRow);
-                    currentRow = new PdfLayoutRow();
-                    currentX = 0;
-                }
-                currentRow.Elements.Add(new PdfLayoutElement { Text = sub, IsFormula = false, FormulaId = -1, Width = subWidth });
-                currentX += subWidth;
-            }
-            return true;
+            parts.Add(token[start..(i + 1)]);
+            start = i + 1;
         }
-        return false;
+        if (start < token.Length) parts.Add(token[start..]);
+        return parts;
     }
 }
