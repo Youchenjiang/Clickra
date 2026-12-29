@@ -50,7 +50,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - Office 改走 COM（2026-12-29，`refactor/office-com-direct`）：`TestSuite.AutomationObject` 以 C# 寫的假自動化物件，經由真正的 COM 指標檢查參數、參考計數、錯誤與忙碌重試，在 Windows 上另外控制系統內建的物件；`TestSuite.OfficeExport` 用假的 Office 檢查三個程式的呼叫順序、使用者開著的 PowerPoint、進度、失敗、取消、逾時、哪一個行程可以結束，以及引擎選擇與 LibreOffice 備援。另有守衛：`src/` 不得出現 PowerShell。桌面測試檢查通知的文字與啟動參數；真的送出通知與點選只能實機驗。
 - 依電腦狀態而定的行為（2026-12-29，`refactor/test-seams`）：`DesktopServices` 把印表機、Office 引擎與外部開啟交給畫面邏輯，測試改給假的；`IOfficeEngineSource` 讓 Core 的用例也能換。
   - `TestSuite.OfficeEngineState`（Core）：沒有任何引擎、選了沒裝的引擎、設定頁的摘要、引擎忙碌時的等待與取消。
-  - `TestSuite.OfficeWaiting`：精簡視窗沒有 Office 工具時不開始轉檔；PowerPoint 忙碌時的文字、輪到後繼續並自動關閉；等待中與檢查中按停止。
+  - `TestSuite.OfficeWaiting`：精簡視窗沒有 Office 工具時不開始轉檔，只裝需要的那一個程式就能轉；PowerPoint 忙碌時的文字、輪到後繼續並自動關閉；等待中與檢查中按停止。
   - `TestSuite.PrinterStates`：沒有印表機、列印服務出錯、還在找印表機、儲存的印表機已移除、只能單面列印，以及設定頁的清單。
   - `TestSuite.OpeningOutside`：三個平台各自啟動的程式與失敗時的退路、記錄檔與問題回報；歷史列的開啟資料夾、再轉一次、繼續，在檔案、資料夾或磁碟機不見時的說明與按鈕（磁碟機只在 Windows 測）。
   - `TestSuite.ClosingWhileWorking`：關閉時的詢問、停止、在背景繼續、記住選擇、詢問時剛好做完、從系統匣叫回視窗。

@@ -41,7 +41,7 @@
 1. **跨平台剩餘項目（規則為 4.2 之前完成）：已於 4.2.1.0 完成**（PR #281，2026-12-29 發布）：Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、macOS／Linux GIF 輸出、macOS HEIC／TIFF 支援；仍不做項目為 Linux HEIC（無相容授權方案）與 macOS 簽章（維持未簽章預覽），見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
 2. **技術債清理（`refactor/tech-debt`）：已完成**：技術債表的 `D4`、`D5`、`D12–D21` 全部結案（2026-12-29），轉檔結果不變；同一分支另修正翻譯沒有使用當次所選服務的問題，以及發布流程的附件檢查。使用者另指示一併清完 SonarCloud 的 302 個與 DeepSource 的 42 個舊問題（`D29`、`D30`），並處理沒人呼叫的程式（`D31`）；架構圖仍是 3.x 版面，需在 Windows 重畫（`D32`）。
 3. **Office 改走 COM（`refactor/office-com-direct`）：已於 4.2.3.0 發布（PR #284，2026-12-29）**：Word／Excel／PowerPoint 轉 PDF 與右鍵完成通知都不再啟動 PowerShell（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節）。使用者已在自己的 Windows 上確認真正的 Office 轉檔正常（2026-12-29）；右鍵完成通知還沒確認。
-4. **補測試與商店版缺檔（`refactor/test-seams`）：已完成**，發現的兩個問題記在 `D34`、`D35`：
+4. **補測試與商店版缺檔（`refactor/test-seams`）：已完成**，發現的兩個問題中 `D34` 已修正，`D35` 待處理：
    - 補齊受測接縫：引擎狀態（PowerPoint 忙碌、沒有 Office 工具）、印表機來源、外部開啟、關閉視窗時的詢問都已可替換並補上測試（`refactor/test-seams`，見 [testing_status.md](development/testing_status.md) 第 2 節）；檔案挑選視窗在畫面的程式碼裡，仍不測。原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除。
    - 商店版沒有附 `vcruntime140.dll`（`D33`）：已改為隨附，並在 CI 檢查。
 5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -635,7 +635,7 @@
 | D31 | ✅ | 4.0 移除舊介面後沒人呼叫的程式，以及被吞掉的錯誤 | `ConversionTaskCleanup`、`DashboardPresentationController`、`PdfPrintPreviewQuery`、`PrintTextKeys`、`PrintBatchPlanner`、`ClickraShellProcess` | 2026-12-29 已結案（`refactor/tech-debt`）：前四個移除；列印預覽改用 `PrintBatchPlanner`，不再自己算一次；桌面版結束時重新呼叫 `ClickraShellProcess`，補回 4.0 漏接的步驟（清掉右鍵選單殘留程序，避免解除安裝時顯示仍在執行）；PDF 翻譯略過的步驟寫入記錄檔 |
 | D32 | ⚪ | 架構圖仍畫 3.x 的 Fluent 與原生視窗，沒有桌面版 | `scripts/architecture/generate_layers.py`、`docs/architecture/diagrams/` | 2026-12-29 盤點時發現：卡片清單要依 4.x 重寫，且產生器需要在 Windows 以 MSBuild 建置整個方案才能讀出引用關係，因此未併入 `refactor/tech-debt` |
 | D33 | ✅ | Windows 安裝套件沒有附 Visual C++ 執行檔（`vcruntime140.dll`） | `scripts/build_common.ps1`、`packaging/msix/` | 2026-12-29 檢查命令列版時發現（`feat/unix-installers`）：`libwebp.dll` 需要它，但 Windows 沒有內建；沒裝過 Visual C++ 可轉散發套件的電腦可能無法讀寫 WebP。命令列版的 zip 已補上。同日於 `refactor/test-seams` 結案：4.2.4.0 的打包紀錄確認 Store 套件沒有這個檔案，而四個 `libwebp*`／`libsharpyuv` 執行檔的匯入表都需要它；選擇隨附檔案，因為命令列版已用同一種做法，也不必讓 Store 另外下載相依套件。缺檔就不能打包；CI 用 `scripts/add_vc_runtime.ps1` 檢查 `libwebp.dll` 沒有它就載入失敗、有它就能載入，並用 `scripts/check_windows_imports.py` 檢查其他執行檔 |
-| D34 | ⚪ | 只裝一部分 Microsoft Office 的電腦，右鍵精簡視窗會說「找不到 Office 轉檔工具」 | `src/Clickra.Desktop/ViewModels/CompactProgressViewModel.cs`（`PrepareRunAsync`） | 2026-12-29 補測試時發現（`refactor/test-seams`）：轉檔前檢查的是 Word、Excel、PowerPoint 三個都有，所以只有 Word、又沒有 LibreOffice 時，Word 檔也不會開始轉；主視窗與安靜模式只檢查需要的那一個，不受影響。改用 `IsOfficeCommandReady(Command)` 並先補會失敗的測試，另開 `fix/` 分支 |
+| D34 | ✅ | 只裝一部分 Microsoft Office 的電腦，右鍵精簡視窗會說「找不到 Office 轉檔工具」 | `src/Clickra.Desktop/ViewModels/CompactProgressViewModel.cs`（`PrepareRunAsync`） | 2026-12-29 補測試時發現（`refactor/test-seams`）：轉檔前檢查的是 Word、Excel、PowerPoint 三個都有，所以只有 Word、又沒有 LibreOffice 時，Word 檔也不會開始轉；主視窗與安靜模式只檢查需要的那一個，不受影響。同一分支結案（依使用者指示一併修正）：改用 `LibreOfficeSettingsController.HasEngineFor`，只看該檔案需要的程式或 LibreOffice；先補了修正前會失敗的測試 |
 | D35 | ⚪ | macOS／Linux 打不開路徑含有 `"` 的資料夾 | `src/Clickra.Desktop/ViewModels/ExternalOpener.cs` | 2026-12-29 補測試時發現（`refactor/test-seams`）：參數是一整串加引號的文字，路徑本身有引號就會斷開；改用 `ArgumentList`。Windows 檔名不能有引號，不受影響 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
