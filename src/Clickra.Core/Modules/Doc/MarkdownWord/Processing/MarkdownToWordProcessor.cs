@@ -311,7 +311,21 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             }
             var p = new XElement(W + "p", pPr);
             AppendInlines(p, inline, false, false, null);
+            if (p.Descendants(W + "drawing").Any()) LetLinesGrow(pPr);
             return p;
+        }
+
+        /// <summary>Word cuts a picture off at an exact line height, so a paragraph with a picture grows with it.</summary>
+        private void LetLinesGrow(XElement paragraphProperties)
+        {
+            XElement? spacing = paragraphProperties.Element(W + SpacingElementName);
+            if (spacing is null)
+            {
+                spacing = new XElement(W + SpacingElementName,
+                    new XAttribute(W + "line", PointsToTwips(_layout.BodyLineHeightPoints)));
+                paragraphProperties.Add(spacing);
+            }
+            spacing.SetAttributeValue(W + LineRuleAttributeName, "atLeast");
         }
 
         private XElement CreateTextParagraph(string text, string style, int indentTwips = 0, bool bodyParagraph = false) =>
