@@ -67,6 +67,16 @@ input {
   transition: fill-opacity 0.2s;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  #view {
+    scroll-behavior: auto;
+  }
+
+  .layer-section {
+    transition: none;
+  }
+}
+
 #view svg {
   display: block;
   margin: 0 auto;
