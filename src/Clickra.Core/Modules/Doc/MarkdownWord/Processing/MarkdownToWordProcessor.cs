@@ -127,6 +127,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                 new XAttribute(XNamespace.Xmlns + "a", A),
                 new XAttribute(XNamespace.Xmlns + "pic", PIC),
                 body);
+            WordPropertyOrder.Apply(root);
 
             string tempPath = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
             using FileBackupScope backupScope = FileBackupScope.Create(outputPath);
@@ -297,6 +298,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
             if (numberingId is not null)
             {
                 pPr.Element(W + "ind")?.Remove();
+                pPr.Element(W + SpacingElementName)?.Remove();
                 int textIndent = indentTwips + PointsToTwips((numberingLevel + 1) * _layout.ListIndentPoints);
                 pPr.Add(new XElement(W + "ind",
                     new XAttribute(W + "left", textIndent),
@@ -691,6 +693,7 @@ public sealed class MarkdownToWordProcessor : MarkdownSingleFileProcessorBase
                     new XElement(W + "tblBorders",
                         TableBorder("top"), TableBorder("left"), TableBorder(BottomSideName), TableBorder(RightSideName),
                         TableBorder("insideH"), TableBorder("insideV")))));
+            WordPropertyOrder.Apply(styles);
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), styles);
         }
 
