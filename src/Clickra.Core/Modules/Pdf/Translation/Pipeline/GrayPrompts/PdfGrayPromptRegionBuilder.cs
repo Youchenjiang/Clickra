@@ -146,7 +146,10 @@ internal static class PdfGrayPromptRegionBuilder
                 result.Add(new TableMaskRegion(b.Left, b.Bottom, b.Right, b.Top));
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Using the gray boxes found before the page's drawing data failed", ex);
+        }
         return result;
     }
 
@@ -159,16 +162,10 @@ internal static class PdfGrayPromptRegionBuilder
     public static bool TryExtractRgb(IColor color, out double r, out double g, out double b)
     {
         r = g = b = 0;
-        try
-        {
-            if (color is RGBColor rgb)
-            {
-                r = rgb.R; g = rgb.G; b = rgb.B;
-                return true;
-            }
-        }
-        catch { }
-        return false;
+        if (color is not RGBColor rgb) return false;
+
+        r = rgb.R; g = rgb.G; b = rgb.B;
+        return true;
     }
 
     public static bool IsLightGrayRgb(double r, double g, double b)

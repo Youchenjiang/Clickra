@@ -8,23 +8,10 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 
 internal static class PdfDiagramMaskBuilder
 {
-    public static bool OverlapsWithLargeImage(PdfParagraph para, Page pigPage)
-    {
-        try
-        {
-            foreach (var region in GetLargeDiagramBounds(pigPage))
-            {
-                bool intersectX = para.X0 <= region.X1 && para.X1 >= region.X0;
-                bool intersectY = para.Y0 <= region.Y1 && para.Y1 >= region.Y0;
-                if (intersectX && intersectY)
-                {
-                    return true;
-                }
-            }
-        }
-        catch { }
-        return false;
-    }
+    public static bool OverlapsWithLargeImage(PdfParagraph para, Page pigPage) =>
+        GetLargeDiagramBounds(pigPage).Any(region =>
+            para.X0 <= region.X1 && para.X1 >= region.X0 &&
+            para.Y0 <= region.Y1 && para.Y1 >= region.Y0);
 
     public static List<TableMaskRegion> SplitWideDiagramMaskRegionsByColumn(
         List<TableMaskRegion> regions, double pageWidth)
@@ -101,7 +88,10 @@ internal static class PdfDiagramMaskBuilder
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Using the pictures found before the page's drawing data failed", ex);
+        }
         return bounds;
     }
 

@@ -92,7 +92,10 @@ public static class PostProcessor
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Keeping e-mail addresses as the service returned them", ex);
+        }
         return translatedText;
     }
 
@@ -179,7 +182,10 @@ public static class PostProcessor
 
             translatedText = LeadingFormulaArtifactRegex.Replace(translatedText, "").Trim();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Keeping formula marks as the service returned them", ex);
+        }
         return translatedText;
     }
 

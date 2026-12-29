@@ -75,7 +75,7 @@ public static class PdfTranslationPipeline
         string providerName = string.Empty;
         int sourcePages = 0;
 
-        try { PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver(); } catch { }
+        UseClickraFonts();
         try
         {
             using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -191,6 +191,20 @@ public static class PdfTranslationPipeline
         }
     }
 
+    /// <summary>PDFsharp accepts a font resolver only once, before its first font is used.</summary>
+    private static void UseClickraFonts()
+    {
+        if (PdfSharp.Fonts.GlobalFontSettings.FontResolver is ClickraFontResolver) return;
+        try
+        {
+            PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver();
+        }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Using the fonts PDFsharp already has", ex);
+        }
+    }
+
     /// <summary>Collects human-readable layout warnings from the rebuilt document
     /// diagnostics, one entry per violated health threshold.</summary>
     private static List<string> CollectLayoutWarnings(PdfTranslationLayoutSummary layoutSummary, int overflowEntries, int guardClipEntries)
@@ -269,12 +283,6 @@ public static class PdfTranslationPipeline
 
     public static string PostProcessTranslation(string originalText, string translatedText, string targetLang) =>
         TranslationPostProcessor.PostProcessTranslation(originalText, translatedText, targetLang);
-
-    // Compatibility surface for the existing figure regression contract. The
-    // classifier owns the implementation; keep this private forwarding method
-    // so older reflection-based tests continue to exercise the same rule.
-    private static bool IsLikelyBarChartAxisLabel(PdfParagraph para) =>
-        PdfChartLabelClassifier.IsLikelyBarChartAxisLabel(para);
 
     private static UglyToad.PdfPig.PdfDocument OpenPigDocument(string inputPath)
     {

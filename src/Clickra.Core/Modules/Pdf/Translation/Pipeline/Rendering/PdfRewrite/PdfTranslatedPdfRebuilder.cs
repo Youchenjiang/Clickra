@@ -79,7 +79,10 @@ internal static class PdfTranslatedPdfRebuilder
         {
             gfx.Internals.ContentStringBuilder?.Append(" /NormalState gs ");
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Drawing without resetting the page's blend state", ex);
+        }
 
         ApplyLayoutPlanning(new LayoutPlanningOptions(gfx, paragraphs, targetFontName, pageWidthPts, pageHeightPts, tableMaskRegions, diagramMaskRegions, layoutSummary));
 
@@ -168,8 +171,9 @@ internal static class PdfTranslatedPdfRebuilder
             translatableFonts.ExceptWith(protectedOnlyFonts);
             return PdfFontStripper.StripTextFromPage(page, translatableFonts);
         }
-        catch
+        catch (Exception ex)
         {
+            PdfTranslationFallbackLog.Skipped("Covering the source text instead of removing it", ex);
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
     }
@@ -178,17 +182,25 @@ internal static class PdfTranslatedPdfRebuilder
     {
         try
         {
-            var extGStatesProp = typeof(PdfResources).GetProperty("ExtGStates", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-            if (extGStatesProp?.GetValue(page.Resources) is PdfDictionary extGStates && !extGStates.Elements.ContainsKey("/NormalState"))
+            PdfDictionary resources = page.Resources;
+            PdfDictionary? graphicsStates = resources.Elements.GetDictionary("/ExtGState");
+            if (graphicsStates == null)
             {
-                var normalState = new PdfDictionary();
-                normalState.Elements["/BM"] = new PdfName("/Normal");
-                normalState.Elements["/op"] = new PdfBoolean(false);
-                normalState.Elements["/OP"] = new PdfBoolean(false);
-                extGStates.Elements["/NormalState"] = normalState;
+                graphicsStates = new PdfDictionary();
+                resources.Elements["/ExtGState"] = graphicsStates;
             }
+            if (graphicsStates.Elements.ContainsKey("/NormalState")) return;
+
+            var normalState = new PdfDictionary();
+            normalState.Elements["/BM"] = new PdfName("/Normal");
+            normalState.Elements["/op"] = new PdfBoolean(false);
+            normalState.Elements["/OP"] = new PdfBoolean(false);
+            graphicsStates.Elements["/NormalState"] = normalState;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Drawing without the default blend state", ex);
+        }
     }
 
     private sealed record LayoutPlanningOptions(
@@ -595,7 +607,10 @@ internal static class PdfTranslatedPdfRebuilder
                 MapSingleAnnotationToParagraphs(page.Annotations[i], paragraphs);
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Leaving the page's remaining links where they are", ex);
+        }
     }
 
     private static void MapSingleAnnotationToParagraphs(PdfAnnotation annot, List<PdfParagraph> paragraphs)

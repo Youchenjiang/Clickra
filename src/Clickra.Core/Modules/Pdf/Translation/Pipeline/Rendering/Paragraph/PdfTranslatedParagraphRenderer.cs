@@ -430,7 +430,10 @@ internal static class PdfTranslatedParagraphRenderer
                     }
                     // else: keep original annotation rect (avoid bad spatial fallback)
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    PdfTranslationFallbackLog.Skipped("Leaving a link where it is", ex);
+                }
             }
         }
 
