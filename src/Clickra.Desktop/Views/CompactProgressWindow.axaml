@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Clickra.Desktop.ViewModels"
         xmlns:controls="using:Clickra.Desktop.Views.Controls"
+        xmlns:shared="using:Clickra.Desktop.Controls"
         xmlns:l="using:Clickra.Desktop.L10n"
         x:Class="Clickra.Desktop.Views.CompactProgressWindow"
         x:DataType="vm:CompactProgressViewModel"
@@ -123,8 +124,8 @@
                     <TextBlock Text="{Binding PasswordError}" Foreground="{DynamicResource Clk.Danger}" FontSize="12" TextWrapping="Wrap"
                                IsVisible="{Binding HasPasswordError}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
-                        <TextBox Grid.Column="0" Name="PasswordBox" Text="{Binding PasswordInput}" PasswordChar="●"
-                                 PlaceholderText="{l:T ui_password_enter}" VerticalContentAlignment="Center" />
+                        <shared:SecretTextBox Grid.Column="0" Name="PasswordBox" Text="{Binding PasswordInput}"
+                                              PlaceholderText="{l:T ui_password_enter}" VerticalContentAlignment="Center" />
                         <Button Grid.Column="1" Classes="primary" Content="{l:T ui_password_unlock_and_continue}"
                                 Command="{Binding SubmitPassword}" MinHeight="34" Padding="14,0" FontSize="13" />
                     </Grid>

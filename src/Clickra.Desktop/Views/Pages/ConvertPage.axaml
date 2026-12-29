@@ -739,7 +739,7 @@
                                                 </StackPanel>
                                                 <StackPanel Spacing="6">
                                                     <TextBlock Classes="optLabel" Text="{l:T ui_translate_api_key}" />
-                                                    <TextBox Text="{Binding Options.AiApiKey}" PasswordChar="●" RevealPassword="False" />
+                                                    <controls:SecretTextBox Text="{Binding Options.AiApiKey}" />
                                                 </StackPanel>
                                             </controls:OptionRow>
                                             <CheckBox Content="{l:T ui_translate_remember_this_service}" IsChecked="{Binding Options.RememberAi}" />
@@ -755,7 +755,7 @@
                                     <StackPanel Classes="optGap" Spacing="14" IsVisible="{Binding Options.IsDecrypt}">
                                         <StackPanel Spacing="14" IsVisible="{Binding Options.DecryptNeedsPassword}">
                                             <TextBlock Classes="optLabel" Text="{l:T ui_decrypt_password}" />
-                                            <TextBox Text="{Binding Options.Password}" PasswordChar="●" RevealPassword="False" />
+                                            <controls:SecretTextBox Text="{Binding Options.Password}" />
                                         </StackPanel>
                                         <TextBlock IsVisible="{Binding Options.DecryptNoPassword}" TextWrapping="Wrap" FontSize="14"
                                                    Text="{Binding Options.DecryptNoPasswordText}" />
@@ -873,7 +873,7 @@
                                                 <TextBlock Text="{Binding PasswordError}" Foreground="{DynamicResource Clk.Danger}" FontSize="13"
                                                            IsVisible="{Binding HasPasswordError}" />
                                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-                                                    <TextBox Text="{Binding PasswordInput}" PasswordChar="●" PlaceholderText="{l:T ui_password_enter}" />
+                                                    <controls:SecretTextBox Text="{Binding PasswordInput}" PlaceholderText="{l:T ui_password_enter}" />
                                                     <Button Grid.Column="1" Classes="subtle" Content="{l:T ui_password_stop_all}" Command="{Binding CancelAll}" />
                                                     <Button Grid.Column="2" Classes="secondary" Content="{l:T ui_password_skip_this_file}" Command="{Binding SkipPassword}" />
                                                     <Button Grid.Column="3" Classes="primary" Content="{Binding UnlockText}" Command="{Binding SubmitPassword}" />
