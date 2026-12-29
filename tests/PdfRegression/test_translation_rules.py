@@ -46,48 +46,75 @@ def is_mono_font(font_name):
     return any(m in font_name for m in MONO_FONTS)
 
 
+def text_blocks(page):
+    return [b for b in page.get_text("dict")["blocks"] if b.get("type") == 0]
+
+
+def text_of(line):
+    return "".join(s.get("text", "") for s in line["spans"]).strip()
+
+
+def rect_of(line):
+    boxes = [s["bbox"] for s in line["spans"]]
+    return fitz.Rect(min(b[0] for b in boxes), min(b[1] for b in boxes),
+                     max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def text_lines(page):
+    """Each line that has text, with that text."""
+    for block in text_blocks(page):
+        for line in block.get("lines", []):
+            if text := text_of(line):
+                yield line, text
+
+
+def open_pair(pdf_key, fixture_name):
+    """The source and the translated document, or None after a failed check when one is missing."""
+    src_path = SOURCE_DIR / SOURCE_MAP[pdf_key]
+    trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
+    if not src_path.exists() or not trans_path.exists():
+        results.check(f"{pdf_key}: {fixture_name} fixtures exist", False, f"{src_path} / {trans_path}")
+        return None
+    return fitz.open(str(src_path)), fitz.open(str(trans_path))
+
+
+def reference_lines(doc):
+    """The page number, line and text of every line inside a references section."""
+    in_refs = False
+    for page_no, page in enumerate(doc):
+        for line, text in text_lines(page):
+            if REF_HEADING_RE.match(text):
+                in_refs = True
+            elif in_refs and REF_TERMINATORS.match(text):
+                in_refs = False
+            elif in_refs:
+                yield page_no, line, text
+
+
+def first_text(page):
+    blocks = page.get_text("dict")["blocks"]
+    return "".join(s.get("text", "") for s in blocks[0]["lines"][0]["spans"][:1]) if blocks else ""
+
+
+def is_short_right_text(line, text):
+    return len(text) < 60 and ENG_RE.search(text) and min(s["bbox"][0] for s in line["spans"]) > 200
+
+
 # ============================================================
 # Test: §2.F References section bypass
 # ============================================================
 def test_references_bypass(pdf_key):
     print(f"\n--- §2.F References bypass: {pdf_key} ---")
-    src_path = SOURCE_DIR / SOURCE_MAP[pdf_key]
-    trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
-    if not src_path.exists() or not trans_path.exists():
-        results.check(f"{pdf_key}: references fixtures exist", False, f"{src_path} / {trans_path}")
+    docs = open_pair(pdf_key, "references")
+    if docs is None:
         return
 
-    src_doc = fitz.open(str(src_path))
-    trans_doc = fitz.open(str(trans_path))
-
-    in_refs = False
-    violations = []
-
-    for p, src_page in enumerate(src_doc):
-        trans_page = trans_doc[p]
-
-        for b in src_page.get_text("dict")["blocks"]:
-            if b.get("type") != 0:
-                continue
-            for line in b.get("lines", []):
-                line_text = "".join(s.get("text", "") for s in line["spans"]).strip()
-                if not line_text:
-                    continue
-
-                if REF_HEADING_RE.match(line_text):
-                    in_refs = True
-                    continue
-
-                if in_refs and REF_TERMINATORS.match(line_text):
-                    in_refs = False
-                    continue
-
-                if in_refs and ENG_RE.search(line_text) and len(line_text) < 60:
-                    x0 = min(s["bbox"][0] for s in line["spans"])
-                    if x0 > 200:
-                        trans_text = "".join(s.get("text", "") for s in trans_page.get_text("dict")["blocks"][0]["lines"][0]["spans"][:1]) if trans_page.get_text("dict")["blocks"] else ""
-                        if CJK_RE.search(trans_text):
-                            violations.append(f"p{p+1}: '{line_text[:40]}'")
+    src_doc, trans_doc = docs
+    violations = [
+        f"p{page_no + 1}: '{text[:40]}'"
+        for page_no, line, text in reference_lines(src_doc)
+        if is_short_right_text(line, text) and CJK_RE.search(first_text(trans_doc[page_no]))
+    ]
 
     results.check(f"{pdf_key}: references not translated", len(violations) == 0,
                   f"{len(violations)} violations" if violations else "")
@@ -126,67 +153,40 @@ def test_author_block(pdf_key):
     trans_doc.close()
 
 
+def is_diagram_label(text):
+    return (len(text) <= 20 and ENG_RE.search(text)
+            and not re.match(r"^\d|^\(|^Fig|^Table|^Note|^http", text))
+
+
+def center_distance(a, b):
+    dx = (a.x0 + a.x1) / 2 - (b.x0 + b.x1) / 2
+    dy = (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2
+    return (dx ** 2 + dy ** 2) ** 0.5
+
+
+def has_translation_near(label, block):
+    around = fitz.Rect(label.x0 - 15, label.y0 - 15, label.x1 + 15, label.y1 + 15)
+    translated = (rect_of(line) for line in block.get("lines", []) if CJK_RE.search(text_of(line)))
+    return any(around.intersects(rect) and center_distance(rect, label) < 40 for rect in translated)
+
+
+def count_translated_labels(src_page, trans_page):
+    labels = [rect_of(line) for line, text in text_lines(src_page) if is_diagram_label(text)]
+    blocks = text_blocks(trans_page)
+    return sum(has_translation_near(label, block) for label in labels for block in blocks)
+
+
 # ============================================================
 # Test: §2.A Diagram labels not translated
 # ============================================================
 def test_diagram_labels(pdf_key):
     print(f"\n--- §2.A Diagram labels: {pdf_key} ---")
-    src_path = SOURCE_DIR / SOURCE_MAP[pdf_key]
-    trans_path = TRANSLATED_DIR / TRANSLATED_MAP[pdf_key]
-    if not src_path.exists() or not trans_path.exists():
-        results.check(f"{pdf_key}: diagram fixtures exist", False, f"{src_path} / {trans_path}")
+    docs = open_pair(pdf_key, "diagram")
+    if docs is None:
         return
 
-    src_doc = fitz.open(str(src_path))
-    trans_doc = fitz.open(str(trans_path))
-    total_violations = 0
-
-    for p in range(min(len(src_doc), len(trans_doc))):
-        src_page = src_doc[p]
-        trans_page = trans_doc[p]
-
-        src_spans = []
-        for b in src_page.get_text("dict")["blocks"]:
-            if b.get("type") != 0:
-                continue
-            for line in b.get("lines", []):
-                line_text = "".join(s.get("text", "") for s in line["spans"]).strip()
-                if not line_text or len(line_text) > 20:
-                    continue
-                if not ENG_RE.search(line_text):
-                    continue
-                if re.match(r"^\d|^\(|^Fig|^Table|^Note|^http", line_text):
-                    continue
-                x0 = min(s["bbox"][0] for s in line["spans"])
-                y0 = min(s["bbox"][1] for s in line["spans"])
-                x1 = max(s["bbox"][2] for s in line["spans"])
-                y1 = max(s["bbox"][3] for s in line["spans"])
-                src_spans.append({"text": line_text, "rect": fitz.Rect(x0, y0, x1, y1)})
-
-        for span in src_spans:
-            expanded = fitz.Rect(span["rect"].x0 - 15, span["rect"].y0 - 15,
-                                 span["rect"].x1 + 15, span["rect"].y1 + 15)
-            for b in trans_page.get_text("dict")["blocks"]:
-                if b.get("type") != 0:
-                    continue
-                for line in b.get("lines", []):
-                    line_text = "".join(s.get("text", "") for s in line["spans"]).strip()
-                    if not line_text or not CJK_RE.search(line_text):
-                        continue
-                    lx0 = min(s["bbox"][0] for s in line["spans"])
-                    ly0 = min(s["bbox"][1] for s in line["spans"])
-                    lx1 = max(s["bbox"][2] for s in line["spans"])
-                    ly1 = max(s["bbox"][3] for s in line["spans"])
-                    line_rect = fitz.Rect(lx0, ly0, lx1, ly1)
-                    if expanded.intersects(line_rect):
-                        cx = (lx0 + lx1) / 2
-                        cy = (ly0 + ly1) / 2
-                        tcx = (span["rect"].x0 + span["rect"].x1) / 2
-                        tcy = (span["rect"].y0 + span["rect"].y1) / 2
-                        dist = ((cx - tcx) ** 2 + (cy - tcy) ** 2) ** 0.5
-                        if dist < 40:
-                            total_violations += 1
-                            break
+    src_doc, trans_doc = docs
+    total_violations = sum(count_translated_labels(src, trans) for src, trans in zip(src_doc, trans_doc))
 
     results.check(f"{pdf_key}: diagram labels not translated", total_violations == 0,
                   f"{total_violations} labels translated" if total_violations else "")
