@@ -29,6 +29,7 @@ internal static class Program
         }
 
         int exitCode = BuildAvaloniaApp(isContextMenu).StartWithClassicDesktopLifetime(args);
+        if (OperatingSystem.IsWindows()) ClickraShellProcess.KillSurrogateHosts();
         ClickraLog.Info("Shutdown", $"exitCode={exitCode}");
         return exitCode;
     }
