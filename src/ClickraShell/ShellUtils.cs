@@ -13,13 +13,9 @@ namespace ClickraShell;
         {
             // Any address inside this DLL identifies it; the first entry of a method table is one.
             IntPtr addressInModule = Marshal.ReadIntPtr(ComVTables.Selection);
-            if (!Kernel32.GetModuleHandleExW(6, addressInModule, out IntPtr hModule)) return string.Empty;
+            if (!Kernel32.TryFindModule(addressInModule, out IntPtr module)) return string.Empty;
 
-            var buffer = new char[260];
-            uint length = Kernel32.GetModuleFileNameW(hModule, buffer, (uint)buffer.Length);
-            return length > 0
-                ? Path.GetDirectoryName(new string(buffer, 0, (int)length)) ?? string.Empty
-                : string.Empty;
+            return Path.GetDirectoryName(Kernel32.GetModulePath(module)) ?? string.Empty;
         }
 
         public static string GetString(string key)

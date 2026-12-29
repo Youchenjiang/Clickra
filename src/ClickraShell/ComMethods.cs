@@ -15,12 +15,32 @@ namespace ClickraShell;
     [StructLayout(LayoutKind.Sequential)]
     internal struct UniversalObject
     {
-        internal IntPtr PrimaryVTable;
-        internal IntPtr SelectionVTable;
+        // Windows reads the two method tables by position, so the order of the fields must stay.
+        private readonly IntPtr _primaryVTable;
+        private readonly IntPtr _selectionVTable;
         public int RefCount;
         public ComObjectType Type;
         public int Data;
-        internal IntPtr ShellItems;
+        private IntPtr _shellItems;
+
+        internal UniversalObject(IntPtr primaryVTable, IntPtr selectionVTable, ComObjectType type, int data)
+        {
+            _primaryVTable = primaryVTable;
+            _selectionVTable = selectionVTable;
+            RefCount = 1;
+            Type = type;
+            Data = data;
+            _shellItems = IntPtr.Zero;
+        }
+
+        internal readonly IntPtr PrimaryVTable => _primaryVTable;
+        internal readonly IntPtr SelectionVTable => _selectionVTable;
+
+        internal IntPtr ShellItems
+        {
+            readonly get => _shellItems;
+            set => _shellItems = value;
+        }
     }
 
     [SuppressMessage("SonarQube", "S6640", Justification = "NativeAOT COM vtable interop requires unsafe code")]
@@ -52,7 +72,7 @@ namespace ClickraShell;
         internal static unsafe int CreateObject(IntPtr vt, Guid* riid, IntPtr* ppv, ComObjectType type, int data = -1)
         {
             IntPtr instance = Marshal.AllocCoTaskMem(Marshal.SizeOf<UniversalObject>());
-            var obj = new UniversalObject { PrimaryVTable = vt, SelectionVTable = ComVTables.Selection, RefCount = 1, Type = type, Data = data, ShellItems = IntPtr.Zero };
+            var obj = new UniversalObject(vt, ComVTables.Selection, type, data);
             Marshal.StructureToPtr(obj, instance, false);
             int hr = QIInternal(instance, riid, ppv);
             ReleaseInternal(instance);
