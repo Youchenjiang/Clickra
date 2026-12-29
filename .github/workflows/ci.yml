@@ -52,6 +52,12 @@ jobs:
             project: src/ClickraLauncher/ClickraLauncher.csproj
             output: publish/ci/launcher
             expected: publish/ci/launcher/ClickraLauncher.exe
+          - name: Publish Clickra.Desktop (NativeAOT)
+            kind: publish
+            project: src/Clickra.Desktop/Clickra.Desktop.csproj
+            framework: net8.0-windows10.0.19041.0
+            output: publish/ci/desktop
+            expected: publish/ci/desktop/Clickra.Desktop.exe
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +84,9 @@ jobs:
         run: |
           . ./scripts/build_common.ps1
           Add-VsInstallerToPath
-          dotnet publish "${{ matrix.project }}" -c Release -r win-x64 --self-contained true -o "${{ matrix.output }}" -warnaserror
+          $framework = "${{ matrix.framework }}"
+          $frameworkArgs = if ($framework) { @("-f", $framework) } else { @() }
+          dotnet publish "${{ matrix.project }}" -c Release @frameworkArgs -r win-x64 --self-contained true -o "${{ matrix.output }}" -warnaserror
 
       - name: Verify expected NativeAOT output
         if: matrix.kind == 'publish'
@@ -89,6 +97,18 @@ jobs:
             throw "Missing expected build output: $expected"
           }
           Write-Host "Expected build output present: $expected"
+
+      # Runs from its folder without installing, for checks that need a real Office or desktop.
+      - name: Upload Windows desktop test build
+        if: matrix.expected == 'publish/ci/desktop/Clickra.Desktop.exe'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: win-desktop-test-build
+          path: |
+            publish/ci/desktop
+            !publish/ci/desktop/**/*.pdb
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Verify all 7 doc and image actions (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
