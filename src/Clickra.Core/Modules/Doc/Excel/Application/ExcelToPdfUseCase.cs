@@ -12,8 +12,8 @@ public sealed class ExcelToPdfUseCase : OfficeToPdfUseCaseBase
 {
     public const string CommandName = "excel2pdf";
 
-    public ExcelToPdfUseCase(IConversionSettings? settings = null)
-        : base(settings)
+    public ExcelToPdfUseCase(IConversionSettings? settings = null, IOfficeEngineSource? engines = null)
+        : base(settings, engines)
     {
     }
 

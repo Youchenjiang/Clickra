@@ -9,8 +9,13 @@ namespace Clickra.Core.Modules.Doc.Shared.Application;
 public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
 {
     private readonly IConversionSettings _settings;
+    private readonly IOfficeEngineSource? _engines;
 
-    protected OfficeToPdfUseCaseBase(IConversionSettings? settings) => _settings = settings ?? SavedConversionSettings.Instance;
+    protected OfficeToPdfUseCaseBase(IConversionSettings? settings, IOfficeEngineSource? engines)
+    {
+        _settings = settings ?? SavedConversionSettings.Instance;
+        _engines = engines;
+    }
 
     protected abstract string OutputCountError { get; }
 
@@ -135,7 +140,8 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
                 Command,
                 settings.Engine,
                 settings.LibreOfficeRemovalPendingRestart,
-                settings.LibreOfficePath))
+                settings.LibreOfficePath,
+                _engines))
         {
             return null;
         }

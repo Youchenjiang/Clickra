@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using Clickra.Core.Modules.Doc.Shared.Application;
 using Microsoft.Win32;
 
 namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
@@ -42,10 +43,13 @@ public static class OfficeEngineDetector
         }
     }
 
-    public static bool IsMicrosoftSuiteReady() =>
-        IsMicrosoftOfficeReady("Word") &&
-        IsMicrosoftOfficeReady("Excel") &&
-        IsMicrosoftOfficeReady("PowerPoint");
+    public static bool IsMicrosoftSuiteReady(IOfficeEngineSource? source = null)
+    {
+        source ??= InstalledOfficeEngineSource.Instance;
+        return source.IsMicrosoftOfficeReady("Word") &&
+               source.IsMicrosoftOfficeReady("Excel") &&
+               source.IsMicrosoftOfficeReady("PowerPoint");
+    }
 
     public static bool IsLibreOfficeReady(bool removalPending, string configuredPath) =>
         !string.IsNullOrWhiteSpace(LibreOfficeHelper.GetResolvedExecutablePath(removalPending, configuredPath));
@@ -54,15 +58,17 @@ public static class OfficeEngineDetector
         string command,
         string engine,
         bool libreOfficeRemovalPending,
-        string libreOfficePath)
+        string libreOfficePath,
+        IOfficeEngineSource? source = null)
     {
         string? app = GetOfficeAppForCommand(command);
         if (app is null) return true;
 
+        source ??= InstalledOfficeEngineSource.Instance;
         return IsSelectedEngineReady(
             engine,
-            IsMicrosoftOfficeReady(app),
-            IsLibreOfficeReady(libreOfficeRemovalPending, libreOfficePath));
+            source.IsMicrosoftOfficeReady(app),
+            source.IsLibreOfficeReady(libreOfficeRemovalPending, libreOfficePath));
     }
 
     public static bool IsSelectedEngineReady(string engine, bool microsoftReady, bool libreOfficeReady)

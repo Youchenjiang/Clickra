@@ -1,3 +1,4 @@
+using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Doc.Shared.Infrastructure;
 using Clickra.Core.Processors;
 
@@ -132,10 +133,11 @@ public static class LibreOfficeSettingsController
         return true;
     }
 
-    public static OfficeReadinessState GetOfficeReadiness()
+    public static OfficeReadinessState GetOfficeReadiness(IOfficeEngineSource? source = null)
     {
-        bool microsoftReady = OfficeEngineDetector.IsMicrosoftSuiteReady();
-        bool libreOfficeReady = OfficeEngineDetector.IsLibreOfficeReady(
+        source ??= InstalledOfficeEngineSource.Instance;
+        bool microsoftReady = OfficeEngineDetector.IsMicrosoftSuiteReady(source);
+        bool libreOfficeReady = source.IsLibreOfficeReady(
             SettingsController.LibreOfficeRemovalPendingRestart,
             SettingsController.LibreOfficePath);
         string configured = SettingsController.OfficeEngineValue;
