@@ -311,9 +311,54 @@ static partial class TestSuite
 
     private static void RegisterEngineAndProcessorTests(TestRunner runner)
     {
+        runner.Run("Translation uses the service picked for this run, not the saved one",
+            () => WithEnvVar(TranslationEngineEnvVar, null, () => RunInTempDirectory("translate-engine", TestTranslationUsesPickedEngine)));
+        runner.Run("Translation engine choice reaches the custom AI service with its own endpoint, key and model",
+            () => WithEnvVar(TranslationEngineEnvVar, null, TestTranslationEngineChoiceReachesCustomAi));
         RegisterFallbackEngineTests(runner);
         RegisterProviderLimitTests(runner);
         RegisterProcessorAndPipelineTests(runner);
+    }
+
+    private static void TestTranslationUsesPickedEngine(string tempDir)
+    {
+        string input = Path.Combine(tempDir, "paper.pdf");
+        using (var document = new PdfDocument())
+        {
+            using (var gfx = XGraphics.FromPdfPage(document.AddPage()))
+                gfx.DrawString("This sentence must stay with the picked service.", new XFont("Arial", 11), XBrushes.Black, 60, 100);
+            document.Save(input);
+        }
+
+        // Google is the saved service here, so a run that ignores the pick would ask Google.
+        var useCase = new TranslatePdfUseCase(new FakeConversionSettings { TranslateEngine = "google" });
+        ConversionPlan plan = useCase.Plan(new ConversionRequest(
+            TranslatePdfUseCase.CommandName,
+            new[] { input },
+            new Dictionary<string, object> { [TranslatePdfUseCase.EngineOptionKey] = "identity" },
+            OutputOverride: tempDir,
+            TrackTaskLifecycle: false));
+        var interaction = new DelegateConversionInteraction(
+            (_, _, _, _) => Task.FromResult<string?>(null),
+            (_, _, _) => Task.FromResult<string?>(null),
+            (_, _, _) => Task.FromResult<IReadOnlyDictionary<string, object>?>(null));
+
+        ConversionResult result = useCase.ExecuteAsync(plan, interaction, progress: null).GetAwaiter().GetResult();
+
+        string health = File.ReadAllText(Path.Combine(tempDir, "paper_translated_health.json"));
+        Assert.True(health.Contains("\"identity\"", StringComparison.Ordinal), $"The picked service must do the work: {health}");
+        Assert.True(result.Status == ConversionResultStatus.Succeeded, result.Error ?? "Expected the translation to succeed.");
+    }
+
+    private static void TestTranslationEngineChoiceReachesCustomAi()
+    {
+        var choice = new TranslationEngineChoice(TranslationEngineFactory.CustomAiEngine, "http://localhost:11434/v1", "picked-key", "picked-model");
+        var translator = TranslationEngineFactory.Create(choice) as OpenAiTranslator;
+        Assert.True(translator is not null, "The custom AI choice must create the custom AI translator.");
+        Assert.True(translator!.Endpoint.StartsWith("http://localhost:11434/v1", StringComparison.Ordinal), $"Unexpected endpoint: {translator.Endpoint}");
+        Assert.Equal("picked-key", translator.ApiKey ?? string.Empty);
+        Assert.Equal("picked-model", translator.Model);
+        Assert.False(choice.ToString().Contains("picked-key", StringComparison.Ordinal), "The key must not show up in text made from the choice.");
     }
 
     private static void RegisterFallbackEngineTests(TestRunner runner)
