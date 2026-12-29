@@ -8,40 +8,16 @@ internal static class PdfParagraphCodeClassifier
 {
     public static bool IsMonospaceBlock(IReadOnlyList<TextLine> lines)
     {
-        int monoCount = 0;
-        int totalCount = 0;
-        foreach (var line in lines)
-        {
-            foreach (var word in line.Words)
-            {
-                foreach (var letter in word.Letters)
-                {
-                    totalCount++;
-                    var fontName = letter.FontName;
-                    if (fontName == null) continue;
+        var letters = lines.SelectMany(line => line.Words).SelectMany(word => word.Letters).ToList();
+        int monoCount = letters.Count(letter => letter.FontName != null && IsCodeFont(letter.FontName));
+        return letters.Count > 0 && ((double)monoCount / letters.Count) > 0.6;
+    }
 
-                    string cleanFontName = PdfParagraphMathClassifier.CleanFontName(fontName);
-                    if (cleanFontName.Contains("Type3", StringComparison.OrdinalIgnoreCase) ||
-                        (PdfParagraph.MathFontRegex.IsMatch(cleanFontName) &&
-                         (cleanFontName.Contains("Courier", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("Console", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("Inconsolata", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("Typewriter", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("NimbusMon", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("MonL", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("cmtt", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("ectt", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("sftt", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("Teletype", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
-                          cleanFontName.Contains("Code", StringComparison.OrdinalIgnoreCase))))
-                    {
-                        monoCount++;
-                    }
-                }
-            }
-        }
-        return totalCount > 0 && ((double)monoCount / totalCount) > 0.6;
+    private static bool IsCodeFont(string fontName)
+    {
+        string cleanFontName = PdfParagraphMathClassifier.CleanFontName(fontName);
+        return cleanFontName.Contains("Type3", StringComparison.OrdinalIgnoreCase) ||
+               (PdfParagraph.MathFontRegex.IsMatch(cleanFontName) && FontUtilities.HasMonospaceName(cleanFontName));
     }
 
     public static bool IsCodeBlock(string text)
