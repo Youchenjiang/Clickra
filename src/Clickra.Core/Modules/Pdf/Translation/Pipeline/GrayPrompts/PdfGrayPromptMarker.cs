@@ -78,28 +78,40 @@ internal static class PdfGrayPromptMarker
         List<PdfParagraph> pageList, IReadOnlyList<TableMaskRegion> grayRegions, double pageHeight)
     {
         if (grayRegions.Count == 0) return;
-        var expanded = PdfGrayPromptRegionBuilder.ExpandGrayShadedRegions(grayRegions, 2.0);
         foreach (var para in pageList)
         {
-            if (PdfParagraphRoleClassifier.IsRunningHeaderOrFooter(para, pageHeight)) continue;
-            if (PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para)) continue;
-            if (PdfParagraphSemanticClassifier.IsHeadingParagraph(para) || PdfParagraphSemanticClassifier.IsAppendixSectionHeading(para)) continue;
-            bool insideGray = PdfGrayPromptGeometry.ParagraphCenterInsideAnyRegion(para, expanded) ||
-                PdfGrayPromptGeometry.IsParagraphInsideGrayShadedRegion(para, grayRegions);
-            if (PdfGrayPromptGeometry.IsParagraphInsideAnchoredGrayPromptRegion(para, grayRegions, pageList))
-            {
-                MarkAsGrayPromptContent(para);
-                continue;
-            }
-            if (PdfParagraphRoleClassifier.IsTranslatableBodyProse(para) || PdfParagraphRoleClassifier.IsTranslatableCalloutProse(para)) continue;
-            if (insideGray &&
-                (PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para) ||
-                 PdfGrayPromptClassifier.IsGrayPromptSubheading(para) ||
-                 PdfGrayPromptClassifier.IsGrayPromptBoxContinuationParagraph(para, null)))
+            if (PdfParagraphRoleClassifier.IsRunningHeaderOrFooter(para, pageHeight) || IsCaptionOrHeading(para)) continue;
+
+            if (PdfGrayPromptGeometry.IsParagraphInsideAnchoredGrayPromptRegion(para, grayRegions, pageList) ||
+                IsPromptTextInsideGray(para, grayRegions))
             {
                 MarkAsGrayPromptContent(para);
             }
         }
+    }
+
+    private static bool IsCaptionOrHeading(PdfParagraph para) =>
+        PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para) || IsAnyHeading(para);
+
+    private static bool IsAnyHeading(PdfParagraph para) =>
+        PdfParagraphSemanticClassifier.IsHeadingParagraph(para) ||
+        PdfParagraphSemanticClassifier.IsAppendixSectionHeading(para);
+
+    private static bool IsPromptTextInsideGray(PdfParagraph para, IReadOnlyList<TableMaskRegion> grayRegions)
+    {
+        if (PdfParagraphRoleClassifier.IsTranslatableBodyProse(para) ||
+            PdfParagraphRoleClassifier.IsTranslatableCalloutProse(para))
+        {
+            return false;
+        }
+
+        bool isPromptText = PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para) ||
+            PdfGrayPromptClassifier.IsGrayPromptSubheading(para) ||
+            PdfGrayPromptClassifier.IsGrayPromptBoxContinuationParagraph(para, null);
+        return isPromptText &&
+            (PdfGrayPromptGeometry.ParagraphCenterInsideAnyRegion(
+                 para, PdfGrayPromptRegionBuilder.ExpandGrayShadedRegions(grayRegions, 2.0)) ||
+             PdfGrayPromptGeometry.IsParagraphInsideGrayShadedRegion(para, grayRegions));
     }
 
     public static void MarkGrayPromptContentInShadedRegions(
@@ -180,20 +192,22 @@ internal static class PdfGrayPromptMarker
     {
         foreach (var para in pageList)
         {
-            if (!para.IsGrayPromptContent) continue;
-            if (PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para)) continue;
-            if (IsBelowGrayShadedBottom(para, grayRegions) || IsOutsideGrayBodyProse(para, grayRegions))
+            if (!para.IsGrayPromptContent || PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para)) continue;
+
+            if (IsBelowGrayShadedBottom(para, grayRegions) ||
+                IsOutsideGrayBodyProse(para, grayRegions) ||
+                IsHeadingAwayFromGrayPrompt(para, pageList, grayRegions))
             {
                 ClearGrayPromptCodeFlags(para);
-                continue;
             }
-            if (grayRegions.Count > 0 && PdfGrayPromptGeometry.IsParagraphInsideGrayShadedRegion(para, grayRegions)) continue;
-            if (PdfGrayPromptClassifier.HasNearbyGrayPromptAbove(para, pageList)) continue;
-            if (PdfParagraphSemanticClassifier.IsHeadingParagraph(para) ||
-                PdfParagraphSemanticClassifier.IsAppendixSectionHeading(para))
-                ClearGrayPromptCodeFlags(para);
         }
     }
+
+    private static bool IsHeadingAwayFromGrayPrompt(
+        PdfParagraph para, List<PdfParagraph> pageList, IReadOnlyList<TableMaskRegion> grayRegions) =>
+        IsAnyHeading(para) &&
+        !PdfGrayPromptGeometry.IsParagraphInsideGrayShadedRegion(para, grayRegions) &&
+        !PdfGrayPromptClassifier.HasNearbyGrayPromptAbove(para, pageList);
 
     private static bool IsBelowGrayShadedBottom(PdfParagraph para, IReadOnlyList<TableMaskRegion> regions)
     {
@@ -261,27 +275,31 @@ internal static class PdfGrayPromptMarker
     {
         foreach (var para in pageList)
         {
-            if (para.IsGrayPromptContent) continue;
-            string txt = para.TextWithPlaceholders.Trim();
-            if (txt.EndsWith("AMPLE}", StringComparison.OrdinalIgnoreCase) ||
-                txt.Equals("EX-", StringComparison.OrdinalIgnoreCase))
-            {
+            if (!para.IsGrayPromptContent && ContinuesGrayPrompt(para, pageList))
                 MarkAsGrayPromptContent(para);
-                continue;
-            }
-            if ((txt.StartsWith("LLM:", StringComparison.OrdinalIgnoreCase) ||
-                 txt.StartsWith("User:", StringComparison.OrdinalIgnoreCase) ||
-                 txt.StartsWith("{Information", StringComparison.OrdinalIgnoreCase)) &&
-                HasNearbyGrayPromptTitleAbove(para, pageList, 140))
-            {
-                MarkAsGrayPromptContent(para);
-                continue;
-            }
-            if (!PdfGrayPromptClassifier.IsGrayPromptBoxContinuationParagraph(para, null)) continue;
-            if (!PdfGrayPromptClassifier.HasNearbyGrayPromptAbove(para, pageList, 65)) continue;
-            if (PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para) || PdfParagraphSemanticClassifier.IsHeadingParagraph(para)) continue;
-            MarkAsGrayPromptContent(para);
         }
+    }
+
+    private static bool ContinuesGrayPrompt(PdfParagraph para, List<PdfParagraph> pageList)
+    {
+        string txt = para.TextWithPlaceholders.Trim();
+        if (txt.EndsWith("AMPLE}", StringComparison.OrdinalIgnoreCase) ||
+            txt.Equals("EX-", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string[] promptOpenings = ["LLM:", "User:", "{Information"];
+        if (Array.Exists(promptOpenings, opening => txt.StartsWith(opening, StringComparison.OrdinalIgnoreCase)) &&
+            HasNearbyGrayPromptTitleAbove(para, pageList, 140))
+        {
+            return true;
+        }
+
+        return PdfGrayPromptClassifier.IsGrayPromptBoxContinuationParagraph(para, null) &&
+            PdfGrayPromptClassifier.HasNearbyGrayPromptAbove(para, pageList, 65) &&
+            !PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para) &&
+            !PdfParagraphSemanticClassifier.IsHeadingParagraph(para);
     }
 
     private static bool HasNearbyGrayPromptTitleAbove(
