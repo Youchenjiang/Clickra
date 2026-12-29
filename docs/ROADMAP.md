@@ -43,7 +43,7 @@
 3. **Office 改走 COM（`refactor/office-com-direct`）：已於 4.2.3.0 發布（PR #284，2026-12-29）**：Word／Excel／PowerPoint 轉 PDF 與右鍵完成通知都不再啟動 PowerShell（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節）。使用者已在自己的 Windows 上確認真正的 Office 轉檔正常（2026-12-29）；右鍵完成通知還沒確認。
 4. **補測試與商店版缺檔**：
    - 補齊受測接縫：引擎狀態（PowerPoint 忙碌、沒有 Office 工具）、印表機來源、檔案挑選與外部開啟、主視窗關閉時的詢問；原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除（詳見 [testing_status.md](development/testing_status.md) 第 3.2 節）。
-   - 商店版沒有附 `vcruntime140.dll`（`D33`）：先在乾淨的 Windows 上確認 WebP 能不能讀寫，再決定隨附檔案或宣告相依套件。
+   - 商店版沒有附 `vcruntime140.dll`（`D33`）：已改為隨附，並在 CI 檢查。
 5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
 6. **合併縮圖與預覽、功能圖示（4.0 延後的項目）**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。這是 [4.0 上線前清單](specs/v4_cross_platform_master_plan.md) 第 12、14 項與原訂順序第 7 步，縮小 4.0 範圍時延後；做完後 `[F1-17]` 才打勾。
 
@@ -634,7 +634,7 @@
 | D30 | ✅ | DeepSource 主線 42 個舊問題（17 種，多為寫法） | `src/ClickraShell/`、`src/Clickra.CLI/Cli/`、`src/Clickra.Core/`、`tests/PdfRegression/` | 2026-12-29 已結案（`refactor/tech-debt`）：全部修正，PR #282 掃描新列出的 30 個也一併處理；CLI 收到錯誤輸入時改為正常結束，結束碼仍為 1 |
 | D31 | ✅ | 4.0 移除舊介面後沒人呼叫的程式，以及被吞掉的錯誤 | `ConversionTaskCleanup`、`DashboardPresentationController`、`PdfPrintPreviewQuery`、`PrintTextKeys`、`PrintBatchPlanner`、`ClickraShellProcess` | 2026-12-29 已結案（`refactor/tech-debt`）：前四個移除；列印預覽改用 `PrintBatchPlanner`，不再自己算一次；桌面版結束時重新呼叫 `ClickraShellProcess`，補回 4.0 漏接的步驟（清掉右鍵選單殘留程序，避免解除安裝時顯示仍在執行）；PDF 翻譯略過的步驟寫入記錄檔 |
 | D32 | ⚪ | 架構圖仍畫 3.x 的 Fluent 與原生視窗，沒有桌面版 | `scripts/architecture/generate_layers.py`、`docs/architecture/diagrams/` | 2026-12-29 盤點時發現：卡片清單要依 4.x 重寫，且產生器需要在 Windows 以 MSBuild 建置整個方案才能讀出引用關係，因此未併入 `refactor/tech-debt` |
-| D33 | ⚪ | Windows 安裝套件沒有附 Visual C++ 執行檔（`vcruntime140.dll`） | `scripts/build_common.ps1`、`packaging/msix/` | 2026-12-29 檢查命令列版時發現（`feat/unix-installers`）：`libwebp.dll` 需要它，但 Windows 沒有內建；沒裝過 Visual C++ 可轉散發套件的電腦可能無法讀寫 WebP。命令列版的 zip 已補上；Store 套件要先在乾淨的 Windows 上確認，再決定隨附檔案或宣告相依套件 |
+| D33 | ✅ | Windows 安裝套件沒有附 Visual C++ 執行檔（`vcruntime140.dll`） | `scripts/build_common.ps1`、`packaging/msix/` | 2026-12-29 檢查命令列版時發現（`feat/unix-installers`）：`libwebp.dll` 需要它，但 Windows 沒有內建；沒裝過 Visual C++ 可轉散發套件的電腦可能無法讀寫 WebP。命令列版的 zip 已補上。同日於 `refactor/test-seams` 結案：4.2.4.0 的打包紀錄確認 Store 套件沒有這個檔案，而四個 `libwebp*`／`libsharpyuv` 執行檔的匯入表都需要它；選擇隨附檔案，因為命令列版已用同一種做法，也不必讓 Store 另外下載相依套件。缺檔就不能打包；CI 用 `scripts/add_vc_runtime.ps1` 檢查 `libwebp.dll` 沒有它就載入失敗、有它就能載入，並用 `scripts/check_windows_imports.py` 檢查其他執行檔 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
