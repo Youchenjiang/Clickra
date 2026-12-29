@@ -116,24 +116,25 @@ static partial class TestSuite
 
         runner.Run("Relaunch path is the AppImage file only when Clickra itself runs from the mounted folder", TestRelaunchPath);
 
-        runner.RunGuard("Relaunch path: the desktop app never keeps the path of the running process", () =>
-        {
-            string? root = FindRepoRoot();
-            if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
+        runner.RunGuard("Relaunch path: the desktop app never keeps the path of the running process",
+            TestDesktopUsesRelaunchPath);
+    }
 
-            string desktopDir = Path.Combine(root, "src", "Clickra.Desktop");
-            foreach (string file in Directory.EnumerateFiles(desktopDir, "*.cs", SearchOption.AllDirectories))
-            {
-                Assert.False(File.ReadAllText(file).Contains("Environment.ProcessPath", StringComparison.Ordinal),
-                    $"{Path.GetRelativePath(root, file)} must use AppExecutable.RelaunchPath: an AppImage's process path is gone after it closes.");
-            }
-        });
+    private static void TestDesktopUsesRelaunchPath()
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        string desktopDir = Path.Combine(root, "src", "Clickra.Desktop");
+        foreach (string file in Directory.EnumerateFiles(desktopDir, "*.cs", SearchOption.AllDirectories))
+        {
+            Assert.False(File.ReadAllText(file).Contains("Environment.ProcessPath", StringComparison.Ordinal),
+                $"{Path.GetRelativePath(root, file)} must use AppExecutable.RelaunchPath: an AppImage's process path is gone after it closes.");
+        }
     }
 
     private static void TestRelaunchPath()
     {
         const string AppImage = "/home/me/Downloads/clickra-desktop-linux-x64.AppImage";
-        const string MountedFolder = "/tmp/.mount_clickrAbCdEf";
+        const string MountedFolder = "/home/me/.cache/.mount_clickrAbCdEf";
         const string MountedExe = MountedFolder + "/usr/lib/clickra/Clickra.Desktop";
         const string InstalledExe = "/opt/clickra/Clickra.Desktop";
 

@@ -6,6 +6,8 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string CoreProjectDir = "Clickra.Core";
+    private const string CiWorkflow = "ci.yml";
+    private const string ReleaseWorkflow = "release.yml";
 
     public static void RegisterUniversalPackageTests(TestRunner runner)
     {
@@ -56,12 +58,8 @@ static partial class TestSuite
 
         runner.RunGuard("Universal package: CI and release workflows declare multi-platform NativeAOT and package targets", () =>
         {
-            string? root = FindRepoRoot();
-            if (root is null) throw new TestSkippedException(RepositoryRootMissingMessage);
-
             // 1. Verify CI workflow cross-platform jobs
-            string ciPath = Path.Combine(root, ".github", "workflows", "ci.yml");
-            string ciText = File.ReadAllText(ciPath);
+            string ciText = ReadWorkflow(CiWorkflow);
 
             Assert.True(ciText.Contains("cross-platform:", StringComparison.Ordinal),
                 "ci.yml must define a cross-platform matrix job.");
@@ -77,8 +75,7 @@ static partial class TestSuite
                 "ci.yml must validate Clickra.Desktop build with Windows target (-r win-x64).");
 
             // 2. Verify Release workflow distribution channels
-            string releasePath = Path.Combine(root, ".github", "workflows", "release.yml");
-            string releaseText = File.ReadAllText(releasePath);
+            string releaseText = ReadWorkflow(ReleaseWorkflow);
 
             Assert.True(releaseText.Contains("cross-cli-publish:", StringComparison.Ordinal),
                 "release.yml must publish cross-platform NativeAOT CLI binaries.");
@@ -145,9 +142,11 @@ static partial class TestSuite
         return File.ReadAllText(Path.Combine([root, .. parts]));
     }
 
+    private static string ReadWorkflow(string name) => ReadRepoFile(".github", "workflows", name);
+
     private static void TestUnixDesktopPackages()
     {
-        string release = ReadRepoFile(".github", "workflows", "release.yml");
+        string release = ReadWorkflow(ReleaseWorkflow);
         string script = ReadRepoFile("scripts", "package_unix_desktop.sh");
 
         foreach (string package in new[]
@@ -169,9 +168,9 @@ static partial class TestSuite
 
     private static void TestLinuxBuildsUseThePinnedImage()
     {
-        foreach (string workflow in new[] { "ci.yml", "release.yml" })
+        foreach (string workflow in new[] { CiWorkflow, ReleaseWorkflow })
         {
-            string[] lines = ReadRepoFile(".github", "workflows", workflow).ReplaceLineEndings("\n").Split('\n');
+            string[] lines = ReadWorkflow(workflow).ReplaceLineEndings("\n").Split('\n');
             int packaged = 0;
             for (int i = 1; i < lines.Length; i++)
             {
@@ -196,10 +195,10 @@ static partial class TestSuite
     private static void TestWindowsCliArchive()
     {
         const string PackageScript = "scripts/package_windows_cli.ps1";
-        string ci = ReadRepoFile(".github", "workflows", "ci.yml");
+        string ci = ReadWorkflow(CiWorkflow);
         string script = ReadRepoFile("scripts", "package_windows_cli.ps1");
 
-        Assert.True(ReadRepoFile(".github", "workflows", "release.yml").Contains(PackageScript, StringComparison.Ordinal) &&
+        Assert.True(ReadWorkflow(ReleaseWorkflow).Contains(PackageScript, StringComparison.Ordinal) &&
                     ci.Contains(PackageScript, StringComparison.Ordinal),
             "CI and the release must build the Windows CLI archive with the same script.");
         Assert.True(ci.Contains("verify_cli_parity.py --cli tmp/win-cli-extracted/Clickra.exe", StringComparison.Ordinal),
@@ -211,8 +210,7 @@ static partial class TestSuite
 
     private static void TestToolPackageCanBeRepublishedAlone()
     {
-        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
-        string workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "publish-dotnet-tool.yml"));
+        string workflow = ReadWorkflow("publish-dotnet-tool.yml");
 
         Assert.True(workflow.Contains("ref: refs/tags/${{ inputs.tag }}", StringComparison.Ordinal),
             "The package must be built from the release tag.");
