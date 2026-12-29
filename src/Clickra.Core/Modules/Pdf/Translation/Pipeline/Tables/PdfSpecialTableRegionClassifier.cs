@@ -72,7 +72,8 @@ internal static class PdfSpecialTableRegionClassifier
             Regex.IsMatch(
                 para.TextWithPlaceholders.Trim(),
                 @"^Table\s+(?:18|19)\b",
-                RegexOptions.IgnoreCase));
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1)));
     }
 
     public static bool IsAppendixFeatureTableParagraph(

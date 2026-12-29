@@ -8,14 +8,16 @@ public static class PostProcessor
 {
     private static readonly Regex ReferencesSectionNumberedHeadingRegex =
         new(@"^(\d{1,2})\.\s*(?:REFERENCES?|BIBLIOGRAPHY|參考文獻)\s*\.?\s*$",
-            RegexOptions.Compiled);
+            RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1));
     private static readonly Regex EmailRegex =
-        new(@"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", RegexOptions.Compiled);
+        new(@"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex TranslatedEmailRegex =
         new(@"[a-zA-Z0-9._%+-]+\s*@\s*[a-zA-Z0-9.-]+(?:\s*\.\s*[a-zA-Z]{2,})+",
-            RegexOptions.Compiled);
+            RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1));
     private static readonly Regex FullFormulaArtifactRegex =
-        new(@"^(.+?)\)\s*:\s*\(.+\)\s*$", RegexOptions.Singleline | RegexOptions.Compiled);
+        new(@"^(.+?)\)\s*:\s*\(.+\)\s*$", RegexOptions.Singleline | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex TrailingFormulaArtifactRegex =
         new(@"\)\s*:\s*\(.+\)\s*$", RegexOptions.Singleline | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex LeadingFormulaArtifactRegex =

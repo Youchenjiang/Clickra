@@ -425,7 +425,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
         internal static bool LooksLikeProductCode(string value)
         {
-            return Regex.IsMatch(value, @"^\{[0-9A-Fa-f\-]{36}\}$");
+            return Regex.IsMatch(value, @"^\{[0-9A-Fa-f\-]{36}\}$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         internal static bool PathsReferToSameInstallation(string? resolvedPath, string? systemPath)

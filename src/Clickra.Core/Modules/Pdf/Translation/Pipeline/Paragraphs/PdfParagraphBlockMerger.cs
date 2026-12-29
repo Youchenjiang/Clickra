@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 
@@ -20,14 +21,14 @@ public static class PdfParagraphBlockMerger
         }
 
         // Matches "[1]", "1.", "1)", "a.", "a)", "•", "-", "*"
-        if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^(?:\[\d+\]|\d+[\.\)]|[a-zA-Z][\.\)]|[•\-\*])(?:\s|$)")) return true;
+        if (Regex.IsMatch(trimmed, @"^(?:\[\d+\]|\d+[\.\)]|[a-zA-Z][\.\)]|[•\-\*])(?:\s|$)", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
 
         // Check if it's a section header
-        if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^\d{1,2}(?:\.\d{1,2}){0,4}\.?(?:\s+[^a-z]|$)")) return true;
+        if (Regex.IsMatch(trimmed, @"^\d{1,2}(?:\.\d{1,2}){0,4}\.?(?:\s+[^a-z]|$)", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
         if (trimmed.Length < 30 && trimmed.Any(char.IsLetter) && trimmed.All(c => !char.IsLower(c))) return true;
 
         // Check for Table/Figure/RQ captions/headings to prevent them from merging with nearby text blocks
-        if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^(?:Table|Figure|Fig|表|圖|RQ\d+)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+        if (Regex.IsMatch(trimmed, @"^(?:Table|Figure|Fig|表|圖|RQ\d+)\b", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1))) return true;
 
         return false;
     }
@@ -38,13 +39,13 @@ public static class PdfParagraphBlockMerger
         if (string.IsNullOrEmpty(txt)) return false;
 
         // Section numbering like "1. Introduction" or "3.4.1 Projection before Fusion" or "3.2.1 資料收集"
-        if (System.Text.RegularExpressions.Regex.IsMatch(txt, @"^\d{1,2}(?:\.\d{1,2}){0,4}\.?(?:\s+[^a-z]|$)")) return true;
+        if (Regex.IsMatch(txt, @"^\d{1,2}(?:\.\d{1,2}){0,4}\.?(?:\s+[^a-z]|$)", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
 
         // Lettered subsections like "A. Background" or "C. Case Studies"
-        if (System.Text.RegularExpressions.Regex.IsMatch(txt, @"^[A-Z]\.\s+")) return true;
+        if (Regex.IsMatch(txt, @"^[A-Z]\.\s+", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
 
         // Appendix subsections like "B.3 Benchmark Coverage"
-        if (System.Text.RegularExpressions.Regex.IsMatch(txt, @"^[A-Z]\.\d+\s")) return true;
+        if (Regex.IsMatch(txt, @"^[A-Z]\.\d+\s", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
 
         // Uppercase section headers like "REFERENCES", "ABSTRACT", "APPENDIX"
         if (txt.Length < 30 && txt.Any(char.IsLetter) && txt.All(c => !char.IsLower(c)))

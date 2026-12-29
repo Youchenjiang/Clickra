@@ -48,10 +48,10 @@ internal static class PdfParagraphCodeClassifier
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
 
-        var lineNumRegex = new Regex(@"^[ \t]*\d+:", RegexOptions.Multiline);
+        var lineNumRegex = new Regex(@"^[ \t]*\d+:", RegexOptions.Multiline, TimeSpan.FromSeconds(1));
         if (lineNumRegex.Matches(text).Count >= 2) return true;
 
-        string textWithoutPlaceholders = Regex.Replace(text, @"\{v\d+\}", "");
+        string textWithoutPlaceholders = Regex.Replace(text, @"\{v\d+\}", "", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (IsAlgorithmPseudoCodeLine(textWithoutPlaceholders)) return true;
 
         bool containsBrace = textWithoutPlaceholders.Contains('{') || textWithoutPlaceholders.Contains('}');
@@ -59,13 +59,15 @@ internal static class PdfParagraphCodeClassifier
 
         var codeKeywordsRegex = new Regex(
             @"\b(function|const|let|typeof|module|exports|import|require|return|public|private|class|void|int|string|boolean|var|for|if|while)\b",
-            RegexOptions.IgnoreCase
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1)
         );
         int keywordMatches = codeKeywordsRegex.Matches(textWithoutPlaceholders).Count;
 
         var proseWordsRegex = new Regex(
             @"\b(the|this|that|with|from|these|those|which|where|when|because|although|however|therefore)\b",
-            RegexOptions.IgnoreCase
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1)
         );
         int proseMatches = proseWordsRegex.Matches(textWithoutPlaceholders).Count;
 

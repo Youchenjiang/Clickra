@@ -33,7 +33,8 @@ internal static class PdfAnnotationPatternBuilder
         var sectionRomanMatch = Regex.Match(
             cleanSearch,
             @"(?:Section\s*)?([IVXLCDM]{2,})\)?",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (sectionRomanMatch.Success)
         {
             string roman = sectionRomanMatch.Groups[1].Value.ToUpperInvariant();
@@ -43,14 +44,15 @@ internal static class PdfAnnotationPatternBuilder
         var singleRomanMatch = Regex.Match(
             cleanSearch,
             @"^([IVXLCDM]{1,4})[,.]?$",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (singleRomanMatch.Success)
         {
             string roman = singleRomanMatch.Groups[1].Value.ToUpperInvariant();
             AddRomanSectionPatterns(AddPattern, roman);
         }
 
-        if (Regex.IsMatch(cleanSearch, @"^\d+\)$"))
+        if (Regex.IsMatch(cleanSearch, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             string listingNum = new string(cleanSearch.Where(char.IsDigit).ToArray());
             AddPattern(cleanSearch);
@@ -63,7 +65,8 @@ internal static class PdfAnnotationPatternBuilder
         var sectionMatch = Regex.Match(
             cleanSearch,
             @"^([IVXLCDM]+)-([A-Z])\)?[,;.:]?$",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (sectionMatch.Success)
         {
             AddPattern($"{sectionMatch.Groups[1].Value}-{sectionMatch.Groups[2].Value}");
@@ -73,7 +76,8 @@ internal static class PdfAnnotationPatternBuilder
             var embeddedSection = Regex.Match(
                 cleanSearch,
                 @"([IVXLCDM]+)-([A-Z])\)?",
-                RegexOptions.IgnoreCase);
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1));
             if (embeddedSection.Success)
             {
                 AddPattern($"{embeddedSection.Groups[1].Value}-{embeddedSection.Groups[2].Value}");
@@ -84,7 +88,7 @@ internal static class PdfAnnotationPatternBuilder
         string digitsOnly = new string(cleanSearch.Where(char.IsDigit).ToArray());
         bool looksLikeFigureNum = digitsOnly.Length > 0 && digitsOnly.Length <= 2 &&
             (cleanSearch.TrimEnd(')', ',', '.', ';', ':').All(char.IsDigit) ||
-             Regex.IsMatch(cleanSearch, @"^\d+\)$"));
+             Regex.IsMatch(cleanSearch, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1)));
         if (looksLikeFigureNum)
         {
             foreach (var prefix in new[] { "圖", ":圖", "即圖", "表", "Fig.", "Figure", "Table" })
@@ -151,7 +155,8 @@ internal static class PdfAnnotationPatternBuilder
         var sectionRoman = Regex.Match(
             clean,
             @"Section\s*([IVXLCDM]+)\)?",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (sectionRoman.Success)
         {
             return sectionRoman.Groups[1].Value.ToUpperInvariant();
@@ -160,7 +165,8 @@ internal static class PdfAnnotationPatternBuilder
         var embeddedRoman = Regex.Match(
             clean,
             @"([IVXLCDM]{2,})\)?",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (embeddedRoman.Success && clean.Length <= 12)
         {
             return embeddedRoman.Groups[1].Value.ToUpperInvariant();
@@ -176,13 +182,14 @@ internal static class PdfAnnotationPatternBuilder
         string clean = new string(raw.Where(c => !char.IsWhiteSpace(c)).ToArray());
         if (clean.Length == 0) return raw.Trim();
 
-        var citation = Regex.Match(clean, @"\[\d+\]");
+        var citation = Regex.Match(clean, @"\[\d+\]", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (citation.Success) return citation.Value;
 
         var tableRoman = Regex.Match(
             clean,
             @"(?:Table|TABLE)\s*([IVXLCDM]+)",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (tableRoman.Success)
         {
             return tableRoman.Groups[1].Value.ToUpperInvariant();
@@ -191,7 +198,8 @@ internal static class PdfAnnotationPatternBuilder
         var sectionRoman = Regex.Match(
             clean,
             @"Section\s*([IVXLCDM]+)\)?",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (sectionRoman.Success)
         {
             return sectionRoman.Groups[1].Value.ToUpperInvariant();
@@ -202,7 +210,8 @@ internal static class PdfAnnotationPatternBuilder
             var embeddedRoman = Regex.Match(
                 clean,
                 @"([IVXLCDM]{2,})\)?",
-                RegexOptions.IgnoreCase);
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1));
             if (embeddedRoman.Success)
             {
                 return embeddedRoman.Groups[1].Value.ToUpperInvariant();
@@ -211,7 +220,8 @@ internal static class PdfAnnotationPatternBuilder
             var leadingRoman = Regex.Match(
                 clean,
                 @"^([IVXLCDM]{1,4})(?![IVXLCDM])",
-                RegexOptions.IgnoreCase);
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1));
             if (leadingRoman.Success)
             {
                 return leadingRoman.Groups[1].Value.ToUpperInvariant();
@@ -220,7 +230,8 @@ internal static class PdfAnnotationPatternBuilder
             var bareRomanPunct = Regex.Match(
                 clean,
                 @"^([IVXLCDM]{1,4})[,.]$",
-                RegexOptions.IgnoreCase);
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1));
             if (bareRomanPunct.Success)
             {
                 return bareRomanPunct.Groups[1].Value.ToUpperInvariant();
@@ -230,7 +241,8 @@ internal static class PdfAnnotationPatternBuilder
         var section = Regex.Match(
             clean,
             @"([IVXLCDM]+)-([A-Z])\)?\.?",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (section.Success)
         {
             string core = $"{section.Groups[1].Value}-{section.Groups[2].Value}";
@@ -240,24 +252,25 @@ internal static class PdfAnnotationPatternBuilder
         var figure = Regex.Match(
             clean,
             @"(?:Figure|Fig\.?|圖)(\d+)\)?",
-            RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase,
+            TimeSpan.FromSeconds(1));
         if (figure.Success)
         {
             string num = figure.Groups[1].Value;
             return clean.Contains(num + ")", StringComparison.Ordinal) ? num + ")" : num;
         }
 
-        if (Regex.IsMatch(clean, @"^\d\)?$"))
+        if (Regex.IsMatch(clean, @"^\d\)?$", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             return clean;
         }
 
-        if (Regex.IsMatch(clean, @"^\d+\)$"))
+        if (Regex.IsMatch(clean, @"^\d+\)$", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             return clean;
         }
 
-        var loneDigit = Regex.Match(clean, @"(?<!\d)(\d)\)?(?!\d)");
+        var loneDigit = Regex.Match(clean, @"(?<!\d)(\d)\)?(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (loneDigit.Success && clean.Length <= 8)
         {
             return loneDigit.Value;

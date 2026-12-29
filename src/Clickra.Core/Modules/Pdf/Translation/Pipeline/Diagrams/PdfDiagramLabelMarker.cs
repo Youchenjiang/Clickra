@@ -17,7 +17,8 @@ internal static class PdfDiagramLabelMarker
             string t = p.TextWithPlaceholders.Trim();
             return Regex.IsMatch(t,
                 @"^(?:Figure|Fig\.)\s+\d+\s*[:.].*(?:Success rate|Completion level|overhead|Backbone|difficulty levels|line,?\s+branch,?.*method|coverage achieved)",
-                RegexOptions.IgnoreCase);
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1));
         });
         if (!pageHasBarChart) return;
 
@@ -34,7 +35,7 @@ internal static class PdfDiagramLabelMarker
                 continue;
             }
             string txt = para.TextWithPlaceholders.Trim();
-            if (Regex.IsMatch(txt, @"^\d+$") &&
+            if (Regex.IsMatch(txt, @"^\d+$", RegexOptions.None, TimeSpan.FromSeconds(1)) &&
                 para.Height <= 14 && para.Width <= 20)
             {
                 para.IsTable = false;
@@ -252,7 +253,8 @@ internal static class PdfDiagramLabelMarker
             string text = caption.TextWithPlaceholders.Trim();
             if (!Regex.IsMatch(
                     text, @"^Fig\.\s*[45]\b",
-                    RegexOptions.IgnoreCase))
+                    RegexOptions.IgnoreCase,
+                    TimeSpan.FromSeconds(1)))
             {
                 continue;
             }

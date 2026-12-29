@@ -82,7 +82,7 @@ internal static class PdfTableParagraphClassifier
         if (string.IsNullOrWhiteSpace(txt)) return true;
 
         // Section number fragments (e.g. "2", "2.1") are not table data.
-        if (Regex.IsMatch(txt, @"^\d{1,2}(?:\.\d{1,2})?$"))
+        if (Regex.IsMatch(txt, @"^\d{1,2}(?:\.\d{1,2})?$", RegexOptions.None, TimeSpan.FromSeconds(1)))
             return false;
 
         int letterCount = txt.Count(char.IsLetter);

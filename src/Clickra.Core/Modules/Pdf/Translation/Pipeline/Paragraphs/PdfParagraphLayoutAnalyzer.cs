@@ -115,7 +115,7 @@ internal static class PdfParagraphLayoutAnalyzer
     private static bool IsReferenceText(string textWithPlaceholders)
     {
         string trimmedText = textWithPlaceholders.Trim();
-        return Regex.IsMatch(trimmedText, @"^\[\d+\]") ||
+        return Regex.IsMatch(trimmedText, @"^\[\d+\]", RegexOptions.None, TimeSpan.FromSeconds(1)) ||
                trimmedText.Contains("http", StringComparison.OrdinalIgnoreCase) ||
                trimmedText.Contains("doi:", StringComparison.OrdinalIgnoreCase) ||
                trimmedText.Contains("www.", StringComparison.OrdinalIgnoreCase);

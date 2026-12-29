@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Clickra.Core.Modules.Pdf.Translation.Model;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
@@ -46,7 +47,7 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
                 if (literalIndex >= 0)
                 {
                     text = text.Remove(literalIndex, literal.Length);
-                    text = System.Text.RegularExpressions.Regex.Replace(text, @"[ \t]{2,}", " ");
+                    text = Regex.Replace(text, @"[ \t]{2,}", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
                 }
             }
 

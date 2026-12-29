@@ -232,7 +232,7 @@ public static class FontUtilities
                  originalFontName.Contains("Teletype", StringComparison.OrdinalIgnoreCase) ||
                  originalFontName.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
                  originalFontName.Contains("Code", StringComparison.OrdinalIgnoreCase) ||
-                 Regex.IsMatch(originalFontName, @"tt\d+", RegexOptions.IgnoreCase))
+                 Regex.IsMatch(originalFontName, @"tt\d+", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         {
             return "Courier New";
         }
@@ -298,7 +298,7 @@ public static class FontUtilities
                fontName.Contains("Teletype", StringComparison.OrdinalIgnoreCase) ||
                fontName.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
                fontName.Contains("Code", StringComparison.OrdinalIgnoreCase) ||
-               Regex.IsMatch(fontName, @"tt\d+", RegexOptions.IgnoreCase);
+               Regex.IsMatch(fontName, @"tt\d+", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
     }
 
     public static bool ShouldMergeFormula(MathFormula formula, double averageFontSize)

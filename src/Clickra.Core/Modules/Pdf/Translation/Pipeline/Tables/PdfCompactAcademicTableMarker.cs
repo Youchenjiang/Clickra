@@ -19,7 +19,8 @@ internal static class PdfCompactAcademicTableMarker
             Regex.IsMatch(
                 para.TextWithPlaceholders.Trim(),
                 @"^TABLE\s+[IVXLCDM]+\s*$",
-                RegexOptions.IgnoreCase))
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1)))
             .ToList();
 
         foreach (var caption in captions)

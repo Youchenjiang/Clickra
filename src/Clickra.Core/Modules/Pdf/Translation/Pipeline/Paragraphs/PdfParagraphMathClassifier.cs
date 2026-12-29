@@ -65,9 +65,9 @@ internal static class PdfParagraphMathClassifier
 
     public static bool IsMathLine(TextLine line)
     {
-        if (Regex.IsMatch(line.Text.Trim(), @"\(\d+\)\s*$")) return true;
+        if (Regex.IsMatch(line.Text.Trim(), @"\(\d+\)\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
 
-        if (Regex.IsMatch(line.Text.Trim(), @"^\s*(?:[•\-*]|\d+[\.\)]|[a-zA-Z][\.\)]|\[\d+\])\s*$")) return false;
+        if (Regex.IsMatch(line.Text.Trim(), @"^\s*(?:[•\-*]|\d+[\.\)]|[a-zA-Z][\.\)]|\[\d+\])\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))) return false;
 
         int proseLetters = 0;
         foreach (var word in line.Words)

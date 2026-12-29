@@ -98,24 +98,24 @@ internal static class PdfGeneralTableParagraphMarker
             txt.IndexOf("http", StringComparison.OrdinalIgnoreCase) >= 0 ||
             txt.IndexOf("doi", StringComparison.OrdinalIgnoreCase) >= 0 ||
             txt.IndexOf("www.", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            Regex.IsMatch(txt, @"\b10\.\d{4,}/"))
+            Regex.IsMatch(txt, @"\b10\.\d{4,}/", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             return true;
         }
 
-        if (Regex.IsMatch(txt, @"^(?:\d+|[a-zA-Z])\.$") ||
-            Regex.IsMatch(txt, @"^\((?:\d+|[a-zA-Z])\)$") ||
-            Regex.IsMatch(txt, @"^(?:\d+\.\s*)+$"))
+        if (Regex.IsMatch(txt, @"^(?:\d+|[a-zA-Z])\.$", RegexOptions.None, TimeSpan.FromSeconds(1)) ||
+            Regex.IsMatch(txt, @"^\((?:\d+|[a-zA-Z])\)$", RegexOptions.None, TimeSpan.FromSeconds(1)) ||
+            Regex.IsMatch(txt, @"^(?:\d+\.\s*)+$", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             return true;
         }
 
-        if (Regex.IsMatch(txt, @"^\d+(?:\.\d+)*\.?\s+[A-Z]"))
+        if (Regex.IsMatch(txt, @"^\d+(?:\.\d+)*\.?\s+[A-Z]", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             return true;
         }
 
-        return txt.Length <= 2 && !Regex.IsMatch(txt, @"^[0-9✓xX-]$");
+        return txt.Length <= 2 && !Regex.IsMatch(txt, @"^[0-9✓xX-]$", RegexOptions.None, TimeSpan.FromSeconds(1));
     }
 
     private static List<PdfParagraph> KeepCandidatesWithTableNeighbors(
@@ -243,7 +243,7 @@ internal static class PdfGeneralTableParagraphMarker
                 }
 
                 string[] words = txt.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                if (Regex.IsMatch(txt, @"^[A-Z]\.\s")) continue;
+                if (Regex.IsMatch(txt, @"^[A-Z]\.\s", RegexOptions.None, TimeSpan.FromSeconds(1))) continue;
                 if (para.Height > 30 && words.Length > 20) continue;
                 if (words.Length <= 150)
                 {
@@ -276,7 +276,7 @@ internal static class PdfGeneralTableParagraphMarker
 
         if (para.Height >= 35 && para.Height < 120 && para.Width > 80 && para.Width < pageWidth * 0.45)
         {
-            int digitGroups = Regex.Matches(txt, @"\b\d+\b").Count;
+            int digitGroups = Regex.Matches(txt, @"\b\d+\b", RegexOptions.None, TimeSpan.FromSeconds(1)).Count;
             int wordCount = txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
             return digitGroups >= 4 && wordCount <= 18;
         }
