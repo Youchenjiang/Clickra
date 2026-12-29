@@ -703,6 +703,16 @@
                                         </controls:OptionRow>
                                     </StackPanel>
 
+                                    <!-- PDF 轉成 PPTX -->
+                                    <StackPanel Classes="optGap" Spacing="14" IsVisible="{Binding Options.IsPdfToPptx}">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Classes="optLabel" Text="{l:T ui_pdf2img_pages}" />
+                                            <TextBox Text="{Binding Options.SlidePages}" PlaceholderText="{l:T ui_pdf2img_e_g_1_3_5}"
+                                                     HorizontalAlignment="Left" Width="260" />
+                                        </StackPanel>
+                                        <TextBlock Text="{l:T ui_pdf2pptx_scan_hint}" Classes="secondary" FontSize="13" TextWrapping="Wrap" />
+                                    </StackPanel>
+
                                     <!-- PDF 翻譯 -->
                                     <StackPanel Classes="optGap" Spacing="14" IsVisible="{Binding Options.IsTranslate}">
                                         <controls:OptionRow MinItemWidth="200">

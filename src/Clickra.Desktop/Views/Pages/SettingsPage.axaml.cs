@@ -137,7 +137,7 @@ public partial class SettingsPage : UserControl
         (Strings.T("ui_settings_menu_documents"), [("Word → PDF", ["word2pdf"]), ("Excel → PDF", ["excel2pdf"]), ("PPT → PDF", ["ppt2pdf"]),
                   ("MD → PDF", ["md2pdf"]), ("MD → Word", ["md2word"])]),
         ("PDF", [(Strings.T("ui_feature_merge_pdf"), ["merge-pdf"]), (Strings.T("ui_feature_split_pdf"), ["split-pdf"]), (Strings.T("ui_feature_compress_pdf"), ["compress-pdf"]),
-                 (Strings.T("ui_feature_pdf_to_images"), ["pdf2img"]), (Strings.T("ui_feature_translate_pdf"), ["translate-pdf"]), (Strings.T("ui_feature_decrypt_pdf"), ["decrypt-pdf"]),
+                 (Strings.T("ui_feature_pdf_to_images"), ["pdf2img"]), ("PDF → PPTX", ["pdf2pptx"]), (Strings.T("ui_feature_translate_pdf"), ["translate-pdf"]), (Strings.T("ui_feature_decrypt_pdf"), ["decrypt-pdf"]),
                  (Strings.T("ui_feature_print_pdf"), ["print-pdf"])]),
         (Strings.T("ui_settings_menu_images"), [(Strings.T("ui_feature_images_to_pdf"), ["img2pdf"]), (Strings.T("ui_feature_convert_image_format"), ImageFormats), (Strings.T("ui_feature_compress_images"), ["img-compress"]),
                  (Strings.T("ui_feature_merge_images"), ["img-merge"]), (Strings.T("ui_feature_stitch_images"), ["img-stitch"])]),
