@@ -89,10 +89,24 @@ The scheduled path deliberately does not scan older releases. FE3 testing demons
 once a newer Store version becomes current, older Clickra package versions may no longer be
 enumerated, so N-1/N-2 backfill is not considered reliable.
 
-## 5. Source-of-truth boundaries
+## 5. Republishing only the .NET tool
+
+A tag-triggered release publishes the .NET tool to GitHub Packages as its last step, after the
+asset check. When that step did not run, do not run the release again: that would submit to
+Microsoft Store a second time. Run `.github/workflows/publish-dotnet-tool.yml` instead.
+
+- It is manual only (`workflow_dispatch`) and takes an existing four-part release tag.
+- It builds the package from that tag, so later changes on `main` are not included.
+- A version that is already listed is left alone, so running it twice changes nothing.
+- It fails unless GitHub Packages lists the version afterwards. NuGet drops a last part of 0, so
+  `v4.2.1.0` is listed as `4.2.1`.
+- It cannot change the GitHub Release and has no Store secrets.
+
+## 6. Source-of-truth boundaries
 
 - **Pipeline implementation**: `.github/workflows/release.yml`,
-  `.github/workflows/store-release-enrichment.yml`, `scripts/build_msix.ps1`,
+  `.github/workflows/store-release-enrichment.yml`,
+  `.github/workflows/publish-dotnet-tool.yml`, `scripts/build_msix.ps1`,
   `scripts/check_store_release_published.py`, `scripts/enrich_store_release.py`.
 - **Version format and synchronized version surfaces**: `release_guideline.md`.
 - **Archived optional-package proposal**: `docs/development/archive/store_optional_fluent_plan.md`.
