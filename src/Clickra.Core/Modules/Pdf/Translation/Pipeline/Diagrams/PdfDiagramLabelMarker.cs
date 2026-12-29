@@ -57,25 +57,32 @@ internal static class PdfDiagramLabelMarker
         foreach (var para in pageList)
         {
             if (para.IsTable && !para.IsDiagram) continue;
-            if (PdfParagraphRoleClassifier.IsRunningHeaderOrFooter(para, pigPage.Height)) continue;
-            if (PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para)) continue;
-            if (PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para) ||
-                PdfGrayPromptClassifier.IsGrayPromptSubheading(para)) continue;
-            if (PdfParagraphSemanticClassifier.IsHeadingParagraph(para)) continue;
+            if (IsPageStructureText(para, pigPage.Height) || !IsFigureLabel(para, pigPage, diagramRegions)) continue;
 
-            double letterRatio = PdfDiagramRegionGeometry.ParagraphLetterOverlapRatio(para, diagramRegions);
-            bool bboxHits = PdfDiagramMaskBuilder.OverlapsWithLargeImage(para, pigPage);
-            bool regionHits = PdfDiagramRegionGeometry.OverlapsAnyRegion(para, diagramRegions);
-            if (PdfParagraphRoleClassifier.IsTranslatableCalloutProse(para) &&
-                !IsShortFigureLabel(para, regionHits)) continue;
-            if (letterRatio >= 0.35 || (bboxHits && PdfChartLabelClassifier.IsLikelyChartLabel(para)) ||
-                (letterRatio >= 0.2 && PdfChartLabelClassifier.IsLikelyChartLabel(para)) ||
-                (regionHits && PdfChartLabelClassifier.IsLikelyChartLabel(para)))
-            {
-                para.IsDiagram = true;
-                para.IsTable = false;
-            }
+            para.IsDiagram = true;
+            para.IsTable = false;
         }
+    }
+
+    /// <summary>Headers, captions, prompt boxes and headings keep their own role even on top of a figure.</summary>
+    private static bool IsPageStructureText(PdfParagraph para, double pageHeight) =>
+        PdfParagraphRoleClassifier.IsRunningHeaderOrFooter(para, pageHeight) ||
+        PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para) ||
+        PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para) ||
+        PdfGrayPromptClassifier.IsGrayPromptSubheading(para) ||
+        PdfParagraphSemanticClassifier.IsHeadingParagraph(para);
+
+    private static bool IsFigureLabel(PdfParagraph para, Page pigPage, IReadOnlyList<TableMaskRegion> diagramRegions)
+    {
+        bool regionHits = PdfDiagramRegionGeometry.OverlapsAnyRegion(para, diagramRegions);
+        if (PdfParagraphRoleClassifier.IsTranslatableCalloutProse(para) && !IsShortFigureLabel(para, regionHits))
+            return false;
+
+        double letterRatio = PdfDiagramRegionGeometry.ParagraphLetterOverlapRatio(para, diagramRegions);
+        if (letterRatio >= 0.35) return true;
+
+        return PdfChartLabelClassifier.IsLikelyChartLabel(para) &&
+               (letterRatio >= 0.2 || regionHits || PdfDiagramMaskBuilder.OverlapsWithLargeImage(para, pigPage));
     }
 
     /// <summary>Last pass: any short text inside diagram mask regions becomes a figure label.</summary>

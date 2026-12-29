@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Clickra.Core.Modules.Pdf.Translation.Model;
 using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 
@@ -57,35 +58,16 @@ internal static class PdfDiagramMaskBuilder
         var bounds = new List<TableMaskRegion>();
         try
         {
-            foreach (var img in pigPage.GetImages())
+            foreach (var b in pigPage.GetImages().Select(image => image.BoundingBox))
             {
-                if (img.BoundingBox.Width > 80 && img.BoundingBox.Height > 80)
-                {
-                    var b = img.BoundingBox;
+                if (b.Width > 80 && b.Height > 80)
                     bounds.Add(new TableMaskRegion(b.Left, b.Bottom, b.Right, b.Top));
-                }
             }
 
             foreach (var path in pigPage.Paths)
             {
-                var rectOpt = path.GetBoundingRectangle();
-                if (!rectOpt.HasValue) continue;
-                var b = rectOpt.Value;
-
-                // Skip full-page borders
-                if (b.Width > pigPage.Width * 0.9 || b.Height > pigPage.Height * 0.9)
-                    continue;
-
-                // Skip thin horizontal rules (e.g. column separators, table borders)
-                bool isThinHRule = b.Width > pigPage.Width * 0.35 && b.Height < 3.0;
-                bool isThinVRule = b.Height > pigPage.Height * 0.35 && b.Width < 3.0;
-                if (isThinHRule || isThinVRule) continue;
-
-                // Collect any path with meaningful area (small paths cluster into diagram bounds below)
-                if (b.Width > 4.0 && b.Height > 4.0)
-                {
+                if (path.GetBoundingRectangle() is { } b && IsDiagramShape(b, pigPage))
                     bounds.Add(new TableMaskRegion(b.Left, b.Bottom, b.Right, b.Top));
-                }
             }
         }
         catch (Exception ex)
@@ -93,6 +75,20 @@ internal static class PdfDiagramMaskBuilder
             PdfTranslationFallbackLog.Skipped("Using the pictures found before the page's drawing data failed", ex);
         }
         return bounds;
+    }
+
+    private static bool IsDiagramShape(PdfRectangle b, Page pigPage)
+    {
+        // Skip full-page borders
+        if (b.Width > pigPage.Width * 0.9 || b.Height > pigPage.Height * 0.9) return false;
+
+        // Skip thin horizontal rules (e.g. column separators, table borders)
+        bool isThinHRule = b.Width > pigPage.Width * 0.35 && b.Height < 3.0;
+        bool isThinVRule = b.Height > pigPage.Height * 0.35 && b.Width < 3.0;
+        if (isThinHRule || isThinVRule) return false;
+
+        // Collect any path with meaningful area (small paths cluster into diagram bounds below)
+        return b.Width > 4.0 && b.Height > 4.0;
     }
 
     /// <summary>Merge nearby diagram path bounds into mask regions for overlay protection.</summary>
