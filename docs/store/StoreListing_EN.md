@@ -15,7 +15,7 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The Academic template for Markdown to Word and PDF is now a two-column paper in the IEEE layout, with wide tables and pictures across both columns.
+- The Academic template for Markdown to Word and PDF is now a two-column paper in the IEEE layout, with three-line tables, page numbers, and wide tables and pictures across both columns.
 - Fixed pictures that were cut off and numbered lists that did not start again in Markdown to Word.
 
 ## Product Features
