@@ -2,7 +2,7 @@
 
 | 欄位 | 內容 |
 | :--- | :--- |
-| **文件狀態** | 已實作（`refactor/office-com-direct`，2026-12-29）；真正的 Office 與通知待實機驗收（第 5 節） |
+| **文件狀態** | 已實作（`refactor/office-com-direct`，2026-12-29），於 4.2.3.0 發布；使用者已確認真正的 Office 轉檔正常，通知待實機驗收（第 5 節） |
 | **里程碑** | `[F3-6]` Office Engine Abstraction & Integration Tests |
 | **影響範圍** | `Clickra.Core`：`Modules/Doc/Shared/Infrastructure`；`Clickra.Desktop`：安靜模式的完成通知 |
 | **起草日期** | 2026-11-15 |
@@ -93,7 +93,10 @@ Word 與 Excel 開檔時多給一個密碼參數（`-`）。沒有密碼的檔�
 
 GitHub 的 Windows 主機沒有 Office，所以真正的轉檔只能實機驗收。
 
-## 5. 實機驗收（待使用者在 Windows 上試）
+## 5. 實機驗收
+
+- **Word、Excel、PowerPoint 轉檔（第 1～6 項）**：使用者在自己的 Windows 上試過，回報都正常（2026-12-29）；沒有逐項列出結果。
+- **右鍵選單的完成通知（第 7、8 項）**：還沒確認。
 
 不必安裝：從 PR 的檢查結果下載 `win-desktop-test-build`，解壓縮後執行 `Clickra.Desktop.exe`，可以試 1～6。第 7、8 項要安裝套件（`scripts/build_msix.ps1` → `scripts/reinstall_msix.ps1 -Launch`）。
 

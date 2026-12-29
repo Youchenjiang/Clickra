@@ -40,7 +40,7 @@
 
 1. **跨平台剩餘項目（規則為 4.2 之前完成）：已於 4.2.1.0 完成**（PR #281，2026-12-29 發布）：Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、macOS／Linux GIF 輸出、macOS HEIC／TIFF 支援；仍不做項目為 Linux HEIC（無相容授權方案）與 macOS 簽章（維持未簽章預覽），見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
 2. **技術債清理（`refactor/tech-debt`）：已完成**：技術債表的 `D4`、`D5`、`D12–D21` 全部結案（2026-12-29），轉檔結果不變；同一分支另修正翻譯沒有使用當次所選服務的問題，以及發布流程的附件檢查。使用者另指示一併清完 SonarCloud 的 302 個與 DeepSource 的 42 個舊問題（`D29`、`D30`），並處理沒人呼叫的程式（`D31`）；架構圖仍是 3.x 版面，需在 Windows 重畫（`D32`）。
-3. **Office 改走 COM（`refactor/office-com-direct`）：已於 4.2.3.0 發布（PR #284，2026-12-29），待實機驗收**：Word／Excel／PowerPoint 轉 PDF 與右鍵完成通知都不再啟動 PowerShell（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節）。
+3. **Office 改走 COM（`refactor/office-com-direct`）：已於 4.2.3.0 發布（PR #284，2026-12-29）**：Word／Excel／PowerPoint 轉 PDF 與右鍵完成通知都不再啟動 PowerShell（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節）。使用者已在自己的 Windows 上確認真正的 Office 轉檔正常（2026-12-29）；右鍵完成通知還沒確認。
 4. **補測試與商店版缺檔**：
    - 補齊受測接縫：引擎狀態（PowerPoint 忙碌、沒有 Office 工具）、印表機來源、檔案挑選與外部開啟、主視窗關閉時的詢問；原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除（詳見 [testing_status.md](development/testing_status.md) 第 3.2 節）。
    - 商店版沒有附 `vcruntime140.dll`（`D33`）：先在乾淨的 Windows 上確認 WebP 能不能讀寫，再決定隨附檔案或宣告相依套件。
@@ -49,7 +49,7 @@
 
 **待在 Windows 上實機確認**（不擋後面的項目，有問題就先修）：
 
-- 真正的 Word、Excel、PowerPoint 轉 PDF、取消，以及右鍵完成通知（[office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節）。
+- 右鍵選單轉檔完成後的通知，以及點通知開啟 Clickra（[office_com_direct_plan.md](specs/office_com_direct_plan.md) 第 5 節第 7、8 項）。
 - 用過右鍵選單後關閉 Clickra，沒有留下背景程序（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 輸出檔名相同時的自動編號（4.2.1.0）。
 
@@ -668,7 +668,7 @@
 
     - [x] 將 `PowerShellHelper.ExportOfficeToPdf` 目前直接讀取設定、呼叫 Microsoft Office COM 與 LibreOffice process 的流程抽出可測試的 engine resolver/strategy（`IOfficeConversionStrategy`，`v3.19.9.0` 完成）。
 
-    - [ ] **Office 改走 COM（免 PowerShell）**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 直調，取代背景 PowerShell 呼叫；右鍵安靜模式的完成通知同樣改為直接呼叫 Windows（規範見 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。程式與自動測試已完成（2026-12-29，`refactor/office-com-direct`），真正的 Office 與通知待實機驗收。
+    - [ ] **Office 改走 COM（免 PowerShell）**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 直調，取代背景 PowerShell 呼叫；右鍵安靜模式的完成通知同樣改為直接呼叫 Windows（規範見 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。程式與自動測試已完成（2026-12-29，`refactor/office-com-direct`），使用者已確認真正的 Office 轉檔正常，通知待實機驗收。
 
     - [x] 補上 Auto / Microsoft Office / LibreOffice 模式、Microsoft Office 失敗後 LibreOffice fallback、無可用引擎、pending restart 與使用者指定引擎等整合測試，避免只能靠實機手測驗證（2026-12-29，`TestSuite.OfficeExport`，以假的 Office 執行真正的轉檔流程）。
 
