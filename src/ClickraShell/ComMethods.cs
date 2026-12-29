@@ -8,8 +8,8 @@ using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using Clickra.Shared;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     internal enum ComObjectType { Factory, Command, Enum }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -378,4 +378,3 @@ namespace ClickraShell
         /// <summary>IEnumExplorerCommand.Clone — not implemented for this enumerator.</summary>
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })] public static unsafe int EnumClone(IntPtr _this, IntPtr* ppv) { *ppv = IntPtr.Zero; return E_NOTIMPL; }
     }
-}

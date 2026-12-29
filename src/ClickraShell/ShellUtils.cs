@@ -5,8 +5,8 @@ using System.Globalization;
 using System.Xml.Linq;
 using System.Runtime.InteropServices;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     internal static class ShellUtils
     {
         public static string GetModuleDir()
@@ -101,4 +101,3 @@ namespace ClickraShell
             catch { return null; }
         }
     }
-}

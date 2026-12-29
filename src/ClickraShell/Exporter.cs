@@ -3,8 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     /// <summary>The two entry points the shell looks up by name in ClickraShell.dll.</summary>
     public static class Exporter
     {
@@ -16,4 +16,3 @@ namespace ClickraShell
         [UnmanagedCallersOnly(EntryPoint = "DllCanUnloadNow", CallConvs = new[] { typeof(CallConvStdcall) })]
         public static int DllCanUnloadNow() => 0;
     }
-}

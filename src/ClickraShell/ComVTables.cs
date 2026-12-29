@@ -2,8 +2,8 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     /// <summary>The COM method tables the shell calls through. The order of the entries is the order of
     /// the methods in each interface.</summary>
     [SuppressMessage("SonarQube", "S6640", Justification = "Taking the address of an unmanaged callback is only allowed in unsafe code")]
@@ -56,4 +56,3 @@ namespace ClickraShell
             return vtable;
         }
     }
-}

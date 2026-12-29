@@ -1,7 +1,7 @@
 using System;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     internal static class Guids
     {
         public static readonly Guid Clsid = new("B17A34D2-55E0-4D6F-8D1F-7A6E9C2B30A1");
@@ -18,4 +18,3 @@ namespace ClickraShell
 
         public static readonly Guid IID_IObjectWithSelection = new("b196b287-bab4-101a-b69c-00aa00341d07");
     }
-}
