@@ -7,6 +7,9 @@ static partial class TestSuite
 {
     private const string OfficeSaveAsMember = "Presentation.SaveAs";
     private const string OfficeWordExportMember = "Document.ExportAsFixedFormat";
+    private const string OfficeOpenDocumentMember = "Documents.Open";
+    private const string OfficeWordFile = "report.docx";
+    private const string ExcelApp = "Excel";
     private const string OfficeQuitWord = "Word.Quit()";
     private const string OfficeQuitPowerPoint = "PowerPoint.Quit()";
     private const int OfficeUsersProcessId = 100;
@@ -51,7 +54,7 @@ static partial class TestSuite
         CreateOfficeRunner(office).Run(request, OfficeTestLanguage, null, cancellationToken);
 
     private static void AssertOfficeCalls(FakeOffice office, params string[] expected) =>
-        Assert.Equal(string.Join(Environment.NewLine, expected), string.Join(Environment.NewLine, office.Calls));
+        Assert.Equal(string.Join(Environment.NewLine, expected), string.Join(Environment.NewLine, office.GetCalls()));
 
     private static void AssertOfficeExported(FakeOffice office, OfficeConversionRequest request)
     {
@@ -84,7 +87,7 @@ static partial class TestSuite
     private static void TestExcelExportSteps() => RunWithTempDirectory(directory =>
     {
         var office = new FakeOffice();
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Excel", "預算 '26.xlsx");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, ExcelApp, "預算 '26.xlsx");
 
         RunOfficeExport(office, request);
 
@@ -149,7 +152,7 @@ static partial class TestSuite
         Assert.True(openedPath != request.FullPath, "The user may have this file open, so a copy must be used.");
         Assert.False(File.Exists(openedPath) || File.Exists(savedPath), "Temporary copies must be removed.");
         Assert.False(
-            office.Calls.Any(call => call == OfficeQuitPowerPoint || call.Contains("DisplayAlerts", StringComparison.Ordinal)),
+            office.GetCalls().Any(call => call == OfficeQuitPowerPoint || call.Contains("DisplayAlerts", StringComparison.Ordinal)),
             "Clickra must not close the user's PowerPoint or change its settings.");
         AssertOfficeExported(office, request);
     });
@@ -166,8 +169,8 @@ static partial class TestSuite
 
         RunOfficeExport(office, request);
 
-        Assert.Equal("PowerPoint.DisplayAlerts = 2", office.Calls[^1]);
-        Assert.False(office.Calls.Contains(OfficeQuitPowerPoint), "PowerPoint belongs to the user once they opened it.");
+        Assert.Equal("PowerPoint.DisplayAlerts = 2", office.GetCalls()[^1]);
+        Assert.False(office.GetCalls().Contains(OfficeQuitPowerPoint), "PowerPoint belongs to the user once they opened it.");
         AssertOfficeExported(office, request);
     });
 
@@ -198,7 +201,7 @@ static partial class TestSuite
         foreach ((string appType, string member, string closed, string quit) in new[]
         {
             ("Word", OfficeWordExportMember, "Document.Close(False)", OfficeQuitWord),
-            ("Excel", "Workbook.ExportAsFixedFormat", "Workbook.Close(False)", "Excel.Quit()"),
+            (ExcelApp, "Workbook.ExportAsFixedFormat", "Workbook.Close(False)", "Excel.Quit()"),
             (PowerPointApp, OfficeSaveAsMember, "Presentation.Close()", OfficeQuitPowerPoint)
         })
         {
@@ -216,7 +219,7 @@ static partial class TestSuite
 
                 Assert.True(failure.Message.Contains("The disk is full.", StringComparison.Ordinal), failure.Message);
                 Assert.True(failure.InnerException is ComCallException, "The original error must stay available for the log.");
-                Assert.Equal($"{closed}|{quit}", string.Join("|", office.Calls.TakeLast(2)));
+                Assert.Equal($"{closed}|{quit}", string.Join("|", office.GetCalls().TakeLast(2)));
                 Assert.Equal(0, office.OpenObjects);
                 Assert.False(File.Exists(request.OutputPdfPath), "A failed export must not leave part of a PDF.");
             });
@@ -225,14 +228,14 @@ static partial class TestSuite
         RunWithTempDirectory(directory =>
         {
             var office = new FakeOffice();
-            office.Handlers["Documents.Open"] = _ => throw new ComCallException("Documents.Open", unchecked((int)0x800A1401), "Damaged.");
+            office.Handlers[OfficeOpenDocumentMember] = _ => throw new ComCallException(OfficeOpenDocumentMember, unchecked((int)0x800A1401), "Damaged.");
             OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "broken.docx");
             File.WriteAllText(request.OutputPdfPath, "earlier");
 
             InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() => RunOfficeExport(office, request));
 
             Assert.Equal(Localization.Format("error_office_file_unreadable", OfficeTestLanguage, ("app", "Word")), failure.Message);
-            Assert.Equal(OfficeQuitWord, office.Calls[^1]);
+            Assert.Equal(OfficeQuitWord, office.GetCalls()[^1]);
             Assert.Equal("earlier", File.ReadAllText(request.OutputPdfPath));
         });
     }
@@ -242,7 +245,7 @@ static partial class TestSuite
         var office = new FakeOffice();
         office.Handlers["Document.Close"] = _ => throw new ComCallException("Document.Close", -1);
         office.Handlers["Word.Quit"] = _ => throw new ComCallException("Word.Quit", -1);
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "report.docx");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", OfficeWordFile);
 
         RunOfficeExport(office, request);
 
@@ -254,7 +257,7 @@ static partial class TestSuite
     {
         var office = new FakeOffice();
         office.Handlers[OfficeWordExportMember] = _ => { };
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "report.docx");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", OfficeWordFile);
 
         InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() => RunOfficeExport(office, request));
         Assert.Equal(Localization.Format("error_office_output_missing", OfficeTestLanguage, ("app", "Word")), failure.Message);
@@ -282,7 +285,7 @@ static partial class TestSuite
     {
         var office = new FakeOffice();
         ManualResetEventSlim exporting = HangOfficeExport(office, OfficeWordExportMember);
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "report.docx");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", OfficeWordFile);
         using var cancellation = new CancellationTokenSource();
         Task cancel = Task.Run(() =>
         {
@@ -299,14 +302,14 @@ static partial class TestSuite
 
         var notStarted = new FakeOffice();
         Assert.Throws<OperationCanceledException>(() => RunOfficeExport(notStarted, request, cancellation.Token));
-        Assert.Equal(0, notStarted.Calls.Count);
+        Assert.Equal(0, notStarted.GetCalls().Count);
     });
 
     private static void TestOfficeExportTimeout() => RunWithTempDirectory(directory =>
     {
         var office = new FakeOffice();
         HangOfficeExport(office, OfficeWordExportMember);
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "report.docx");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", OfficeWordFile);
 
         TimeoutException timeout = Assert.Throws<TimeoutException>(() =>
             CreateOfficeRunner(office, timeout: OfficeShortTime).Run(request, OfficeTestLanguage, null, CancellationToken.None));
@@ -325,7 +328,7 @@ static partial class TestSuite
         Assert.Equal(0, ambiguous.TerminatedIds.Count);
         release.Set();
         WaitForOffice(ambiguous);
-        Assert.Equal(OfficeQuitWord, ambiguous.Calls[^1]);
+        Assert.Equal(OfficeQuitWord, ambiguous.GetCalls()[^1]);
     });
 
     private static void TestSharedPowerPointTimeout() => RunWithTempDirectory(directory =>
@@ -346,7 +349,7 @@ static partial class TestSuite
         WaitForOffice(office);
 
         Assert.Equal(0, office.TerminatedIds.Count);
-        Assert.Equal("Presentation.Close()", office.Calls[^1]);
+        Assert.Equal("Presentation.Close()", office.GetCalls()[^1]);
         Assert.False(File.Exists(request.OutputPdfPath), "An export that was given up must not write its PDF later.");
     });
 
@@ -368,11 +371,11 @@ static partial class TestSuite
         });
 
         Assert.Throws<OperationCanceledException>(() =>
-            RunOfficeExport(office, CreateOfficeRequest(directory, "Word", "report.docx"), cancellation.Token));
+            RunOfficeExport(office, CreateOfficeRequest(directory, "Word", OfficeWordFile), cancellation.Token));
 
         cancel.Wait(OfficeLongTime);
-        Assert.False(office.Calls.Any(call => call.StartsWith("Documents.Open", StringComparison.Ordinal)), "No file may be opened after cancelling.");
-        Assert.Equal(OfficeQuitWord, office.Calls[^1]);
+        Assert.False(office.GetCalls().Any(call => call.StartsWith(OfficeOpenDocumentMember, StringComparison.Ordinal)), "No file may be opened after cancelling.");
+        Assert.Equal(OfficeQuitWord, office.GetCalls()[^1]);
     });
 
     private static void WaitForOffice(FakeOffice office) =>
@@ -398,7 +401,7 @@ static partial class TestSuite
 
     private static void TestOfficeProcessLookup()
     {
-        Assert.Equal("WINWORD EXCEL POWERPNT", string.Join(' ', new[] { "Word", "Excel", PowerPointApp }.Select(OfficeProcesses.GetImageName)));
+        Assert.Equal("WINWORD EXCEL POWERPNT", string.Join(' ', new[] { "Word", ExcelApp, PowerPointApp }.Select(OfficeProcesses.GetImageName)));
         Assert.False(OfficeProcesses.Instance.GetIds("Word").Contains(Environment.ProcessId), "The test itself is not Word.");
 
         // This test process is not Word, so asking to end it must do nothing. A number nobody uses is fine too.
@@ -424,7 +427,7 @@ static partial class TestSuite
         {
             Assert.True(OfficeProcesses.Instance.GetIds("Word").Contains(process.Id), "A running program must be listed.");
 
-            OfficeProcesses.Instance.Terminate(process.Id, "Excel", startedUtc);
+            OfficeProcesses.Instance.Terminate(process.Id, ExcelApp, startedUtc);
             Assert.False(process.HasExited, "A process of another program must not be ended.");
             OfficeProcesses.Instance.Terminate(process.Id, "Word", startedUtc.AddMinutes(5));
             Assert.False(process.HasExited, "A process that was already running before the export must not be ended.");
@@ -445,15 +448,15 @@ static partial class TestSuite
         AssertOfficeFailure("error_office_not_installed", new ComCallException("Word.Application", unchecked((int)0x80040154), "Class not registered"));
         AssertOfficeFailure("error_office_not_installed", new ComCallException("Word.Application", unchecked((int)0x800401F3), "Invalid class string"));
         foreach (uint code in new[] { 0x80070570, 0x800A1401, 0x800A140E, 0x80CB4000, 0x80030050 })
-            AssertOfficeFailure("error_office_file_unreadable", new ComCallException("Documents.Open", unchecked((int)code), "Reason"));
+            AssertOfficeFailure("error_office_file_unreadable", new ComCallException(OfficeOpenDocumentMember, unchecked((int)code), "Reason"));
         AssertOfficeFailure("error_office_file_unreadable", new ComCallException("Workbooks.Open", unchecked((int)0x800A03EC)));
         AssertOfficeFailure("error_office_exit_code", new ComCallException("Workbook.ExportAsFixedFormat", unchecked((int)0x800A03EC)));
 
         // Excel uses one code for a wrong password and for damage, so its own words must reach the user.
         var password = new ComCallException("Workbooks.Open", unchecked((int)0x800A03EC), "The password is not correct.");
-        InvalidOperationException shown = OfficeInteropFailure.Create(password, "Excel", OfficeTestLanguage);
+        InvalidOperationException shown = OfficeInteropFailure.Create(password, ExcelApp, OfficeTestLanguage);
         Assert.Equal(
-            Localization.Format("error_office_failed", OfficeTestLanguage, ("app", "Excel"), ("reason", "The password is not correct. (0x800A03EC)")),
+            Localization.Format("error_office_failed", OfficeTestLanguage, ("app", ExcelApp), ("reason", "The password is not correct. (0x800A03EC)")),
             shown.Message);
         Assert.True(ReferenceEquals(password, shown.InnerException), "The original error must stay inside.");
     }
@@ -490,14 +493,14 @@ static partial class TestSuite
 
     private static void TestOfficeEngineFallback() => RunWithTempDirectory(directory =>
     {
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "report.docx");
-        var failure = new ComCallException("Documents.Open", unchecked((int)0x800A1520), "The password is incorrect.");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", OfficeWordFile);
+        var failure = new ComCallException(OfficeOpenDocumentMember, unchecked((int)0x800A1520), "The password is incorrect.");
 
         // Automatic: Microsoft Office is tried first, and LibreOffice takes over after a failure.
         var working = new FakeOffice();
         var libreOffice = new FakeOfficeStrategy(ClickraSettings.OfficeEngineLibreOffice);
         ConvertWithEngines(working, true, libreOffice, ClickraSettings.DefaultOfficeEngineAuto, request);
-        Assert.Equal(OfficeQuitWord, working.Calls[^1]);
+        Assert.Equal(OfficeQuitWord, working.GetCalls()[^1]);
         Assert.Equal(0, libreOffice.ConvertedCount);
 
         ConvertWithEngines(CreateFailingOffice(failure), true, libreOffice, ClickraSettings.DefaultOfficeEngineAuto, request);
@@ -506,7 +509,7 @@ static partial class TestSuite
         // Automatic without Microsoft Office: it is not started at all.
         var missing = new FakeOffice();
         ConvertWithEngines(missing, false, libreOffice, ClickraSettings.DefaultOfficeEngineAuto, request);
-        Assert.Equal(0, missing.Calls.Count);
+        Assert.Equal(0, missing.GetCalls().Count);
         Assert.Equal(2, libreOffice.ConvertedCount);
 
         // A chosen engine is the only one used.
@@ -515,7 +518,7 @@ static partial class TestSuite
         Assert.Equal(2, libreOffice.ConvertedCount);
         var unused = new FakeOffice();
         ConvertWithEngines(unused, true, libreOffice, ClickraSettings.OfficeEngineLibreOffice, request);
-        Assert.Equal(0, unused.Calls.Count);
+        Assert.Equal(0, unused.GetCalls().Count);
         Assert.Equal(3, libreOffice.ConvertedCount);
 
         // An Office process that could not be ended may still hold the file.
@@ -534,7 +537,7 @@ static partial class TestSuite
 
     private static void TestOfficeEngineUnavailable() => RunWithTempDirectory(directory =>
     {
-        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "report.docx");
+        OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", OfficeWordFile);
         string notReady = Localization.T("error_libreoffice_not_ready", OfficeTestLanguage);
         var libreOffice = new LibreOfficeConversionStrategy();
 
@@ -545,7 +548,7 @@ static partial class TestSuite
             InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() =>
                 ConvertWithEngines(office, false, libreOffice, engine, request, removalPending: true));
             Assert.Equal(notReady, failure.Message);
-            Assert.Equal(0, office.Calls.Count);
+            Assert.Equal(0, office.GetCalls().Count);
         }
 
         Assert.False(File.Exists(request.OutputPdfPath), "Nothing may be written without an engine.");
@@ -554,7 +557,7 @@ static partial class TestSuite
     private static FakeOffice CreateFailingOffice(Exception failure)
     {
         var office = new FakeOffice();
-        office.Handlers["Documents.Open"] = _ => throw failure;
+        office.Handlers[OfficeOpenDocumentMember] = _ => throw failure;
         return office;
     }
 

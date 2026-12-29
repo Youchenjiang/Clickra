@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Clickra.Core.Modules.Doc.Shared.Infrastructure;
@@ -48,19 +49,21 @@ internal sealed partial class FakeAutomationServer : IDispatch
         }
     }
 
+    [SuppressMessage("SonarQube", "S2325", Justification = "The COM contract of IDispatch fixes the method.")]
     public int GetTypeInfoCount(out uint count)
     {
         count = 0;
         return 0;
     }
 
+    [SuppressMessage("SonarQube", "S2325", Justification = "The COM contract of IDispatch fixes the method.")]
     public int GetTypeInfo(uint index, uint localeId, out nint typeInfo)
     {
         typeInfo = 0;
         return NotImplementedCode;
     }
 
-    public int GetIDsOfNames(in Guid reserved, string[] names, uint count, uint localeId, int[] dispatchIds)
+    public int GetIDsOfNames(in Guid reserved, string[] names, uint count, uint localeId, int[] dispatchIds) // skipcq: CS-R1138 — IDispatch fixes the parameter order.
     {
         if (names[0] == UnknownMember)
             return UnknownNameCode;
@@ -70,7 +73,8 @@ internal sealed partial class FakeAutomationServer : IDispatch
         return 0;
     }
 
-    public int Invoke(
+    [SuppressMessage("SonarQube", "S107", Justification = "The COM contract of IDispatch fixes the method.")]
+    public int Invoke( // skipcq: CS-R1138 — IDispatch fixes the parameter order.
         int dispatchId,
         in Guid reserved,
         uint localeId,
@@ -121,9 +125,11 @@ internal sealed partial class FakeAutomationServer : IDispatch
 
     private static int[] ReadNamedArgumentIds(in DispatchParameters parameters)
     {
+        if (parameters.NamedArgumentCount == 0)
+            return Array.Empty<int>();
+
         var ids = new int[parameters.NamedArgumentCount];
-        if (ids.Length > 0)
-            Marshal.Copy(parameters.NamedArgumentIds, ids, 0, ids.Length);
+        Marshal.Copy(parameters.NamedArgumentIds, ids, 0, ids.Length);
         return ids;
     }
 }

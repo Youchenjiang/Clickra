@@ -1,3 +1,4 @@
+using System.Reflection;
 using Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 namespace Clickra.Core.Tests;
@@ -11,7 +12,7 @@ internal sealed class FakeOffice : IOfficeProcesses
     public const int OwnProcessId = 4321;
     public const string ExportedText = "exported";
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<string> _calls = new();
     private readonly List<int> _processIds = new();
     private int _openObjects;
@@ -32,9 +33,10 @@ internal sealed class FakeOffice : IOfficeProcesses
     public Action? OnTerminate { get; set; }
     public ApartmentState? Apartment { get; private set; }
 
-    public IReadOnlyList<string> Calls
+    /// <summary>The calls so far. A copy, because the export runs on another thread.</summary>
+    public IReadOnlyList<string> GetCalls()
     {
-        get { lock (_gate) return _calls.ToArray(); }
+        lock (_gate) return _calls.ToArray();
     }
 
     public int OpenObjects => Volatile.Read(ref _openObjects);
@@ -111,9 +113,11 @@ internal sealed class FakeOffice : IOfficeProcesses
                 Interlocked.Decrement(ref _office._openObjects);
         }
 
-        private static string Describe(object argument) =>
-            ReferenceEquals(argument, Type.Missing) ? "missing"
-            : argument is string text ? Path.GetFileName(text)
-            : Convert.ToString(argument, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        private static string Describe(object argument) => argument switch
+        {
+            Missing => "missing",
+            string text => Path.GetFileName(text),
+            _ => Convert.ToString(argument, System.Globalization.CultureInfo.InvariantCulture) ?? ""
+        };
     }
 }

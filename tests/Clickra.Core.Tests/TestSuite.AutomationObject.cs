@@ -5,6 +5,7 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string ComCountMember = "Count";
     private const string FakeComName = "Fake";
 
     public static void RegisterAutomationObjectTests(TestRunner runner)
@@ -46,7 +47,7 @@ static partial class TestSuite
     private static void TestComPropertyReads()
     {
         var documents = new FakeAutomationServer();
-        documents.Results["Count"] = () => DispatchVariant.From(3);
+        documents.Results[ComCountMember] = () => DispatchVariant.From(3);
         var server = new FakeAutomationServer();
         server.Results["Visible"] = () => DispatchVariant.From(true);
         server.Results["Documents"] = () => DispatchVariant.FromObjectPointer(documents.TakeReference());
@@ -55,7 +56,7 @@ static partial class TestSuite
 
         Assert.Equal(-1, target.GetInt32("Visible"));
         using (IOfficeObject list = target.GetObject("Documents"))
-            Assert.Equal(3, list.GetInt32("Count"));
+            Assert.Equal(3, list.GetInt32(ComCountMember));
         Assert.True(server.Calls.All(call => call.Flags == 2), "Reading a property must not call a method.");
 
         // A result of another kind must fail instead of being read as a number or an object.
@@ -153,7 +154,7 @@ static partial class TestSuite
             ComServerActivation.CreateAnyServer("Scripting.Dictionary"));
         dictionary.Call("Add", "中文", 1);
         dictionary.Call("Add", "second", true);
-        Assert.Equal(2, dictionary.GetInt32("Count"));
+        Assert.Equal(2, dictionary.GetInt32(ComCountMember));
         dictionary.Set("CompareMode", dictionary.GetInt32("CompareMode") == 0 ? 0 : 1);
     }
 
@@ -170,7 +171,7 @@ static partial class TestSuite
         {
             // The list of open folder windows belongs to File Explorer, so every call crosses to its process.
             using IOfficeObject windows = shell.CallObject("Windows");
-            count = windows.GetInt32("Count");
+            count = windows.GetInt32(ComCountMember);
         }
         catch (Exception ex) when (ex is ComCallException or InvalidOperationException)
         {
