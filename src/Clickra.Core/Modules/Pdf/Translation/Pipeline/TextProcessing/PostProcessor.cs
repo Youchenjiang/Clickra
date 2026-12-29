@@ -99,56 +99,44 @@ public static class PostProcessor
         return translatedText;
     }
 
+    /// <summary>A word translation services get wrong, used only when the source text has the term.</summary>
+    private sealed record TermCorrection(
+        string SourceTerm, string[] Mistranslations, string Traditional, string Simplified, string? ExceptSourceTerm = null);
+
+    private static readonly TermCorrection[] TermCorrections =
+    [
+        new("title", ["標題", "标题"], "作品", "作品", ExceptSourceTerm: "entitle"),
+        new("feature", ["功能", "特性"], "特徵", "特征"),
+        new("character", ["字元", "字符"], "角色", "角色"),
+        new("LLM", ["法學碩士", "法学硕士"], "大型語言模型", "大型语言模型"),
+        new("sink", ["水槽"], "接收端", "接收器")
+    ];
+
     private static string ApplyTerminologyReplacements(string originalText, string translatedText, bool isTraditional)
     {
-        translatedText = originalText.Trim().Equals("ABSTRACT", StringComparison.OrdinalIgnoreCase)
-            ? "摘要"
-            : translatedText.Replace("抽象", "摘要");
+        translatedText = TranslateKnownHeading(originalText.Trim(), isTraditional) ??
+            translatedText.Replace("抽象", "摘要");
 
-        if (IsReferencesSectionHeading(originalText.Trim()))
+        bool Mentions(string term) => originalText.Contains(term, StringComparison.OrdinalIgnoreCase);
+        foreach (var correction in TermCorrections.Where(term =>
+            Mentions(term.SourceTerm) && (term.ExceptSourceTerm == null || !Mentions(term.ExceptSourceTerm))))
         {
-            var headingMatch = ReferencesSectionNumberedHeadingRegex.Match(originalText.Trim());
-            string prefix = headingMatch.Success ? $"{headingMatch.Groups[1].Value}. " : "";
-            translatedText = prefix + (isTraditional ? "參考文獻" : "参考文献");
+            string replacement = isTraditional ? correction.Traditional : correction.Simplified;
+            foreach (string mistranslation in correction.Mistranslations)
+                translatedText = translatedText.Replace(mistranslation, replacement);
         }
 
-        if (originalText.Contains("title", StringComparison.OrdinalIgnoreCase) &&
-            !originalText.Contains("entitle", StringComparison.OrdinalIgnoreCase))
-        {
-            translatedText = translatedText.Replace("標題", "作品");
-            translatedText = translatedText.Replace("标题", "作品");
-        }
+        return NormalizeTestGenerationTerminology(originalText, translatedText, isTraditional);
+    }
 
-        if (originalText.Contains("features", StringComparison.OrdinalIgnoreCase) ||
-            originalText.Contains("feature", StringComparison.OrdinalIgnoreCase))
-        {
-            translatedText = translatedText.Replace("功能", isTraditional ? "特徵" : "特征");
-            translatedText = translatedText.Replace("特性", isTraditional ? "特徵" : "特征");
-        }
+    private static string? TranslateKnownHeading(string heading, bool isTraditional)
+    {
+        if (heading.Equals("ABSTRACT", StringComparison.OrdinalIgnoreCase)) return "摘要";
+        if (!IsReferencesSectionHeading(heading)) return null;
 
-        if (originalText.Contains("character", StringComparison.OrdinalIgnoreCase))
-        {
-            translatedText = translatedText.Replace("字元", "角色");
-            translatedText = translatedText.Replace("字符", "角色");
-        }
-
-        if (originalText.Contains("LLM", StringComparison.OrdinalIgnoreCase))
-        {
-            translatedText = translatedText.Replace("法學碩士", isTraditional ? "大型語言模型" : "大型语言模型");
-            translatedText = translatedText.Replace("法学硕士", isTraditional ? "大型語言模型" : "大型语言模型");
-        }
-
-        translatedText = NormalizeTestGenerationTerminology(
-            originalText,
-            translatedText,
-            isTraditional);
-
-        if (originalText.Contains("sink", StringComparison.OrdinalIgnoreCase))
-        {
-            translatedText = translatedText.Replace("水槽", isTraditional ? "接收端" : "接收器");
-        }
-
-        return translatedText;
+        var match = ReferencesSectionNumberedHeadingRegex.Match(heading);
+        string prefix = match.Success ? $"{match.Groups[1].Value}. " : "";
+        return prefix + (isTraditional ? "參考文獻" : "参考文献");
     }
 
     private static string NormalizeTestGenerationTerminology(

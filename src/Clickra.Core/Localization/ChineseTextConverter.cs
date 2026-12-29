@@ -34,24 +34,23 @@ namespace Clickra.Core
         {
             if (string.IsNullOrEmpty(text)) return text;
             var sb = new StringBuilder(text.Length);
-            for (int i = 0; i < text.Length; i++)
+            int i = 0;
+            while (i < text.Length)
             {
-                char c = text[i];
-                if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                if (char.IsSurrogatePair(text, i))
                 {
                     string key = text.Substring(i, 2);
-                    if (SimpToTrad.TryGetValue(key, out string? trad))
-                        sb.Append(trad);
-                    else
-                        sb.Append(key);
-                    i++;
+                    sb.Append(SimpToTrad.GetValueOrDefault(key, key));
+                    i += 2;
                 }
                 else
                 {
+                    char c = text[i];
                     if (SimpCharToTrad.TryGetValue(c, out string? trad))
                         sb.Append(trad);
                     else
                         sb.Append(c);
+                    i++;
                 }
             }
             return sb.ToString();
