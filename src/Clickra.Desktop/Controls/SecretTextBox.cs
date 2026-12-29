@@ -48,7 +48,7 @@ public sealed class SecretTextBox : TextBox
             Content = new Viewbox { Width = 18, Height = 18, Child = grid, Classes = { "ic" } },
             Classes = { "eye" },
         };
-        _eyeButton.GotFocus += (_, e) => _eyeFocusedByPointer = e.NavigationMethod == NavigationMethod.Pointer;
+        _eyeButton.GotFocus += OnEyeGotFocus;
         _eyeButton.Click += OnEyeClick;
         InnerRightContent = _eyeButton;
         UpdateEye();
@@ -155,6 +155,9 @@ public sealed class SecretTextBox : TextBox
         LayoutUpdated -= TakeFocusBack;
         if (TopLevel.GetTopLevel(this) is Window { IsActive: true } window && window.FocusManager?.GetFocusedElement() is not TextBox) Focus();
     }
+
+    private void OnEyeGotFocus(object? sender, FocusChangedEventArgs e) =>
+        _eyeFocusedByPointer = e.NavigationMethod == NavigationMethod.Pointer;
 
     private void OnEyeClick(object? sender, RoutedEventArgs e)
     {
