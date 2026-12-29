@@ -39,7 +39,7 @@
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
 1. **跨平台剩餘項目（規則為 4.2 之前完成）：已於 4.2.1.0 完成**（PR #281，2026-12-29 發布）：Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、macOS／Linux GIF 輸出、macOS HEIC／TIFF 支援；仍不做項目為 Linux HEIC（無相容授權方案）與 macOS 簽章（維持未簽章預覽），見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
-2. **技術債清理（`refactor/tech-debt`）：已完成**：技術債表的 `D4`、`D5`、`D12–D21` 全部結案（2026-12-29），轉檔結果不變；同一分支另修正翻譯沒有使用當次所選服務的問題，以及發布流程的附件檢查。
+2. **技術債清理（`refactor/tech-debt`）：已完成**：技術債表的 `D4`、`D5`、`D12–D21` 全部結案（2026-12-29），轉檔結果不變；同一分支另修正翻譯沒有使用當次所選服務的問題，以及發布流程的附件檢查。使用者另指示一併清完 SonarCloud 的 302 個與 DeepSource 的 42 個舊問題（`D29`、`D30`），並處理沒人呼叫的程式（`D31`）；架構圖仍是 3.x 版面，需在 Windows 重畫（`D32`）。
 3. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
 4. **待接縫**：補齊受測接縫；原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除（詳見 [testing_status.md](development/testing_status.md)）。
 5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
@@ -620,6 +620,10 @@
 | D26 | ✅ | 已於 PR #280 解決：拆出 `ImageDpiMetadataHelper` 與 `PdfToImageProcessor` 輔助函式 | `src/Clickra.Core/Rendering/`、`src/Clickra.Core/Modules/Pdf/ToImage/` | 2026-12-15 已結案（PR #280） |
 | D27 | ✅ | 已於 PR #280 解決：拆出 `App.axaml.cs`、`PrintPreviewViewModel.cs`、`SplitWorkspaceViewModel.cs`、`ZoomPreviewViewModel.cs` 輔助函式並修正靜態/LINQ 問題 | `src/Clickra.Desktop/` | 2026-12-15 已結案（PR #280） |
 | D28 | ✅ | CI 工作流與樣本生成腳本代碼氣味：`.github/workflows/ci.yml`（L323, L337 `S7677` stderr 重定向）、`scripts/gen_missing_glyph_probe_pdfs.py`（L42, L45 `S1192` 字典字面量重複） | `.github/workflows/`、`scripts/` | 2026-12-12 已處理（PR #280）：重定向 stderr 並抽出模組常數 |
+| D29 | ✅ | SonarCloud 主線累積的 302 個舊問題（安全性 71、可靠性 2、可維護性 229，共 31 種規則） | `src/`、`tests/`、`scripts/`、`docs/architecture/diagrams/viewer.css` | 2026-12-29 已結案（`refactor/tech-debt`）：全部改寫，前後輸出比對相同；只有 `src/ClickraShell/ComVTables.cs` 保留兩處標註（COM 回呼函式的位址只能在 unsafe 程式碼取得，`DllCanUnloadNow` 必須維持匯出方法）。實際歸零以推送後的重新掃描為準 |
+| D30 | ✅ | DeepSource 主線 42 個舊問題（17 種，多為寫法） | `src/ClickraShell/`、`src/Clickra.CLI/Cli/`、`src/Clickra.Core/`、`tests/PdfRegression/` | 2026-12-29 已結案（`refactor/tech-debt`）：全部修正；CLI 收到錯誤輸入時改為正常結束，結束碼仍為 1 |
+| D31 | ✅ | 4.0 移除舊介面後沒人呼叫的程式，以及被吞掉的錯誤 | `ConversionTaskCleanup`、`DashboardPresentationController`、`PdfPrintPreviewQuery`、`PrintTextKeys`、`PrintBatchPlanner`、`ClickraShellProcess` | 2026-12-29 已結案（`refactor/tech-debt`）：前四個移除；列印預覽改用 `PrintBatchPlanner`，不再自己算一次；桌面版結束時重新呼叫 `ClickraShellProcess`，補回 4.0 漏接的步驟（清掉右鍵選單殘留程序，避免解除安裝時顯示仍在執行）；PDF 翻譯略過的步驟寫入記錄檔 |
+| D32 | ⚪ | 架構圖仍畫 3.x 的 Fluent 與原生視窗，沒有桌面版 | `scripts/architecture/generate_layers.py`、`docs/architecture/diagrams/` | 2026-12-29 盤點時發現：卡片清單要依 4.x 重寫，且產生器需要在 Windows 以 MSBuild 建置整個方案才能讀出引用關係，因此未併入 `refactor/tech-debt` |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
