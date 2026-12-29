@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Clickra.Core.Modules.Doc.Shared.Application;
@@ -18,6 +19,7 @@ static partial class TestSuite
     public static void RegisterOfficeWaitingTests(TestRunner runner)
     {
         runner.Run("Small window: without an Office tool it says so and converts nothing", TestSmallWindowWithoutOfficeTool);
+        runner.Run("Small window: the one Office program that a file needs is enough", TestSmallWindowNeedsOnlyTheMatchingProgram);
         runner.Run("Small window: it waits while PowerPoint is busy, then goes on and finishes", TestSmallWindowWaitsForBusyPowerPoint);
         runner.Run("Small window: Stop works while it waits for PowerPoint", TestSmallWindowStopsWhileWaiting);
         runner.Run("Small window: Stop while it checks for an Office tool converts nothing", TestSmallWindowStopsWhileChecking);
@@ -26,7 +28,7 @@ static partial class TestSuite
     private static void TestSmallWindowWithoutOfficeTool() => RunOnUiThread(async _ =>
     {
         var backend = new BusyEngineBackend();
-        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(false), backend, "a.pptx", "b.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(false), backend, PowerPointToPdfCommand, "a.pptx", "b.pptx");
 
         await window.StartAsync();
 
@@ -35,10 +37,28 @@ static partial class TestSuite
         Assert.True(!backend.Started.Task.IsCompleted, "Nothing may be converted without an Office tool.");
     });
 
+    private static void TestSmallWindowNeedsOnlyTheMatchingProgram() => RunOnUiThread(async _ =>
+    {
+        foreach ((string command, string program) in new[] { ("word2pdf", "Word"), ("excel2pdf", "Excel"), (PowerPointToPdfCommand, PowerPointName) })
+        {
+            var backend = new BusyEngineBackend();
+            backend.FreeEngine.SetResult();
+            backend.Finish.SetResult();
+            CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(false, program), backend, command, "a.file");
+            await window.StartAsync();
+            Assert.Equal(CompactWindowState.Succeeded, window.State, $"{command} must run on a computer that has only {program}.");
+
+            var others = new[] { "Word", "Excel", PowerPointName }.Where(name => name != program).ToArray();
+            window = OpenSmallWindow(new FakeEngines(false, others), new BusyEngineBackend(), command, "a.file");
+            await window.StartAsync();
+            Assert.Equal(CompactWindowState.MissingOfficeTool, window.State, $"{command} must not run without {program}.");
+        }
+    });
+
     private static void TestSmallWindowWaitsForBusyPowerPoint() => RunOnUiThread(async ct =>
     {
         var backend = new BusyEngineBackend();
-        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), backend, "a.pptx", "b.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), backend, PowerPointToPdfCommand, "a.pptx", "b.pptx");
         bool closesItself = false;
         window.SucceededAutoCloseRequested += (_, _) => closesItself = true;
 
@@ -61,7 +81,7 @@ static partial class TestSuite
 
     private static void TestSmallWindowStopsWhileWaiting() => RunOnUiThread(async ct =>
     {
-        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), new BusyEngineBackend(), "a.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(new FakeEngines(true), new BusyEngineBackend(), PowerPointToPdfCommand, "a.pptx");
 
         Task run = window.StartAsync();
         await WaitUntilAsync(() => window.IsWaitingForEngine, ct);
@@ -77,9 +97,9 @@ static partial class TestSuite
     private static void TestSmallWindowStopsWhileChecking() => RunOnUiThread(async ct =>
     {
         using var answer = new ManualResetEventSlim();
-        var engines = new FakeEngines(true, answer);
+        var engines = new FakeEngines(true) { Answer = answer };
         var backend = new BusyEngineBackend();
-        CompactProgressViewModel window = OpenSmallWindow(engines, backend, "a.pptx");
+        CompactProgressViewModel window = OpenSmallWindow(engines, backend, PowerPointToPdfCommand, "a.pptx");
 
         Task run = window.StartAsync();
         await WaitUntilAsync(() => engines.Asked, ct);
@@ -91,25 +111,27 @@ static partial class TestSuite
         Assert.True(!backend.Started.Task.IsCompleted, "Nothing may be converted after Stop.");
     });
 
-    private static CompactProgressViewModel OpenSmallWindow(FakeEngines engines, BusyEngineBackend backend, params string[] names) =>
-        new(PowerPointToPdfCommand,
+    private static CompactProgressViewModel OpenSmallWindow(
+        FakeEngines engines, BusyEngineBackend backend, string command, params string[] names) =>
+        new(command,
             Array.ConvertAll(names, name => Path.Combine(Path.GetTempPath(), name)),
             new DesktopServices { OfficeEngines = engines },
             new ConversionExecutionSession(() => backend));
 
-    /// <summary>A computer with LibreOffice or without any Office tool; it can answer late.</summary>
-    private sealed class FakeEngines(bool libreOffice, ManualResetEventSlim? answer = null) : IOfficeEngineSource
+    /// <summary>A computer with exactly the Office tools that a test names; it can answer late.</summary>
+    private sealed class FakeEngines(bool libreOffice, params string[] microsoftApps) : IOfficeEngineSource
     {
         private volatile bool _asked;
 
         public bool Asked => _asked;
+        public ManualResetEventSlim? Answer { get; init; }
 
-        public bool IsMicrosoftOfficeReady(string appType) => false;
+        public bool IsMicrosoftOfficeReady(string appType) => microsoftApps.Contains(appType);
 
         public bool IsLibreOfficeReady(bool removalPending, string configuredPath)
         {
             _asked = true;
-            answer?.Wait(TimeSpan.FromSeconds(10));
+            Answer?.Wait(TimeSpan.FromSeconds(10));
             return libreOffice;
         }
     }
