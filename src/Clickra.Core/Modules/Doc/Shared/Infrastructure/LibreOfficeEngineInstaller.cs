@@ -245,7 +245,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = "msiexec.exe",
+                FileName = SystemPaths.WindowsInstaller,
                 Arguments = $"/i \"{installerPath}\" /quiet /norestart",
                 UseShellExecute = true,
                 Verb = "runas",
@@ -296,7 +296,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = "msiexec.exe",
+                FileName = SystemPaths.WindowsInstaller,
                 Arguments = $"/x {productCode} /quiet /norestart",
                 UseShellExecute = true,
                 Verb = "runas",

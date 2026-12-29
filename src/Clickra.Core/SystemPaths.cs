@@ -22,4 +22,8 @@ public static class SystemPaths
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell", "v1.0", "powershell.exe");
+
+    /// <summary>%WINDIR%\System32\msiexec.exe</summary>
+    public static string WindowsInstaller =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
 }
