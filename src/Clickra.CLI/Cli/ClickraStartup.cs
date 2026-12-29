@@ -118,6 +118,10 @@ internal static partial class ClickraStartup
                 cliOpts.OrientationOption);
             ClickraCli.DispatchCommandSwitch(command, files, dispatchOptions);
         }
+        catch (ClickraCli.CliUsageException)
+        {
+            Environment.ExitCode = 1;
+        }
         catch (Exception ex)
         {
             ReportDispatchError(command, startTimeStr, cliOpts.Quiet, ex);

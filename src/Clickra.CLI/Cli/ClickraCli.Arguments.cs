@@ -21,6 +21,9 @@ namespace Clickra
         internal static string Loc(string key, params object[] args) =>
             Localization.T(key, args);
 
+        /// <summary>The command was called in a way it can't work with; the reason was already shown.</summary>
+        internal sealed class CliUsageException(string message) : InvalidOperationException(message);
+
         /// <summary>Filters out files whose extension is not allowed for the command,
         /// warning or failing depending on quiet mode.</summary>
         internal static void ValidateExtensions(List<string> files, string command, bool quiet, params string[] allowed)
@@ -36,7 +39,7 @@ namespace Clickra
                 string msg = Loc("cli_err_invalid_format", command, allowedList, invalidList);
                 Console.WriteLine(Loc("cli_err_prefix") + msg);
                 if (!quiet) ShowWarning(msg, Loc("cli_err_invalid_format_title"));
-                Environment.Exit(1);
+                throw new CliUsageException(msg);
             }
         }
 
@@ -234,7 +237,7 @@ namespace Clickra
                 string msg = Loc("cli_err_min_files", command, min, files.Count);
                 Console.WriteLine(Loc("cli_err_prefix") + msg);
                 if (!quiet) ShowWarning(msg, Loc("cli_err_min_files_title"));
-                Environment.Exit(1);
+                throw new CliUsageException(msg);
             }
         }
     }
