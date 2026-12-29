@@ -189,6 +189,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private readonly Dictionary<Guid, Task> _runningJobTasks = [];
     private readonly Action<TimeSpan, Action> _scheduleAutoDismiss;
     private readonly Func<IConversionExecutionBackend>? _createExecutionBackend;
+    private readonly DesktopServices _services;
     private ConvertWorkflowState _state = ConvertWorkflowState.DropZone;
     private ActionItemViewModel? _selectedAction;
     private Guid? _inspectedJobId;
@@ -306,8 +307,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public ConvertViewModel(
         ConversionExecutionSession? sharedExecution = null,
         Action<TimeSpan, Action>? scheduleAutoDismiss = null,
-        Func<IConversionExecutionBackend>? createExecutionBackend = null)
+        Func<IConversionExecutionBackend>? createExecutionBackend = null,
+        DesktopServices? services = null)
+        : base((services ?? DesktopServices.Default).External)
     {
+        _services = services ?? DesktopServices.Default;
+        Options = new ActionOptionsViewModel(_services.Printers);
         _scheduleAutoDismiss = scheduleAutoDismiss ?? ((delay, callback) => DispatcherTimer.RunOnce(callback, delay));
         _createExecutionBackend = createExecutionBackend;
         IsBusy = () => false;
@@ -528,7 +533,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     }
 
     /// <summary>The options card of the open action (spec 4.9).</summary>
-    public ActionOptionsViewModel Options { get; } = new();
+    public ActionOptionsViewModel Options { get; }
     ActionOptionsViewModel? IPrintOptionsHost.Options => Options;
 
     /// <summary>Print preview layout and sheet planning (spec 4.9, print_preview_plan.md).</summary>
@@ -729,7 +734,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         UpdateAvailableActions();
         State = ConvertWorkflowState.ActionCatalog;
         RefreshProtection();
-        Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService.WarmUp();
+        _services.Printers.WarmUp();
     }
 
     public void RemoveFile(string path)
@@ -1092,11 +1097,11 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         item.Session.Stop();
     }
 
-    private static void OpenJobOutputDirectory(string dir)
+    private void OpenJobOutputDirectory(string dir)
     {
         if (Directory.Exists(dir))
         {
-            OpenPath(dir);
+            External.Open(dir);
         }
     }
 
@@ -1308,7 +1313,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         string dir = ResolveOutputDirectory();
         if (Directory.Exists(dir))
         {
-            OpenPath(dir);
+            External.Open(dir);
         }
     }
 
@@ -1565,7 +1570,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             ? Strings.F("ui_suggest_subject_types", ("types", Strings.List(subjectTypes)))
             : Strings.T("ui_suggest_subject");
         string body = Strings.F("ui_suggest_body", ("types", types), ("version", ExternalOpen.AppVersion));
-        ExternalOpen.Mail(subject, body);
+        External.Open(ExternalOpen.BuildMailUrl(subject, body));
     }
 
     private bool IsActionCompatible(string command) =>

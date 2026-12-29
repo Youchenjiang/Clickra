@@ -98,6 +98,15 @@ jobs:
           }
           Write-Host "Expected build output present: $expected"
 
+      # The Store package puts the same file next to the app (Copy-AssemblyLayout in build_common.ps1).
+      - name: Check that WebP works with only the files in the package
+        if: matrix.expected == 'publish/ci/desktop/Clickra.Desktop.exe'
+        shell: pwsh
+        run: |
+          ./scripts/add_vc_runtime.ps1 -Folder publish/ci/desktop
+          python scripts/check_windows_imports.py publish/ci/desktop
+          if ($LASTEXITCODE -ne 0) { throw "The desktop files need a library that a clean Windows does not have" }
+
       # Runs from its folder without installing, for checks that need a real Office or desktop.
       - name: Upload Windows desktop test build
         if: matrix.expected == 'publish/ci/desktop/Clickra.Desktop.exe'
@@ -116,6 +125,8 @@ jobs:
         run: |
           ./scripts/package_windows_cli.ps1 -SourceDir publish/ci/cli -OutDir tmp/win-cli-package
           Expand-Archive tmp/win-cli-package/clickra-cli-win-x64.zip -DestinationPath tmp/win-cli-extracted
+          python scripts/check_windows_imports.py tmp/win-cli-extracted
+          if ($LASTEXITCODE -ne 0) { throw "The Windows CLI archive needs a library that a clean Windows does not have" }
 
       # Runs the released archive, not the publish folder, so a file missing from the archive fails here.
       - name: Verify all 7 doc and image actions from extracted CLI archive (Windows)
@@ -1215,7 +1226,9 @@ jobs:
 
       - name: Run tests and measure coverage
         shell: pwsh
-        run: ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
+        run: |
+          ./scripts/measure_coverage.ps1 -Configuration Release -NoBuild -SkipHtml -CheckThresholds
+          Get-Content tmp/coverage/coverage_by_file.md | Select-String -SimpleMatch 'src/Clickra.Desktop/ViewModels/' -Raw
 
       - name: Run 7-sample PDF compression benchmark (Windows)
         shell: pwsh
@@ -1241,6 +1254,8 @@ jobs:
         run: python -m unittest discover -s scripts/tests -p 'test_pr_preflight.py' -v
       - name: Check GitHub command denial cases
         run: python -m unittest discover -s scripts/tests -p 'test_gh_guard.py' -v
+      - name: Check the search for missing Windows libraries
+        run: python -m unittest discover -s scripts/tests -p 'test_check_windows_imports.py' -v
       - name: Check high-level PR workflow
         run: python -m unittest discover -s scripts/tests -p 'test_pr_tool.py' -v
       - name: Check branch naming policy

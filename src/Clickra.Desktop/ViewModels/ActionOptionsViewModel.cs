@@ -129,8 +129,9 @@ public sealed class ActionOptionsViewModel : ViewModelBase
 
 
     // ----- 設為預設值 (spec 4.9): one button at the right of the action's title row, for the whole card -----
-    public ActionOptionsViewModel()
+    public ActionOptionsViewModel(IPrinterDiscoveryService? printerDiscovery = null)
     {
+        _printerDiscovery = printerDiscovery ?? DesktopServices.Default.Printers;
         // Every *IsDefault change also changes what the title-row button shows.
         PropertyChanged += (_, e) =>
         {
@@ -641,7 +642,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
                 return;
             }
             _printerIndex = value >= 0 && value < _printers.Count ? value : -1;
-            CanDuplex = _printerIndex >= 0 && PrinterDiscovery.CanDuplex(_printers[_printerIndex]);
+            CanDuplex = _printerIndex >= 0 && _printerDiscovery.CanDuplex(_printers[_printerIndex]);
             if (!CanDuplex)
             {
                 _duplex = 0;
@@ -813,7 +814,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         string? system = null;
         try
         {
-            system = PrinterDiscovery.GetDefaultPrinter();
+            system = _printerDiscovery.GetDefaultPrinter();
         }
         catch (Exception) // skipcq: CS-R1008
         {
@@ -823,7 +824,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     }
     private string PaperForSave() => _paperIndex <= 0 ? "" : _paperSizes[_paperIndex];
 
-    private static readonly IPrinterDiscoveryService PrinterDiscovery = new SystemPrinterDiscoveryService();
+    private readonly IPrinterDiscoveryService _printerDiscovery;
 
     private void LoadPrinters()
     {
@@ -846,11 +847,11 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         _collate = SettingsController.PrintCollate;
         _darkenText = SettingsController.PrintDarkenText;
 
-        if (SystemPrinterDiscoveryService.HasCache)
+        if (_printerDiscovery.HasCache)
         {
             ApplyDiscoveredPrinters(
-                PrinterDiscovery.GetInstalledPrinters(),
-                PrinterDiscovery.GetDefaultPrinter());
+                _printerDiscovery.GetInstalledPrinters(),
+                _printerDiscovery.GetDefaultPrinter());
             return;
         }
 
@@ -867,8 +868,8 @@ public sealed class ActionOptionsViewModel : ViewModelBase
             string? def = null;
             try
             {
-                installed = PrinterDiscovery.GetInstalledPrinters();
-                def = PrinterDiscovery.GetDefaultPrinter();
+                installed = _printerDiscovery.GetInstalledPrinters();
+                def = _printerDiscovery.GetDefaultPrinter();
             }
             catch (Exception ex) // skipcq: CS-R1008
             {
@@ -914,7 +915,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         }
 
         IsLoadingPrinters = false;
-        CanDuplex = _printerIndex >= 0 && PrinterDiscovery.CanDuplex(_printers[_printerIndex]);
+        CanDuplex = _printerIndex >= 0 && _printerDiscovery.CanDuplex(_printers[_printerIndex]);
         if (!CanDuplex) _duplex = 0;
         int targetPrinterIndex = _printerIndex;
         // Reset to -1 while Printers updates so Avalonia ComboBox sees a real -1 -> target transition and renders SelectionBoxItem.
@@ -938,7 +939,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         var sizes = new List<string> { Strings.T("ui_print_printer_setting") };
         try
         {
-            if (_printerIndex >= 0) sizes.AddRange(PrinterDiscovery.GetSupportedPaperSizes(_printers[_printerIndex]));
+            if (_printerIndex >= 0) sizes.AddRange(_printerDiscovery.GetSupportedPaperSizes(_printers[_printerIndex]));
         }
         catch (Exception) // skipcq: CS-R1008
         {

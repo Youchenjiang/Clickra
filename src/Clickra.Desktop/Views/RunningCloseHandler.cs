@@ -8,126 +8,81 @@ using Clickra.Desktop.ViewModels;
 namespace Clickra.Desktop.Views;
 
 /// <summary>
-/// Shared handler for closing a window while an <see cref="IConversionSession"/> is running:
-/// asks via <see cref="Dialogs.AskCloseAsync"/>, then either continues in the system tray
-/// or stops and closes once Core finishes recording the task.
+/// Shared handler for closing a window while an <see cref="IConversionSession"/> is running. It owns the dialog
+/// and the tray icon; <see cref="RunningCloseFlow"/> decides what happens.
 /// </summary>
-public sealed class RunningCloseHandler
+public sealed class RunningCloseHandler : IRunningCloseWindow
 {
     private readonly Window _window;
-    private bool _closeConfirmed;
-    private bool _askingClose;
+    private readonly RunningCloseFlow _flow;
     private TrayIcon? _tray;
     private NativeMenuItem? _trayProgress;
 
     public RunningCloseHandler(Window window)
     {
         _window = window;
+        _flow = new RunningCloseFlow(this);
     }
 
-    public bool IsCloseConfirmed => _closeConfirmed;
+    public bool IsCloseConfirmed => _flow.IsCloseConfirmed;
 
-    public void ConfirmClose()
-    {
-        RemoveTray();
-        _closeConfirmed = true;
-        _window.Close();
-    }
+    public void ConfirmClose() => _flow.ConfirmClose();
 
     public async Task HandleClosingAsync(WindowClosingEventArgs e, IConversionSession session, Action? onPreferenceSaved = null)
     {
-        if (_closeConfirmed || e.CloseReason == WindowCloseReason.OSShutdown) return;
-        if (!session.IsRunning) return;
+        if (!_flow.MustStayOpen(session, e.CloseReason == WindowCloseReason.OSShutdown)) return;
 
+        // Before the first await: Avalonia reads it as soon as this method returns.
         e.Cancel = true;
-        if (_askingClose) return;
-
-        CloseWhileRunning action = CloseWhileRunningSetting.Value;
-        if (action == CloseWhileRunning.Ask)
-        {
-            _askingClose = true;
-            CloseChoice? choice;
-            try { choice = await Dialogs.AskCloseAsync(_window, session.RemainingCount, session.ActiveJobCount); }
-            finally { _askingClose = false; }
-            if (choice is null) return;
-            if (choice.Remember)
-            {
-                CloseWhileRunningSetting.Value = choice.Action;
-                onPreferenceSaved?.Invoke();
-            }
-            action = choice.Action;
-        }
-
-        if (!session.IsRunning)
-        {
-            ConfirmClose();
-            return;
-        }
-
-        if (action == CloseWhileRunning.Background) ContinueInBackground(session);
-        else StopThenClose(session);
+        await _flow.DecideAsync(session, onPreferenceSaved);
     }
 
-    private void StopThenClose(IConversionSession session)
+    Task<CloseChoice?> IRunningCloseWindow.AskAsync(int remainingFiles, int unfinishedJobs) =>
+        Dialogs.AskCloseAsync(_window, remainingFiles, unfinishedJobs);
+
+    void IRunningCloseWindow.CloseWindow()
     {
-        void OnFinished(object? sender, EventArgs e)
-        {
-            session.Finished -= OnFinished;
-            ConfirmClose();
-        }
-        session.Finished += OnFinished;
-        session.Stop();
+        RemoveTray();
+        _window.Close();
     }
 
-    private void ContinueInBackground(IConversionSession session)
+    void IRunningCloseWindow.HideToTray(string progressText, Action stop)
     {
         _trayProgress = new NativeMenuItem { IsEnabled = false };
         var show = new NativeMenuItem(Strings.T("ui_tray_show_window"));
         show.Click += (_, _) => RestoreFromTray();
-        var stop = new NativeMenuItem(Strings.T("ui_common_stop"));
-        stop.Click += (_, _) => session.Stop();
+        var stopItem = new NativeMenuItem(Strings.T("ui_common_stop"));
+        stopItem.Click += (_, _) => stop();
         _tray = new TrayIcon
         {
             Icon = _window.Icon,
-            Menu = new NativeMenu { _trayProgress, new NativeMenuItemSeparator(), show, stop },
+            Menu = new NativeMenu { _trayProgress, new NativeMenuItemSeparator(), show, stopItem },
         };
         _tray.Clicked += (_, _) => RestoreFromTray();
         if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
 
-        void OnChanged(object? sender, EventArgs e) => UpdateTray(session);
-        void OnFinished(object? sender, EventArgs e)
-        {
-            session.Changed -= OnChanged;
-            session.Finished -= OnFinished;
-            if (_tray is null) return;
-            ConfirmClose();
-        }
-        session.Changed += OnChanged;
-        session.Finished += OnFinished;
-        UpdateTray(session);
+        SetTrayText(progressText);
         _window.Hide();
     }
 
-    private void UpdateTray(IConversionSession session)
+    void IRunningCloseWindow.ShowTrayProgress(string progressText) => SetTrayText(progressText);
+
+    private void SetTrayText(string text)
     {
         if (_tray is null || _trayProgress is null) return;
-        string percent = session.Percent.ToString("0", Strings.Culture);
-        string text = session.FileCount > 1
-            ? Strings.F("ui_tray_processing_n_of_total", ("percent", percent),
-                ("current", Math.Min(session.FileIndex + 1, session.FileCount)), ("total", session.FileCount))
-            : Strings.F("ui_tray_processing", ("percent", percent));
         _trayProgress.Header = text;
         _tray.ToolTipText = Strings.F("ui_tray_tooltip", ("text", text));
     }
 
     private void RestoreFromTray()
     {
+        _flow.LeaveBackground();
         RemoveTray();
         _window.Show();
         _window.Activate();
     }
 
-    public void RemoveTray()
+    private void RemoveTray()
     {
         if (_tray is null) return;
         if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons());

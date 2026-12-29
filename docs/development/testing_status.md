@@ -13,14 +13,14 @@
 
 重跑數字：`scripts/measure_coverage.ps1`（本機含 HTML 報告，放 `tmp\coverage\`）。
 
-## 1. 現在的數字（2026-12-06，main `4412f64b`，4.0.2.0）
+## 1. 現在的數字（2026-12-30，PR #286 的 CI，4.2.5.0）
 
 | 範圍 | 行 | 分支 | 當初目標（行／分支） |
 | :--- | ---: | ---: | ---: |
-| `Clickra.Core` | 78.6% | 58.8% | 82%／65%（未達） |
-| `Clickra.Desktop` 邏輯層（`ViewModels/`） | 66.2% | 45.2% | 70%／50%（未達） |
-| `Clickra.Desktop` 畫面（`Views/`、`Controls/`、AXAML） | 0.4% | 0.8% | 不設目標 |
-| `Clickra.Desktop` 整體 | 34.8% | 34.4% | — |
+| `Clickra.Core` | 83.6% | 64.7% | 82%／65%（行已達，分支差 0.3%） |
+| `Clickra.Desktop` 邏輯層（`ViewModels/`） | 78.7% | 56.5% | 70%／50%（已達） |
+| `Clickra.Desktop` 畫面（`Views/`、`Controls/`、AXAML） | 57.2% | 24.4% | 不設目標 |
+| `Clickra.Desktop` 整體 | 67.6% | 48.0% | — |
 
 CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。CI 不帶大型範例檔，所以數字比本機略低。
 
@@ -48,6 +48,13 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 輸出檔名相同時自動編號（2026-12-29，PR #281）：Office 轉 PDF 的規劃（三個動作、既有 `(2)` 時接續編號）、PDF 分割（每頁一份、多段、頁碼範圍相同的兩段），以及 PDF 轉圖片（逐頁、單頁、拼接）都檢查既有檔案內容沒有被改動。`TestSuite.OutputNaming` 另外涵蓋：一個工作在另一個工作寫檔前規劃並完成、檔名被其他程序鎖住、取消後釋放檔名、三種改名原因的說明與歷史紀錄、分割檔的實際檔名，以及暫停後繼續時的檔名與說明；`TestSuite.PdfUnlockStep` 涵蓋有密碼的 PDF 分割與轉圖片的檔名；桌面測試涵蓋結果清單、歷史紀錄與安靜模式通知的內容。還沒測：真正的 Microsoft Office、網路磁碟機上由兩台電腦同時處理同一個資料夾、改名後超過路徑長度上限。
 - 技術債清理（2026-12-29，`refactor/tech-debt`）：PDF 壓縮的長測試拆成六個獨立測試（樣本、壓縮幅度、解除擁有者限制、保留列濾波、極高解析度、螢幕截圖），斷言與門檻不變。`TestSuite.UseCaseSettingsInjection` 用只存在記憶體裡的設定檢查九個用例，並防止用例再直接讀全域設定。`TestSuite.Translation` 完整翻譯一份 PDF，確認使用的是當次選的服務而不是儲存的服務；`TestSuite.ClickraLog` 確認只給這一次用的金鑰不會寫進日誌。發布流程另有守衛：附件檢查讀取的資料夾必須是下載附件的資料夾，單獨補發 .NET 工具的流程不能更動 Release 或 Store。
 - Office 改走 COM（2026-12-29，`refactor/office-com-direct`）：`TestSuite.AutomationObject` 以 C# 寫的假自動化物件，經由真正的 COM 指標檢查參數、參考計數、錯誤與忙碌重試，在 Windows 上另外控制系統內建的物件；`TestSuite.OfficeExport` 用假的 Office 檢查三個程式的呼叫順序、使用者開著的 PowerPoint、進度、失敗、取消、逾時、哪一個行程可以結束，以及引擎選擇與 LibreOffice 備援。另有守衛：`src/` 不得出現 PowerShell。桌面測試檢查通知的文字與啟動參數；真的送出通知與點選只能實機驗。
+- 依電腦狀態而定的行為（2026-12-29，`refactor/test-seams`）：`DesktopServices` 把印表機、Office 引擎與外部開啟交給畫面邏輯，測試改給假的；`IOfficeEngineSource` 讓 Core 的用例也能換。
+  - `TestSuite.OfficeEngineState`（Core）：沒有任何引擎、選了沒裝的引擎、設定頁的摘要、引擎忙碌時的等待與取消。
+  - `TestSuite.OfficeWaiting`：精簡視窗沒有 Office 工具時不開始轉檔，只裝需要的那一個程式就能轉；PowerPoint 忙碌時的文字、輪到後繼續並自動關閉；等待中與檢查中按停止。
+  - `TestSuite.PrinterStates`：沒有印表機、列印服務出錯、還在找印表機、儲存的印表機已移除、只能單面列印，以及設定頁的清單。
+  - `TestSuite.OpeningOutside`：三個平台各自啟動的程式與失敗時的退路、記錄檔與問題回報；歷史列的開啟資料夾、再轉一次、繼續，在檔案、資料夾或磁碟機不見時的說明與按鈕（磁碟機只在 Windows 測）。
+  - `TestSuite.ClosingWhileWorking`：關閉時的詢問、停止、在背景繼續、記住選擇、詢問時剛好做完、從系統匣叫回視窗。
+- Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
 
@@ -55,25 +62,21 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 
 | 檔案 | 行／分支 | 缺什麼 | 為什麼還沒做 |
 | :--- | ---: | :--- | :--- |
-| `ConvertViewModel.cs` | 57.9%／34.0% | 例外分支：檔案中途不見、輸出資料夾不能寫、動作清單在處理中更新、重跑與接回的邊界、拖放進行中的各種組合 | 一般流程已測；例外情境要逐一造，數量多 |
-| `CompactProgressViewModel.cs` | 63.6%／44.1% | 「等 PowerPoint 空出來」與「沒有 Office 轉檔工具」兩個狀態 | 需要能假裝引擎忙碌或不存在的接點（待接縫） |
-| `ActionOptionsViewModel.cs` | 68.5%／50.0% | 列印：沒有實體印表機時的選項與參數 | 需要可替換的印表機來源（待接縫）；目前依本機實際印表機驗證 |
-| `HistoryRowHost.cs` | 11.5%／9.7% | 檔案不見時重新指定、開啟所在資料夾、各列操作 | 會開系統的檔案挑選視窗（待接縫） |
-| `SettingsViewModel.cs` | 56.4%／32.0% | LibreOffice 下載與移除、翻譯金鑰驗證、各設定的錯誤回饋 | 牽涉網路與外部程式 |
-| `HistoryViewModel.cs`、`HistoryRowViewModel.cs` | 約 60%／約 43% | 暫停工作的各種原因文字、失敗原因分類的顯示 | 尚未排 |
-| `ConversionJobItemViewModel.cs` | 73.0%／38.8% | 每種狀態下文字與按鈕的全部組合 | 尚未排 |
-| `ExternalOpen.cs`、`ConversionSession.cs` | 0% | 開啟檔案、資料夾、網址 | 會真的開外部程式（待接縫） |
+| `ConvertViewModel.cs` | 64.1%／38.6% | 例外分支：檔案中途不見、輸出資料夾不能寫、動作清單在處理中更新、重跑與接回的邊界、拖放進行中的各種組合 | 一般流程已測；例外情境要逐一造，數量多 |
+| `SettingsViewModel.cs` | 73.4%／49.3% | LibreOffice 下載與移除、翻譯金鑰驗證、各設定的錯誤回饋 | 牽涉網路與外部程式 |
+| `HistoryViewModel.cs`、`HistoryRowViewModel.cs` | 75.7%／58.0%、86.3%／64.5% | 暫停工作的各種原因文字、失敗原因分類的顯示 | 尚未排 |
+| `ConversionJobItemViewModel.cs` | 73.0%／37.8% | 每種狀態下文字與按鈕的全部組合 | 尚未排 |
 
 ### 3.2 待接縫（要改 `src/` 才測得到）
 
-改 `src/` 的 PR 必須升版並上架，所以這些累積成一批再做，升版類型由使用者決定。
+目前沒有。改 `src/` 的 PR 必須升版並上架，之後發現的先記在這裡，累積成一批再做。
 
-- 引擎狀態來源：讓測試能假裝「PowerPoint 被佔用」「沒有任何 Office 轉檔工具」。
-- 印表機來源：讓測試能提供假的印表機清單與能力。
-- 檔案挑選與外部開啟：`HistoryRowHost` 的重新指定檔案、`ExternalOpen`。
-- 主視窗關閉時的詢問：邏輯寫在 `MainWindow.axaml.cs`（畫面的程式碼），要搬到邏輯層才測得到。
+已經做掉的接縫：
 
-已經做掉的接縫（4.0.2.0）：完成列的計時、執行後端。
+- 4.0.2.0：完成列的計時、執行後端。
+- 2026-12-29（`refactor/test-seams`）：引擎狀態（`IOfficeEngineSource`）、印表機來源（`IPrinterDiscoveryService`）、外部開啟（`IExternalOpener`）、關閉視窗時的詢問（`RunningCloseFlow`，視窗只負責顯示對話框與系統匣）。
+
+不做成接縫：選檔案與選資料夾的視窗只在畫面的程式碼裡（`ConvertPage`、`SettingsPage`、`MarkdownOptionsView`），選完後的處理已在邏輯層測試。歷史列不再提供「重新指定檔案」，只會說明缺了什麼並提供處理其他檔案。
 
 ### 3.3 Core
 
@@ -88,7 +91,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `compress-pdf`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）執行。同一份 2000×2000 擬真照片 PDF（10.79 MB）於 Windows（`11,316,414 → 198,225 bytes`，`98.25%`）、Ubuntu（`11,309,334 → 265,994 bytes`，`97.65%`）與 macOS（`11,314,934 → 271,564 bytes`，`97.60%`）皆通過 CI 實測，能力表開放為 `Available` |
 | `md2word`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）量測圖片尺寸。含圖片 `.md` 於 Windows、Ubuntu、macOS CI 皆產出 `cx=1905000, cy=1143000, ratio=1.667` 之 `.docx`，能力表開放為 `Available` |
 | 影像動作與格式（非 Windows） | — | `img2pdf`、`img-merge`、`img-stitch`、`img-compress` 與 `img-to-png`/`jpg`/`webp` 已由 SkiaSharp 實作並通過雙平台 CI 實測；輸入支援 JPEG/PNG/WebP/GIF/BMP，TIFF 與 HEIC/HEIF 解碼不支援（選檔階段攔截），輸出 `img-to-gif` 與 `img-to-heic` 維持停用（僅支援 Windows）。**Linux 限制**：目前 CLI 與 Desktop 採用不含 fontconfig 的 `SkiaSharp.NativeAssets.Linux.NoDependencies`，無法依字元查找系統字型，**不得用於繪製文字**（僅限影像解碼／縮放／編碼）。 |
-| 分支覆蓋整體 58.8% | | 多數是錯誤處理分支 |
+| 分支覆蓋整體 64.7% | | 多數是錯誤處理分支 |
 
 ### 3.4 只能實機驗的（不打算自動化）
 
@@ -102,9 +105,9 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（從 dmg 取出的 `Clickra.app`、直接執行的 AppImage）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫，並確認啟動後右鍵設定檔指向 AppImage 檔案而不是暫存的掛載資料夾；**從瀏覽器下載後第一次開啟 dmg 與 App 的提示、各 Linux 桌面環境按兩下 AppImage 的反應**只能實機驗；**`ManagedGifEncoder`（macOS／Linux 共用 GIF 輸出）**：本機已通過 SkiaSharp GIF 解碼、少色無損（含透明與 ±1 相近色）、255/256/257 顏色邊界、LZW 邊界、漸層 PSNR 與 4000×3000 基準測試；**macOS `ImageIO`（HEIC 輸入輸出／TIFF 輸入）**：P/Invoke 封裝已建立，實機解編碼驗證標為「**待 CI 驗證**」；**Linux TIFF 輸入**：`BitMiracle.LibTiff.NET` 探測待 CI 驗證；**Intel Mac（`osx-x64`）CI runner `macos-15-intel` 預計於 2027-08-02 開始退場、2027-11-29 完全退役**（屆時須改由 Apple Silicon Rosetta 或實機驗證）；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
 - **關閉後清掉右鍵選單殘留程序**：守衛只檢查 `Program.cs` 有呼叫；要在 Windows 用右鍵選單開一次、關掉視窗後立刻從設定解除安裝，確認不會顯示仍在執行。
 
-### 3.5 完全沒有量測的
+### 3.5 沒有量測，或數字不能代表的
 
-- **畫面（AXAML 與其程式碼）**：0%。`ui_smoke.ps1` 只確認 64 個畫面開得起來並截圖，不比對內容，也不在 CI 跑。按鈕接錯命令、綁定打錯字，目前要靠人看。
+- **畫面（AXAML 與其程式碼）**：有數字但不代表驗過；自動測試只把部分視窗開起來檢查位置與大小。`ui_smoke.ps1` 只確認 64 個畫面開得起來並截圖，不比對內容，也不在 CI 跑。按鈕接錯命令、綁定打錯字，目前要靠人看。
 - **`Clickra.CLI`**：命令列進入點（參數解析、用法說明、結束碼）沒有量覆蓋率；`TestSuite.CliHeadless` 主要是檢查原始碼文字。
 - **`ClickraLauncher`**：啟動新介面、更新後的重試、錯誤訊息，沒有自動測試。
 - **`ClickraShell`**：右鍵選單擴充，沒有自動測試。

@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.4.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.5.0.
 
 ---
 
@@ -15,10 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The macOS desktop preview now comes as a disk image (dmg): open it and drag Clickra to Applications. It is available for Apple Silicon and Intel.
-- The Linux desktop preview now comes as an AppImage that runs without extracting anything. It is available for x64 and ARM64.
-- Fixed the Linux x64 desktop app not starting on systems such as Ubuntu 24.04.
-- The Windows command-line download now includes the files it needs for WebP images.
+- The app now comes with the file it needs for WebP images, which some computers did not have.
+- Converting from the right-click menu now works when only Word, Excel or PowerPoint is installed, for files of that program.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

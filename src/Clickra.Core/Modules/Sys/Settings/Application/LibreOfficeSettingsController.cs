@@ -1,3 +1,4 @@
+using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Doc.Shared.Infrastructure;
 using Clickra.Core.Processors;
 
@@ -132,10 +133,11 @@ public static class LibreOfficeSettingsController
         return true;
     }
 
-    public static OfficeReadinessState GetOfficeReadiness()
+    public static OfficeReadinessState GetOfficeReadiness(IOfficeEngineSource? source = null)
     {
-        bool microsoftReady = OfficeEngineDetector.IsMicrosoftSuiteReady();
-        bool libreOfficeReady = OfficeEngineDetector.IsLibreOfficeReady(
+        source ??= InstalledOfficeEngineSource.Instance;
+        bool microsoftReady = OfficeEngineDetector.IsMicrosoftSuiteReady(source);
+        bool libreOfficeReady = source.IsLibreOfficeReady(
             SettingsController.LibreOfficeRemovalPendingRestart,
             SettingsController.LibreOfficePath);
         string configured = SettingsController.OfficeEngineValue;
@@ -151,6 +153,14 @@ public static class LibreOfficeSettingsController
         SettingsController.OfficeEngineValue,
         SettingsController.LibreOfficeRemovalPendingRestart,
         SettingsController.LibreOfficePath);
+
+    /// <summary>Whether this computer has any engine for the action, whichever engine is selected.</summary>
+    public static bool HasEngineFor(string command, IOfficeEngineSource? source = null) => OfficeEngineDetector.IsCommandReady(
+        command,
+        ClickraSettings.DefaultOfficeEngineAuto,
+        SettingsController.LibreOfficeRemovalPendingRestart,
+        SettingsController.LibreOfficePath,
+        source);
 
     public static string GetOfficeUnavailableErrorKey() =>
         OfficeEngineDetector.GetUnavailableErrorKey(SettingsController.OfficeEngineValue);

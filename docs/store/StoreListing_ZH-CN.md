@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.4.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.5.0。
 
 ---
 
@@ -15,10 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- macOS 桌面版预览改以 dmg 提供：打开后拖到“应用程序”即可，Apple Silicon 与 Intel 都有。
-- Linux 桌面版预览改以 AppImage 提供：无需解压即可运行，x64 与 ARM64 都有。
-- 修复 Linux x64 桌面版在 Ubuntu 24.04 等系统上无法打开的问题。
-- Windows 命令行版的下载文件补上处理 WebP 图片所需的文件。
+- 安装包附上处理 WebP 图片所需的文件，修复部分电脑可能无法读写 WebP 的问题。
+- 只安装 Word、Excel 或 PowerPoint 其中一个时，也能从右键菜单转换对应的文件。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

@@ -12,8 +12,8 @@ public sealed class PptToPdfUseCase : OfficeToPdfUseCaseBase
 {
     public const string CommandName = "ppt2pdf";
 
-    public PptToPdfUseCase(IConversionSettings? settings = null)
-        : base(settings)
+    public PptToPdfUseCase(IConversionSettings? settings = null, IOfficeEngineSource? engines = null)
+        : base(settings, engines)
     {
     }
 

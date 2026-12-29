@@ -311,6 +311,8 @@ jobs:
             -PackagingDir $script:PackagingDir `
             -LayoutDir $script:LayoutDir `
             -PublishDir $script:PublishDir
+          python scripts/check_windows_imports.py $script:LayoutDir
+          if ($LASTEXITCODE -ne 0) { throw "The package needs a library that a clean Windows does not have" }
 
           $msixPath = New-AndSignMsix `
             -Root $script:Root `

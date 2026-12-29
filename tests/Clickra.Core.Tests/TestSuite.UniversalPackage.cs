@@ -6,6 +6,7 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string CoreProjectDir = "Clickra.Core";
+    private const string ScriptsDir = "scripts";
     private const string CiWorkflow = "ci.yml";
     private const string ReleaseWorkflow = "release.yml";
 
@@ -103,6 +104,8 @@ static partial class TestSuite
 
         runner.RunGuard("Universal package: the Windows CLI archive is tested with every file it needs",
             TestWindowsCliArchive);
+        runner.RunGuard("Universal package: Windows packages bring the Visual C++ runtime that WebP needs",
+            TestPackagesBringTheVisualCppRuntime);
 
         runner.RunGuard("Universal package: the .NET tool can be republished without touching the Release or the Store",
             TestToolPackageCanBeRepublishedAlone);
@@ -147,7 +150,7 @@ static partial class TestSuite
     private static void TestUnixDesktopPackages()
     {
         string release = ReadWorkflow(ReleaseWorkflow);
-        string script = ReadRepoFile("scripts", "package_unix_desktop.sh");
+        string script = ReadRepoFile(ScriptsDir, "package_unix_desktop.sh");
 
         foreach (string package in new[]
                  {
@@ -187,7 +190,7 @@ static partial class TestSuite
 
         foreach (string script in new[] { "package_unix_cli.sh", "package_unix_desktop.sh" })
         {
-            Assert.True(ReadRepoFile("scripts", script).Contains("check_glibc_floor.sh", StringComparison.Ordinal),
+            Assert.True(ReadRepoFile(ScriptsDir, script).Contains("check_glibc_floor.sh", StringComparison.Ordinal),
                 $"{script} must check which glibc the binaries need.");
         }
     }
@@ -196,7 +199,7 @@ static partial class TestSuite
     {
         const string PackageScript = "scripts/package_windows_cli.ps1";
         string ci = ReadWorkflow(CiWorkflow);
-        string script = ReadRepoFile("scripts", "package_windows_cli.ps1");
+        string script = ReadRepoFile(ScriptsDir, "package_windows_cli.ps1");
 
         Assert.True(ReadWorkflow(ReleaseWorkflow).Contains(PackageScript, StringComparison.Ordinal) &&
                     ci.Contains(PackageScript, StringComparison.Ordinal),
@@ -206,6 +209,33 @@ static partial class TestSuite
         Assert.True(script.Contains("$script:WebpRuntimeFiles", StringComparison.Ordinal) &&
                     script.Contains("$script:VcRuntimeFile", StringComparison.Ordinal),
             "The Windows CLI archive must hold libwebp and the Visual C++ runtime.");
+    }
+
+    private static void TestPackagesBringTheVisualCppRuntime()
+    {
+        string buildCommon = ReadRepoFile(ScriptsDir, "build_common.ps1");
+        string layout = FunctionBody(buildCommon, "Copy-AssemblyLayout");
+        string check = FunctionBody(buildCommon, "Test-LayoutComplete");
+        Assert.True(layout.Contains("Copy-Item (Get-VcRuntimeFile)", StringComparison.Ordinal),
+            "The Store package must hold the Visual C++ runtime, or WebP does not work on a clean Windows.");
+        Assert.True(check.Contains("$script:VcRuntimeFile", StringComparison.Ordinal),
+            "A package without the Visual C++ runtime must not be built.");
+
+        const string ImportCheck = "check_windows_imports.py";
+        string ci = ReadWorkflow(CiWorkflow);
+        Assert.True(ci.Contains($"{ImportCheck} publish/ci/desktop", StringComparison.Ordinal) &&
+                    ci.Contains($"{ImportCheck} tmp/win-cli-extracted", StringComparison.Ordinal),
+            "CI must check that the Windows files need nothing that a clean Windows does not have.");
+        Assert.True(ReadWorkflow(ReleaseWorkflow).Contains($"{ImportCheck} $script:LayoutDir", StringComparison.Ordinal),
+            "The release must check the files that go into the Store package.");
+    }
+
+    private static string FunctionBody(string script, string name)
+    {
+        int start = script.IndexOf($"function {name} ", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{name} must exist.");
+        int next = script.IndexOf("\nfunction ", start + 1, StringComparison.Ordinal);
+        return next < 0 ? script[start..] : script[start..next];
     }
 
     private static void TestToolPackageCanBeRepublishedAlone()

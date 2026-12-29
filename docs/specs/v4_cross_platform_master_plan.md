@@ -1,6 +1,6 @@
 # Clickra 跨平台新世代（Cross-Platform Era）完整工程計畫書
 
-> **文件狀態**：階段一、二已完成；階段三 Windows（4.0.0.0）已完成，macOS／Linux 桌面版預覽與 GitHub Release 打包已完成（未簽章預覽），尚待兩平台右鍵整合。
+> **文件狀態**：三個階段都已發布：Windows（4.0.0.0），macOS／Linux 桌面版與右鍵整合（未簽章預覽，右鍵整合於 4.1.2.0）。上線前清單只剩第 12、14 項，延後到 4.0 之後，見 [ROADMAP.md](../ROADMAP.md#目前待辦順序)。
 > **目標版本演進**：`v3.19.0` (Core 解耦) $\to$ `v3.20.0` (跨平台 Universal CLI) $\to$ `v4.0.0` (Avalonia 跨平台桌面介面)  
 > **發行架構**：.NET 8+ / NativeAOT 零依賴單檔發布（Windows x64 / Linux x64 & ARM64 / macOS x64 & Apple Silicon）  
 > **發布日期**：2026 年 11 月
@@ -256,7 +256,7 @@ flowchart LR
 | 10 | — | Windows 全面實機驗收（五種語言、深淺色、高 DPI、最小視窗）、商店截圖與說明、文件 | 2、10、11 | 1～9 |
 | 11 | **4.0.0.0** | 啟動器改為優先開新介面；CHANGELOG 與商店公告舊介面退場時程 | 6 的第一項、8 的公告 | 10 |
 | 12 | **4.0.2.0（已完成）** | 移除 Fluent、Dashboard、右鍵進度視窗與只屬於它們的語系鍵、設定、封裝、CI 步驟（依 8 的檢查；註：早於 [v4_cross_platform_unification.md](v4_cross_platform_unification.md) 第 6 節原訂「三平台通過驗收與打包」條件，因舊介面僅支援 Windows 且 4.0 起安裝檔已不含舊介面） | 8（[remove_legacy_ui_plan.md](remove_legacy_ui_plan.md)） | 11 |
-| 13 | **尚未完成** | macOS／Linux 桌面套件與兩平台右鍵整合 | 6 的第三項 | 12 |
+| 13 | **4.1～4.2（已完成，未簽章預覽）** | macOS／Linux 桌面套件與兩平台右鍵整合 | 6 的第三項 | 12 |
 
 4.0 之後再排（不在上線前清單內）：拼貼（[collage_layout_plan.md](collage_layout_plan.md)）、整理頁面（排序、刪頁、旋轉，另寫計畫）、改用 PDFium 與跨平台圖片處理以回到單一 `net8.0`（見前文〈Core／CLI 平台目標〉）、PDF 極限壓縮後續階段（[pdf_compression_future_roadmap.md](pdf_compression_future_roadmap.md)）。
 

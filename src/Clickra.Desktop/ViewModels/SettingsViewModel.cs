@@ -20,6 +20,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private int _outputDirKind = 0;
     private string _customOutputDir = "";
     private readonly string _startupLanguage = Strings.Language;
+    private readonly DesktopServices _services;
 
     private static readonly string[] Themes = [ClickraSettings.DesktopThemeLight, ClickraSettings.DesktopThemeDark, ClickraSettings.DesktopThemeSystem];
     private static readonly string[] Languages = ["", "zh-TW", "zh-CN", "en-US", "ja-JP", "ko-KR"];
@@ -28,8 +29,9 @@ public sealed class SettingsViewModel : ViewModelBase
     private static readonly string[] MarkdownPapers = ["a4", "letter"];
     private static readonly string[] MarkdownTextSizes = ["small", "standard", "large"];
 
-    public SettingsViewModel()
+    public SettingsViewModel(DesktopServices? services = null)
     {
+        _services = services ?? DesktopServices.Default;
         LoadSettings();
         _themeIndex = Math.Max(0, Array.IndexOf(Themes, SettingsController.DesktopTheme));
         ApplyTheme(_themeIndex);
@@ -239,10 +241,10 @@ public sealed class SettingsViewModel : ViewModelBase
     // ----- Print: printer choices loaded once when opening settings; first item (system default) stored as empty string -----
     private IReadOnlyList<string>? _printerChoices;
     public IReadOnlyList<string> PrinterChoices => _printerChoices ??= LoadPrinterChoices();
-    private static IReadOnlyList<string> LoadPrinterChoices()
+    private List<string> LoadPrinterChoices()
     {
         var list = new List<string> { Strings.T("ui_settings_defaults_system_default_printer") };
-        try { list.AddRange(new Clickra.Core.Modules.Pdf.Print.Ports.SystemPrinterDiscoveryService().GetInstalledPrinters()); }
+        try { list.AddRange(_services.Printers.GetInstalledPrinters()); }
         catch { /* no printing support */ }
         return list;
     }
@@ -452,7 +454,7 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
-    public static void OpenLogsFolder()
+    public void OpenLogsFolder()
     {
         try
         {
@@ -460,7 +462,10 @@ public sealed class SettingsViewModel : ViewModelBase
             string fallbackDir = Directory.Exists(ClickraLog.LogsDirectory)
                 ? ClickraLog.LogsDirectory
                 : ClickraStorage.GetDataDir();
-            ExternalOpen.SelectInFolder(logPath ?? string.Empty, fallbackDir);
+            if (OperatingSystem.IsWindows() && File.Exists(logPath))
+                _services.External.Reveal(logPath);
+            else if (Directory.Exists(fallbackDir))
+                _services.External.Open(fallbackDir);
         }
         catch
         {
@@ -468,14 +473,14 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
-    public static void SendDiagnosticsEmail()
+    public void SendDiagnosticsEmail()
     {
         try
         {
             OpenLogsFolder();
             string timeText = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
             var (subjectText, bodyText) = Localization.BuildDiagnosticsEmail(ExternalOpen.AppVersion, timeText, useErrorLog: true);
-            ExternalOpen.Mail(subjectText, bodyText);
+            _services.External.Open(ExternalOpen.BuildMailUrl(subjectText, bodyText));
         }
         catch
         {
@@ -531,6 +536,4 @@ public sealed class SettingsViewModel : ViewModelBase
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Minor Code Smell", "S2325", Justification = "Avalonia compiled XAML binding requires an instance property.")]
     public string AboutVersionText => $"Clickra {ExternalOpen.AppVersion}";
-
-    private static void OpenPath(string path) => ExternalOpen.Path(path);
 }

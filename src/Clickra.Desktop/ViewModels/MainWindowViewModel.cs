@@ -28,14 +28,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     private MainPage _currentPage = MainPage.Convert;
 
     public ConvertViewModel Convert { get; }
-    public HistoryViewModel History { get; } = new();
-    public SettingsViewModel Settings { get; } = new();
+    public HistoryViewModel History { get; }
+    public SettingsViewModel Settings { get; }
 
     public MainWindowViewModel() : this(null) { }
 
-    public MainWindowViewModel(ConversionExecutionSession? sharedExecution)
+    public MainWindowViewModel(ConversionExecutionSession? sharedExecution, DesktopServices? services = null)
     {
-        Convert = new ConvertViewModel(sharedExecution);
+        Convert = new ConvertViewModel(sharedExecution, services: services);
+        History = new HistoryViewModel(services);
+        Settings = new SettingsViewModel(services);
         History.Session = Convert;
         History.IsBusy = () => false;
         Settings.IsBusy = () => Convert.HasActiveQueueJobs;

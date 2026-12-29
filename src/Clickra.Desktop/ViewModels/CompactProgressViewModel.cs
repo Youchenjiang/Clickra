@@ -69,17 +69,23 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private CancellationTokenSource? _prepCts;
     private TaskCompletionSource<PasswordPromptResult>? _passwordWait;
     private bool _started;
+    private readonly DesktopServices _services;
 
     internal Func<int, string, bool, CancellationToken, Task<PasswordPromptResult>>? HandedOffPasswordPrompt { get; set; }
 
-    public CompactProgressViewModel(string command, IReadOnlyList<string> files)
+    public CompactProgressViewModel(
+        string command,
+        IReadOnlyList<string> files,
+        DesktopServices? services = null,
+        ConversionExecutionSession? execution = null)
     {
+        _services = services ?? DesktopServices.Default;
         Command = command;
         var filtered = files.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
         Files = filtered;
         _currentFileName = filtered.Count > 0 ? Path.GetFileName(filtered[0]) : string.Empty;
         FeatureIcon = FeatureIcons.Get(command);
-        Execution = new ConversionExecutionSession();
+        Execution = execution ?? new ConversionExecutionSession();
         Execution.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ConversionExecutionSession.ProgressPercent))
@@ -412,7 +418,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public void PreparePrintOptions()
     {
-        var options = new ActionOptionsViewModel();
+        var options = new ActionOptionsViewModel(_services.Printers);
         options.Reset("print-pdf");
         var preview = PrintPreview;
         preview.Update(Files, options);
@@ -587,7 +593,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         int height,
         Action<ActionOptionsViewModel>? beforeBuild = null)
     {
-        var options = new ActionOptionsViewModel();
+        var options = new ActionOptionsViewModel(_services.Printers);
         options.Reset(command);
         string actionName = Strings.T(actionNameKey);
         string GetStartText() => options.BlockingText.Length > 0
@@ -768,13 +774,13 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             if (IsOfficeCommand(Command))
             {
-                var readiness = await Task.Run(() => LibreOfficeSettingsController.GetOfficeReadiness(), prepCts.Token);
+                bool hasEngine = await Task.Run(() => LibreOfficeSettingsController.HasEngineFor(Command, _services.OfficeEngines), prepCts.Token);
                 if (_stopRequested)
                 {
                     ApplyPreparationStopped();
                     return null;
                 }
-                if (!readiness.MicrosoftReady && !readiness.LibreOfficeReady)
+                if (!hasEngine)
                 {
                     State = CompactWindowState.MissingOfficeTool;
                     return null;
@@ -928,7 +934,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
         if (Directory.Exists(dir))
         {
-            ExternalOpen.Path(dir);
+            _services.External.Open(dir);
         }
     }
 

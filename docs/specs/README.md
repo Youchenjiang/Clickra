@@ -18,8 +18,8 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 | Specification | Target Scope | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **[v4_cross_platform_unification.md](v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0+` | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0） | Three-phase cross-platform unification RFC; macOS/Linux desktop, packaging, and shell integration pending. |
-| **[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0+` | 階段一、二已完成；階段三僅 Windows 完成（4.0.0.0） | Cross-platform era master implementation plan; macOS/Linux desktop, packaging, and shell integration pending. |
+| **[v4_cross_platform_unification.md](v4_cross_platform_unification.md)** | `v3.19.0` → `v4.0.0+` | 三個階段都已發布；共用頁面預覽與合併縮圖延後 | Three-phase cross-platform unification RFC; macOS/Linux desktop, packaging, and shell integration released as unsigned previews. |
+| **[v4_cross_platform_master_plan.md](v4_cross_platform_master_plan.md)** | `v3.19.0` → `v4.0.0+` | 三個階段都已發布；共用頁面預覽與合併縮圖延後 | Cross-platform era master implementation plan; macOS/Linux desktop, packaging, and shell integration released as unsigned previews. |
 
 ### 計畫中（Planned）
 
@@ -37,7 +37,7 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 | Specification | Target Scope | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **[office_com_direct_plan.md](office_com_direct_plan.md)** | `[F3-6]` Office → PDF and completion notification | 已實作，待實機驗收 | Call Word/Excel/PowerPoint via NativeAOT-compatible COM and show notifications through the Windows API instead of PowerShell. |
+| **[office_com_direct_plan.md](office_com_direct_plan.md)** | `[F3-6]` Office → PDF and completion notification | 已實作，Office 轉檔已實機確認，通知待確認 | Call Word/Excel/PowerPoint via NativeAOT-compatible COM and show notifications through the Windows API instead of PowerShell. |
 | **[libreoffice_engine_plan.md](libreoffice_engine_plan.md)** | `[F2-5]` LibreOffice Engine | 已實作 | Local LibreOffice headless document conversion engine and installer automation. |
 | **[markdown_document_templates.md](markdown_document_templates.md)** | `[F2-31]` Markdown to PDF/DOCX | 已實作 | Template architecture, typographic CSS models, and Word `.docx` template import. |
 | **[v4_localization_plan.md](v4_localization_plan.md)** | Desktop + Core locales | 已實作（v3.22.1.0） | Five-language localization, per-language fonts, and source guards for `Clickra.Desktop` and `Clickra.Core`. |

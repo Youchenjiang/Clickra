@@ -12,8 +12,8 @@ public sealed class WordToPdfUseCase : OfficeToPdfUseCaseBase
 {
     public const string CommandName = "word2pdf";
 
-    public WordToPdfUseCase(IConversionSettings? settings = null)
-        : base(settings)
+    public WordToPdfUseCase(IConversionSettings? settings = null, IOfficeEngineSource? engines = null)
+        : base(settings, engines)
     {
     }
 
