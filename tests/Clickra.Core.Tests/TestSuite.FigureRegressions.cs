@@ -169,15 +169,8 @@ static partial class TestSuite
 
         runner.Run("Pentest Figure 7 success-rate axis label is chart protected", () =>
         {
-            var method = typeof(PdfTranslateProcessor).Assembly
-                .GetType("Clickra.Core.Modules.Pdf.Translation.Pipeline.PdfTranslationPipeline")
-                ?.GetMethod(
-                "IsLikelyBarChartAxisLabel",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            Assert.True(method != null, "Expected bar-chart axis label helper.");
-
             var axis = UninitializedParagraph("Success Rate (%) 60", width: 55, height: 35);
-            Assert.True(method != null && (bool)(method.Invoke(null, new object[] { axis }) ?? false),
+            Assert.True(PdfChartLabelClassifier.IsLikelyBarChartAxisLabel(axis),
                 "Expected merged Success Rate (%) y-axis label to be treated as a chart label.");
         });
 
