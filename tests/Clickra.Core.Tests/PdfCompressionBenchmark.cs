@@ -341,11 +341,12 @@ internal static class PdfCompressionBenchmark
     private static HashSet<PdfObjectID> CollectSMaskIds(PdfObject[] objects)
     {
         var ids = new HashSet<PdfObjectID>();
-        foreach (PdfDictionary image in objects.OfType<PdfDictionary>().Where(IsImage))
+        foreach (PdfDictionary.DictionaryElements entries in
+                 objects.OfType<PdfDictionary>().Where(IsImage).Select(image => image.Elements))
         {
-            if (image.Elements[PdfKey.SMask] is PdfReference reference)
+            if (entries[PdfKey.SMask] is PdfReference reference)
                 ids.Add(reference.ObjectID);
-            else if (image.Elements.GetObject(PdfKey.SMask) is PdfDictionary direct)
+            else if (entries.GetObject(PdfKey.SMask) is PdfDictionary direct)
                 ids.Add(PdfInternals.GetObjectID(direct));
         }
         return ids;
@@ -369,12 +370,12 @@ internal static class PdfCompressionBenchmark
         using var pig = UglyToad.PdfPig.PdfDocument.Open(pdfPath);
         return Enumerable.Range(1, pig.NumberOfPages)
             .SelectMany(number => pig.GetPage(number).GetImages())
-            .Select(image => (Size: (W: image.WidthInSamples, H: image.HeightInSamples), Dpi: DrawnDpi(image)))
+            .Select(image => (Size: (W: image.WidthInSamples, H: image.HeightInSamples), Dpi: FindDrawnDpi(image)))
             .GroupBy(image => image.Size, image => image.Dpi)
             .ToDictionary(group => group.Key, group => group.Count() > 1 ? -1 : group.First());
     }
 
-    private static double? DrawnDpi(UglyToad.PdfPig.Content.IPdfImage image)
+    private static double? FindDrawnDpi(UglyToad.PdfPig.Content.IPdfImage image)
     {
         double wIn = image.BoundingBox.Width / 72.0;
         double hIn = image.BoundingBox.Height / 72.0;
@@ -434,6 +435,9 @@ internal static class PdfCompressionBenchmark
                     break;
                 case PdfKey.DctDecode or "/DCT" when !HasJpegStartAndEnd(dict.Stream.Value):
                     throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(dict).ObjectNumber} JPEG stream lacks valid SOI/EOI markers.");
+                default:
+                    // Compression writes only these two kinds; any other stream was copied unread.
+                    break;
             }
         }
     }
@@ -547,6 +551,21 @@ internal static class PdfCompressionBenchmark
             _sumY2 += lumaAfter * lumaAfter;
             _sumXY += lumaBefore * lumaAfter;
         }
+
+        private static double ComputeSsim(long n, double sumX, double sumY, double sumX2, double sumY2, double sumXY)
+        {
+            if (n <= 1) return 1.0;
+            const double c1 = 6.5025;    // (0.01 * 255)^2
+            const double c2 = 58.5225;   // (0.03 * 255)^2
+            double muX = sumX / n;
+            double muY = sumY / n;
+            double varX = Math.Max(0, sumX2 / n - muX * muX);
+            double varY = Math.Max(0, sumY2 / n - muY * muY);
+            double covXY = sumXY / n - muX * muY;
+            double num = (2 * muX * muY + c1) * (2 * covXY + c2);
+            double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
+            return den > 0 ? num / den : 1.0;
+        }
     }
 
     /// <summary>The differences found on one page, or on the whole document.</summary>
@@ -560,7 +579,7 @@ internal static class PdfCompressionBenchmark
         public PixelSums Images { get; } = new();
         public double ImagePsnr => Images.Pixels > 0 ? Images.Psnr : 0;
 
-        public void Add(in PixelDiff diff, bool inImage)
+        public void Add(bool inImage, in PixelDiff diff)
         {
             MaxDiff = Math.Max(MaxDiff, diff.Max);
             _absoluteError += diff.Sum;
@@ -613,8 +632,8 @@ internal static class PdfCompressionBenchmark
                 int offset = y * stride + x * 4;
                 bool inImage = imageMask[y * before.Width + x];
                 PixelDiff diff = PixelDiff.Of(beforePixels.AsSpan(offset, 3), afterPixels.AsSpan(offset, 3));
-                page.Add(diff, inImage);
-                total.Add(diff, inImage);
+                page.Add(inImage, diff);
+                total.Add(inImage, diff);
                 if (diff.Max > 0)
                     differing.Add(new DifferingPixel(diff.Max, x, y, inImage));
             }
@@ -677,21 +696,6 @@ internal static class PdfCompressionBenchmark
             }
         }
         return mask;
-    }
-
-    private static double ComputeSsim(long n, double sumX, double sumY, double sumX2, double sumY2, double sumXY)
-    {
-        if (n <= 1) return 1.0;
-        const double c1 = 6.5025;    // (0.01 * 255)^2
-        const double c2 = 58.5225;   // (0.03 * 255)^2
-        double muX = sumX / n;
-        double muY = sumY / n;
-        double varX = Math.Max(0, sumX2 / n - muX * muX);
-        double varY = Math.Max(0, sumY2 / n - muY * muY);
-        double covXY = sumXY / n - muX * muY;
-        double num = (2 * muX * muY + c1) * (2 * covXY + c2);
-        double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
-        return den > 0 ? num / den : 1.0;
     }
 
     private static List<Point> PickTwoDistinctCropCenters(List<DifferingPixel> candidates, int w, int h)
