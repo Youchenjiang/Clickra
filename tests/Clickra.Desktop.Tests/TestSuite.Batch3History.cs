@@ -70,9 +70,11 @@ static partial class TestSuite
         string notices = ConversionExecutionSession.SummarizeNotices([trickyName, "second", trickyName, "third"]);
         Assert.Equal(trickyName + "\nsecond\n…", notices);
 
-        string xml = QuietContextMenuRunner.BuildToastXml("Clickra", "done", "--show-task \"1\"", notices);
-        Assert.True(xml.All(c => c is not ('\'' or '\n' or (>= '\u2018' and <= '\u201F'))), $"No quote or line break may reach PowerShell unescaped: {xml}");
-        string[] texts = System.Xml.Linq.XDocument.Parse(xml).Descendants("text").Select(node => node.Value).ToArray();
+        const string launchArgs = "--open-action compress-pdf \"C:\\R&D <1>\\it's.pdf\"";
+        System.Xml.Linq.XElement toast = System.Xml.Linq.XDocument.Parse(
+            QuietContextMenuRunner.BuildToastXml("Clickra", "done", launchArgs, notices)).Root!;
+        Assert.Equal(launchArgs, toast.Attribute("launch")?.Value ?? "");
+        string[] texts = toast.Descendants("text").Select(node => node.Value).ToArray();
         Assert.Equal(3, texts.Length);
         Assert.Equal(notices, texts[2]);
 

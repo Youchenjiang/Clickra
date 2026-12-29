@@ -11,7 +11,7 @@ REQUIRED = {"PR and commit policy", "PR governance script tests", "DeepSource: P
             "Store publishing unit tests",
             "Build Clickra.Core", "Build Clickra.Desktop",
             "Publish CLI (NativeAOT)", "Publish Shell Extension (NativeAOT)",
-            "Publish ClickraLauncher (NativeAOT)"}
+            "Publish ClickraLauncher (NativeAOT)", "Publish Clickra.Desktop (NativeAOT)"}
 
 
 def _classify_checks(checks, required):

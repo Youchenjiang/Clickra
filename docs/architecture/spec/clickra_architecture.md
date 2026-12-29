@@ -759,7 +759,9 @@ Shared conversion contracts, generic multi-file execution/localization helpers, 
 
 - `Processing/OfficeConversionOptions` plus the per-application processors — normalized execution inputs and processor adapters;
 
-- `Infrastructure/PowerShellHelper`, `OfficeEngineDetector`, and `LibreOfficeHelper` — Microsoft Office automation, engine readiness/fallback policy, and LibreOffice execution;
+- `Infrastructure/OfficeExportRunner`, `OfficeDocumentExport`, and `AutomationObject` — Microsoft Office automation through COM, without starting PowerShell;
+
+- `Infrastructure/OfficeEngineDetector`, `OfficeConversionStrategyResolver`, and `LibreOfficeHelper` — engine readiness/fallback policy and LibreOffice execution;
 
 - `Infrastructure/LibreOfficeEngineInstaller` — LibreOffice installation/adoption/removal infrastructure used by the Settings capability.
 

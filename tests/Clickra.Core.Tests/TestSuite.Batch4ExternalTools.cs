@@ -10,35 +10,32 @@ static partial class TestSuite
 {
     public static void RegisterBatch4ExternalToolsTests(TestRunner runner)
     {
-        runner.Run("Batch 4 tools: PowerShellHelper classifies COM, timeout, and ProgIDs", TestPowerShellHelperClassificationAndProgIds);
+        runner.Run("Batch 4 tools: Office failures classify COM, timeout, and ProgIDs", TestOfficeFailureClassificationAndProgIds);
         runner.Run("Batch 4 tools: LibreOfficeHelper validates executable names and paths", TestLibreOfficeHelperPathsAndValidation);
         runner.Run("Batch 4 tools: LibreOfficeEngineInstaller validates paths, product codes, and SHA256", TestLibreOfficeEngineInstallerPureHelpers);
     }
 
-    private static void TestPowerShellHelperClassificationAndProgIds()
+    private static void TestOfficeFailureClassificationAndProgIds()
     {
         const string powerPointApp = "PowerPoint";
-        Assert.Equal("Word.Application", PowerShellHelper.GetMicrosoftOfficeProgId("Word") ?? "");
-        Assert.Equal("Excel.Application", PowerShellHelper.GetMicrosoftOfficeProgId("Excel") ?? "");
-        Assert.Equal("PowerPoint.Application", PowerShellHelper.GetMicrosoftOfficeProgId(powerPointApp) ?? "");
-        Assert.True(PowerShellHelper.GetMicrosoftOfficeProgId("unknown") is null, "Unknown appType must return null ProgID.");
+        Assert.Equal("Word.Application", OfficeEngineDetector.GetMicrosoftOfficeProgId("Word") ?? "");
+        Assert.Equal("Excel.Application", OfficeEngineDetector.GetMicrosoftOfficeProgId("Excel") ?? "");
+        Assert.Equal("PowerPoint.Application", OfficeEngineDetector.GetMicrosoftOfficeProgId(powerPointApp) ?? "");
+        Assert.True(OfficeEngineDetector.GetMicrosoftOfficeProgId("unknown") is null, "Unknown appType must return null ProgID.");
 
         var comEx = new COMException("COM failure", unchecked((int)0x800706BA));
-        Assert.True(!PowerShellHelper.IsRecoverableMicrosoftOfficeFailure(comEx),
+        Assert.True(!OfficeConversionStrategyResolver.IsRecoverableMicrosoftOfficeFailure(comEx),
             "COMException does not derive from the recoverable exception whitelist and must return false.");
-        Assert.True(PowerShellHelper.ShouldFallBackToLibreOffice("auto", powerPointApp, CancellationToken.None),
+        Assert.True(OfficeConversionStrategyResolver.ShouldFallBackToLibreOffice("auto", powerPointApp, CancellationToken.None),
             "Auto engine should allow LibreOffice fallback for PowerPoint when not cancelled.");
-        Assert.True(!PowerShellHelper.ShouldFallBackToLibreOffice("microsoft", powerPointApp, CancellationToken.None),
+        Assert.True(!OfficeConversionStrategyResolver.ShouldFallBackToLibreOffice("microsoft", powerPointApp, CancellationToken.None),
             "Strict microsoft engine must not fall back to LibreOffice.");
         using var cancelledCts = new CancellationTokenSource();
         cancelledCts.Cancel();
-        Assert.True(!PowerShellHelper.ShouldFallBackToLibreOffice("auto", powerPointApp, cancelledCts.Token),
+        Assert.True(!OfficeConversionStrategyResolver.ShouldFallBackToLibreOffice("auto", powerPointApp, cancelledCts.Token),
             "Cancelled token must never fall back to LibreOffice.");
-        Assert.True(PowerShellHelper.IsRecoverableMicrosoftOfficeFailure(new TimeoutException("timeout")),
+        Assert.True(OfficeConversionStrategyResolver.IsRecoverableMicrosoftOfficeFailure(new TimeoutException("timeout")),
             "TimeoutException should be treated as recoverable Office failure.");
-
-        InvalidOperationException wrapped = PowerShellHelper.CreateOfficeInteropException(1, "boom", "ppt", "en-US");
-        Assert.True(wrapped.Message.Length > 0, "CreateOfficeInteropException must produce a non-empty message.");
     }
 
     private static void TestLibreOfficeHelperPathsAndValidation()

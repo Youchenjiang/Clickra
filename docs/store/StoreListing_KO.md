@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.2.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.3.0 기준).
 
 ---
 
@@ -15,10 +15,10 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF 번역은 이제 번역 옵션에서 선택한 서비스를 사용합니다. 이전에는 '사용자 지정 AI 서비스'를 선택해도 '기본값으로 설정'을 누르지 않으면 텍스트가 Google 번역으로 전송되었고, 반대의 경우도 마찬가지였습니다.
-- 저장하지 않고 이번 번역에만 사용한 API 키는 로그 파일에 표시되지 않습니다.
-- Clickra를 닫으면 오른쪽 클릭 메뉴가 남긴 백그라운드 프로세스도 함께 종료합니다. 이 프로세스 때문에 제거할 때 Windows에 Clickra가 실행 중이라고 표시될 수 있었습니다.
-- PDF 번역 중 건너뛴 단계가 있으면 이유가 로그 파일에 기록되어 문제를 신고할 때 도움이 됩니다.
+- Word, Excel, PowerPoint를 PDF로 변환할 때 백그라운드에서 PowerShell을 실행하지 않고 Clickra가 Office를 직접 제어합니다. 보안 프로그램의 경고를 피할 수 있고 PowerShell이 시작되기를 기다릴 필요도 없습니다.
+- 오른쪽 클릭 메뉴에서 창 없이 실행할 때 완료 알림도 Clickra가 직접 보내며, 클릭하면 해당 작업이 열립니다.
+- 취소하거나 시간이 초과되면 Clickra가 시작한 Office를 종료하고 완성되지 않은 PDF를 삭제합니다. 직접 열어 둔 PowerPoint는 닫지 않습니다.
+- 암호가 있는 Word와 Excel 파일은 시간 초과를 기다리지 않고 바로 처리할 수 없다고 표시됩니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

@@ -248,6 +248,9 @@ static partial class TestSuite
             "Architecture boundaries: Office process termination targets reported PID only",
             TestOfficeProcessTerminationByPidOnly);
         runner.RunGuard(
+            "Architecture boundaries: the product never starts PowerShell",
+            TestProductNeverStartsPowerShell);
+        runner.RunGuard(
             "Architecture boundaries: functional submodules are symmetrical",
             TestFunctionalSubmodulesAreSymmetrical);
         runner.RunGuard(
@@ -3088,6 +3091,30 @@ static partial class TestSuite
         Assert.True(
             violations.Count == 0,
             "src/ must not terminate Office processes by name; terminate only the reported owned PID:" +
+            Environment.NewLine + string.Join(Environment.NewLine, violations));
+    }
+
+    private static void TestProductNeverStartsPowerShell()
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        var powerShell = new Regex(
+            @"powershell|\bpwsh\b|EncodedCommand|ExecutionPolicy",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+            ArchitectureRegexTimeout);
+
+        string[] violations = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".cs" or ".axaml" or ".json")
+            .Select(file => (Path: NormalizeRepoPath(root, file), Source: file))
+            .Where(file => !file.Path.Contains("/obj/", StringComparison.OrdinalIgnoreCase) &&
+                           !file.Path.Contains("/bin/", StringComparison.OrdinalIgnoreCase))
+            .Where(file => powerShell.IsMatch(File.ReadAllText(file.Source)))
+            .Select(file => file.Path)
+            .ToArray();
+
+        Assert.True(
+            violations.Length == 0,
+            "The product must not start PowerShell: a hidden PowerShell that skips the execution policy is what malware does, " +
+            "so security software warns about it. Call COM or Windows directly:" +
             Environment.NewLine + string.Join(Environment.NewLine, violations));
     }
 

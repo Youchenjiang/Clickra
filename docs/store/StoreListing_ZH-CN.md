@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.2.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.3.0。
 
 ---
 
@@ -15,10 +15,10 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF 翻译现在会使用你在翻译选项中选择的服务。以前选择“自定义 AI 服务”但没有点击“设为默认值”时，文字仍会发送到 Google 翻译，反过来也一样。
-- 只在本次翻译使用、没有保存的 API 密钥，不会出现在日志文件中。
-- 关闭 Clickra 时会一并结束右键菜单留下的后台进程，避免卸载时 Windows 显示 Clickra 仍在运行。
-- PDF 翻译时如果跳过某个步骤，原因会写入日志文件，方便反馈问题。
+- Word、Excel、PowerPoint 转 PDF 改由 Clickra 直接控制 Office，不再在后台启动 PowerShell，避免安全软件因此弹出警告，也不必再等待它启动。
+- 从右键菜单执行且不显示窗口时，完成通知也改由 Clickra 自己发送，点击后会打开对应的任务。
+- 取消或超时后，会结束 Clickra 在后台启动的 Office，并删除没有写完的 PDF。你自己打开的 PowerPoint 不会被关闭。
+- 有密码的 Word 和 Excel 文件会直接显示无法处理，不再等到超时。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

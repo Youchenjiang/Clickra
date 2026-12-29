@@ -57,6 +57,8 @@ TestSuite.RegisterTranslationTests(runner);
 TestSuite.RegisterLibreOfficeEngineTests(runner);
 TestSuite.RegisterFileBackupTests(runner);
 TestSuite.RegisterOfficeEngineReliabilityTests(runner);
+TestSuite.RegisterAutomationObjectTests(runner);
+TestSuite.RegisterOfficeExportTests(runner);
 TestSuite.RegisterPdfCompressionTests(runner);
 TestSuite.RegisterPdfMergeTests(runner);
 TestSuite.RegisterPdfSplitTests(runner);

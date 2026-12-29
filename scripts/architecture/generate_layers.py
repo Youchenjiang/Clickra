@@ -1025,7 +1025,7 @@ def _tr_summary():
 PROC: list[tuple[str, list[str], list[str]]] = [
     ("Image", _proc_files("Image"), ["外部：Imazen.WebP、WIC、", "System.Drawing、PDFsharp"]),
     ("Markdown", _proc_files("Markdown"), ["外部：Markdig、PDFsharp"]),
-    ("Office", _proc_files("Office"), ["經 PowerShellHelper 叫 Office"]),
+    ("Office", _proc_files("Office"), ["經 OfficeExportRunner 叫 Office"]),
     ("PdfCompression", _proc_files("PdfCompression"), [STR_EXT_PDFSHARP]),
     ("PdfDecrypt", _proc_files("PdfDecrypt"), [STR_EXT_PDFSHARP]),
     ("PdfMerge", _proc_files("PdfMerge"), [STR_EXT_PDFSHARP]),
@@ -1072,7 +1072,7 @@ for _x in (X_HIST, X_LIFE, X_SET):
     path([(_x, -6), (_x, R1Y3)], src=_src, dst="t_store", color=GREY, width=1.4)
 l2card("t_offinf", (col_pos(7), R1Y3, MW, store_h), "Office 引擎", ["偵測、安裝、呼叫", "LibreOffice／Office"], "Modules/Office/Infra…/",
        wrap(sorted(posixpath.basename(p) for p in AF if p.startswith("Clickra.Core/Modules/Office/Infrastructure/")), 22),
-       ["外部：LibreOffice 下載（HTTP）、", "soffice、PowerShell／Office"], stroke=PURPLE, fill=PURPLE_FILL)
+       ["外部：LibreOffice 下載（HTTP）、", "soffice、Office（COM）"], stroke=PURPLE, fill=PURPLE_FILL)
 path([(X_OFF, -6), (X_OFF, R1Y3)], src="a_off", dst="t_offinf", color=GREY, width=1.4)
 
 # ---- external dependencies: right under the L3 nodes that use them, so the lines stay short and straight
@@ -1107,7 +1107,7 @@ for _k_ext, (_ext_nid, _ext_name, _ext_lines_list) in enumerate(EXT_DEF):
     path([(_ext_x0 + EXW / 2, CBOT), (_ext_x0 + EXW / 2, EY)], src="p_box", dst=_ext_nid, color=PURPLE, width=1.4)
 ext_chip("ext_net", col_pos(4), col_pos(4) + MW, "網路", ["翻譯服務（Google、", "MyMemory）", "LibreOffice 下載"])
 ext_chip("ext_data", STX0, STX1, "%LocalAppData%\\Clickra（本機）", ["設定、任務紀錄、歷史、暫停任務"])
-ext_chip("ext_office", col_pos(7), col_pos(7) + MW, "LibreOffice／Office", ["soffice（LibreOffice）", "PowerShell＋Office COM"])
+ext_chip("ext_office", col_pos(7), col_pos(7) + MW, "LibreOffice／Office", ["soffice（LibreOffice）", "Office COM"])
 NETC = col_pos(4) + MW / 2
 path([(CX1 - 6, CBOT), (CX1 - 6, EY - 16), (NETC - 24, EY - 16), (NETC - 24, EY)], src="p_box", dst="ext_net", color=PURPLE, width=1.4)
 ST_BOTTOM = R1Y3 + store_h

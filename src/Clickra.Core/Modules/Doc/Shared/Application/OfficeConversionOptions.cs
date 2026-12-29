@@ -16,14 +16,6 @@ internal readonly record struct OfficeConversionRequest(
     int FileIndex,
     int TotalFiles);
 
-internal readonly record struct OfficeInteropRequest(
-    string Script,
-    int FileIndex,
-    int TotalFiles,
-    string FilePath,
-    string AppName,
-    string Language);
-
 internal static class OfficeConversionOptions
 {
     public const string EngineKey = "office_engine";

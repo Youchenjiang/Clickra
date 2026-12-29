@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.2.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.3.0.
 
 ---
 
@@ -15,10 +15,10 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF translation now uses the service you pick in the translation options. Before, picking "Custom AI service" without choosing "Set as default" still sent the text to Google Translate, and the other way round.
-- An API key used for one translation without being saved no longer appears in log files.
-- Closing Clickra now also ends the background process left by the right-click menu. It could make Windows say that Clickra was still running during an uninstall.
-- When PDF translation skips a step, the reason is now written to the log file, which helps when you report a problem.
+- Converting Word, Excel and PowerPoint files to PDF now controls Office directly instead of starting PowerShell in the background. This avoids warnings from security software and the wait for PowerShell to start.
+- When you use the right-click menu without a window, the completion notification now comes from Clickra itself, and clicking it opens that job.
+- After you cancel or a file takes too long, Clickra closes the Office program it started and deletes the unfinished PDF. A PowerPoint that you have open yourself is not closed.
+- Word and Excel files with a password now fail right away instead of waiting for the time limit.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

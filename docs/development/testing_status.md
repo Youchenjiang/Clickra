@@ -47,6 +47,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 右鍵精簡視窗的主要狀態切換與五種選項畫面（分割、列印、批次重新命名、Markdown、PDF 轉圖片 620×420）的「取消＝不執行、不寫歷史」；補齊右鍵 pdf2img 選項展開、五語系圖片清晰度選項與 DPI 數值對應、記憶預設值存回、JPG 與 WebP 輸出檔案格式與 magic bytes 內容驗證測試；列印選項 `NumericUpDown` 與 `ComboBox` 高度及垂直置中一致驗證；三入口（右鍵、主視窗、CLI）空路徑防護、五語系歷史頁缺少檔名替代顯示與停用按鈕驗證、真實資料目錄隔離防護；以及五語系（`zh-TW`、`zh-CN`、`en`、`ja`、`ko`）下主視窗與精簡視窗之分割／列印雙擊放大預覽工具列邊界、視窗暫時放大（880×640）與關閉還原尺寸驗證。
 - 輸出檔名相同時自動編號（2026-12-29，PR #281）：Office 轉 PDF 的規劃（三個動作、既有 `(2)` 時接續編號）、PDF 分割（每頁一份、多段、頁碼範圍相同的兩段），以及 PDF 轉圖片（逐頁、單頁、拼接）都檢查既有檔案內容沒有被改動。`TestSuite.OutputNaming` 另外涵蓋：一個工作在另一個工作寫檔前規劃並完成、檔名被其他程序鎖住、取消後釋放檔名、三種改名原因的說明與歷史紀錄、分割檔的實際檔名，以及暫停後繼續時的檔名與說明；`TestSuite.PdfUnlockStep` 涵蓋有密碼的 PDF 分割與轉圖片的檔名；桌面測試涵蓋結果清單、歷史紀錄與安靜模式通知的內容。還沒測：真正的 Microsoft Office、網路磁碟機上由兩台電腦同時處理同一個資料夾、改名後超過路徑長度上限。
 - 技術債清理（2026-12-29，`refactor/tech-debt`）：PDF 壓縮的長測試拆成六個獨立測試（樣本、壓縮幅度、解除擁有者限制、保留列濾波、極高解析度、螢幕截圖），斷言與門檻不變。`TestSuite.UseCaseSettingsInjection` 用只存在記憶體裡的設定檢查九個用例，並防止用例再直接讀全域設定。`TestSuite.Translation` 完整翻譯一份 PDF，確認使用的是當次選的服務而不是儲存的服務；`TestSuite.ClickraLog` 確認只給這一次用的金鑰不會寫進日誌。發布流程另有守衛：附件檢查讀取的資料夾必須是下載附件的資料夾，單獨補發 .NET 工具的流程不能更動 Release 或 Store。
+- Office 改走 COM（2026-12-29，`refactor/office-com-direct`）：`TestSuite.AutomationObject` 以 C# 寫的假自動化物件，經由真正的 COM 指標檢查參數、參考計數、錯誤與忙碌重試，在 Windows 上另外控制系統內建的物件；`TestSuite.OfficeExport` 用假的 Office 檢查三個程式的呼叫順序、使用者開著的 PowerPoint、進度、失敗、取消、逾時、哪一個行程可以結束，以及引擎選擇與 LibreOffice 備援。另有守衛：`src/` 不得出現 PowerShell。桌面測試檢查通知的文字與啟動參數；真的送出通知與點選只能實機驗。
 
 ## 3. 還缺的（依風險排序）
 
@@ -80,7 +81,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | :--- | ---: | :--- |
 | `PdfTranslatedPdfRebuilder`、`PdfTranslatedParagraphRenderer`、`PdfFontStripper`、`PdfVectorMarkerRenderer` | 0%～34% | 翻譯後重建 PDF。只有帶大型學術 PDF 範例時才會跑到，CI 不帶範例；本機用 `tests/PdfRegression` 驗 |
 | `PdfPrintProcessor` | 6% | 真的送印的部分。只測了頁面尺寸與方向的讀取 |
-| `PowerShellHelper`、`LibreOfficeHelper`、`LibreOfficeEngineInstaller` | 30%～36% | 只測了組指令、解析輸出、錯誤分類、雜湊驗證；真的啟動 Office 或 LibreOffice 的部分沒有 |
+| `LibreOfficeHelper`、`LibreOfficeEngineInstaller` | 30%～36% | 只測了組指令、解析輸出、錯誤分類、雜湊驗證；真的啟動 LibreOffice 的部分沒有 |
 | `BatchRenameUseCase` | 40% | 規則組合還有缺 |
 | `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
 | `LegacyActiveRecordStore` | — | 2026-12-29 已移除（`refactor/tech-debt`）：沒有任何地方再讀寫 `active.tmp`；仍測試舊檔案不讀也不刪 |
@@ -93,7 +94,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 
 每次發行前照「4.0 驗收」表做，不計入覆蓋率：
 
-- 真的用 Word、Excel、PowerPoint、LibreOffice 轉檔；使用者開著 PowerPoint 時轉檔。
+- 真的用 Word、Excel、PowerPoint、LibreOffice 轉檔；使用者開著 PowerPoint 時轉檔（清單見 [office_com_direct_plan.md](../specs/office_com_direct_plan.md) 第 5 節）。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
