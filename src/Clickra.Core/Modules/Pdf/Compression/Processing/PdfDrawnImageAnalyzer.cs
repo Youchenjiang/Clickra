@@ -107,14 +107,14 @@ internal static class PdfDrawnImageAnalyzer
                 break;
 
             if (IsDelimiter(bytes[i]))
-                ReadDelimitedOperand(bytes, ref i, scope.Operands);
+                ReadDelimitedOperand(bytes, scope.Operands, ref i);
             else
                 HandleToken(ReadRegularToken(bytes, ref i), scope, results);
         }
     }
 
     /// <summary>Reads a string, dictionary, array or name operand; any other delimiter is stepped over.</summary>
-    private static void ReadDelimitedOperand(byte[] bytes, ref int i, List<string> operands)
+    private static void ReadDelimitedOperand(byte[] bytes, List<string> operands, ref int i)
     {
         switch (bytes[i])
         {

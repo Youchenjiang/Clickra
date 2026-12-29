@@ -74,7 +74,7 @@ internal static class PdfLosslessStreamOptimizer
         while (next < candidates.Count)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            List<FlateStreamWorkItem> batch = PrepareBatch(candidates, ref next, progress, cancellationToken);
+            List<FlateStreamWorkItem> batch = PrepareBatch(candidates, progress, cancellationToken, ref next);
             Parallel.For(0, batch.Count, parallelOptions, i =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -109,7 +109,7 @@ internal static class PdfLosslessStreamOptimizer
 
     /// <summary>Decodes streams until the batch holds enough bytes, so a large PDF is not kept in memory all at once.</summary>
     private static List<FlateStreamWorkItem> PrepareBatch(
-        List<PdfDictionary> candidates, ref int next, StreamProgress progress, CancellationToken cancellationToken)
+        List<PdfDictionary> candidates, StreamProgress progress, CancellationToken cancellationToken, ref int next)
     {
         var batch = new List<FlateStreamWorkItem>(32);
         long batchDecodedBytes = 0;
@@ -158,6 +158,19 @@ internal static class PdfLosslessStreamOptimizer
         return false;
     }
 
+    /// <summary>The decoded bytes, or null when the stream is damaged, so it is left as it is.</summary>
+    private static byte[]? DecodeOrNull(PdfDictionary dict, bool hasDecodeParms)
+    {
+        try
+        {
+            return hasDecodeParms ? DecompressZlibRaw(dict.Stream.Value) : dict.Stream.UnfilteredValue;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static FlateStreamWorkItem? TryPrepareWorkItem(PdfDictionary dict)
     {
         byte[] originalEncoded = dict.Stream.Value;
@@ -165,17 +178,8 @@ internal static class PdfLosslessStreamOptimizer
             return null;
 
         bool hasDecodeParms = dict.Elements.ContainsKey(KeyDecodeParms) || dict.Elements.ContainsKey(KeyDecompressAlias);
-        byte[] decoded;
-        try
-        {
-            decoded = hasDecodeParms ? DecompressZlibRaw(originalEncoded) : dict.Stream.UnfilteredValue;
-        }
-        catch
-        {
-            return null;
-        }
-
-        if (decoded.Length == 0)
+        byte[]? decoded = DecodeOrNull(dict, hasDecodeParms);
+        if (decoded == null || decoded.Length == 0)
             return null;
 
         int width = 0;
@@ -413,7 +417,7 @@ internal static class PdfLosslessStreamOptimizer
 
                 for (byte filterType = 0; filterType <= 4; filterType++)
                 {
-                    int score = ApplyRowFilter(raw, row, filterType, candidate);
+                    int score = ApplyRowFilter(raw, filterType, candidate, row);
                     if (score < bestScore)
                     {
                         bestScore = score;
@@ -440,7 +444,7 @@ internal static class PdfLosslessStreamOptimizer
         public int PreviousStart => (Y - 1) * Stride;
     }
 
-    private static int ApplyRowFilter(byte[] raw, in FilterRow row, byte filterType, byte[] dst)
+    private static int ApplyRowFilter(byte[] raw, byte filterType, byte[] dst, in FilterRow row)
     {
         int stride = row.Stride;
         int bpp = row.BytesPerPixel;

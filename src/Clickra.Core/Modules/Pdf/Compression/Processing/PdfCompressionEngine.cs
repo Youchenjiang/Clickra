@@ -29,9 +29,9 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         Dictionary<string, object>? options,
         Action<int, int, string>? onProgress = null,
         CancellationToken cancellationToken = default)
-        => Compress(inputPath, outputPath, options, onProgress, maxDegreeOfParallelism: 0, cancellationToken);
+        => CompressFile(inputPath, outputPath, options, onProgress, maxDegreeOfParallelism: 0, cancellationToken);
 
-    internal void Compress(
+    internal static void CompressFile(
         string inputPath,
         string outputPath,
         Dictionary<string, object>? options,

@@ -354,17 +354,8 @@ internal static class PdfImageStreamCodec
         if (smW <= 0 || smH <= 0)
             return null;
 
-        byte[] rawMask;
-        try
-        {
-            rawMask = smDict.Stream.UnfilteredValue;
-        }
-        catch
-        {
-            return null;
-        }
-
-        return rawMask.Length == smW * smH
+        byte[]? rawMask = DecodeOrNull(smDict.Stream);
+        return rawMask != null && rawMask.Length == smW * smH
             ? new SMaskWorkInput(smRef.ObjectID, smDict, smW, smH, smDict.Stream.Value.Length, rawMask)
             : null;
     }
@@ -802,19 +793,26 @@ internal static class PdfImageStreamCodec
 
     private static PayloadReadResult ReadRawPayload(PdfDictionary.PdfStream stream, int w, int h, int channels)
     {
-        byte[] raw;
-        try
-        {
-            raw = stream.UnfilteredValue;
-        }
-        catch
-        {
+        byte[]? raw = DecodeOrNull(stream);
+        if (raw == null)
             return PayloadReadResult.Skipped("flate_decode_failed", channels);
-        }
 
         return raw.Length == checked(w * h * channels)
             ? new PayloadReadResult(raw, channels, IsJpeg: false, SkipReason: null)
             : PayloadReadResult.Skipped("unexpected_raw_pixel_length", channels);
+    }
+
+    /// <summary>The decoded bytes, or null when the stream is damaged, so the image is left as it is.</summary>
+    private static byte[]? DecodeOrNull(PdfDictionary.PdfStream stream)
+    {
+        try
+        {
+            return stream.UnfilteredValue;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>1 for gray, 3 for RGB, 0 for a color space that is not recompressed.</summary>
