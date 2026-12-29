@@ -37,13 +37,21 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
     public static class LibreOfficeEngineInstaller
     {
+        private const string ProductName = "LibreOffice";
+        private const string ProgramDirectoryName = "program";
+        private const string ExecutableName = "soffice.exe";
+
+        private const string EngineVersion = "26.2.6";
+        private const string PackageLocation =
+            $"https://download.documentfoundation.org/libreoffice/stable/{EngineVersion}/win/x86_64/LibreOffice_{EngineVersion}_Win_x86-64.msi";
+
         public static readonly LibreOfficeEngineManifest BuiltInManifest = new(
             Schema: 1,
             LibreOffice: new LibreOfficeEnginePackage(
-                Version: "26.2.6",
+                Version: EngineVersion,
                 Edition: "Windows x86-64 MSI",
-                DownloadPageUrl: "https://download.documentfoundation.org/libreoffice/stable/26.2.6/win/x86_64/LibreOffice_26.2.6_Win_x86-64.msi.mirrorlist",
-                DirectDownloadUrl: "https://download.documentfoundation.org/libreoffice/stable/26.2.6/win/x86_64/LibreOffice_26.2.6_Win_x86-64.msi",
+                DownloadPageUrl: PackageLocation + ".mirrorlist",
+                DirectDownloadUrl: PackageLocation,
                 Sha256: "f9877032fd908beb9c0ddf06df4af5c2e85f419c42e14876c4cce5aae5fb2660",
                 DownloadBytes: 373_252_096, // skipcq: CS-R1005
                 License: "MPL-2.0"));
@@ -151,37 +159,23 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
         {
             string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             return !string.IsNullOrWhiteSpace(programFiles)
-                ? Path.Combine(programFiles, "LibreOffice")
+                ? Path.Combine(programFiles, ProductName)
                 : "C:\\Program Files\\LibreOffice";
         }
 
-        public static bool IsAsciiPath(string path)
-        {
-            foreach (char c in path)
-            {
-                if (c > 0x7F)
-                    return false;
-            }
-            return true;
-        }
+        public static bool IsAsciiPath(string path) => path.All(char.IsAscii);
 
         public static string ResolvePortableSofficePath(string installRoot)
         {
             string[] candidates =
             {
-                Path.Combine(installRoot, "LibreOfficePortable", "App", "libreoffice", "program", "soffice.exe"),
-                Path.Combine(installRoot, "App", "libreoffice", "program", "soffice.exe"),
-                Path.Combine(installRoot, "program", "soffice.exe"),
-                Path.Combine(installRoot, "soffice.exe")
+                Path.Combine(installRoot, "LibreOfficePortable", "App", "libreoffice", ProgramDirectoryName, ExecutableName),
+                Path.Combine(installRoot, "App", "libreoffice", ProgramDirectoryName, ExecutableName),
+                Path.Combine(installRoot, ProgramDirectoryName, ExecutableName),
+                Path.Combine(installRoot, ExecutableName)
             };
 
-            foreach (string candidate in candidates)
-            {
-                if (System.IO.File.Exists(candidate))
-                    return candidate;
-            }
-
-            return "";
+            return Array.Find(candidates, System.IO.File.Exists) ?? "";
         }
 
         public static string ResolveSystemSofficePath()
@@ -195,18 +189,15 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
             string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
             string[] candidates =
             {
-                Path.Combine(programFiles, "LibreOffice", "program", "soffice.exe"),
-                Path.Combine(programFilesX86, "LibreOffice", "program", "soffice.exe")
+                Path.Combine(programFiles, ProductName, ProgramDirectoryName, ExecutableName),
+                Path.Combine(programFilesX86, ProductName, ProgramDirectoryName, ExecutableName)
             };
 
             var resolved = new List<string>();
-            foreach (string candidate in candidates)
+            foreach (string candidate in candidates.Where(System.IO.File.Exists))
             {
-                if (System.IO.File.Exists(candidate) &&
-                    resolved.All(existing => !PathsReferToSameInstallation(existing, candidate)))
-                {
+                if (resolved.All(existing => !PathsReferToSameInstallation(existing, candidate)))
                     resolved.Add(candidate);
-                }
             }
 
             return resolved;
@@ -359,14 +350,9 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
         private static IEnumerable<LibreOfficeRegistryProduct> EnumerateInstalledLibreOfficeProducts()
         {
-            foreach (RegistryHive hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
-            foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-            {
-                foreach (LibreOfficeRegistryProduct product in ReadLibreOfficeProducts(hive, view))
-                {
-                    yield return product;
-                }
-            }
+            RegistryHive[] hives = [RegistryHive.LocalMachine, RegistryHive.CurrentUser];
+            RegistryView[] views = [RegistryView.Registry64, RegistryView.Registry32];
+            return hives.SelectMany(hive => views.SelectMany(view => ReadLibreOfficeProducts(hive, view)));
         }
 
         private static IReadOnlyList<LibreOfficeRegistryProduct> ReadLibreOfficeProducts(
@@ -388,7 +374,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
                         continue;
 
                     string displayName = Convert.ToString(appKey.GetValue("DisplayName")) ?? "";
-                    if (!displayName.StartsWith("LibreOffice", StringComparison.OrdinalIgnoreCase))
+                    if (!displayName.StartsWith(ProductName, StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     string? productCode = GetProductCode(subKeyName);
@@ -484,7 +470,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
             string? selected = null;
             foreach (LibreOfficeRegistryProduct entry in entries)
             {
-                if (!entry.DisplayName.StartsWith("LibreOffice", StringComparison.OrdinalIgnoreCase) ||
+                if (!entry.DisplayName.StartsWith(ProductName, StringComparison.OrdinalIgnoreCase) ||
                     !LooksLikeProductCode(entry.ProductCode) ||
                     !RegistryProductMatchesSystemExecutable(entry, systemExecutablePath))
                 {
@@ -538,10 +524,10 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
             string installRoot = product.InstallLocation.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             return PathsReferToSameInstallation(
-                       Path.Combine(installRoot, "program", "soffice.exe"),
+                       Path.Combine(installRoot, ProgramDirectoryName, ExecutableName),
                        systemExecutablePath) ||
                    PathsReferToSameInstallation(
-                       Path.Combine(installRoot, "soffice.exe"),
+                       Path.Combine(installRoot, ExecutableName),
                        systemExecutablePath);
         }
 
@@ -599,7 +585,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
             string[] requiredFiles =
             {
-                "soffice.exe",
+                ExecutableName,
                 "soffice.bin",
                 "mergedlo.dll",
                 "sal3.dll",
@@ -771,7 +757,7 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
                 if (!VerifySha256(tempPath, package.Sha256))
                 {
-                    try { System.IO.File.Delete(tempPath); } catch { }
+                    TryDeleteDownload(tempPath);
                     throw new InvalidOperationException("Downloaded LibreOffice package failed SHA256 verification.");
                 }
 
@@ -784,9 +770,19 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
             finally
             {
                 if (System.IO.File.Exists(tempPath))
-                {
-                    try { System.IO.File.Delete(tempPath); } catch { }
-                }
+                    TryDeleteDownload(tempPath);
+            }
+        }
+
+        private static void TryDeleteDownload(string path)
+        {
+            try
+            {
+                System.IO.File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Diagnostics.ClickraLog.Warn(ProductName, "Failed to delete an unfinished download.", ex);
             }
         }
 
@@ -809,6 +805,10 @@ namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
                 if (!process.HasExited)
                     process.Kill(entireProcessTree: true);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // The installer may have ended on its own, or run elevated where it cannot be stopped.
+                Diagnostics.ClickraLog.Warn(ProductName, "Failed to stop the installer.", ex);
+            }
         }
     }
