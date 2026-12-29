@@ -134,7 +134,7 @@ internal static class PdfCompressionBenchmark
             for (int p = 0; p < docClone.PageCount; p++)
                 tempDoc.AddPage(docClone.Pages[p]);
             var balancedSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
-            PdfImageStreamCodec.OptimizeImages(tempDoc, balancedSettings, decisions);
+            PdfImageStreamCodec.OptimizeImages(tempDoc, balancedSettings, new ImageOptimizationRun { Decisions = decisions });
         }
         foreach (var d in decisions)
         {
@@ -207,14 +207,13 @@ internal static class PdfCompressionBenchmark
     {
         string stem = Path.GetFileNameWithoutExtension(name);
         string noResizeOut = Path.Combine(outputsDir, $"{stem}_noresize_balanced.pdf");
-        var noResizeDecisions = new List<ImageProcessDecision>();
         using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
         {
             using var tempDoc = new PdfDocument();
             for (int p = 0; p < docClone.PageCount; p++)
                 tempDoc.AddPage(docClone.Pages[p]);
             var balSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
-            PdfImageStreamCodec.OptimizeImages(tempDoc, balSettings, noResizeDecisions, allowDownsampleGraphics: false);
+            PdfImageStreamCodec.OptimizeImages(tempDoc, balSettings, new ImageOptimizationRun { AllowDownsampleGraphics = false });
             PdfLosslessStreamOptimizer.RecompressFlateStreams(tempDoc);
             tempDoc.Save(noResizeOut);
         }
