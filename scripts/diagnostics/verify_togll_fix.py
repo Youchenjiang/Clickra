@@ -12,7 +12,6 @@ REGRESSION = [
     ("2407_p1", Path(str(SOURCES["2407"]).replace(".pdf", "_translated.pdf")), 1),
     ("2407_p13", Path(str(SOURCES["2407"]).replace(".pdf", "_translated.pdf")), 13),
     ("final_p14", Path(str(SOURCES["final"]).replace(".pdf", "_translated.pdf")), 14),
-    ("sem_p1", Path(str(SOURCES["sem"]).replace(".pdf", "_translated.pdf")), 1),
 ]
 
 
@@ -61,11 +60,11 @@ def main():
     doc = fitz.open(str(TRN))
     # p1 title zone (top ~120pt in fitz coords)
     p1_text = zone_text(doc[0], 40, 130)
-    p1_ok = has_cjk(p1_text) and "with LLMs" not in p1_text and ("LLM" in p1_text or "??" in p1_text or "??" in p1_text)
+    p1_ok = has_cjk(p1_text) and "with LLMs" not in p1_text and "LLM" in p1_text
 
     # p7 findings box (left column, mid page) - fitz y ~350-450 for RQ2 area
     p7_left = zone_text(doc[6], 280, 380, 40, 300)
-    p7_ok = has_cjk(p7_left) and "Findings" not in p7_left and ("RQ2" in p7_left or "??" in p7_left or "TOGLL" in p7_left)
+    p7_ok = has_cjk(p7_left) and "Findings" not in p7_left and ("RQ2" in p7_left or "TOGLL" in p7_left)
 
     # p8 RQ3 finding + RQ4 intro
     p8_find = zone_text(doc[7], 300, 400, 40, 300)

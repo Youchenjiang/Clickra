@@ -67,6 +67,11 @@ def get_spans(page, mode="dict"):
                 yield span
 
 
+def raw_span_text(span):
+    """Text of a span read in rawdict mode, which lists characters instead of a string."""
+    return "".join(c.get("c", "") for c in span.get("chars", []))
+
+
 def get_text(page, mode="text"):
     return page.get_text(mode)
 
@@ -96,7 +101,7 @@ def find_problematic_chars(page, checks=None):
         for line in b["lines"]:
             for span in line["spans"]:
                 font = span.get("font", "")
-                text = span.get("text", "")
+                text = raw_span_text(span)
                 if "tofu" in checks:
                     for c in text:
                         if c in ("\x00", "\ufffd"):

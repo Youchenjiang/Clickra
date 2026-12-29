@@ -105,13 +105,13 @@ def find_table_captions(page):
     for pat in [
         r"(?mi)^TABLE\s+[IVXLCDM\d]+.*$",
         r"(?mi)^Table\s+[IVXLCDM\d]+.*$",
-        r"(?mi)^?\s*[IVXLCDM\d??????????]+.*$",
+        r"(?mi)^表\s*[IVXLCDM\d一二三四五六七八九十]+.*$",
         r"(?mi)^REFERENCES.*$",
-        r"(?mi)^????.*$",
+        r"(?mi)^參考文獻.*$",
         r"(?mi)^APPENDIX.*$",
-        r"(?mi)^??.*$",
+        r"(?mi)^附錄.*$",
         r"(?mi)^WORK\s+DIVISION.*$",
-        r"(?mi)^????.*$",
+        r"(?mi)^工作分[工配].*$",
     ]:
         for m in re.finditer(pat, text):
             hits.append(m.group(0).strip()[:100])

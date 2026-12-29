@@ -2,7 +2,7 @@
 import argparse
 import fitz
 from collections import Counter
-from _pdf_utils import SOURCES, CJK_FONT_NAMES
+from _pdf_utils import SOURCES, CJK_FONT_NAMES, raw_span_text
 
 
 def _categorize_char(c):
@@ -28,7 +28,7 @@ def _iter_spans(page):
 
 def _record_span(span, font_counter, font_chars, font_ranges):
     font = span.get("font", "unknown")
-    text = span.get("text", "")
+    text = raw_span_text(span)
     font_counter[font] += len(text)
     if font not in font_chars:
         font_chars[font] = set()
