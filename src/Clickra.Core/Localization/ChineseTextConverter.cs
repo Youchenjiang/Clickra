@@ -39,7 +39,7 @@ namespace Clickra.Core
             {
                 if (char.IsSurrogatePair(text, i))
                 {
-                    string key = text.Substring(i, 2);
+                    string key = text[i..(i + 2)];
                     sb.Append(SimpToTrad.GetValueOrDefault(key, key));
                     i += 2;
                 }
