@@ -58,7 +58,7 @@
 
 ## 安裝說明
 
-> **平台支援說明**：**Windows** 提供完整簽章正式版（桌面介面與檔案總管右鍵選單）；**macOS（Apple Silicon）** 與 **Linux（x64 GNOME）** 提供未簽章桌面端預覽與命令列工具（`Clickra.CLI`），已支援 PDF 壓縮、合併、分割縮圖、轉圖片、CUPS 列印、解密、翻譯、Markdown 轉檔、PNG/JPG/WebP 圖片處理與批次改名（GIF/HEIC 輸出與 TIFF/HEIC/HEIF 圖片輸入仍僅支援 Windows）。
+> **平台支援說明**：**Windows** 提供完整簽章正式版（桌面介面與檔案總管右鍵選單）；**macOS（Apple Silicon 與 Intel）** 與 **Linux（x64 與 ARM64，GNOME）** 提供未簽章桌面端預覽與命令列工具（`Clickra.CLI`），已支援 PDF 壓縮、合併、分割縮圖、轉圖片、CUPS 列印、解密、翻譯、Markdown 轉檔、PNG/JPG/WebP/GIF 圖片處理與批次改名；macOS 另可讀取 TIFF 與 HEIC/HEIF，並在系統支援時輸出 HEIC（Linux 沒有 HEIC 輸出與 TIFF/HEIC/HEIF 輸入）。
 
 ### 推薦：Microsoft Store（自動更新）
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
@@ -70,8 +70,28 @@ dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchen
 ```
 執行 `clickra --help` 或 `clickra --info` 即可開始使用。
 
+### 桌面版預覽（macOS 與 Linux，未簽章）
+從 [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 下載適合您電腦的檔案：
+
+- **macOS 12 以上**：Apple Silicon 用 `clickra-desktop-osx-arm64.dmg`，Intel 用 `clickra-desktop-osx-x64.dmg`
+  1. 開啟 `.dmg` 檔，把 **Clickra** 拖到 **Applications**（應用程式）。
+  2. 這個預覽版沒有經過 Apple 公證，第一次開啟會被 macOS 擋下：
+     - 先從「應用程式」開啟 Clickra，出現無法驗證開發者的提示時關掉它。
+     - 開啟 **系統設定** → **隱私權與安全性** → 捲到 **安全性** → 按 **強制打開**（嘗試開啟後約一小時內會出現），再輸入 Mac 的密碼。
+- **Linux（GNOME；Ubuntu 24.04、Debian 13、Fedora 40 或更新的版本）**：一般電腦用 `clickra-desktop-linux-x64.AppImage`，ARM64 用 `clickra-desktop-linux-arm64.AppImage`
+  1. 把檔案放到固定的資料夾，例如 `~/Applications`。Clickra 直接從這個檔案執行，不必解壓縮或安裝。
+  2. 在檔案上按右鍵，開啟 **屬性**，打開 **可作為程式執行**（或執行 `chmod +x clickra-desktop-linux-x64.AppImage`），再按兩下開啟。
+  3. 如果沒有反應，請安裝 FUSE（Ubuntu 與 Debian 用 `sudo apt install fuse3`），Linux 需要它才能開啟 AppImage。
+  4. 移動檔案後先開啟一次 Clickra，右鍵選單才找得到新位置。要移除時，先在 **設定** 關掉右鍵選單，再刪除檔案。
+
 ### 獨立 CLI 原生執行檔（NativeAOT）
-[GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 提供適用於 Linux（`clickra-cli-linux-x64.tar.gz`）、macOS（`clickra-cli-osx-arm64.tar.gz`）與 Windows（`clickra-cli-win-x64.zip`，純主控台版本）的獨立執行檔壓縮包。
+不想安裝 .NET 時，也可以從 [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 下載命令列版：
+
+- **Windows**：`clickra-cli-win-x64.zip`
+- **macOS**：`clickra-cli-osx-arm64.tar.gz`（Apple Silicon）或 `clickra-cli-osx-x64.tar.gz`（Intel）
+- **Linux**：`clickra-cli-linux-x64.tar.gz` 或 `clickra-cli-linux-arm64.tar.gz`
+
+解壓縮後請把檔案留在同一個資料夾：程式需要旁邊的函式庫檔案，例如讀寫 WebP 圖片時。
 
 ### Release MSIX 封存套件（GitHub Releases）
 每個標記版本於 [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) 會附帶 `Clickra-store.msix`（與 Microsoft Store 上架版本相同的套件，供查核與封存使用）及版本日誌。一般使用者請從上方的 Microsoft Store 安裝，勿從 GitHub Releases 下載側載。

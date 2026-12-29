@@ -58,7 +58,7 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 
 ## Installation
 
-> **Platform availability**: **Windows** has the full signed release (Desktop UI + Explorer right-click context menu). **macOS (Apple Silicon)** and **Linux (x64, GNOME)** have **unsigned Desktop UI previews** and the command-line tool (`Clickra.CLI`) on GitHub Releases.
+> **Platform availability**: **Windows** has the full signed release (Desktop UI + Explorer right-click context menu). **macOS (Apple Silicon and Intel)** and **Linux (x64 and ARM64, GNOME)** have **unsigned Desktop UI previews** and the command-line tool (`Clickra.CLI`) on GitHub Releases.
 
 ### Recommended: Microsoft Store (auto-updates)
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
@@ -71,26 +71,30 @@ dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchen
 Run `clickra --help` or `clickra --info` to get started.
 
 ### Desktop Preview (macOS & Linux — Unsigned)
-Download the preview archive from [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases):
+Download the file for your computer from [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases):
 
-- **macOS (Apple Silicon — `clickra-desktop-osx-arm64.zip`)**:
-  1. Download `clickra-desktop-osx-arm64.zip`, extract `Clickra.app` (double-click in Finder or run `ditto -x -k clickra-desktop-osx-arm64.zip .`), and move `Clickra.app` to `/Applications`.
+- **macOS 12 or newer** — `clickra-desktop-osx-arm64.dmg` for Apple Silicon, `clickra-desktop-osx-x64.dmg` for Intel:
+  1. Open the `.dmg` file and drag **Clickra** onto **Applications**.
   2. Because this preview is not notarized with a paid Apple Developer certificate, macOS blocks the first launch:
-     - Try opening `Clickra.app`; when the warning dialog says macOS cannot verify the developer, dismiss it.
+     - Try opening Clickra from **Applications**; when the warning dialog says macOS cannot verify the developer, dismiss it.
      - Open **System Settings** → **Privacy & Security** → scroll to **Security** → click **Open Anyway** (available for about an hour after attempting to open the app), then authenticate with your Mac password.
-- **Linux (x64, GNOME — `clickra-desktop-linux-x64.tar.gz`)**:
-  1. Download `clickra-desktop-linux-x64.tar.gz` and extract it:
-     ```bash
-     tar -xzf clickra-desktop-linux-x64.tar.gz
-     ./clickra-desktop-linux-x64/Clickra.Desktop
-     ```
-  2. The archive includes `clickra.desktop` and `clickra.png` if you want to add a launcher entry under `~/.local/share/applications/`.
+- **Linux (GNOME; Ubuntu 24.04, Debian 13, Fedora 40, or newer)** — `clickra-desktop-linux-x64.AppImage` for most computers, `clickra-desktop-linux-arm64.AppImage` for ARM64:
+  1. Move the file to a folder where it can stay, such as `~/Applications`. Clickra runs from this file, so there is nothing to extract or install.
+  2. Right-click the file, open **Properties**, and turn on **Executable as Program** (or run `chmod +x clickra-desktop-linux-x64.AppImage`). Then double-click it.
+  3. If nothing opens, install FUSE (`sudo apt install fuse3` on Ubuntu and Debian), which Linux needs to open AppImage files.
+  4. After you move the file, open Clickra once so the right-click menu finds it again. To remove Clickra, turn off the right-click menu in **Settings** and delete the file.
 - **Preview feature availability**:
-  - **Available**: Compress PDF, Merge PDF, Split PDF (with page thumbnails and zoom preview), PDF → Images (PNG/JPG/WebP with missing-glyph detection), Print PDF (CUPS printers, paper/duplex capabilities, multi-up preview, and vector output), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP outputs), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
-  - **Disabled (Windows-only)**: GIF/HEIC image outputs and TIFF/HEIC/HEIF image inputs.
+  - **Available**: Compress PDF, Merge PDF, Split PDF (with page thumbnails and zoom preview), PDF → Images (PNG/JPG/WebP with missing-glyph detection), Print PDF (CUPS printers, paper/duplex capabilities, multi-up preview, and vector output), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP/GIF outputs; macOS also reads TIFF and HEIC/HEIF and saves HEIC where the system supports it), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
+  - **Not available on Linux**: HEIC output and TIFF/HEIC/HEIF image inputs.
 
 ### Standalone CLI Binaries (NativeAOT)
-Self-contained console-only executable archives for Linux (`clickra-cli-linux-x64.tar.gz`), macOS (`clickra-cli-osx-arm64.tar.gz`), and Windows (`clickra-cli-win-x64.zip`) are available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases).
+The command-line tool is also available on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) without a .NET installation:
+
+- **Windows**: `clickra-cli-win-x64.zip`
+- **macOS**: `clickra-cli-osx-arm64.tar.gz` (Apple Silicon) or `clickra-cli-osx-x64.tar.gz` (Intel)
+- **Linux**: `clickra-cli-linux-x64.tar.gz` or `clickra-cli-linux-arm64.tar.gz`
+
+Extract the archive and keep its files in one folder: the program needs the library files next to it, for example to read and write WebP images.
 
 ### Release MSIX Archive (GitHub Releases)
 Each tagged release on [GitHub Releases](https://github.com/Youchenjiang/Clickra/releases) attaches `Clickra-store.msix` (a copy of the same package published to Microsoft Store, provided for verification and archival) alongside release notes. End users should install directly from Microsoft Store above rather than sideloading from GitHub Releases.
