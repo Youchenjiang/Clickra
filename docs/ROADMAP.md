@@ -300,6 +300,8 @@
 
     - **模式二：可編輯優先 (Mode 2: Text Reconstruction)**：解析 PDF 文字框、圖片與版面結構重建為 PPTX 各元素，支援 OCR 與字型自訂（參考 `pdf2slides`）。在此模式下，引入 `opendataloader` 的空間網格定位，精確記錄文字大小、色彩與位置以還原排版。
 
+        - 進度（2026-12-30，`feat/pdf-to-pptx`）：已實作，待發布。文字、圖形、線條與圖片都還原成 PowerPoint 物件，掃描頁先辨識文字。沒有採用 `opendataloader`，也還不能指定字型。做法與限制見 [pdf_to_pptx_plan.md](specs/pdf_to_pptx_plan.md)。模式一、模式三未做。
+
     - **模式三：AI 簡報修復 (Mode 3: AI Slide Repair)**：利用 Gemini AI 抹除頁面中的文字並修補背景，再藉由原始文字座標疊加可編輯文字層，使背景與文字完全分離（參考 `NBLM2PPTX`，即 *NotebookLM to PPTX* 的內部原型／概念驗證工具）。
 
 - [ ] **[F2-12] Document De-identification & Redaction**：文件去識別化與隱私防護。
@@ -768,7 +770,7 @@ flowchart TD
 
 | **PDF 導出轉檔** | PDF → Image (PNG/JPG/WEBP/長圖) | 🟡 階段一頁面匯出已支援 | `[F2-10]` | 原生 Direct2D/WIC，免重型依賴 (v3.17.0 頁面批次匯出) |
 
-| **PDF 簡報還原** | PDF → PPTX | ❌ 待實作 | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
+| **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已實作，待發布 | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
 
 | **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | MyMemory / OpenAI 相容介面 / DeepL API 安全遷移 |
 

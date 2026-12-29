@@ -39,7 +39,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 畫面上按「先做這個」的讓出與接回、完成列 10 秒自動收起（用可注入的執行後端與計時）。
 - 選項對應到執行參數：壓縮、圖片壓縮、PDF 轉圖片、翻譯、解密、圖片轉格式、Markdown、分割、批次改名。
 - 分割、批次改名、合併排序、列印預覽的工作區（74%～89%）。
-- 跨平台動作能力表（`PlatformCapabilityCatalog`）：18 個動作在 Windows／macOS／Linux 的可用性與停用原因鍵（以參數注入平台測試，不依賴執行環境）。
+- 跨平台動作能力表（`PlatformCapabilityCatalog`）：19 個動作在 Windows／macOS／Linux 的可用性與停用原因鍵（以參數注入平台測試，不依賴執行環境）。
 - PR #281 審查修復：新增 macOS HEIC／HEIF／TIFF 與 Linux 拒絕路徑的能力表回歸斷言（Windows 本機通過）；ImageIO 解碼緩衝區使用固定的 GCHandle 直到 CGContext 釋放，並加入 macOS CLI HEIC 讀寫、TIFF 讀取及 `MacImageIoProbe` 並行壓縮 GC 下的像素一致性測試。Linux ARM64 封裝桌面啟動與截圖步驟改由 RID 選取。macOS 原生測試與 Linux ARM64 實際執行結果仍須由相應平台 CI 驗證。
 - Core 測試隔離修正：測試資料根目錄改採系統暫存目錄 `Path.GetTempPath()/Clickra/TestRuns`，避免封裝執行環境將 `LocalApplicationData` 重定向後拒絕 `File.Move`。PdfPig inline Encrypt 測試樣本先初始化字型解析器，避免依賴其他測試的執行順序。PDF 壓縮 A/B/I 品質回歸及有／無書籤的 PdfPig fallback 測試均已分別通過；完整 Core 測試 598 通過（104 guards、494 functional），0 失敗、0 跳過。正式版資料路徑及 PDF 輸出驗證不變。
 - PDF 轉圖片（`pdf2img`）跨平台像素尺寸與 DPI 詮釋資料一致性（2026-12-12 PR #280）：已全面修正 Windows 路徑之 1/96 英吋與螢幕縮放倍率偏差，達成跨平台統一公式 `round(pt * dpi / 72)`。於 Windows 實機（螢幕縮放 150%、144 DPI 環境）實測 27 種組合（A4／Letter／100×100 pt 於 72／150／300 DPI 下輸出 PNG、JPEG、WebP）與 150 DPI 雙頁長圖拼接（208×416），NativeAOT CLI 與 Desktop 主介面／安靜模式輸出共 37/37 項 100% 符合理論尺寸與內嵌解析度（PNG `pHYs`、JPEG `JFIF`、WebP `EXIF`）。
@@ -56,7 +56,10 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - `TestSuite.ClosingWhileWorking`：關閉時的詢問、停止、在背景繼續、記住選擇、詢問時剛好做完、從系統匣叫回視窗。
 - 學術範本的 IEEE 雙欄（2026-12-30，`feat/academic-columns`）：`TestSuite.MarkdownPaper` 檢查哪些內容跨欄、圖表說明的判斷、Word 的分節與三線表、PDF 的欄位置與兩欄等高，以及 JSON 範本的 `columns`；`TestSuite.MarkdownWordFormat` 用內建範本檢查 Word 圖片不被切掉、編號清單重新起算、字型名稱與屬性順序。真正的 Word 只能實機驗（第 3.4 節）。
 - 密碼與金鑰欄位（2026-12-30，`fix/password-box`）：`TestSuite.SecretTextBox` 檢查輸入法只在游標停在欄位時關閉、眼睛用滑鼠與鍵盤都能切換、Enter 只送出一次，選字時的 Enter 不送出；`TestSuite.PasswordPrompts` 只用鍵盤，在精簡視窗、檔案列與「解密 PDF」卡片解開真的有密碼的 PDF。另有守衛：畫面上隱藏的欄位都要用 `SecretTextBox`。
-- Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
+- PDF → PPTX（2026-12-30，`feat/pdf-to-pptx`）：`TestSuite.PdfToPptx` 用程式寫出的 PDF 檢查文字、圖案、線條、圖片、裁切、旋轉頁、頁面範圍與檔案結構；`TestSuite.PdfToPptxScan` 用已知文字代替模型，檢查擦字、色塊、照片、看不見的文字與沒有辨識時的提醒，用極小的 ONNX 模型檢查辨識引擎真的能載入與執行，並檢查模型的下載與核對。
+  - 沒有自動測試：真正的模型（太大，沒有放進版本庫）認字的正確率；2026-12-30 以自製樣本人工比對，包含歪斜、雜訊、傳真與照片背景。
+  - 還沒有人試過：用真正的 PowerPoint 開啟結果，以及在 Windows 與 Mac 實機執行。
+- Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
 
