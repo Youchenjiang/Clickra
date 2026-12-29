@@ -11,6 +11,10 @@ public sealed class ImgCompressUseCase : PerFileConversionUseCaseBase
 {
     public const string CommandName = "img-compress";
 
+    private readonly IConversionSettings _settings;
+
+    public ImgCompressUseCase(IConversionSettings? settings = null) => _settings = settings ?? SavedConversionSettings.Instance;
+
     public override string Command => CommandName;
     protected override string UseCaseName => nameof(ImgCompressUseCase);
     protected override string InputRequirementError => "At least one image file is required.";
@@ -25,9 +29,9 @@ public sealed class ImgCompressUseCase : PerFileConversionUseCaseBase
         IReadOnlyList<string> outputs,
         ConversionRequest request)
     {
-        string? language = request.Options?.TryGetValue(ExecutionLocalizationOptions.LanguageKey, out object? lang) == true
-            ? lang?.ToString()
-            : null;
+        object? requested = null;
+        _ = request.Options?.TryGetValue(ExecutionLocalizationOptions.LanguageKey, out requested);
+        string language = requested?.ToString() ?? _settings.Language;
         ImageOutputSafety.EnsureUniqueOutputs(outputs, language);
         ImageOutputSafety.EnsureOutputsDoNotOverwriteInputs(inputs, outputs, language);
     }
@@ -47,7 +51,7 @@ public sealed class ImgCompressUseCase : PerFileConversionUseCaseBase
         {
             int sliderLevel = ClickraSettings.ClampNumericSetting(
                 ClickraSettings.ImageCompressLevel,
-                SettingsController.ImageCompressionLevel);
+                _settings.ImageCompressionLevel);
             ImageCompressionLevel level = ImageCompressionOptions.FromSliderLevel(sliderLevel);
             options["level"] = ImageCompressionOptions.ToOptionName(level);
             if (!options.ContainsKey("quality"))
@@ -60,26 +64,26 @@ public sealed class ImgCompressUseCase : PerFileConversionUseCaseBase
         {
             int maxDimension = ClickraSettings.ClampNumericSetting(
                 ClickraSettings.ImageCompressMaxDimension,
-                SettingsController.ImageCompressionMaxDimension);
+                _settings.ImageCompressionMaxDimension);
             options["max_dimension"] = maxDimension;
         }
 
         if (!options.ContainsKey(ExecutionLocalizationOptions.LanguageKey))
         {
-            options[ExecutionLocalizationOptions.LanguageKey] = SettingsController.Language;
+            options[ExecutionLocalizationOptions.LanguageKey] = _settings.Language;
         }
         return options;
     }
 
-    private static IReadOnlyDictionary<string, object> SnapshotSavedOptions()
+    private IReadOnlyDictionary<string, object> SnapshotSavedOptions()
     {
         int sliderLevel = ClickraSettings.ClampNumericSetting(
             ClickraSettings.ImageCompressLevel,
-            SettingsController.ImageCompressionLevel);
+            _settings.ImageCompressionLevel);
         ImageCompressionLevel level = ImageCompressionOptions.FromSliderLevel(sliderLevel);
         int maxDimension = ClickraSettings.ClampNumericSetting(
             ClickraSettings.ImageCompressMaxDimension,
-            SettingsController.ImageCompressionMaxDimension);
+            _settings.ImageCompressionMaxDimension);
 
         return new Dictionary<string, object>(StringComparer.Ordinal)
         {

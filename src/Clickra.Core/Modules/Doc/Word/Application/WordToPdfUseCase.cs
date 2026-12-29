@@ -1,4 +1,5 @@
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Doc.Word.Application;
@@ -10,6 +11,11 @@ using Clickra.Core.Modules.Doc.Word.Processing;
 public sealed class WordToPdfUseCase : OfficeToPdfUseCaseBase
 {
     public const string CommandName = "word2pdf";
+
+    public WordToPdfUseCase(IConversionSettings? settings = null)
+        : base(settings)
+    {
+    }
 
     public override string Command => CommandName;
 

@@ -8,6 +8,10 @@ namespace Clickra.Core.Modules.Doc.Shared.Application;
 /// <summary>Shared application lifecycle for legacy Office batch-to-PDF conversions.</summary>
 public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
 {
+    private readonly IConversionSettings _settings;
+
+    protected OfficeToPdfUseCaseBase(IConversionSettings? settings) => _settings = settings ?? SavedConversionSettings.Instance;
+
     protected abstract string OutputCountError { get; }
 
     protected abstract Task ExecuteBatchAsync(
@@ -44,22 +48,22 @@ public abstract class OfficeToPdfUseCaseBase : ConversionUseCaseBase
         };
     }
 
-    private static IReadOnlyDictionary<string, object> SnapshotSavedOptions(IReadOnlyDictionary<string, object>? requestOptions)
+    private IReadOnlyDictionary<string, object> SnapshotSavedOptions(IReadOnlyDictionary<string, object>? requestOptions)
     {
         var options = requestOptions is null
             ? new Dictionary<string, object>(StringComparer.Ordinal)
             : new Dictionary<string, object>(requestOptions, StringComparer.Ordinal);
 
         if (!options.ContainsKey(OfficeConversionOptions.EngineKey))
-            options[OfficeConversionOptions.EngineKey] = SettingsController.OfficeEngineValue;
+            options[OfficeConversionOptions.EngineKey] = _settings.OfficeEngineValue;
         if (!options.ContainsKey(OfficeConversionOptions.LanguageKey) || options[OfficeConversionOptions.LanguageKey] is null)
-            options[OfficeConversionOptions.LanguageKey] = SettingsController.Language;
+            options[OfficeConversionOptions.LanguageKey] = _settings.Language;
         // Security: only allow the trusted application-configured LibreOffice path; do not accept caller path overrides.
-        options[OfficeConversionOptions.LibreOfficePathKey] = SettingsController.LibreOfficePath;
+        options[OfficeConversionOptions.LibreOfficePathKey] = _settings.LibreOfficePath;
         if (!options.ContainsKey(OfficeConversionOptions.LibreOfficeRemovalPendingRestartKey))
         {
             options[OfficeConversionOptions.LibreOfficeRemovalPendingRestartKey] =
-                SettingsController.LibreOfficeRemovalPendingRestart;
+                _settings.LibreOfficeRemovalPendingRestart;
         }
 
         return options;

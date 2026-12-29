@@ -13,6 +13,10 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
     /// <summary>Password typed on the decrypt card; tried before asking.</summary>
     public const string PasswordOptionKey = "password";
 
+    private readonly IConversionSettings _settings;
+
+    public DecryptPdfUseCase(IConversionSettings? settings = null) => _settings = settings ?? SavedConversionSettings.Instance;
+
     public override string Command => CommandName;
 
     protected override string UseCaseName => nameof(DecryptPdfUseCase);
@@ -37,7 +41,7 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
             : new Dictionary<string, object>(request.Options, StringComparer.Ordinal);
         if (!options.ContainsKey(ExecutionLocalizationOptions.LanguageKey) || options[ExecutionLocalizationOptions.LanguageKey] is null)
         {
-            options[ExecutionLocalizationOptions.LanguageKey] = SettingsController.Language;
+            options[ExecutionLocalizationOptions.LanguageKey] = _settings.Language;
         }
         return options;
     }

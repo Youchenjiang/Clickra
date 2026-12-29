@@ -16,6 +16,10 @@ public sealed class TranslatePdfUseCase : PerFileConversionUseCaseBase
     public const string AiApiKeyOptionKey = "aiApiKey";
     public const string AiModelOptionKey = "aiModel";
 
+    private readonly IConversionSettings _settings;
+
+    public TranslatePdfUseCase(IConversionSettings? settings = null) => _settings = settings ?? SavedConversionSettings.Instance;
+
     public override string Command => CommandName;
 
     public override IReadOnlySet<ConversionCapability> Capabilities { get; } =
@@ -55,28 +59,28 @@ public sealed class TranslatePdfUseCase : PerFileConversionUseCaseBase
         if (!options.ContainsKey(TargetLanguageOptionKey))
         {
             options[TargetLanguageOptionKey] =
-                SettingsController.TranslationTargetLanguage;
+                _settings.TranslationTargetLanguage;
         }
         if (!options.ContainsKey(EngineOptionKey))
         {
-            options[EngineOptionKey] = SettingsController.TranslateEngine;
+            options[EngineOptionKey] = _settings.TranslateEngine;
         }
         if (!options.ContainsKey(AiEndpointOptionKey))
         {
-            options[AiEndpointOptionKey] = SettingsController.TranslateAiEndpoint;
+            options[AiEndpointOptionKey] = _settings.TranslateAiEndpoint;
         }
         if (!options.ContainsKey(AiApiKeyOptionKey))
         {
-            options[AiApiKeyOptionKey] = SettingsController.TranslateAiApiKey;
+            options[AiApiKeyOptionKey] = _settings.TranslateAiApiKey;
         }
         if (!options.ContainsKey(AiModelOptionKey))
         {
-            options[AiModelOptionKey] = SettingsController.TranslateAiModel;
+            options[AiModelOptionKey] = _settings.TranslateAiModel;
         }
         if (!options.ContainsKey(ExecutionLocalizationOptions.LanguageKey))
         {
             options[ExecutionLocalizationOptions.LanguageKey] =
-                SettingsController.Language;
+                _settings.Language;
         }
         if (!options.ContainsKey(ProcessorExecutionOptions.DataDirectoryKey))
         {
