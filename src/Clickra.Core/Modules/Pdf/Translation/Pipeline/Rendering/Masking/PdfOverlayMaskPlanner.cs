@@ -200,27 +200,28 @@ internal static class PdfOverlayMaskPlanner
         if (protectRegions.Count == 0) return false;
         if (para.IsDiagram) return true;
         if (para.IsCode && PdfGrayPromptClassifier.IsGrayPromptCodeParagraph(para)) return true;
-        if (PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para)) return false;
-        if (PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para)) return false;
-        if (IsTranslatableDiagramProse(para)) return false;
+        if (PdfParagraphRoleClassifier.IsFigureTableCaptionParagraph(para) ||
+            PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(para) ||
+            IsTranslatableDiagramProse(para))
+        {
+            return false;
+        }
 
         string txt = para.TextWithPlaceholders.Trim();
-        int wordCount = txt.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).Length;
-        if (!PdfChartLabelClassifier.IsLikelyChartLabel(para) && wordCount >= 8 && para.Width >= 100 && txt.Any(char.IsLower))
-        {
-            return false;
-        }
-        if (!PdfChartLabelClassifier.IsLikelyChartLabel(para) && para.Width >= 120 && txt.Length >= 25 && txt.Any(char.IsLower))
-        {
-            return false;
-        }
+        bool isChartLabel = PdfChartLabelClassifier.IsLikelyChartLabel(para);
+        if (!isChartLabel && IsColumnText(para, txt)) return false;
+        if (PdfDiagramRegionGeometry.ParagraphLetterOverlapRatio(para, protectRegions) >= 0.4) return true;
 
-        double letterRatio = PdfDiagramRegionGeometry.ParagraphLetterOverlapRatio(para, protectRegions);
-        if (letterRatio >= 0.4) return true;
+        return (isChartLabel && HasOverlappingDiagramClip(para, protectRegions, pageWidth)) ||
+               (txt.Length <= 80 && HasCenterInsideDiagramClip(para, protectRegions, pageWidth));
+    }
 
-        if (PdfChartLabelClassifier.IsLikelyChartLabel(para) &&
-            HasOverlappingDiagramClip(para, protectRegions, pageWidth)) return true;
-        return txt.Length <= 80 && HasCenterInsideDiagramClip(para, protectRegions, pageWidth);
+    private static bool IsColumnText(PdfParagraph para, string txt)
+    {
+        if (!txt.Any(char.IsLower)) return false;
+
+        int wordCount = txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
+        return (wordCount >= 8 && para.Width >= 100) || (txt.Length >= 25 && para.Width >= 120);
     }
 
     private static bool IsTranslatableDiagramProse(PdfParagraph para)

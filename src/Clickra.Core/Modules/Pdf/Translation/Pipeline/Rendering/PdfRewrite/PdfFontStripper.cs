@@ -19,23 +19,16 @@ internal sealed class ProtectedNoStripPredicates
 
 internal static class PdfFontStripper
 {
-    public static HashSet<string> CollectTranslatableFontBaseNames(IEnumerable<PdfParagraph> paragraphs)
-    {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var para in paragraphs)
-        {
-            if (para.IsBypassed) continue;
-            foreach (var letter in para.AllLetters)
-            {
-                string cleanFontName = CleanPdfBaseFontName(letter.FontName);
-                if (string.IsNullOrEmpty(cleanFontName)) continue;
-                if (PdfParagraph.MathFontRegex.IsMatch(cleanFontName)) continue;
-                names.Add(cleanFontName);
-            }
-        }
+    public static HashSet<string> CollectTranslatableFontBaseNames(IEnumerable<PdfParagraph> paragraphs) =>
+        CollectTextFontNames(paragraphs.Where(para => !para.IsBypassed));
 
-        return names;
-    }
+    /// <summary>Names of the fonts that draw ordinary text, without math and code fonts.</summary>
+    private static HashSet<string> CollectTextFontNames(IEnumerable<PdfParagraph> paragraphs) =>
+        paragraphs
+            .SelectMany(para => para.AllLetters)
+            .Select(letter => CleanPdfBaseFontName(letter.FontName))
+            .Where(name => !string.IsNullOrEmpty(name) && !PdfParagraph.MathFontRegex.IsMatch(name))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public static HashSet<string> CollectFontsUsedOnlyInProtectedRegions(
         IEnumerable<PdfParagraph> paragraphs,
@@ -44,30 +37,12 @@ internal static class PdfFontStripper
         double pageHeight,
         ProtectedNoStripPredicates predicates)
     {
-        var fontHasUnprotectedUse = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var pageList = paragraphs as List<PdfParagraph> ?? paragraphs.ToList();
+        var isProtected = pageList.ToLookup(para => IsParagraphInProtectedNoStripZone(
+            para, grayRegions, pageIndex, pageHeight, pageList, predicates));
 
-        foreach (var para in pageList)
-        {
-            bool inProtected = IsParagraphInProtectedNoStripZone(
-                para, grayRegions, pageIndex, pageHeight, pageList, predicates);
-            foreach (var letter in para.AllLetters)
-            {
-                string cleanFontName = CleanPdfBaseFontName(letter.FontName);
-                if (string.IsNullOrEmpty(cleanFontName)) continue;
-                if (PdfParagraph.MathFontRegex.IsMatch(cleanFontName)) continue;
-                if (!inProtected)
-                    fontHasUnprotectedUse[cleanFontName] = true;
-                else if (!fontHasUnprotectedUse.ContainsKey(cleanFontName))
-                    fontHasUnprotectedUse[cleanFontName] = false;
-            }
-        }
-
-        var onlyProtected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var kv in fontHasUnprotectedUse)
-        {
-            if (!kv.Value) onlyProtected.Add(kv.Key);
-        }
+        var onlyProtected = CollectTextFontNames(isProtected[true]);
+        onlyProtected.ExceptWith(CollectTextFontNames(isProtected[false]));
         return onlyProtected;
     }
 
@@ -110,31 +85,21 @@ internal static class PdfFontStripper
         PdfPage page, IReadOnlyCollection<string> translatableBaseFontNames)
     {
         var strippedBaseFonts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var resources = page.Elements.GetDictionary("/Resources");
-        if (resources == null) return strippedBaseFonts;
-
-        var fonts = resources.Elements.GetDictionary("/Font");
+        var fonts = page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/Font");
         if (fonts == null) return strippedBaseFonts;
 
         var fontsToStrip = new HashSet<string>();
         foreach (var key in fonts.Elements.KeyNames)
         {
-            var fontItem = fonts.Elements[key];
-            if (fontItem is PdfReference reference) fontItem = reference.Value;
-            if (fontItem is PdfDictionary fontDict)
+            string cleanFontName = CleanPdfBaseFontName(ReadBaseFontName(fonts.Elements[key]));
+            if (PdfParagraph.MathFontRegex.IsMatch(cleanFontName) ||
+                !translatableBaseFontNames.Contains(cleanFontName))
             {
-                var baseFont = fontDict.Elements.GetName("/BaseFont");
-                if (!string.IsNullOrEmpty(baseFont))
-                {
-                    string cleanFontName = CleanPdfBaseFontName(baseFont);
-                    bool isMathOrCode = PdfParagraph.MathFontRegex.IsMatch(cleanFontName);
-                    if (!isMathOrCode && translatableBaseFontNames.Contains(cleanFontName))
-                    {
-                        fontsToStrip.Add(key.ToString().TrimStart('/'));
-                        strippedBaseFonts.Add(cleanFontName);
-                    }
-                }
+                continue;
             }
+
+            fontsToStrip.Add(key.ToString().TrimStart('/'));
+            strippedBaseFonts.Add(cleanFontName);
         }
 
         if (fontsToStrip.Count == 0) return strippedBaseFonts;
@@ -150,9 +115,7 @@ internal static class PdfFontStripper
         var contents = page.Contents;
         for (int i = 0; i < contents.Elements.Count; i++)
         {
-            var contentObj = contents.Elements[i];
-            if (contentObj is PdfReference reference) contentObj = reference.Value;
-            if (contentObj is PdfDictionary contentDict && contentDict.Stream != null)
+            if (Resolve(contents.Elements[i]) is PdfDictionary contentDict && contentDict.Stream != null)
             {
                 byte[] decompressedBytes = contentDict.Stream.UnfilteredValue;
                 byte[] cleanBytes = StripSelectedText(
@@ -164,6 +127,11 @@ internal static class PdfFontStripper
 
         return strippedBaseFonts;
     }
+
+    private static PdfItem? Resolve(PdfItem? item) => item is PdfReference reference ? reference.Value : item;
+
+    private static string? ReadBaseFontName(PdfItem? font) =>
+        (Resolve(font) as PdfDictionary)?.Elements.GetName("/BaseFont");
 
     private static string CleanPdfBaseFontName(string? baseFont)
     {
