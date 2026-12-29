@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.6.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.7.0.
 
 ---
 
