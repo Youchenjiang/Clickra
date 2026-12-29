@@ -75,7 +75,7 @@ jobs:
           VERSION: ${{ steps.target.outputs.version }}
         run: |
           for attempt in {1..10}; do
-            listed="$(curl -fsSL --user "$OWNER:$GH_TOKEN" "https://nuget.pkg.github.com/$OWNER/download/clickra/index.json" | jq -r '.versions[]' || true)"
+            listed="$(curl --proto '=https' -fsSL --user "$OWNER:$GH_TOKEN" "https://nuget.pkg.github.com/$OWNER/download/clickra/index.json" | jq -r '.versions[]' || true)"
             if grep -Fxq -e "$VERSION" -e "$VERSION.0" <<< "$listed"; then
               echo "Clickra $VERSION is listed in GitHub Packages."
               exit 0
