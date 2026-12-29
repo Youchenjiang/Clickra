@@ -51,7 +51,8 @@ def _github_token():
         # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         proc = subprocess.run(
             [executable("gh"), "auth", "token"],
-            capture_output=True, text=True, check=False, shell=False, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False, shell=False, timeout=10,
             env=direct_network_env(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
@@ -138,7 +139,8 @@ def _git_repo_and_branch():
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     url_proc = subprocess.run(
         [executable("git"), "remote", "get-url", "origin"],
-        capture_output=True, text=True, check=False, shell=False, timeout=10,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        check=False, shell=False, timeout=10,
     )
     match = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$", (url_proc.stdout or "").strip())
     if not match:
@@ -146,7 +148,8 @@ def _git_repo_and_branch():
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     br_proc = subprocess.run(
         [executable("git"), "branch", "--show-current"],
-        capture_output=True, text=True, check=False, shell=False, timeout=10,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        check=False, shell=False, timeout=10,
     )
     return f"{match.group(1)}/{match.group(2)}", (br_proc.stdout or "").strip()
 

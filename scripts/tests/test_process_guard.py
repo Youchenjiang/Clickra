@@ -54,6 +54,13 @@ class ProcessGuardTests(unittest.TestCase):
             self.assertIs(False, run.call_args.kwargs["shell"])
             self.assertIs(False, run.call_args.kwargs["check"])
 
+    def test_output_is_read_as_utf8_whatever_the_system_code_page(self):
+        fake = Path(__file__).resolve()
+        with patch.object(process_guard.shutil, "which", return_value=str(fake)), \
+             patch.object(process_guard.subprocess, "run") as run:
+            process_guard.invoke(["gh", "release", "view", "v4.2.2.0", "--json", "body,assets"])
+            self.assertEqual("utf-8", run.call_args.kwargs["encoding"])
+
     def test_strips_antigravity_loopback_proxy_and_temp_ca(self):
         import os
         import tempfile
