@@ -5,7 +5,7 @@ import fitz
 import re
 import json
 from pathlib import Path
-from _pdf_utils import SOURCES, CJK_RE, ENG_RE, out_dir, count_simplified_hits, get_diagram_regions
+from _pdf_utils import SOURCES, CJK_RE, ENG_RE, out_dir, count_simplified_hits, get_diagram_regions, line_text, text_lines
 
 MONO_FONTS = ("Courier", "Console", "Inconsolata", "Typewriter", "NimbusMon",
               "MonL", "cmtt", "ectt", "sftt", "Teletype", "Mono", "Code")
@@ -86,44 +86,34 @@ def is_bypass_line(line, page, diagram_regions, in_refs):
     return _overlaps_diagram(spans, diagram_regions)
 
 
+def _count_body_lines(page, diagram_regions, in_refs):
+    """Translated lines, untranslated lines in the right column, and all body lines."""
+    body_cjk = body_eng = body_total = 0
+    for line in text_lines(page):
+        text = line_text(line)
+        if len(text) < 4 or is_bypass_line(line, page, diagram_regions, in_refs):
+            continue
+        body_total += 1
+        if CJK_RE.search(text):
+            body_cjk += 1
+        elif ENG_RE.search(text) and line["spans"][0]["bbox"][0] > 300:
+            body_eng += 1
+    return body_cjk, body_eng, body_total
+
+
 def page_health(page, page_idx, page_texts):
     text = page.get_text()
-    cjk_chars = len(CJK_RE.findall(text))
-    simp_chars = count_simplified_hits(text)
-    tofu = text.count("\ufffd") + text.count("\x00")
-    links = len(page.get_links())
-
-    diagram_regions = get_diagram_regions(page)
     in_refs = (
         in_references_section(page_texts, page_idx)
         or is_citation_dense_reference_page(page_texts.get(page_idx, ""))
     )
-
-    body_eng = body_cjk = body_total = 0
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
-            continue
-        for line in b.get("lines", []):
-            line_text = "".join(s.get("text", "") for s in line["spans"]).strip()
-            if not line_text or len(line_text) < 4:
-                continue
-            bbox = line["spans"][0]["bbox"]
-            x0 = bbox[0]
-            if is_bypass_line(line, page, diagram_regions, in_refs):
-                continue
-            body_total += 1
-            has_cjk = bool(CJK_RE.search(line_text))
-            has_eng = bool(ENG_RE.search(line_text))
-            if has_cjk:
-                body_cjk += 1
-            elif has_eng and x0 > 300:
-                body_eng += 1
+    body_cjk, body_eng, body_total = _count_body_lines(page, get_diagram_regions(page), in_refs)
 
     return {
-        "cjk_chars": cjk_chars,
-        "simp_chars": simp_chars,
-        "tofu": tofu,
-        "links": links,
+        "cjk_chars": len(CJK_RE.findall(text)),
+        "simp_chars": count_simplified_hits(text),
+        "tofu": text.count("\ufffd") + text.count("\x00"),
+        "links": len(page.get_links()),
         "body_cjk": body_cjk,
         "body_eng_right": body_eng,
         "body_total": body_total,

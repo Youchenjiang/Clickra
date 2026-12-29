@@ -7,7 +7,7 @@ If yes, the label was translated (violation of §2.A).
 import argparse
 import fitz
 import re
-from _pdf_utils import SOURCES, TRANSLATED, CJK_RE, ENG_RE
+from _pdf_utils import SOURCES, TRANSLATED, CJK_RE, ENG_RE, line_bounds, line_text, text_lines
 
 
 SECTION_HEADING_RE = re.compile(
@@ -21,33 +21,36 @@ SECTION_HEADING_RE = re.compile(
 )
 
 
+def _is_english_label(text, max_len):
+    return (
+        0 < len(text) <= max_len
+        and bool(ENG_RE.search(text))
+        and not SECTION_HEADING_RE.match(text)
+        and not re.match(r"^\d|^\(|^Note:|^http", text)
+    )
+
+
 def get_english_label_spans(page, max_len=20):
     spans = []
     page_h = page.rect.height
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
+    for line in text_lines(page):
+        text = line_text(line)
+        if not _is_english_label(text, max_len):
             continue
-        for line in b.get("lines", []):
-            line_text = "".join(s.get("text", "") for s in line["spans"]).strip()
-            if not line_text or len(line_text) > max_len:
-                continue
-            if not ENG_RE.search(line_text):
-                continue
-            if SECTION_HEADING_RE.match(line_text):
-                continue
-            if re.match(r"^\d|^\(|^Note:|^http", line_text):
-                continue
-            x0 = min(s["bbox"][0] for s in line["spans"])
-            y0 = min(s["bbox"][1] for s in line["spans"])
-            x1 = max(s["bbox"][2] for s in line["spans"])
-            y1 = max(s["bbox"][3] for s in line["spans"])
-            cy = (y0 + y1) / 2
-            spans.append({
-                "text": line_text,
-                "x0": x0, "y0": y0, "x1": x1, "y1": y1,
-                "cy": cy, "y_ratio": cy / page_h,
-            })
+        x0, y0, x1, y1 = line_bounds(line)
+        cy = (y0 + y1) / 2
+        spans.append({
+            "text": text,
+            "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+            "cy": cy, "y_ratio": cy / page_h,
+        })
     return spans
+
+
+def _center_distance(a, b):
+    dx = (a.x0 + a.x1) / 2 - (b.x0 + b.x1) / 2
+    dy = (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2
+    return (dx ** 2 + dy ** 2) ** 0.5
 
 
 def get_cjk_at_position(page, target_rect, tolerance=15):
@@ -55,26 +58,13 @@ def get_cjk_at_position(page, target_rect, tolerance=15):
         target_rect.x0 - tolerance, target_rect.y0 - tolerance,
         target_rect.x1 + tolerance, target_rect.y1 + tolerance
     )
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
+    for line in text_lines(page):
+        text = line_text(line)
+        if not CJK_RE.search(text):
             continue
-        for line in b.get("lines", []):
-            line_text = "".join(s.get("text", "") for s in line["spans"]).strip()
-            if not line_text or not CJK_RE.search(line_text):
-                continue
-            x0 = min(s["bbox"][0] for s in line["spans"])
-            y0 = min(s["bbox"][1] for s in line["spans"])
-            x1 = max(s["bbox"][2] for s in line["spans"])
-            y1 = max(s["bbox"][3] for s in line["spans"])
-            line_rect = fitz.Rect(x0, y0, x1, y1)
-            if expanded.intersects(line_rect):
-                cx = (x0 + x1) / 2
-                cy = (y0 + y1) / 2
-                tcx = (target_rect.x0 + target_rect.x1) / 2
-                tcy = (target_rect.y0 + target_rect.y1) / 2
-                dist = ((cx - tcx) ** 2 + (cy - tcy) ** 2) ** 0.5
-                if dist < 40:
-                    return line_text
+        line_rect = fitz.Rect(*line_bounds(line))
+        if expanded.intersects(line_rect) and _center_distance(line_rect, target_rect) < 40:
+            return text
     return None
 
 
