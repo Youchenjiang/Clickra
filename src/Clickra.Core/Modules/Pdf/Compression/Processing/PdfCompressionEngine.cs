@@ -47,106 +47,108 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         if (!string.IsNullOrEmpty(outputDir))
             Directory.CreateDirectory(outputDir);
 
-        string tempOutput = Path.Combine(
-            Path.GetTempPath(),
-            "ClickraPdfCompression",
-            Guid.NewGuid().ToString("N"),
-            Path.GetFileName(outputPath));
-        Directory.CreateDirectory(Path.GetDirectoryName(tempOutput)!);
+        string tempDir = Path.Combine(Path.GetTempPath(), "ClickraPdfCompression", Guid.NewGuid().ToString("N"));
+        string tempOutput = Path.Combine(tempDir, Path.GetFileName(outputPath));
+        Directory.CreateDirectory(tempDir);
 
         try
         {
-            try
-            {
-                if (PdfSharp.Fonts.GlobalFontSettings.FontResolver == null)
-                    PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver();
-            }
-            catch { /* Ignored: font resolver setup is best-effort; default fonts still render. */ }
-
-            var settings = PdfCompressionSettings.Parse(options);
-            string language = ExecutionLocalizationOptions.ReadLanguage(options);
-
-            onProgress?.Invoke(10, 100, ExecutionLocalizationOptions.Text(language, "core_progress_reading_pdf"));
-            using var source = OpenSourceDocument(inputPath);
-            bool sourceEncrypted = source.SecurityHandler != null && source.SecurityHandler.Elements.Count > 0;
-            using var output = new PdfDocument();
-
-            CopyDocumentInfo(source, output, settings.Level);
-
-            int pageCount = source.PageCount;
-            for (int i = 0; i < pageCount; i++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                output.AddPage(source.Pages[i]);
-
-                int progress = 12 + (int)((i + 1) * 8.0 / pageCount);
-                onProgress?.Invoke(progress, 100, ExecutionLocalizationOptions.Text(language, "core_compress_progress_page", ("current", i + 1), ("total", pageCount)));
-            }
-
-            var imageProgress = new MonotonicProgressCounter();
-            var losslessProgress = new MonotonicProgressCounter();
-            var progressReporter = new MonotonicProgressReporter(onProgress);
-
-            void ReportImageProgress(int completed, int total)
-            {
-                if (onProgress == null || total <= 0 || !imageProgress.TryAdvance(completed))
-                    return;
-
-                int progress = 20 + (int)(completed * 65.0 / total);
-                progressReporter.Report(progress, () => ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
-            }
-
-            void ReportLosslessProgress(int completed, int total)
-            {
-                if (onProgress == null || total <= 0 || !losslessProgress.TryAdvance(completed))
-                    return;
-
-                int progress = 85 + (int)(completed * 10.0 / total);
-                progressReporter.Report(progress, () => ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(
-                output,
-                settings,
-                inputPath,
-                ReportImageProgress,
-                ReportLosslessProgress,
-                cancellationToken,
-                maxDegreeOfParallelism);
-
-            cancellationToken.ThrowIfCancellationRequested();
-            onProgress?.Invoke(95, 100, ExecutionLocalizationOptions.Text(language, "core_progress_saving"));
-            output.Save(tempOutput);
-
-            if (!System.IO.File.Exists(tempOutput) || new FileInfo(tempOutput).Length <= 0)
-                throw new InvalidOperationException("PDF optimization failed: output PDF file was not created.");
-
-            long outputBytes = new FileInfo(tempOutput).Length;
-            if (!sourceEncrypted && inputBytes > 0 && outputBytes >= inputBytes)
-            {
-                System.IO.File.Copy(inputPath, outputPath, overwrite: true);
-                outputBytes = inputBytes;
-            }
-            else
-            {
-                ReplaceOutput(tempOutput, outputPath);
-            }
-            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages, report.NoSavingsReason));
+            EnsureFontResolver();
+            var progress = new CompressionProgress(onProgress, ExecutionLocalizationOptions.ReadLanguage(options));
+            CompressedCopy copy = WriteCompressedCopy(
+                inputPath, tempOutput, PdfCompressionSettings.Parse(options), progress, maxDegreeOfParallelism, cancellationToken);
+            long outputBytes = PublishSmallerFile(inputPath, inputBytes, tempOutput, outputPath, copy.SourceEncrypted);
+            progress.ReportDone(inputBytes, outputBytes, copy.Report);
         }
         finally
         {
-            try
-            {
-                string? tempDir = Path.GetDirectoryName(tempOutput);
-                if (!string.IsNullOrEmpty(tempDir) && Directory.Exists(tempDir))
-                    Directory.Delete(tempDir, recursive: true);
-            }
-            catch
-            {
-                // Best-effort cleanup; ignore errors deleting temp directory
-            }
+            TryDeleteDirectory(tempDir);
         }
+    }
+
+    private static void EnsureFontResolver()
+    {
+        try
+        {
+            if (PdfSharp.Fonts.GlobalFontSettings.FontResolver == null)
+                PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver();
+        }
+        catch { /* Ignored: font resolver setup is best-effort; default fonts still render. */ }
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+        catch
+        {
+            // Best-effort cleanup; ignore errors deleting temp directory
+        }
+    }
+
+    private readonly record struct CompressedCopy(PdfCompressionOptimizationReport Report, bool SourceEncrypted);
+
+    private static CompressedCopy WriteCompressedCopy(
+        string inputPath,
+        string tempOutput,
+        PdfCompressionSettings settings,
+        CompressionProgress progress,
+        int maxDegreeOfParallelism,
+        CancellationToken cancellationToken)
+    {
+        progress.ReportReading();
+        using var source = OpenSourceDocument(inputPath);
+        bool sourceEncrypted = source.SecurityHandler != null && source.SecurityHandler.Elements.Count > 0;
+        using var output = new PdfDocument();
+
+        CopyDocumentInfo(source, output, settings.Level);
+
+        int pageCount = source.PageCount;
+        for (int i = 0; i < pageCount; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            output.AddPage(source.Pages[i]);
+            progress.ReportPage(i + 1, pageCount);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        PdfCompressionOptimizationReport report = PdfStructuralCompressionOptimizer.Optimize(
+            output,
+            settings,
+            inputPath,
+            progress.ReportImage,
+            progress.ReportLossless,
+            cancellationToken,
+            maxDegreeOfParallelism);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        progress.ReportSaving();
+        output.Save(tempOutput);
+
+        if (!System.IO.File.Exists(tempOutput) || new FileInfo(tempOutput).Length <= 0)
+            throw new InvalidOperationException("PDF optimization failed: output PDF file was not created.");
+        return new CompressedCopy(report, sourceEncrypted);
+    }
+
+    /// <summary>
+    /// Puts the compressed file in place, or a copy of the original when compressing did not help. An encrypted source
+    /// always gives the compressed file, because its copy would still be locked. Returns the size of what was written.
+    /// </summary>
+    private static long PublishSmallerFile(
+        string inputPath, long inputBytes, string tempOutput, string outputPath, bool sourceEncrypted)
+    {
+        long outputBytes = new FileInfo(tempOutput).Length;
+        if (!sourceEncrypted && inputBytes > 0 && outputBytes >= inputBytes)
+        {
+            System.IO.File.Copy(inputPath, outputPath, overwrite: true);
+            return inputBytes;
+        }
+
+        ReplaceOutput(tempOutput, outputPath);
+        return outputBytes;
     }
 
     private static void CopyDocumentInfo(PdfDocument source, PdfDocument output, PdfCompressionLevel level)
@@ -254,6 +256,47 @@ public sealed class NativePdfCompressionEngine : IPdfCompressionEngine
         {
             throw new PdfEncryptedException("PdfEncrypted", inputPath, innerException: ex);
         }
+    }
+
+    /// <summary>Turns each step into the percentage and sentence shown to the user.</summary>
+    private sealed class CompressionProgress(Action<int, int, string>? onProgress, string language)
+    {
+        private readonly MonotonicProgressCounter _images = new();
+        private readonly MonotonicProgressCounter _streams = new();
+        private readonly MonotonicProgressReporter _reporter = new(onProgress);
+
+        public void ReportReading() => Report(10, "core_progress_reading_pdf");
+
+        public void ReportPage(int current, int total) =>
+            Report(12 + (int)(current * 8.0 / total), "core_compress_progress_page", ("current", current), ("total", total));
+
+        public void ReportImage(int completed, int total)
+        {
+            if (total > 0 && _images.TryAdvance(completed))
+            {
+                _reporter.Report(
+                    20 + (int)(completed * 65.0 / total),
+                    () => ExecutionLocalizationOptions.Text(language, "core_compress_progress_image", ("current", completed), ("total", total)));
+            }
+        }
+
+        public void ReportLossless(int completed, int total)
+        {
+            if (total > 0 && _streams.TryAdvance(completed))
+            {
+                _reporter.Report(
+                    85 + (int)(completed * 10.0 / total),
+                    () => ExecutionLocalizationOptions.Text(language, "core_compress_progress_tidying"));
+            }
+        }
+
+        public void ReportSaving() => Report(95, "core_progress_saving");
+
+        public void ReportDone(long inputBytes, long outputBytes, PdfCompressionOptimizationReport report) =>
+            onProgress?.Invoke(100, 100, FormatCompressionSummary(inputBytes, outputBytes, language, report.FailedImages, report.NoSavingsReason));
+
+        private void Report(int progress, string key, params (string Name, object? Value)[] values) =>
+            onProgress?.Invoke(progress, 100, ExecutionLocalizationOptions.Text(language, key, values));
     }
 
     private sealed class MonotonicProgressCounter
