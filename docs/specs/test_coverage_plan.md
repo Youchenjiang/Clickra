@@ -92,7 +92,7 @@
 
 **第 4 批：Core 的缺口**（已完成於 `test/core-coverage-gaps`）
 - [x] **0% 檔案呼叫盤點**：
-  - **無人呼叫（待另開 `refactor/` 移除）**：`TaskProgressController.cs`（77 行）、`ConversionTaskProgressController.cs`（16 行，舊視窗進度遺留）。
+  - **無人呼叫（已於 2026-12-29 `refactor/tech-debt` 移除）**：`TaskProgressController.cs`（77 行）、`ConversionTaskProgressController.cs`（16 行，舊視窗進度遺留）。
   - **有人呼叫**：`PdfAnnotationPatternBuilder`、`PdfAnnotationTextMatcher`、`PdfAnnotationSpatialMatcher`、`PdfFontStripper`、`PdfVectorMarkerRenderer`（由 `PdfTranslatedPdfRebuilder` / `PdfTranslatedParagraphRenderer` 呼叫，僅 `--no-fixtures` 未跑到學術 PDF 重建）；`LegacyActiveRecordStore`（由 `ClickraStorage.LegacyActiveRecord` 呼叫）。
 - [x] **補測項目**：`PdfAnnotationPatternBuilder`（0%→65.34%）、`PdfAnnotationTextMatcher`、`BatchRenameUseCase`（10.74%→40.50%）、`SettingsPresentationController`（21.43%→55.19%）、`PdfPageThumbnailRenderer`（21.50%→24.30%）、`PdfPrintProcessor` 頁面尺寸／方向讀取、`PowerShellHelper` / `LibreOfficeHelper` / `LibreOfficeEngineInstaller` 無外部行程純邏輯與 SHA256 驗證（`ConversionExecutionController` 已於第 1～3 批達 86.25%）。
 
