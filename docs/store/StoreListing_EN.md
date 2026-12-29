@@ -18,6 +18,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 - PDF translation now uses the service you pick in the translation options. Before, picking "Custom AI service" without choosing "Set as default" still sent the text to Google Translate, and the other way round.
 - An API key used for one translation without being saved no longer appears in log files.
 - Closing Clickra now also ends the background process left by the right-click menu. It could make Windows say that Clickra was still running during an uninstall.
+- When PDF translation skips a step, the reason is now written to the log file, which helps when you report a problem.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
