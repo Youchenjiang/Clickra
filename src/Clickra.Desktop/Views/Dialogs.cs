@@ -10,9 +10,6 @@ using Clickra.Desktop.L10n;
 
 namespace Clickra.Desktop.Views;
 
-/// <summary>What the user picked in 「還在處理，要關閉嗎？」; null when the dialog was closed with ✕ or Esc.</summary>
-public sealed record CloseChoice(CloseWhileRunning Action, bool Remember);
-
 /// <summary>Small modal dialogs built in code. Buttons: primary at the right, cancel to its left (spec 7).</summary>
 public static class Dialogs
 {
