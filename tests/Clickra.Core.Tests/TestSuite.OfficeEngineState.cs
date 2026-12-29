@@ -115,9 +115,7 @@ static partial class TestSuite
             try
             {
                 Assert.True(held.Wait(TimeSpan.FromSeconds(10)), "The test must hold the engine first.");
-                using var cancellation = new CancellationTokenSource();
-                using var giveUp = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                using CancellationTokenRegistration stop = giveUp.Token.Register(cancellation.Cancel);
+                using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 var reports = new ConcurrentQueue<ConversionProgress>();
                 var progress = new InlineProgress(report =>
                 {
