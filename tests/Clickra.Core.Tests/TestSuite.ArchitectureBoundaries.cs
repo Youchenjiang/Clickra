@@ -1834,7 +1834,6 @@ static partial class TestSuite
                  {
                      (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConvertWorkspaceController.cs"), "Clickra.Core.Presentation.Convert"),
                      (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs"), "Clickra.Core.Presentation.Convert"),
-                     (Path.Combine(ArchitecturePresentationDirectory, "Progress", "TaskProgressController.cs"), "Clickra.Core.Presentation.Progress"),
                      (Path.Combine(ArchitecturePresentationDirectory, "Dashboard", "DashboardPresentationController.cs"), "Clickra.Core.Presentation.Dashboard")
 
                  })
@@ -1865,7 +1864,6 @@ static partial class TestSuite
                      "HistoryStore.cs",
                      "TaskRecordStore.cs",
                      "TaskQueueStore.cs",
-                     "LegacyActiveRecordStore.cs",
                      "ParkedTaskCoordinator.cs",
                      "TaskPruningCoordinator.cs",
                      "TaskRecords.cs"
@@ -1907,8 +1905,10 @@ static partial class TestSuite
             "Task lifecycle persistence must be owned by TaskQueueStore behind ClickraStorage.");
         Assert.True(facade.Contains("HistoryStore.Read(", StringComparison.Ordinal),
             "History persistence must be owned by HistoryStore behind ClickraStorage.");
-        Assert.True(facade.Contains("LegacyActiveRecordStore.Start(", StringComparison.Ordinal),
-            "legacy active.tmp compatibility must be owned by LegacyActiveRecordStore.");
+        Assert.False(
+            Directory.EnumerateFiles(storage, "*.cs", SearchOption.AllDirectories)
+                .Any(file => File.ReadAllText(file).Contains("active.tmp", StringComparison.Ordinal)),
+            "Tasks are recorded one file each; the retired shared active.tmp record must not come back.");
     }
 
     private static void TestStorageDoesNotOwnLocalizedPresentationText()
