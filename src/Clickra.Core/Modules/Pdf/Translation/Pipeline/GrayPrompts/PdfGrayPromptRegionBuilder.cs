@@ -15,60 +15,43 @@ internal static class PdfGrayPromptRegionBuilder
         IReadOnlyList<TableMaskRegion> diagramRegions, double pageWidth,
         IReadOnlyList<PdfParagraph>? pageList = null)
     {
-        if (diagramRegions.Count == 0) return new List<TableMaskRegion>();
-        if (pageList?.Any(p =>
-                p.TextWithPlaceholders.Trim().Contains("WORK DIVISION", StringComparison.OrdinalIgnoreCase)) == true)
-        {
-            return new List<TableMaskRegion>();
-        }
+        var result = new List<TableMaskRegion>();
+        if (pageList == null || ContainsWorkDivision(pageList)) return result;
+
         double center = pageWidth / 2.0;
         double maxColWidth = pageWidth * 0.52;
-        var result = new List<TableMaskRegion>();
         foreach (var r in diagramRegions)
         {
-            double w = r.X1 - r.X0;
             double h = r.Y1 - r.Y0;
-            if (h < 70 || h > 320) continue;
-
-            // A diagram bounding box is not evidence of a gray prompt.
-            // Workflow figures (for example ASTER Figure 3) often have
-            // the same column-sized geometry.  Only treat it as a shaded
-            // prompt region when a prompt title is actually present; real
-            // gray fills are detected separately by GetGrayVectorFillRegions.
-            if (pageList == null || pageList.All(p =>
-                    !PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(p) ||
-                    !PdfGrayPromptGeometry.ParagraphCenterInsideAnyRegion(p, new[] { r })))
-            {
-                continue;
-            }
-
-            if (w >= 180 && w <= maxColWidth)
-            {
-                double regionCenter = (r.X0 + r.X1) / 2.0;
-                if (regionCenter < center + 8 || regionCenter > center - 8)
-                {
-                    result.Add(r);
-                }
-                continue;
-            }
+            if (h < 70 || h > 320 || !ContainsPromptTitle(r, pageList)) continue;
 
             // Merged workflow + gray-box paths (e.g. PentestAgent p6): split by column.
-            if (w > maxColWidth)
-            {
-                var left = new TableMaskRegion(r.X0, r.Y0, Math.Min(r.X1, center - 5), r.Y1);
-                var right = new TableMaskRegion(Math.Max(r.X0, center + 5), r.Y0, r.X1, r.Y1);
-                foreach (var part in new[] { left, right })
-                {
-                    double pw = part.X1 - part.X0;
-                    if (pw >= 180 && pw <= maxColWidth && (part.Y1 - part.Y0) >= 70)
-                    {
-                        result.Add(part);
-                    }
-                }
-            }
+            TableMaskRegion[] parts = r.X1 - r.X0 > maxColWidth
+                ?
+                [
+                    new TableMaskRegion(r.X0, r.Y0, Math.Min(r.X1, center - 5), r.Y1),
+                    new TableMaskRegion(Math.Max(r.X0, center + 5), r.Y0, r.X1, r.Y1)
+                ]
+                : [r];
+            result.AddRange(parts.Where(part => part.X1 - part.X0 >= 180 && part.X1 - part.X0 <= maxColWidth));
         }
         return result;
     }
+
+    private static bool ContainsWorkDivision(IReadOnlyList<PdfParagraph> pageList) =>
+        pageList.Any(p => p.TextWithPlaceholders.Contains("WORK DIVISION", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A diagram bounding box is not evidence of a gray prompt.
+    /// Workflow figures (for example ASTER Figure 3) often have
+    /// the same column-sized geometry.  Only treat it as a shaded
+    /// prompt region when a prompt title is actually present; real
+    /// gray fills are detected separately by GetGrayVectorFillRegions.
+    /// </summary>
+    private static bool ContainsPromptTitle(TableMaskRegion region, IReadOnlyList<PdfParagraph> pageList) =>
+        pageList.Any(p =>
+            PdfGrayPromptClassifier.IsGrayPromptBoxParagraph(p) &&
+            PdfGrayPromptGeometry.ParagraphCenterInsideAnyRegion(p, [region]));
 
     /// <summary>Union of vector gray boxes, gray path fills, and clustered gray-prompt paragraph bboxes.</summary>
     public static List<TableMaskRegion> BuildEffectiveGrayMaskRegions(
@@ -78,11 +61,7 @@ internal static class PdfGrayPromptRegionBuilder
         double pageWidth,
         Func<PdfParagraph, IReadOnlyList<TableMaskRegion>, bool> paragraphCenterInsideAnyRegion)
     {
-        if (pageList.Any(p =>
-                p.TextWithPlaceholders.Trim().Contains("WORK DIVISION", StringComparison.OrdinalIgnoreCase)))
-        {
-            return new List<TableMaskRegion>();
-        }
+        if (ContainsWorkDivision(pageList)) return new List<TableMaskRegion>();
 
         var combined = new List<TableMaskRegion>();
         combined.AddRange(GetGrayPromptShadedRegions(diagramMaskRegions, pageWidth, pageList));
@@ -146,7 +125,10 @@ internal static class PdfGrayPromptRegionBuilder
                 result.Add(new TableMaskRegion(b.Left, b.Bottom, b.Right, b.Top));
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Using the gray boxes found before the page's drawing data failed", ex);
+        }
         return result;
     }
 
@@ -159,16 +141,10 @@ internal static class PdfGrayPromptRegionBuilder
     public static bool TryExtractRgb(IColor color, out double r, out double g, out double b)
     {
         r = g = b = 0;
-        try
-        {
-            if (color is RGBColor rgb)
-            {
-                r = rgb.R; g = rgb.G; b = rgb.B;
-                return true;
-            }
-        }
-        catch { }
-        return false;
+        if (color is not RGBColor rgb) return false;
+
+        r = rgb.R; g = rgb.G; b = rgb.B;
+        return true;
     }
 
     public static bool IsLightGrayRgb(double r, double g, double b)
@@ -180,7 +156,7 @@ internal static class PdfGrayPromptRegionBuilder
 
     /// <summary>Merge flagged gray-prompt paragraphs into contiguous box bboxes per column.</summary>
     public static List<TableMaskRegion> BuildGrayPromptBoxUnionRegions(
-        IReadOnlyList<PdfParagraph> paragraphs, double pageWidth, double pad = 6.0)
+        IReadOnlyList<PdfParagraph> paragraphs, double pageWidth)
     {
         double center = pageWidth / 2.0;
         var grayParas = paragraphs
@@ -212,8 +188,7 @@ internal static class PdfGrayPromptRegionBuilder
                 }
                 cluster.Add(curr);
             }
-            if (cluster.Count > 0)
-                result.Add(UnionParagraphBboxes(cluster, 4.0));
+            result.Add(UnionParagraphBboxes(cluster, 4.0));
         }
         return result;
     }
@@ -231,46 +206,37 @@ internal static class PdfGrayPromptRegionBuilder
         List<TableMaskRegion> rawBounds, double pageWidth = 0)
     {
         if (rawBounds.Count <= 1) return rawBounds;
-        var merged = new List<TableMaskRegion>();
-        var used = new bool[rawBounds.Count];
+
         double center = pageWidth / 2.0;
-        for (int i = 0; i < rawBounds.Count; i++)
+        bool IsInLeftColumn(TableMaskRegion region) =>
+            pageWidth <= 0 || (region.X0 + region.X1) / 2.0 < center - 5;
+
+        var merged = new List<TableMaskRegion>();
+        var remaining = rawBounds.ToList();
+        while (remaining.Count > 0)
         {
-            if (used[i]) continue;
-            var r = rawBounds[i];
-            double x0 = r.X0, y0 = r.Y0, x1 = r.X1, y1 = r.Y1;
-            bool rLeftCol = pageWidth <= 0 || (r.X0 + r.X1) / 2.0 < center - 5;
-            used[i] = true;
-            bool changed = true;
-            while (changed)
+            var region = remaining[0];
+            remaining.RemoveAt(0);
+            bool leftColumn = IsInLeftColumn(region);
+
+            int FindNeighbor() => remaining.FindIndex(o => IsInLeftColumn(o) == leftColumn && AreClose(region, o));
+
+            for (int next = FindNeighbor(); next >= 0; next = FindNeighbor())
             {
-                changed = false;
-                for (int j = 0; j < rawBounds.Count; j++)
-                {
-                    if (used[j]) continue;
-                    var o = rawBounds[j];
-                    if (pageWidth > 0)
-                    {
-                        bool oLeftCol = (o.X0 + o.X1) / 2.0 < center - 5;
-                        if (rLeftCol != oLeftCol) continue;
-                    }
-                    bool closeX = o.X0 <= x1 + 12 && o.X1 >= x0 - 12;
-                    bool closeY = o.Y0 <= y1 + 12 && o.Y1 >= y0 - 12;
-                    if (closeX && closeY)
-                    {
-                        x0 = Math.Min(x0, o.X0);
-                        y0 = Math.Min(y0, o.Y0);
-                        x1 = Math.Max(x1, o.X1);
-                        y1 = Math.Max(y1, o.Y1);
-                        used[j] = true;
-                        changed = true;
-                    }
-                }
+                region = Union(region, remaining[next]);
+                remaining.RemoveAt(next);
             }
-            merged.Add(new TableMaskRegion(x0, y0, x1, y1));
+            merged.Add(region);
         }
         return merged;
     }
+
+    private static bool AreClose(TableMaskRegion a, TableMaskRegion b) =>
+        b.X0 <= a.X1 + 12 && b.X1 >= a.X0 - 12 &&
+        b.Y0 <= a.Y1 + 12 && b.Y1 >= a.Y0 - 12;
+
+    private static TableMaskRegion Union(TableMaskRegion a, TableMaskRegion b) =>
+        new(Math.Min(a.X0, b.X0), Math.Min(a.Y0, b.Y0), Math.Max(a.X1, b.X1), Math.Max(a.Y1, b.Y1));
 
     public static List<TableMaskRegion> ExpandGrayShadedRegions(
         IReadOnlyList<TableMaskRegion> grayRegions, double inset = 3.0)

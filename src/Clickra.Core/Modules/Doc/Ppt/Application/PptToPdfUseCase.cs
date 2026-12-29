@@ -1,4 +1,5 @@
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Doc.Ppt.Application;
@@ -10,6 +11,11 @@ using Clickra.Core.Modules.Doc.Ppt.Processing;
 public sealed class PptToPdfUseCase : OfficeToPdfUseCaseBase
 {
     public const string CommandName = "ppt2pdf";
+
+    public PptToPdfUseCase(IConversionSettings? settings = null)
+        : base(settings)
+    {
+    }
 
     public override string Command => CommandName;
 

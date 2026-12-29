@@ -235,7 +235,7 @@ exit 1
         string encodedScript = Convert.ToBase64String(Encoding.Unicode.GetBytes(request.Script));
         var startInfo = new System.Diagnostics.ProcessStartInfo
         {
-            FileName = "powershell.exe",
+            FileName = SystemPaths.PowerShell,
             Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encodedScript}",
             UseShellExecute = false,
             RedirectStandardOutput = true,

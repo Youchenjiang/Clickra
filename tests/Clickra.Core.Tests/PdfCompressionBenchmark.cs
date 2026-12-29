@@ -54,6 +54,19 @@ internal static class PdfCompressionBenchmark
         double ImageRegionPsnrDb,
         double ImageRegionSsim);
 
+    /// <summary>One PDF under test.</summary>
+    private sealed record BenchmarkTarget(string Name, string InputPath, bool IsExtra)
+    {
+        public string Stem { get; } = Path.GetFileNameWithoutExtension(Name);
+    }
+
+    /// <summary>Where one benchmark run writes its files, and the two text reports it builds up.</summary>
+    private sealed record BenchmarkRun(string OutputsDir, string CompareDir)
+    {
+        public StringBuilder Report { get; } = new();
+        public StringBuilder Index { get; } = new();
+    }
+
     public static int RunCliBenchmark(string outDir, string? extraPdfPath, string? extraDir = null)
     {
         string samplesDir = Path.Combine(outDir, "samples");
@@ -62,80 +75,78 @@ internal static class PdfCompressionBenchmark
         Directory.CreateDirectory(outputsDir);
         Directory.CreateDirectory(outDir);
 
-        List<(string Name, string Path, bool IsExtra)> targets = CollectBenchmarkTargets(samplesDir, extraPdfPath, extraDir);
-        var report = new StringBuilder();
-        var index = new StringBuilder();
-        report.AppendLine("=== PDF Compression Baseline Benchmark ===");
-        index.AppendLine("CompareImage | Sample | Level | Page | PageMaxDiff | ImgPSNR | ImgSSIM | ImageDecisions");
+        var run = new BenchmarkRun(outputsDir, outDir);
+        run.Report.AppendLine("=== PDF Compression Baseline Benchmark ===");
+        run.Index.AppendLine("CompareImage | Sample | Level | Page | PageMaxDiff | ImgPSNR | ImgSSIM | ImageDecisions");
 
-        foreach (var (name, inputPath, isExtra) in targets)
-            BenchmarkSingleTarget(name, inputPath, isExtra, outputsDir, outDir, report, index);
+        foreach (BenchmarkTarget target in CollectBenchmarkTargets(samplesDir, extraPdfPath, extraDir))
+            BenchmarkSingleTarget(target, run);
 
-        string reportText = report.ToString();
+        string reportText = run.Report.ToString();
         string reportFile = Path.Combine(outDir, "baseline_report.txt");
         string indexFile = Path.Combine(outDir, "index.txt");
         File.WriteAllText(reportFile, reportText, Encoding.UTF8);
-        File.WriteAllText(indexFile, index.ToString(), Encoding.UTF8);
+        File.WriteAllText(indexFile, run.Index.ToString(), Encoding.UTF8);
         Console.WriteLine(reportText);
         Console.WriteLine($"Report written to: {reportFile}");
         Console.WriteLine($"Index written to: {indexFile}");
         return 0;
     }
 
-    private static List<(string Name, string Path, bool IsExtra)> CollectBenchmarkTargets(
+    private static List<BenchmarkTarget> CollectBenchmarkTargets(
         string samplesDir, string? extraPdfPath, string? extraDir)
     {
-        var targets = new List<(string Name, string Path, bool IsExtra)>();
+        var targets = new List<BenchmarkTarget>();
         foreach (string path in PdfCompressionSampleCorpus.GenerateAll(samplesDir))
-            targets.Add((Path.GetFileName(path), path, false));
+            targets.Add(new BenchmarkTarget(Path.GetFileName(path), path, IsExtra: false));
 
         if (!string.IsNullOrWhiteSpace(extraDir) && Directory.Exists(extraDir))
         {
             foreach (string path in Directory.GetFiles(extraDir, "*.pdf").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-                targets.Add((Path.GetFileName(path), path, true));
+                targets.Add(new BenchmarkTarget(Path.GetFileName(path), path, IsExtra: true));
         }
 
         if (!string.IsNullOrWhiteSpace(extraPdfPath) && File.Exists(extraPdfPath))
-            targets.Add((Path.GetFileName(extraPdfPath), extraPdfPath, true));
+            targets.Add(new BenchmarkTarget(Path.GetFileName(extraPdfPath), extraPdfPath, IsExtra: true));
 
         return targets;
     }
 
-    private static void BenchmarkSingleTarget(
-        string name,
-        string inputPath,
-        bool isExtra,
-        string outputsDir,
-        string compareDir,
-        StringBuilder report,
-        StringBuilder index)
+    private static void BenchmarkSingleTarget(BenchmarkTarget target, BenchmarkRun run)
     {
-        StreamBreakdown audit = InspectPdf(inputPath);
-        report.AppendLine();
-        report.AppendLine($"[{name}]{(isExtra ? " (EXTRA)" : "")} pages={audit.PageCount} size={audit.FileBytes:N0} B");
-        report.AppendLine($"  Streams: mainImages={audit.MainImageCount} (Flate={audit.MainImageFlateBytes:N0} B, JPEG={audit.MainImageJpegBytes:N0} B, Other={audit.MainImageOtherBytes:N0} B), " +
-                          $"SMask={audit.SMaskCount} ({audit.SMaskBytes:N0} B), Fonts={audit.FontStreamCount} ({audit.FontStreamBytes:N0} B), " +
-                          $"Content={audit.ContentStreamBytes:N0} B, Other={audit.OtherStreamBytes:N0} B");
+        StreamBreakdown audit = InspectPdf(target.InputPath);
+        run.Report.AppendLine();
+        run.Report.AppendLine($"[{target.Name}]{(target.IsExtra ? " (EXTRA)" : "")} pages={audit.PageCount} size={audit.FileBytes:N0} B");
+        run.Report.AppendLine($"  Streams: mainImages={audit.MainImageCount} (Flate={audit.MainImageFlateBytes:N0} B, JPEG={audit.MainImageJpegBytes:N0} B, Other={audit.MainImageOtherBytes:N0} B), " +
+                              $"SMask={audit.SMaskCount} ({audit.SMaskBytes:N0} B), Fonts={audit.FontStreamCount} ({audit.FontStreamBytes:N0} B), " +
+                              $"Content={audit.ContentStreamBytes:N0} B, Other={audit.OtherStreamBytes:N0} B");
 
-        List<ImageProcessDecision> decisions = CollectBalancedDecisions(inputPath, report);
+        string decisionSummary = SummarizeDecisions(CollectBalancedDecisions(target.InputPath, run.Report));
         foreach (string level in new[] { "small", "balanced", "high" })
-            BenchmarkCompressionLevel(name, inputPath, level, audit.FileBytes, outputsDir, compareDir, decisions, report, index);
+            BenchmarkCompressionLevel(target, level, decisionSummary, run);
 
-        if (name is "04_charts_screenshots.pdf" or "real_01_presentation.pdf" or "real_04_screenshots.pdf" or "real_05_paper_arxiv.pdf")
-            BenchmarkNoResizeGraphics(name, inputPath, audit.FileBytes, outputsDir, compareDir, report);
+        if (target.Name is "04_charts_screenshots.pdf" or "real_01_presentation.pdf" or "real_04_screenshots.pdf" or "real_05_paper_arxiv.pdf")
+            BenchmarkNoResizeGraphics(target, run);
     }
+
+    /// <summary>Copies the pages into a new document, hands it over, and closes both.</summary>
+    private static void WithPageCopy(string inputPath, Action<PdfDocument> use)
+    {
+        using var source = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import);
+        using var copy = new PdfDocument();
+        for (int p = 0; p < source.PageCount; p++)
+            copy.AddPage(source.Pages[p]);
+        use(copy);
+    }
+
+    private static PdfCompressionSettings ParseLevel(string level) =>
+        PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", level } });
 
     private static List<ImageProcessDecision> CollectBalancedDecisions(string inputPath, StringBuilder report)
     {
         var decisions = new List<ImageProcessDecision>();
-        using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
-        {
-            using var tempDoc = new PdfDocument();
-            for (int p = 0; p < docClone.PageCount; p++)
-                tempDoc.AddPage(docClone.Pages[p]);
-            var balancedSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
-            PdfImageStreamCodec.OptimizeImages(tempDoc, balancedSettings, decisions);
-        }
+        WithPageCopy(inputPath, copy => PdfImageStreamCodec.OptimizeImages(
+            copy, ParseLevel("balanced"), new ImageOptimizationRun { Decisions = decisions }));
         foreach (var d in decisions)
         {
             string dpiStr = d.DrawnDpi.HasValue ? $"{d.DrawnDpi.Value:F1}" : "?";
@@ -145,91 +156,77 @@ internal static class PdfCompressionBenchmark
         return decisions;
     }
 
+    private static string SummarizeDecisions(List<ImageProcessDecision> decisions) =>
+        decisions.Count == 0
+            ? "(none)"
+            : string.Join("; ", decisions.Take(6).Select(d => $"#{d.ObjectNumber}:{d.Action}({d.BeforeBytes}->{d.AfterBytes})"));
+
+    private static double SavedPercent(long inputBytes, long outputBytes) =>
+        inputBytes > 0 ? (inputBytes - outputBytes) * 100.0 / inputBytes : 0;
+
+    private static string DescribeImageRegion(VisualDiffMetrics diff) =>
+        diff.ImageRegionPixels > 0
+            ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
+            : "imgPSNR=N/A, imgSSIM=N/A";
+
     private static void BenchmarkCompressionLevel(
-        string name,
-        string inputPath,
-        string level,
-        long inputBytes,
-        string outputsDir,
-        string compareDir,
-        List<ImageProcessDecision> decisions,
-        StringBuilder report,
-        StringBuilder index)
+        BenchmarkTarget target, string level, string decisionSummary, BenchmarkRun run)
     {
-        string stem = Path.GetFileNameWithoutExtension(name);
-        string outPath = Path.Combine(outputsDir, $"{stem}_{level}.pdf");
-        new NativePdfCompressionEngine().Compress(inputPath, outPath, new Dictionary<string, object> { { "level", level } });
+        string outPath = Path.Combine(run.OutputsDir, $"{target.Stem}_{level}.pdf");
+        new NativePdfCompressionEngine().Compress(target.InputPath, outPath, new Dictionary<string, object> { { "level", level } });
+        long inputBytes = new FileInfo(target.InputPath).Length;
         long outBytes = new FileInfo(outPath).Length;
-        double pct = inputBytes > 0 ? (inputBytes - outBytes) * 100.0 / inputBytes : 0;
 
         int parsedPages = VerifyWithPdfPig(outPath);
         VerifyAllStreamsDecode(outPath);
-        string comparePrefix = Path.Combine(compareDir, $"{stem}_{level}");
-        VisualDiffMetrics diff = CompareVisuals(inputPath, outPath, comparePrefix, out var savedPages);
+        string comparePrefix = Path.Combine(run.CompareDir, $"{target.Stem}_{level}");
+        VisualDiffMetrics diff = CompareVisuals(target.InputPath, outPath, comparePrefix, out var savedPages);
 
-        string decisionSummary = decisions.Count == 0
-            ? "(none)"
-            : string.Join("; ", decisions.Take(6).Select(d => $"#{d.ObjectNumber}:{d.Action}({d.BeforeBytes}->{d.AfterBytes})"));
         foreach (var sp in savedPages)
         {
             string psnrStr = sp.ImgPixels > 0 ? $"{sp.ImgPsnrDb:F2}dB" : "N/A";
             string ssimStr = sp.ImgPixels > 0 ? $"{sp.ImgSsim:F4}" : "N/A";
-            index.AppendLine($"{Path.GetFileName(sp.FilePath)} | {name} | {level} | p{sp.PageNumber} | maxDiff={sp.MaxDiff} | {psnrStr} | {ssimStr} | {decisionSummary}");
+            run.Index.AppendLine($"{Path.GetFileName(sp.FilePath)} | {target.Name} | {level} | p{sp.PageNumber} | maxDiff={sp.MaxDiff} | {psnrStr} | {ssimStr} | {decisionSummary}");
         }
 
-        string imgMetrics = diff.ImageRegionPixels > 0
-            ? $"imgPSNR={diff.ImageRegionPsnrDb:F2}dB, imgSSIM={diff.ImageRegionSsim:F4}"
-            : "imgPSNR=N/A, imgSSIM=N/A";
-        string selfNote = level == "high" ? BuildHighQualitySaveOnlyNote(inputPath, outPath, outputsDir, stem, diff.MaxChannelDiff) : "";
-        report.AppendLine($"  [{level}] {inputBytes:N0} -> {outBytes:N0} B ({pct:F2}% saved) | " +
-                          $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
-                          $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {imgMetrics}, changed={diff.ChangedPixelPct:F2}%{selfNote}");
+        string selfNote = level == "high" ? BuildHighQualitySaveOnlyNote(target, outPath, run.OutputsDir, diff.MaxChannelDiff) : "";
+        run.Report.AppendLine($"  [{level}] {inputBytes:N0} -> {outBytes:N0} B ({SavedPercent(inputBytes, outBytes):F2}% saved) | " +
+                              $"PdfPigPages={parsedPages} | VisualDiff: maxDiff={diff.MaxChannelDiff}, " +
+                              $"PSNR={diff.PsnrDb:F2}dB, SSIM={diff.Ssim:F4}, {DescribeImageRegion(diff)}, changed={diff.ChangedPixelPct:F2}%{selfNote}");
     }
 
     private static string BuildHighQualitySaveOnlyNote(
-        string inputPath, string outPath, string outputsDir, string stem, int maxChannelDiff)
+        BenchmarkTarget target, string outPath, string outputsDir, int maxChannelDiff)
     {
-        string saveOnlyPath = Path.Combine(outputsDir, $"{stem}_save_only.pdf");
-        using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
-        {
-            using var saveOnlyDoc = new PdfDocument();
-            for (int p = 0; p < docClone.PageCount; p++)
-                saveOnlyDoc.AddPage(docClone.Pages[p]);
-            saveOnlyDoc.Save(saveOnlyPath);
-        }
-        int vsSaveOnly = CompareVisuals(saveOnlyPath, outPath, null).MaxChannelDiff;
-        int selfRender = maxChannelDiff > 0 ? CompareVisuals(inputPath, inputPath, null).MaxChannelDiff : 0;
-        return $" | saveOnlyMaxDiff={vsSaveOnly}" + (maxChannelDiff > 0 ? $" | selfRenderMaxDiff={selfRender}" : "");
+        string saveOnlyPath = Path.Combine(outputsDir, $"{target.Stem}_save_only.pdf");
+        WithPageCopy(target.InputPath, copy => copy.Save(saveOnlyPath));
+        string note = $" | saveOnlyMaxDiff={CompareVisuals(saveOnlyPath, outPath, null).MaxChannelDiff}";
+        return maxChannelDiff > 0
+            ? $"{note} | selfRenderMaxDiff={CompareVisuals(target.InputPath, target.InputPath, null).MaxChannelDiff}"
+            : note;
     }
 
-    private static void BenchmarkNoResizeGraphics(
-        string name, string inputPath, long inputBytes, string outputsDir, string compareDir, StringBuilder report)
+    private static void BenchmarkNoResizeGraphics(BenchmarkTarget target, BenchmarkRun run)
     {
-        string stem = Path.GetFileNameWithoutExtension(name);
-        string noResizeOut = Path.Combine(outputsDir, $"{stem}_noresize_balanced.pdf");
-        var noResizeDecisions = new List<ImageProcessDecision>();
-        using (var docClone = PdfReader.Open(inputPath, PdfDocumentOpenMode.Import))
+        string noResizeOut = Path.Combine(run.OutputsDir, $"{target.Stem}_noresize_balanced.pdf");
+        WithPageCopy(target.InputPath, copy =>
         {
-            using var tempDoc = new PdfDocument();
-            for (int p = 0; p < docClone.PageCount; p++)
-                tempDoc.AddPage(docClone.Pages[p]);
-            var balSettings = PdfCompressionSettings.Parse(new Dictionary<string, object> { { "level", "balanced" } });
-            PdfImageStreamCodec.OptimizeImages(tempDoc, balSettings, noResizeDecisions, allowDownsampleGraphics: false);
-            PdfLosslessStreamOptimizer.RecompressFlateStreams(tempDoc);
-            tempDoc.Save(noResizeOut);
-        }
+            PdfImageStreamCodec.OptimizeImages(
+                copy, ParseLevel("balanced"), new ImageOptimizationRun { AllowDownsampleGraphics = false });
+            PdfLosslessStreamOptimizer.RecompressFlateStreams(copy);
+            copy.Save(noResizeOut);
+        });
         VerifyAllStreamsDecode(noResizeOut);
+        long inputBytes = new FileInfo(target.InputPath).Length;
         long nrBytes = new FileInfo(noResizeOut).Length;
         if (nrBytes >= inputBytes)
         {
-            File.Copy(inputPath, noResizeOut, overwrite: true);
+            File.Copy(target.InputPath, noResizeOut, overwrite: true);
             nrBytes = inputBytes;
         }
-        double nrPct = inputBytes > 0 ? (inputBytes - nrBytes) * 100.0 / inputBytes : 0;
-        string nrPrefix = Path.Combine(compareDir, $"{stem}_noresize_balanced");
-        VisualDiffMetrics nrDiff = CompareVisuals(inputPath, noResizeOut, nrPrefix, out _);
-        string nrImg = nrDiff.ImageRegionPixels > 0 ? $"imgPSNR={nrDiff.ImageRegionPsnrDb:F2}dB, imgSSIM={nrDiff.ImageRegionSsim:F4}" : "imgPSNR=N/A, imgSSIM=N/A";
-        report.AppendLine($"  [balanced-no-resize-graphics] {inputBytes:N0} -> {nrBytes:N0} B ({nrPct:F2}% saved) | maxDiff={nrDiff.MaxChannelDiff}, {nrImg}");
+        string nrPrefix = Path.Combine(run.CompareDir, $"{target.Stem}_noresize_balanced");
+        VisualDiffMetrics nrDiff = CompareVisuals(target.InputPath, noResizeOut, nrPrefix, out _);
+        run.Report.AppendLine($"  [balanced-no-resize-graphics] {inputBytes:N0} -> {nrBytes:N0} B ({SavedPercent(inputBytes, nrBytes):F2}% saved) | maxDiff={nrDiff.MaxChannelDiff}, {DescribeImageRegion(nrDiff)}");
     }
 
     public static int VerifyWithPdfPig(string pdfPath)
@@ -250,163 +247,141 @@ internal static class PdfCompressionBenchmark
         long fileBytes = new FileInfo(pdfPath).Length;
         using var doc = PdfReader.Open(pdfPath, PdfDocumentOpenMode.Import);
 
-        var smaskRefs = new HashSet<PdfObjectID>();
-        var fontRefs = new HashSet<PdfObjectID>();
-        var contentRefs = new HashSet<PdfObjectID>();
-        var mainImageRefs = new HashSet<PdfObjectID>();
+        PdfObject[] objects = doc.Internals.GetAllObjects();
+        HashSet<PdfObjectID> smaskRefs = CollectSMaskIds(objects);
+        HashSet<PdfObjectID> fontRefs = CollectFontFileIds(objects);
+        HashSet<PdfObjectID> contentRefs = CollectPageContentIds(doc);
+        Dictionary<(int W, int H), double?> pigDrawnDpis = CollectPigDrawnDpis(pdfPath);
 
-        CollectReferencedObjectIds(doc, smaskRefs, fontRefs, contentRefs);
-
-        var pigDrawnDpis = CollectPigDrawnDpis(pdfPath);
-
-        long mainFlate = 0, mainJpeg = 0, mainOther = 0;
-        long smaskBytes = 0, fontBytes = 0, contentBytes = 0, otherBytes = 0;
-        int smaskCount = 0, fontCount = 0;
+        var smasks = new StreamTally();
+        var fonts = new StreamTally();
+        var contents = new StreamTally();
+        var others = new StreamTally();
         var images = new List<ImageAudit>();
 
-        foreach (PdfObject obj in doc.Internals.GetAllObjects())
+        foreach (PdfDictionary dict in objects.OfType<PdfDictionary>().Where(d => d.Stream != null))
         {
-            if (obj is not PdfDictionary dict || dict.Stream == null)
-                continue;
-
             long len = dict.Stream.Value?.Length ?? 0;
             PdfObjectID oid = PdfInternals.GetObjectID(dict);
 
             if (smaskRefs.Contains(oid))
-            {
-                smaskCount++;
-                smaskBytes += len;
-                continue;
-            }
-            if (fontRefs.Contains(oid))
-            {
-                fontCount++;
-                fontBytes += len;
-                continue;
-            }
-            if (contentRefs.Contains(oid))
-            {
-                contentBytes += len;
-                continue;
-            }
-
-            if (dict.Elements.GetString("/Subtype") == "/Image")
-            {
-                mainImageRefs.Add(oid);
-                AuditMainImage(dict, oid, len, pigDrawnDpis, images, ref mainFlate, ref mainJpeg, ref mainOther);
-            }
+                smasks.Add(len);
+            else if (fontRefs.Contains(oid))
+                fonts.Add(len);
+            else if (contentRefs.Contains(oid))
+                contents.Add(len);
+            else if (IsImage(dict))
+                images.Add(AuditMainImage(dict, oid, len, pigDrawnDpis));
             else
-            {
-                otherBytes += len;
-            }
+                others.Add(len);
         }
 
+        long flateBytes = images.Where(HasFlateFilter).Sum(image => image.CompressedBytes);
+        long jpegBytes = images.Where(image => !HasFlateFilter(image) && HasJpegFilter(image)).Sum(image => image.CompressedBytes);
         return new StreamBreakdown(
             doc.PageCount,
             fileBytes,
-            mainImageRefs.Count,
-            mainFlate,
-            mainJpeg,
-            mainOther,
-            smaskCount,
-            smaskBytes,
-            fontCount,
-            fontBytes,
-            contentBytes,
-            otherBytes,
+            images.Count,
+            flateBytes,
+            jpegBytes,
+            images.Sum(image => image.CompressedBytes) - flateBytes - jpegBytes,
+            smasks.Count,
+            smasks.Bytes,
+            fonts.Count,
+            fonts.Bytes,
+            contents.Bytes,
+            others.Bytes,
             images);
     }
 
-    private static void AuditMainImage(
-        PdfDictionary dict,
-        PdfObjectID oid,
-        long len,
-        Dictionary<(int W, int H), double?> pigDrawnDpis,
-        List<ImageAudit> images,
-        ref long mainFlate,
-        ref long mainJpeg,
-        ref long mainOther)
+    /// <summary>How many streams of one kind a file holds, and their total size.</summary>
+    private sealed class StreamTally
     {
-        int w = dict.Elements.GetInteger("/Width");
-        int h = dict.Elements.GetInteger("/Height");
-        string filter = DescribeFilter(dict.Elements["/Filter"]);
-        string cs = DescribeColorSpace(dict.Elements["/ColorSpace"]);
-        bool hasSmask = dict.Elements.ContainsKey("/SMask");
+        public int Count { get; private set; }
+        public long Bytes { get; private set; }
 
-        if (filter.Contains("Flate", StringComparison.OrdinalIgnoreCase))
-            mainFlate += len;
-        else if (filter.Contains("DCT", StringComparison.OrdinalIgnoreCase))
-            mainJpeg += len;
-        else
-            mainOther += len;
-
-        double? drawnDpi = pigDrawnDpis.TryGetValue((w, h), out double? dpi) ? dpi : null;
-        string skipReason = ClassifyBaselineSkipReason(w, h, len, drawnDpi, pigDrawnDpis);
-        images.Add(new ImageAudit(oid.ObjectNumber, w, h, filter, cs, len, hasSmask, drawnDpi, skipReason));
-    }
-
-    private static void CollectReferencedObjectIds(
-        PdfDocument doc,
-        HashSet<PdfObjectID> smaskRefs,
-        HashSet<PdfObjectID> fontRefs,
-        HashSet<PdfObjectID> contentRefs)
-    {
-        foreach (PdfPage page in doc.Pages)
+        public void Add(long length)
         {
-            for (int i = 0; i < page.Contents.Elements.Count; i++)
-            {
-                if (page.Contents.Elements[i] is PdfReference r && r.Value is PdfDictionary)
-                    contentRefs.Add(r.ObjectID);
-            }
-        }
-
-        foreach (PdfObject obj in doc.Internals.GetAllObjects())
-        {
-            if (obj is not PdfDictionary dict)
-                continue;
-            if (dict.Elements.GetString("/Subtype") == "/Image")
-            {
-                if (dict.Elements["/SMask"] is PdfReference smRef)
-                    smaskRefs.Add(smRef.ObjectID);
-                else if (dict.Elements.GetObject("/SMask") is PdfDictionary smDict)
-                    smaskRefs.Add(PdfInternals.GetObjectID(smDict));
-            }
-            foreach (string fk in new[] { "/FontFile", "/FontFile2", "/FontFile3" })
-            {
-                if (dict.Elements[fk] is PdfReference fRef)
-                    fontRefs.Add(fRef.ObjectID);
-            }
+            Count++;
+            Bytes += length;
         }
     }
 
+    private static bool IsImage(PdfDictionary dict) => dict.Elements.GetString(PdfKey.Subtype) == PdfKey.Image;
+
+    private static bool HasFlateFilter(ImageAudit image) => image.Filter.Contains("Flate", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasJpegFilter(ImageAudit image) => image.Filter.Contains("DCT", StringComparison.OrdinalIgnoreCase);
+
+    private static ImageAudit AuditMainImage(
+        PdfDictionary dict, PdfObjectID oid, long len, Dictionary<(int W, int H), double?> pigDrawnDpis)
+    {
+        int w = dict.Elements.GetInteger(PdfKey.Width);
+        int h = dict.Elements.GetInteger(PdfKey.Height);
+        double? drawnDpi = pigDrawnDpis.GetValueOrDefault((w, h));
+        return new ImageAudit(
+            oid.ObjectNumber,
+            w,
+            h,
+            DescribeFilter(dict.Elements[PdfKey.Filter]),
+            DescribeColorSpace(dict.Elements[PdfKey.ColorSpace]),
+            len,
+            HasSMask: dict.Elements.ContainsKey(PdfKey.SMask),
+            drawnDpi,
+            ClassifyBaselineSkipReason(w, h, len, drawnDpi, pigDrawnDpis));
+    }
+
+    private static HashSet<PdfObjectID> CollectPageContentIds(PdfDocument doc) =>
+        doc.Pages.Cast<PdfPage>()
+            .SelectMany(page => page.Contents.Elements.OfType<PdfReference>())
+            .Where(reference => reference.Value is PdfDictionary)
+            .Select(reference => reference.ObjectID)
+            .ToHashSet();
+
+    private static HashSet<PdfObjectID> CollectSMaskIds(PdfObject[] objects)
+    {
+        var ids = new HashSet<PdfObjectID>();
+        foreach (PdfDictionary.DictionaryElements entries in
+                 objects.OfType<PdfDictionary>().Where(IsImage).Select(image => image.Elements))
+        {
+            if (entries[PdfKey.SMask] is PdfReference reference)
+                ids.Add(reference.ObjectID);
+            else if (entries.GetObject(PdfKey.SMask) is PdfDictionary direct)
+                ids.Add(PdfInternals.GetObjectID(direct));
+        }
+        return ids;
+    }
+
+    private static readonly string[] FontFileKeys = ["/FontFile", "/FontFile2", "/FontFile3"];
+
+    private static HashSet<PdfObjectID> CollectFontFileIds(PdfObject[] objects) =>
+        objects.OfType<PdfDictionary>()
+            .SelectMany(dict => FontFileKeys.Select(key => dict.Elements[key]))
+            .OfType<PdfReference>()
+            .Select(reference => reference.ObjectID)
+            .ToHashSet();
+
+    /// <summary>
+    /// The DPI each image is drawn at, found by its pixel size. A size that several images share cannot be told
+    /// apart this way and maps to -1; an image drawn with no visible size maps to null.
+    /// </summary>
     private static Dictionary<(int W, int H), double?> CollectPigDrawnDpis(string pdfPath)
     {
-        var result = new Dictionary<(int W, int H), double?>();
-        var counts = new Dictionary<(int W, int H), int>();
         using var pig = UglyToad.PdfPig.PdfDocument.Open(pdfPath);
-        for (int p = 1; p <= pig.NumberOfPages; p++)
-        {
-            var page = pig.GetPage(p);
-            foreach (var img in page.GetImages())
-            {
-                var key = (img.WidthInSamples, img.HeightInSamples);
-                counts[key] = counts.TryGetValue(key, out int c) ? c + 1 : 1;
-                double wIn = img.BoundingBox.Width / 72.0;
-                double hIn = img.BoundingBox.Height / 72.0;
-                double? dpi = (wIn > 0.01 && hIn > 0.01)
-                    ? Math.Max(img.WidthInSamples / wIn, img.HeightInSamples / hIn)
-                    : null;
-                if (!result.TryGetValue(key, out double? existing) || (dpi.HasValue && (!existing.HasValue || dpi.Value > existing.Value)))
-                    result[key] = dpi;
-            }
-        }
-        // Mark ambiguous duplicate-dimension keys as null sentinel (-1)
-        foreach (var kv in counts)
-        {
-            if (kv.Value > 1)
-                result[kv.Key] = -1;
-        }
-        return result;
+        return Enumerable.Range(1, pig.NumberOfPages)
+            .SelectMany(number => pig.GetPage(number).GetImages())
+            .Select(image => (Size: (W: image.WidthInSamples, H: image.HeightInSamples), Dpi: FindDrawnDpi(image)))
+            .GroupBy(image => image.Size, image => image.Dpi)
+            .ToDictionary(group => group.Key, group => group.Count() > 1 ? -1 : group.First());
+    }
+
+    private static double? FindDrawnDpi(UglyToad.PdfPig.Content.IPdfImage image)
+    {
+        double wIn = image.BoundingBox.Width / 72.0;
+        double hIn = image.BoundingBox.Height / 72.0;
+        return wIn > 0.01 && hIn > 0.01
+            ? Math.Max(image.WidthInSamples / wIn, image.HeightInSamples / hIn)
+            : null;
     }
 
     private static string ClassifyBaselineSkipReason(
@@ -451,192 +426,255 @@ internal static class PdfCompressionBenchmark
     public static void VerifyAllStreamsDecode(string pdfPath)
     {
         using var doc = PdfReader.Open(pdfPath, PdfDocumentOpenMode.Import);
-        foreach (PdfObject obj in doc.Internals.GetAllObjects())
+        foreach (PdfDictionary dict in doc.Internals.GetAllObjects().OfType<PdfDictionary>().Where(d => d.Stream?.Value != null))
         {
-            if (obj is not PdfDictionary dict || dict.Stream?.Value == null)
-                continue;
-
-            string? filter = dict.Elements["/Filter"] switch
+            switch (SingleFilterName(dict.Elements[PdfKey.Filter]))
             {
-                PdfName n => n.Value,
-                PdfArray arr when arr.Elements.Count == 1 && arr.Elements[0] is PdfName n0 => n0.Value,
-                _ => null
-            };
-            byte[] encoded = dict.Stream.Value;
-            if (filter is "/FlateDecode" or "/Fl")
-            {
-                using var ms = new MemoryStream(encoded);
-                using var zlib = new System.IO.Compression.ZLibStream(ms, System.IO.Compression.CompressionMode.Decompress);
-                using var outMs = new MemoryStream();
-                zlib.CopyTo(outMs);
-                byte[] decoded = outMs.ToArray();
-                if (dict.Elements.GetName("/Subtype") == "/Image" && dict.Elements.GetInteger("/BitsPerComponent") == 8)
-                {
-                    int w = dict.Elements.GetInteger("/Width");
-                    int h = dict.Elements.GetInteger("/Height");
-                    if (w > 0 && h > 0 && dict.Elements["/DecodeParms"] is PdfDictionary dp && dp.Elements.GetInteger("/Predictor") >= 10)
-                    {
-                        int cols = dp.Elements.GetInteger("/Columns");
-                        int colors = dp.Elements.GetInteger("/Colors");
-                        if (cols > 0 && colors > 0 && decoded.Length != h * (cols * colors + 1))
-                            throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(obj).ObjectNumber} predictor stream length {decoded.Length} != expected {h * (cols * colors + 1)}.");
-                    }
-                }
-            }
-            else if (filter is "/DCTDecode" or "/DCT"
-                && (encoded.Length < 4 || encoded[0] != 0xFF || encoded[1] != 0xD8 || encoded[^2] != 0xFF || encoded[^1] != 0xD9))
-            {
-                throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(obj).ObjectNumber} JPEG stream lacks valid SOI/EOI markers.");
+                case PdfKey.FlateDecode or "/Fl":
+                    VerifyPredictorLength(dict, InflateFully(dict.Stream.Value));
+                    break;
+                case PdfKey.DctDecode or "/DCT" when !HasJpegStartAndEnd(dict.Stream.Value):
+                    throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(dict).ObjectNumber} JPEG stream lacks valid SOI/EOI markers.");
+                default:
+                    // Compression writes only these two kinds; any other stream was copied unread.
+                    break;
             }
         }
+    }
+
+    private static string? SingleFilterName(PdfItem? filter) => filter switch
+    {
+        PdfName name => name.Value,
+        PdfArray array when array.Elements.Count == 1 && array.Elements[0] is PdfName only => only.Value,
+        _ => null
+    };
+
+    private static byte[] InflateFully(byte[] encoded)
+    {
+        using var input = new MemoryStream(encoded);
+        using var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        zlib.CopyTo(output);
+        return output.ToArray();
+    }
+
+    private static bool HasJpegStartAndEnd(byte[] encoded) =>
+        encoded.Length >= 4 && encoded[0] == 0xFF && encoded[1] == 0xD8 && encoded[^2] == 0xFF && encoded[^1] == 0xD9;
+
+    /// <summary>An 8-bit image that says it uses PNG row filters must decode to exactly one filter byte plus one row, per row.</summary>
+    private static void VerifyPredictorLength(PdfDictionary dict, byte[] decoded)
+    {
+        if (dict.Elements.GetName(PdfKey.Subtype) != PdfKey.Image || dict.Elements.GetInteger(PdfKey.BitsPerComponent) != 8)
+            return;
+        if (dict.Elements[PdfKey.DecodeParms] is not PdfDictionary parms || parms.Elements.GetInteger("/Predictor") < 10)
+            return;
+
+        int width = dict.Elements.GetInteger(PdfKey.Width);
+        int height = dict.Elements.GetInteger(PdfKey.Height);
+        int rowBytes = parms.Elements.GetInteger("/Columns") * parms.Elements.GetInteger("/Colors");
+        int expected = height * (rowBytes + 1);
+        if (width > 0 && height > 0 && rowBytes > 0 && decoded.Length != expected)
+            throw new InvalidDataException($"Object #{PdfInternals.GetObjectID(dict).ObjectNumber} predictor stream length {decoded.Length} != expected {expected}.");
     }
 
     public static VisualDiffMetrics CompareVisuals(string beforePdf, string afterPdf, string? sideBySideOutPath)
         => CompareVisuals(beforePdf, afterPdf, sideBySideOutPath, out _);
 
-    // skipcq: CS-R1140
     public static VisualDiffMetrics CompareVisuals(string beforePdf, string afterPdf, string? sideBySidePrefix, out List<PageCompareRecord> savedPages)
     {
-        savedPages = new List<PageCompareRecord>();
         using var pig = UglyToad.PdfPig.PdfDocument.Open(beforePdf);
         int pageCount = Math.Min(pig.NumberOfPages, 30);
+        bool keepPages = !string.IsNullOrEmpty(sideBySidePrefix);
 
-        var pageDiffs = new List<(int Page, Bitmap Before, Bitmap After, bool[] ImgMask, int MaxDiff, double PageSse, double ImgSse, int ImgPixels, double ImgPsnr, double ImgSsim, List<Point> TopDiffPoints)>();
-
-        int maxDiff = 0;
-        long totalAbs = 0;
-        double sumSq = 0;
-        long totalChannels = 0;
-        long changedPixels = 0;
-        long totalPixels = 0;
+        var total = new DiffStats();
+        var pages = new List<PageDiff>();
         int compared = 0;
-
-        double fullSumX = 0, fullSumY = 0, fullSumX2 = 0, fullSumY2 = 0, fullSumXY = 0;
-        double imgSumSq = 0, imgSumX = 0, imgSumY = 0, imgSumX2 = 0, imgSumY2 = 0, imgSumXY = 0;
-        int imgPixels = 0;
-
-        for (int p = 1; p <= pageCount; p++)
+        try
         {
-            using Bitmap? b1 = PdfPageThumbnailRenderer.RenderPageFromFile(beforePdf, p, 900, "Segoe UI");
-            using Bitmap? b2 = PdfPageThumbnailRenderer.RenderPageFromFile(afterPdf, p, 900, "Segoe UI");
-            if (b1 == null || b2 == null || b1.Width != b2.Width || b1.Height != b2.Height)
-                continue;
-
-            compared++;
-            var pigPage = pig.GetPage(p);
-            bool[] imgMask = BuildImageRegionMask(pigPage, b1.Width, b1.Height);
-
-            int pageMaxDiff = 0;
-            double pageSse = 0, pageImgSse = 0, pImgX = 0, pImgY = 0, pImgX2 = 0, pImgY2 = 0, pImgXY = 0;
-            int pageImgPixels = 0;
-            var diffCandidates = new List<(int Diff, int X, int Y, bool InImg)>();
-
-            var rect = new Rectangle(0, 0, b1.Width, b1.Height);
-            BitmapData d1 = b1.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            BitmapData d2 = b2.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            try
+            for (int p = 1; p <= pageCount; p++)
             {
-                int byteLen = Math.Abs(d1.Stride) * b1.Height;
-                byte[] buf1 = new byte[byteLen];
-                byte[] buf2 = new byte[byteLen];
-                System.Runtime.InteropServices.Marshal.Copy(d1.Scan0, buf1, 0, byteLen);
-                System.Runtime.InteropServices.Marshal.Copy(d2.Scan0, buf2, 0, byteLen);
+                using Bitmap? before = PdfPageThumbnailRenderer.RenderPageFromFile(beforePdf, p, 900, "Segoe UI");
+                using Bitmap? after = PdfPageThumbnailRenderer.RenderPageFromFile(afterPdf, p, 900, "Segoe UI");
+                if (before == null || after == null || before.Width != after.Width || before.Height != after.Height)
+                    continue;
 
-                for (int y = 0; y < b1.Height; y++)
+                compared++;
+                var pageStats = new DiffStats();
+                bool[] imageMask = BuildImageRegionMask(pig.GetPage(p), before.Width, before.Height);
+                var differing = ComparePixels(before, after, imageMask, pageStats, total);
+                if (keepPages)
                 {
-                    int row = y * Math.Abs(d1.Stride);
-                    int maskRow = y * b1.Width;
-                    for (int x = 0; x < b1.Width; x++)
-                    {
-                        int off = row + x * 4;
-                        bool pxChanged = false;
-                        bool inImg = imgMask[maskRow + x];
-                        int pxMax = 0;
-                        for (int c = 0; c < 3; c++)
-                        {
-                            int diff = Math.Abs(buf1[off + c] - buf2[off + c]);
-                            if (diff > maxDiff) maxDiff = diff;
-                            if (diff > pageMaxDiff) pageMaxDiff = diff;
-                            if (diff > pxMax) pxMax = diff;
-                            if (diff > 0) pxChanged = true;
-                            totalAbs += diff;
-                            double sq = (double)diff * diff;
-                            sumSq += sq;
-                            pageSse += sq;
-                            totalChannels++;
-                            if (inImg)
-                            {
-                                imgSumSq += sq;
-                                pageImgSse += sq;
-                            }
-                        }
-                        if (pxMax > 0)
-                            diffCandidates.Add((pxMax, x, y, inImg));
-
-                        double luma1 = 0.114 * buf1[off] + 0.587 * buf1[off + 1] + 0.299 * buf1[off + 2];
-                        double luma2 = 0.114 * buf2[off] + 0.587 * buf2[off + 1] + 0.299 * buf2[off + 2];
-                        fullSumX += luma1; fullSumY += luma2;
-                        fullSumX2 += luma1 * luma1; fullSumY2 += luma2 * luma2; fullSumXY += luma1 * luma2;
-                        if (inImg)
-                        {
-                            imgPixels++;
-                            pageImgPixels++;
-                            imgSumX += luma1; imgSumY += luma2;
-                            imgSumX2 += luma1 * luma1; imgSumY2 += luma2 * luma2; imgSumXY += luma1 * luma2;
-                            pImgX += luma1; pImgY += luma2;
-                            pImgX2 += luma1 * luma1; pImgY2 += luma2 * luma2; pImgXY += luma1 * luma2;
-                        }
-                        if (pxChanged) changedPixels++;
-                        totalPixels++;
-                    }
+                    var centers = PickTwoDistinctCropCenters(differing, before.Width, before.Height);
+                    pages.Add(new PageDiff(p, new Bitmap(before), new Bitmap(after), pageStats, centers));
                 }
             }
-            finally
-            {
-                b1.UnlockBits(d1);
-                b2.UnlockBits(d2);
-            }
-
-            if (!string.IsNullOrEmpty(sideBySidePrefix))
-            {
-                var topPts = PickTwoDistinctCropCenters(diffCandidates, b1.Width, b1.Height);
-                double pImgRmse = pageImgPixels > 0 ? Math.Sqrt(pageImgSse / (pageImgPixels * 3.0)) : 0;
-                double pImgPsnr = ComputeImagePsnr(pageImgPixels, pImgRmse);
-                double pImgSsim = pageImgPixels > 0 ? ComputeSsim(pageImgPixels, pImgX, pImgY, pImgX2, pImgY2, pImgXY) : 1.0;
-                pageDiffs.Add((p, new Bitmap(b1), new Bitmap(b2), imgMask, pageMaxDiff, pageSse, pageImgSse, pageImgPixels, pImgPsnr, pImgSsim, topPts));
-            }
+            savedPages = keepPages ? SaveMostChangedPages(pages, sideBySidePrefix!) : [];
         }
-
-        if (!string.IsNullOrEmpty(sideBySidePrefix) && pageDiffs.Count > 0)
+        finally
         {
-            var picked = pageDiffs
-                .OrderByDescending(pd => pd.ImgSse > 0 ? pd.ImgSse : -1)
-                .ThenByDescending(pd => pd.PageSse)
-                .ThenBy(pd => pd.Page)
-                .Take(3)
-                .ToList();
-            foreach (var pd in picked)
-            {
-                string outPath = $"{sideBySidePrefix}_p{pd.Page}.png";
-                SaveSideBySideWithZoom(pd.Before, pd.After, pd.TopDiffPoints, outPath);
-                savedPages.Add(new PageCompareRecord(pd.Page, outPath, pd.MaxDiff, pd.ImgPixels, pd.ImgPsnr, pd.ImgSsim));
-            }
-            foreach (var pd in pageDiffs)
-            {
-                pd.Before.Dispose();
-                pd.After.Dispose();
-            }
+            foreach (PageDiff page in pages)
+                page.Dispose();
+        }
+        return total.ToMetrics(compared);
+    }
+
+    /// <summary>A pixel that changed: its largest channel difference, where it is, and whether an image covers it.</summary>
+    private readonly record struct DifferingPixel(int Diff, int X, int Y, bool InImage);
+
+    private sealed record PageDiff(int Number, Bitmap Before, Bitmap After, DiffStats Stats, List<Point> CropCenters) : IDisposable
+    {
+        public void Dispose()
+        {
+            Before.Dispose();
+            After.Dispose();
+        }
+    }
+
+    /// <summary>Sums over a set of pixels that give the error (PSNR) and the structural similarity (SSIM).</summary>
+    private sealed class PixelSums
+    {
+        private double _sumX, _sumY, _sumX2, _sumY2, _sumXY;
+
+        public long Pixels { get; private set; }
+        public double SquaredError { get; private set; }
+        public double Rmse => Pixels > 0 ? Math.Sqrt(SquaredError / (Pixels * 3.0)) : 0;
+        public double Psnr => Rmse > 0 ? 20.0 * Math.Log10(255.0 / Rmse) : double.PositiveInfinity;
+        public double Ssim => ComputeSsim(Pixels, _sumX, _sumY, _sumX2, _sumY2, _sumXY);
+
+        public void Add(double squaredError, double lumaBefore, double lumaAfter)
+        {
+            Pixels++;
+            SquaredError += squaredError;
+            _sumX += lumaBefore;
+            _sumY += lumaAfter;
+            _sumX2 += lumaBefore * lumaBefore;
+            _sumY2 += lumaAfter * lumaAfter;
+            _sumXY += lumaBefore * lumaAfter;
         }
 
-        double meanAbs = totalChannels > 0 ? (double)totalAbs / totalChannels : 0;
-        double rmse = totalChannels > 0 ? Math.Sqrt(sumSq / totalChannels) : 0;
-        double psnr = rmse > 0 ? 20.0 * Math.Log10(255.0 / rmse) : double.PositiveInfinity;
-        double ssim = ComputeSsim(totalPixels, fullSumX, fullSumY, fullSumX2, fullSumY2, fullSumXY);
-        double imgRmse = imgPixels > 0 ? Math.Sqrt(imgSumSq / (imgPixels * 3.0)) : 0;
-        double imgPsnr = ComputeImagePsnr(imgPixels, imgRmse);
-        double imgSsim = imgPixels > 0 ? ComputeSsim(imgPixels, imgSumX, imgSumY, imgSumX2, imgSumY2, imgSumXY) : 1.0;
-        double changedPct = totalPixels > 0 ? changedPixels * 100.0 / totalPixels : 0;
-        return new VisualDiffMetrics(compared, maxDiff, meanAbs, rmse, psnr, ssim, changedPct, imgPixels, imgPsnr, imgSsim);
+        private static double ComputeSsim(long n, double sumX, double sumY, double sumX2, double sumY2, double sumXY)
+        {
+            if (n <= 1) return 1.0;
+            const double c1 = 6.5025;    // (0.01 * 255)^2
+            const double c2 = 58.5225;   // (0.03 * 255)^2
+            double muX = sumX / n;
+            double muY = sumY / n;
+            double varX = Math.Max(0, sumX2 / n - muX * muX);
+            double varY = Math.Max(0, sumY2 / n - muY * muY);
+            double covXY = sumXY / n - muX * muY;
+            double num = (2 * muX * muY + c1) * (2 * covXY + c2);
+            double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
+            return den > 0 ? num / den : 1.0;
+        }
+    }
+
+    /// <summary>The differences found on one page, or on the whole document.</summary>
+    private sealed class DiffStats
+    {
+        private long _changedPixels;
+        private long _absoluteError;
+
+        public int MaxDiff { get; private set; }
+        public PixelSums All { get; } = new();
+        public PixelSums Images { get; } = new();
+        public double ImagePsnr => Images.Pixels > 0 ? Images.Psnr : 0;
+
+        public void Add(bool inImage, in PixelDiff diff)
+        {
+            MaxDiff = Math.Max(MaxDiff, diff.Max);
+            _absoluteError += diff.Sum;
+            if (diff.Max > 0)
+                _changedPixels++;
+            All.Add(diff.SquareSum, diff.LumaBefore, diff.LumaAfter);
+            if (inImage)
+                Images.Add(diff.SquareSum, diff.LumaBefore, diff.LumaAfter);
+        }
+
+        public VisualDiffMetrics ToMetrics(int pagesCompared)
+        {
+            double meanAbs = All.Pixels > 0 ? (double)_absoluteError / (All.Pixels * 3) : 0;
+            double changedPct = All.Pixels > 0 ? _changedPixels * 100.0 / All.Pixels : 0;
+            return new VisualDiffMetrics(
+                pagesCompared, MaxDiff, meanAbs, All.Rmse, All.Psnr, All.Ssim, changedPct,
+                (int)Images.Pixels, ImagePsnr, Images.Ssim);
+        }
+    }
+
+    private readonly record struct PixelDiff(int Max, int Sum, int SquareSum, double LumaBefore, double LumaAfter)
+    {
+        /// <summary>Compares one pixel; both spans start at its blue byte.</summary>
+        public static PixelDiff Of(ReadOnlySpan<byte> before, ReadOnlySpan<byte> after)
+        {
+            int blue = Math.Abs(before[0] - after[0]);
+            int green = Math.Abs(before[1] - after[1]);
+            int red = Math.Abs(before[2] - after[2]);
+            return new PixelDiff(
+                Math.Max(blue, Math.Max(green, red)),
+                blue + green + red,
+                blue * blue + green * green + red * red,
+                Luma(before),
+                Luma(after));
+        }
+
+        private static double Luma(ReadOnlySpan<byte> bgr) => 0.114 * bgr[0] + 0.587 * bgr[1] + 0.299 * bgr[2];
+    }
+
+    private static List<DifferingPixel> ComparePixels(
+        Bitmap before, Bitmap after, bool[] imageMask, DiffStats page, DiffStats total)
+    {
+        byte[] beforePixels = ReadPixels(before, out int stride);
+        byte[] afterPixels = ReadPixels(after, out _);
+        var differing = new List<DifferingPixel>();
+        for (int y = 0; y < before.Height; y++)
+        {
+            for (int x = 0; x < before.Width; x++)
+            {
+                int offset = y * stride + x * 4;
+                bool inImage = imageMask[y * before.Width + x];
+                PixelDiff diff = PixelDiff.Of(beforePixels.AsSpan(offset, 3), afterPixels.AsSpan(offset, 3));
+                page.Add(inImage, diff);
+                total.Add(inImage, diff);
+                if (diff.Max > 0)
+                    differing.Add(new DifferingPixel(diff.Max, x, y, inImage));
+            }
+        }
+        return differing;
+    }
+
+    private static byte[] ReadPixels(Bitmap bitmap, out int stride)
+    {
+        BitmapData data = bitmap.LockBits(
+            new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            stride = Math.Abs(data.Stride);
+            byte[] pixels = new byte[stride * bitmap.Height];
+            System.Runtime.InteropServices.Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+            return pixels;
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+    }
+
+    private static List<PageCompareRecord> SaveMostChangedPages(List<PageDiff> pages, string prefix)
+    {
+        var saved = new List<PageCompareRecord>();
+        IEnumerable<PageDiff> mostChanged = pages
+            .OrderByDescending(page => page.Stats.Images.SquaredError > 0 ? page.Stats.Images.SquaredError : -1)
+            .ThenByDescending(page => page.Stats.All.SquaredError)
+            .ThenBy(page => page.Number)
+            .Take(3);
+        foreach (PageDiff page in mostChanged)
+        {
+            string outPath = $"{prefix}_p{page.Number}.png";
+            SaveSideBySideWithZoom(page.Before, page.After, page.CropCenters, outPath);
+            PixelSums images = page.Stats.Images;
+            saved.Add(new PageCompareRecord(
+                page.Number, outPath, page.Stats.MaxDiff, (int)images.Pixels, page.Stats.ImagePsnr, images.Ssim));
+        }
+        return saved;
     }
 
     private static bool[] BuildImageRegionMask(UglyToad.PdfPig.Content.Page page, int bmpW, int bmpH)
@@ -644,12 +682,12 @@ internal static class PdfCompressionBenchmark
         bool[] mask = new bool[bmpW * bmpH];
         double pW = page.Width > 0 ? page.Width : 595;
         double pH = page.Height > 0 ? page.Height : 842;
-        foreach (var img in page.GetImages())
+        foreach (var box in page.GetImages().Select(img => img.BoundingBox))
         {
-            int x0 = Math.Clamp((int)Math.Floor(img.BoundingBox.Left / pW * bmpW), 0, bmpW);
-            int x1 = Math.Clamp((int)Math.Ceiling(img.BoundingBox.Right / pW * bmpW), 0, bmpW);
-            int y0 = Math.Clamp((int)Math.Floor((pH - img.BoundingBox.Top) / pH * bmpH), 0, bmpH);
-            int y1 = Math.Clamp((int)Math.Ceiling((pH - img.BoundingBox.Bottom) / pH * bmpH), 0, bmpH);
+            int x0 = Math.Clamp((int)Math.Floor(box.Left / pW * bmpW), 0, bmpW);
+            int x1 = Math.Clamp((int)Math.Ceiling(box.Right / pW * bmpW), 0, bmpW);
+            int y0 = Math.Clamp((int)Math.Floor((pH - box.Top) / pH * bmpH), 0, bmpH);
+            int y1 = Math.Clamp((int)Math.Ceiling((pH - box.Bottom) / pH * bmpH), 0, bmpH);
             for (int y = y0; y < y1; y++)
             {
                 int row = y * bmpW;
@@ -660,33 +698,11 @@ internal static class PdfCompressionBenchmark
         return mask;
     }
 
-    private static double ComputeImagePsnr(long pixels, double rmse)
-    {
-        if (pixels <= 0)
-            return 0;
-        return rmse > 0 ? 20.0 * Math.Log10(255.0 / rmse) : double.PositiveInfinity;
-    }
-
-    private static double ComputeSsim(long n, double sumX, double sumY, double sumX2, double sumY2, double sumXY)
-    {
-        if (n <= 1) return 1.0;
-        const double c1 = 6.5025;    // (0.01 * 255)^2
-        const double c2 = 58.5225;   // (0.03 * 255)^2
-        double muX = sumX / n;
-        double muY = sumY / n;
-        double varX = Math.Max(0, sumX2 / n - muX * muX);
-        double varY = Math.Max(0, sumY2 / n - muY * muY);
-        double covXY = sumXY / n - muX * muY;
-        double num = (2 * muX * muY + c1) * (2 * covXY + c2);
-        double den = (muX * muX + muY * muY + c1) * (varX + varY + c2);
-        return den > 0 ? num / den : 1.0;
-    }
-
-    private static List<Point> PickTwoDistinctCropCenters(List<(int Diff, int X, int Y, bool InImg)> candidates, int w, int h)
+    private static List<Point> PickTwoDistinctCropCenters(List<DifferingPixel> candidates, int w, int h)
     {
         var result = new List<Point>(2);
         var ordered = candidates
-            .OrderByDescending(c => c.InImg ? 1 : 0)
+            .OrderByDescending(c => c.InImage ? 1 : 0)
             .ThenByDescending(c => c.Diff);
         foreach (var c in ordered)
         {

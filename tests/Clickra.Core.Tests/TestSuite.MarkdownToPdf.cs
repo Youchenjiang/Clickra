@@ -57,8 +57,15 @@ static partial class TestSuite
             ?? throw new InvalidOperationException("Markdown CJK typography classifier returned no result."));
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "This method registers independent Markdown PDF test cases; splitting registration adds indirection without reducing test logic.")]
     public static void RegisterMarkdownToPdfTests(TestRunner runner)
+    {
+        RegisterMarkdownPdfContractTests(runner);
+        RegisterMarkdownTemplateTests(runner);
+        RegisterMarkdownPdfTemplateLayoutTests(runner);
+        RegisterMarkdownPdfRenderingTests(runner);
+    }
+
+    private static void RegisterMarkdownPdfContractTests(TestRunner runner)
     {
         runner.Run("Markdown to PDF use case snapshots options and output planning", () =>
             AssertMarkdownUseCasePlanning(
@@ -124,7 +131,10 @@ static partial class TestSuite
             Assert.False(regularBytes.SequenceEqual(boldBytes),
                 "Regular and bold Markdown CJK faces must remain distinct payloads.");
         });
+    }
 
+    private static void RegisterMarkdownTemplateTests(TestRunner runner)
+    {
         runner.Run("Markdown templates differ in layout as well as color", () =>
         {
             MarkdownDocumentTemplate modern = MarkdownTemplateCatalog.Default;
@@ -306,7 +316,10 @@ static partial class TestSuite
                     $"Expected fallback font to resolve on Windows, but got: {fallbackPath}");
             }
         });
+    }
 
+    private static void RegisterMarkdownPdfTemplateLayoutTests(TestRunner runner)
+    {
         runner.Run("Markdown to PDF: custom template changes rendered page geometry", () =>
             RunWithTempDirectory(tempDir =>
             {
@@ -525,7 +538,10 @@ static partial class TestSuite
                 Assert.True(Math.Abs(firstLeft - secondLeft) < 5,
                     $"Academic list continuation paragraphs must keep list indentation without body first-line indent; first={firstLeft:0.##}, second={secondLeft:0.##}.");
             }));
+    }
 
+    private static void RegisterMarkdownPdfRenderingTests(TestRunner runner)
+    {
         runner.Run("Markdown to PDF: one-shot options use safe defaults and affect page setup", () =>
             RunWithTempDirectory(tempDir =>
             {

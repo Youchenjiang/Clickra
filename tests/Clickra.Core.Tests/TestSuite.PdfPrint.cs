@@ -32,7 +32,6 @@ static partial class TestSuite
 
     private const string ScaleActual = "actual";
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Registers independent PDF print test cases.")]
     public static void RegisterPdfPrintTests(TestRunner runner)
     {
         const string defaultLaserPrinter = "Default Laser";

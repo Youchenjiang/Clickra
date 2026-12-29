@@ -275,7 +275,8 @@ internal static class ConversionLifecycleResultRunner
             plan.Command,
             taskId,
             plan.Inputs.Concat(plan.Outputs),
-            passwordCache);
+            passwordCache,
+            plan.NormalizedOptions);
 
         string optionsSummary = ClickraLog.FormatOptionsSummary(plan.NormalizedOptions);
         ClickraLog.Info(plan.Command, $"started files={plan.Inputs.Count}" + (optionsSummary.Length > 0 ? $" options=[{optionsSummary}]" : string.Empty));

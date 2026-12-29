@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Clickra.Core;
 using Clickra.Core.Application;
 using Clickra.Core.Diagnostics;
 using Clickra.Core.Modules.Sys.Settings.Application;
@@ -159,15 +159,9 @@ public static class QuietContextMenuRunner
                 "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Clickra').Show($toast); " +
                 "} catch { }";
 
-            string powerShellExe = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.System),
-                "WindowsPowerShell",
-                "v1.0",
-                "powershell.exe");
-
             var psi = new ProcessStartInfo
             {
-                FileName = powerShellExe,
+                FileName = SystemPaths.PowerShell,
                 Arguments = $"-NoProfile -ExecutionPolicy Bypass -Command \"{psScript.Replace("\"", "\\\"")}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,

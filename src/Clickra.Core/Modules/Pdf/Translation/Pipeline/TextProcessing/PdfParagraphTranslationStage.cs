@@ -8,14 +8,12 @@ internal static class PdfParagraphTranslationStage
 {
     public static PdfTranslationStageReport TranslatePages(
         IReadOnlyList<List<PdfParagraph>> pageParagraphs,
-        string inputPath,
+        ITranslationEngine translator,
         string targetLang,
         string language,
-        string dataDirectory,
         Action<int, int, string>? onProgress,
         CancellationToken cancellationToken)
     {
-        var translator = TranslationEngineFactory.Create();
         var report = new PdfTranslationStageReport { Provider = translator.Name };
         int totalPages = pageParagraphs.Count;
 
@@ -30,113 +28,112 @@ internal static class PdfParagraphTranslationStage
                 100,
                 Localization.Format("pdf_progress_translating_page", language, ("current", p + 1), ("total", totalPages)));
 
-            var paragraphsToTranslate = new List<PdfParagraph>();
-            var textsToTranslate = new List<string>();
+            var units = CollectTranslationUnits(paragraphs, report);
+            if (units.Count == 0) continue;
 
-            foreach (var para in paragraphs)
+            try
             {
-                if (para.IsBypassed)
+                var results = PdfTranslationBatchRunner.TranslatePageBatches(
+                    translator,
+                    units.ConvertAll(unit => unit.Source),
+                    targetLang,
+                    new PdfTranslationBatchContext(p, totalPages, onProgress, language),
+                    cancellationToken);
+                if (results.Count != units.Count)
+                    throw new InvalidOperationException(Localization.T("pdf_error_mismatched_batch", language));
+
+                for (int i = 0; i < results.Count; i++)
                 {
-                    para.TranslatedText = para.TextWithPlaceholders;
-                    report.BypassedParagraphs++;
-                }
-                else
-                {
-                    paragraphsToTranslate.Add(para);
-                    textsToTranslate.Add(string.IsNullOrWhiteSpace(para.TranslationTextWithStyles)
-                        ? para.TextWithPlaceholders
-                        : para.TranslationTextWithStyles);
+                    string place = $"paragraph {i + 1} on page {p + 1}";
+                    ApplyTranslation(units[i], results[i], new TranslationTarget(translator.Name, targetLang, p + 1, place), report);
                 }
             }
-
-            if (textsToTranslate.Count > 0)
+            catch (Exception ex)
             {
-                try
-                {
-                    var results = PdfTranslationBatchRunner.TranslatePageBatches(
-                        translator,
-                        textsToTranslate,
-                        targetLang,
-                        new PdfTranslationBatchContext(p, totalPages, onProgress, language),
-                        cancellationToken);
-                    if (results.Count == paragraphsToTranslate.Count)
-                    {
-                        for (int i = 0; i < results.Count; i++)
-                        {
-                            if (string.IsNullOrWhiteSpace(results[i]))
-                            {
-                                throw new InvalidOperationException(
-                                    $"Translation provider returned an empty result for paragraph {i + 1} on page {p + 1}.");
-                            }
-
-                            // A blank provider response is a hard failure. Never
-                            // substitute source text here: doing so creates a PDF
-                            // that looks complete while silently leaving one
-                            // paragraph untranslated.
-                            string rawResult = results[i];
-                            PdfParagraph paragraph = paragraphsToTranslate[i];
-                            string translationSource = textsToTranslate[i];
-                            bool preservedTechnicalLabel =
-                                PdfParagraphSemanticClassifier.IsHeadingParagraph(paragraph) &&
-                                TranslationSourcePreservationClassifier.IsHighConfidenceTechnicalLabel(
-                                    paragraph.TextWithPlaceholders) &&
-                                TranslationSourcePreservationClassifier.IsUnchanged(
-                                    translationSource,
-                                    rawResult);
-                            string? qualityProblem = translator.Name.Equals(
-                                "synthetic-cjk",
-                                StringComparison.OrdinalIgnoreCase)
-                                ? null
-                                : TranslationResultQualityGuard.FindProblem(
-                                    translationSource,
-                                    rawResult,
-                                    targetLang);
-                            if (qualityProblem != null)
-                                throw new InvalidOperationException(
-                                    $"Translation provider returned unsafe output for paragraph {i + 1} on page {p + 1}: {qualityProblem}.");
-                            string restoredMarkers = PdfParagraphMarkerNormalizer.RestoreTranslatedMarkers(
-                                paragraphsToTranslate[i].TextWithPlaceholders,
-                                rawResult);
-                            paragraphsToTranslate[i].TranslatedText = PostProcessor.Process(
-                                paragraphsToTranslate[i].TextWithPlaceholders,
-                                restoredMarkers,
-                                targetLang
-                            );
-                            if (preservedTechnicalLabel)
-                            {
-                                report.PreservedTechnicalLabels.Add(new PdfTranslationPreservation
-                                {
-                                    Page = p + 1,
-                                    Text = paragraph.TextWithPlaceholders,
-                                    Action = "preserved",
-                                    Reason = "section heading containing a technical label"
-                                });
-                            }
-                            else
-                            {
-                                report.TranslatedParagraphs++;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        throw new InvalidOperationException(Localization.T("pdf_error_mismatched_batch", language));
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Diagnostics.ClickraLog.Error("Translate", $"page {p + 1} failed", ex);
-                    report.Failures.Add($"page {p + 1}: {ex.Message}");
-                    if (TranslationProviderLimits.IsLimit(ex))
-                        throw PdfTranslationBatchRunner.ProviderLimitedError(p, language, ex);
-                    throw new InvalidOperationException(
-                        Localization.Format("pdf_error_translation_failed_page", language, ("page", p + 1)),
-                        ex);
-                }
+                Diagnostics.ClickraLog.Error("Translate", $"page {p + 1} failed", ex);
+                report.Failures.Add($"page {p + 1}: {ex.Message}");
+                if (TranslationProviderLimits.IsLimit(ex))
+                    throw PdfTranslationBatchRunner.ProviderLimitedError(p, language, ex);
+                throw new InvalidOperationException(
+                    Localization.Format("pdf_error_translation_failed_page", language, ("page", p + 1)),
+                    ex);
             }
         }
 
         return report;
+    }
+
+    /// <summary>One paragraph and the text sent to the translation service for it.</summary>
+    private readonly record struct TranslationUnit(PdfParagraph Paragraph, string Source);
+
+    private readonly record struct TranslationTarget(string Provider, string Language, int Page, string Place);
+
+    /// <summary>Keeps the source text of protected paragraphs and returns the others.</summary>
+    private static List<TranslationUnit> CollectTranslationUnits(
+        List<PdfParagraph> paragraphs, PdfTranslationStageReport report)
+    {
+        var units = new List<TranslationUnit>();
+        foreach (var para in paragraphs)
+        {
+            if (para.IsBypassed)
+            {
+                para.TranslatedText = para.TextWithPlaceholders;
+                report.BypassedParagraphs++;
+                continue;
+            }
+
+            units.Add(new TranslationUnit(para, string.IsNullOrWhiteSpace(para.TranslationTextWithStyles)
+                ? para.TextWithPlaceholders
+                : para.TranslationTextWithStyles));
+        }
+        return units;
+    }
+
+    private static void ApplyTranslation(
+        TranslationUnit unit, string rawResult, TranslationTarget target, PdfTranslationStageReport report)
+    {
+        // A blank provider response is a hard failure. Never
+        // substitute source text here: doing so creates a PDF
+        // that looks complete while silently leaving one
+        // paragraph untranslated.
+        if (string.IsNullOrWhiteSpace(rawResult))
+        {
+            throw new InvalidOperationException(
+                $"Translation provider returned an empty result for {target.Place}.");
+        }
+
+        string? qualityProblem = target.Provider.Equals("synthetic-cjk", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : TranslationResultQualityGuard.FindProblem(unit.Source, rawResult, target.Language);
+        if (qualityProblem != null)
+        {
+            throw new InvalidOperationException(
+                $"Translation provider returned unsafe output for {target.Place}: {qualityProblem}.");
+        }
+
+        string sourceText = unit.Paragraph.TextWithPlaceholders;
+        bool preservedTechnicalLabel =
+            PdfParagraphSemanticClassifier.IsHeadingParagraph(unit.Paragraph) &&
+            TranslationSourcePreservationClassifier.IsHighConfidenceTechnicalLabel(sourceText) &&
+            TranslationSourcePreservationClassifier.IsUnchanged(unit.Source, rawResult);
+
+        unit.Paragraph.TranslatedText = PostProcessor.Process(
+            sourceText,
+            PdfParagraphMarkerNormalizer.RestoreTranslatedMarkers(sourceText, rawResult),
+            target.Language);
+
+        if (!preservedTechnicalLabel)
+        {
+            report.TranslatedParagraphs++;
+            return;
+        }
+        report.PreservedTechnicalLabels.Add(new PdfTranslationPreservation
+        {
+            Page = target.Page,
+            Text = sourceText,
+            Action = "preserved",
+            Reason = "section heading containing a technical label"
+        });
     }
 }
 

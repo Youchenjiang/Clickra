@@ -2,7 +2,7 @@
 import fitz
 import re
 from pathlib import Path
-from _pdf_utils import out_dir, SOURCES
+from _pdf_utils import out_dir, SOURCES, text_lines
 
 SRC = SOURCES["final"]
 TRN = Path(str(SRC).replace(".pdf", "_translated.pdf"))
@@ -65,37 +65,22 @@ def _classify_span(span, y_min=None, y_max=None):
     }
 
 
+def _texts_by_language(infos, has_eng, has_cjk):
+    return [info["text"][:80] for info in infos if (info["has_eng"], info["has_cjk"]) == (has_eng, has_cjk)]
+
+
 def span_stats(page, y_min=None, y_max=None):
-    eng_only = cjk_only = mixed = ghost = 0
-    eng_samples = []
-    cjk_samples = []
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
-            continue
-        for line in b.get("lines", []):
-            for span in line.get("spans", []):
-                info = _classify_span(span, y_min, y_max)
-                if not info:
-                    continue
-                if info["is_ghost"]:
-                    ghost += 1
-                if info["has_cjk"] and info["has_eng"]:
-                    mixed += 1
-                elif info["has_cjk"]:
-                    cjk_only += 1
-                    if len(cjk_samples) < 8:
-                        cjk_samples.append(info["text"][:80])
-                elif info["has_eng"]:
-                    eng_only += 1
-                    if len(eng_samples) < 8:
-                        eng_samples.append(info["text"][:80])
+    spans = (span for line in text_lines(page) for span in line.get("spans", []))
+    infos = [info for info in (_classify_span(span, y_min, y_max) for span in spans) if info]
+    eng = _texts_by_language(infos, has_eng=True, has_cjk=False)
+    cjk = _texts_by_language(infos, has_eng=False, has_cjk=True)
     return {
-        "eng_only": eng_only,
-        "cjk_only": cjk_only,
-        "mixed": mixed,
-        "ghost": ghost,
-        "eng_samples": eng_samples,
-        "cjk_samples": cjk_samples,
+        "eng_only": len(eng),
+        "cjk_only": len(cjk),
+        "mixed": len(_texts_by_language(infos, has_eng=True, has_cjk=True)),
+        "ghost": sum(info["is_ghost"] for info in infos),
+        "eng_samples": eng[:8],
+        "cjk_samples": cjk[:8],
     }
 
 
@@ -105,13 +90,13 @@ def find_table_captions(page):
     for pat in [
         r"(?mi)^TABLE\s+[IVXLCDM\d]+.*$",
         r"(?mi)^Table\s+[IVXLCDM\d]+.*$",
-        r"(?mi)^?\s*[IVXLCDM\d??????????]+.*$",
+        r"(?mi)^表\s*[IVXLCDM\d一二三四五六七八九十]+.*$",
         r"(?mi)^REFERENCES.*$",
-        r"(?mi)^????.*$",
+        r"(?mi)^參考文獻.*$",
         r"(?mi)^APPENDIX.*$",
-        r"(?mi)^??.*$",
+        r"(?mi)^附錄.*$",
         r"(?mi)^WORK\s+DIVISION.*$",
-        r"(?mi)^????.*$",
+        r"(?mi)^工作分[工配].*$",
     ]:
         for m in re.finditer(pat, text):
             hits.append(m.group(0).strip()[:100])

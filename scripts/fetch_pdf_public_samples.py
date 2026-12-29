@@ -13,11 +13,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from process_guard import direct_network_env
 
+CC_BY_4 = "CC BY 4.0"
+CC_BY_SA_4 = "CC BY-SA 4.0"
+
 PUBLIC_SAMPLES = [
     {
         "file": "real_01_presentation.pdf",
         "category": "簡報匯出 (Presentation export)",
-        "license": "CC BY-SA 4.0",
+        "license": CC_BY_SA_4,
         "source": "https://commons.wikimedia.org/wiki/File:Template-RDA-teaching-slides-2024-11-15.pptx.pdf",
         "url": "https://upload.wikimedia.org/wikipedia/commons/4/46/Template-RDA-teaching-slides-2024-11-15.pptx.pdf",
         "sha256": "14d8af73111fefc742d476910f9910d8992a4c1d1082493818b6199be6dffa8e",
@@ -25,7 +28,7 @@ PUBLIC_SAMPLES = [
     {
         "file": "real_02_word_report.pdf",
         "category": "含照片報告 (Report with photos)",
-        "license": "CC BY 4.0",
+        "license": CC_BY_4,
         "source": "https://commons.wikimedia.org/wiki/File:Wiki_In_Africa_Annual_Report_2020_(Grant_Report).pdf",
         "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/Wiki_In_Africa_Annual_Report_2020_%28Grant_Report%29.pdf",
         "sha256": "32d15d239d9a107ec806fcf6f65834ab7a751ac343af4105464662bab02df8be",
@@ -33,7 +36,7 @@ PUBLIC_SAMPLES = [
     {
         "file": "real_03_scanned.pdf",
         "category": "掃描文件 (Scanned document)",
-        "license": "CC BY-SA 4.0",
+        "license": CC_BY_SA_4,
         "source": "https://commons.wikimedia.org/wiki/File:Scanned_Documents_Saylah.pdf",
         "url": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Scanned_Documents_Saylah.pdf",
         "sha256": "ecf1dd44cfb79394c62749853370ef56d7597ecaf01908b3a859cd06ba30305e",
@@ -41,7 +44,7 @@ PUBLIC_SAMPLES = [
     {
         "file": "real_04_screenshots.pdf",
         "category": "含真實反鋸齒螢幕截圖 (Screenshots guide)",
-        "license": "CC BY-SA 4.0",
+        "license": CC_BY_SA_4,
         "source": "https://commons.wikimedia.org/wiki/File:Art%2BFeminism_Virtual_Meeting_Guide_(2020).pdf",
         "url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Art%2BFeminism_Virtual_Meeting_Guide_%282020%29.pdf",
         "sha256": "bdcc16c800ac114ffc67dd1d3159b89044ec3f031761789e4fa72c8f552d7e51",
@@ -49,7 +52,7 @@ PUBLIC_SAMPLES = [
     {
         "file": "real_05_paper_arxiv.pdf",
         "category": "含向量圖與圖片的論文 (arXiv paper)",
-        "license": "CC BY 4.0",
+        "license": CC_BY_4,
         "source": "https://arxiv.org/abs/2608.12262v1",
         "url": "https://arxiv.org/pdf/2608.12262v1.pdf",
         "sha256": "0027c6fbe1ef1d9aee39c168b7d963cce39b577f3c46f2955b057fe4abf2cfc9",
@@ -57,7 +60,7 @@ PUBLIC_SAMPLES = [
     {
         "file": "real_06_design_poster.pdf",
         "category": "設計海報 (Design poster, vector)",
-        "license": "CC BY 4.0",
+        "license": CC_BY_4,
         "source": "https://commons.wikimedia.org/wiki/File:Wikimania_2019_-_Poster_on_Wikimedia_projects_for_indigenous_languages_by_Subhashish_Panigrahi,_O_Foundation.pdf",
         "url": "https://upload.wikimedia.org/wikipedia/commons/d/d3/Wikimania_2019_-_Poster_on_Wikimedia_projects_for_indigenous_languages_by_Subhashish_Panigrahi%2C_O_Foundation.pdf",
         "sha256": "ffc0835941417fde0d8f5f5480e145edbeaee2c0f4dc0328af4f78c28c9bef25",

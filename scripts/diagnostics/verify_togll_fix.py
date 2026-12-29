@@ -2,17 +2,24 @@
 import fitz
 import re
 from pathlib import Path
-from _pdf_utils import out_dir, SOURCES
+from _pdf_utils import out_dir, SOURCES, text_lines
 
 OUT = out_dir("togll")
-TRN = Path(str(SOURCES["togll"]).replace(".pdf", "_translated.pdf"))
 SRC = SOURCES["togll"]
 
+
+
+def translated_path(key: str) -> Path:
+    source = SOURCES[key]
+    return source.with_name(source.stem + "_translated.pdf")
+
+
+TRN = translated_path("togll")
+
 REGRESSION = [
-    ("2407_p1", Path(str(SOURCES["2407"]).replace(".pdf", "_translated.pdf")), 1),
-    ("2407_p13", Path(str(SOURCES["2407"]).replace(".pdf", "_translated.pdf")), 13),
-    ("final_p14", Path(str(SOURCES["final"]).replace(".pdf", "_translated.pdf")), 14),
-    ("sem_p1", Path(str(SOURCES["sem"]).replace(".pdf", "_translated.pdf")), 1),
+    ("2407_p1", translated_path("2407"), 1),
+    ("2407_p13", translated_path("2407"), 13),
+    ("final_p14", translated_path("final"), 14),
 ]
 
 
@@ -29,19 +36,11 @@ def zone_text(page, y0, y1, x0=0, x1=None):
     if x1 is None:
         x1 = page.rect.width
     parts = []
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
-            continue
-        for line in b["lines"]:
-            for sp in line["spans"]:
-                t = sp["text"].strip()
-                if not t:
-                    continue
-                bbox = sp["bbox"]
-                cy = (bbox[1] + bbox[3]) / 2
-                cx = (bbox[0] + bbox[2]) / 2
-                if y0 <= cy <= y1 and x0 <= cx <= x1:
-                    parts.append(t)
+    for sp in (sp for line in text_lines(page) for sp in line["spans"]):
+        t = sp["text"].strip()
+        left, top, right, bottom = sp["bbox"]
+        if t and y0 <= (top + bottom) / 2 <= y1 and x0 <= (left + right) / 2 <= x1:
+            parts.append(t)
     return " ".join(parts)
 
 
@@ -61,11 +60,11 @@ def main():
     doc = fitz.open(str(TRN))
     # p1 title zone (top ~120pt in fitz coords)
     p1_text = zone_text(doc[0], 40, 130)
-    p1_ok = has_cjk(p1_text) and "with LLMs" not in p1_text and ("LLM" in p1_text or "??" in p1_text or "??" in p1_text)
+    p1_ok = has_cjk(p1_text) and "with LLMs" not in p1_text and "LLM" in p1_text
 
     # p7 findings box (left column, mid page) - fitz y ~350-450 for RQ2 area
     p7_left = zone_text(doc[6], 280, 380, 40, 300)
-    p7_ok = has_cjk(p7_left) and "Findings" not in p7_left and ("RQ2" in p7_left or "??" in p7_left or "TOGLL" in p7_left)
+    p7_ok = has_cjk(p7_left) and "Findings" not in p7_left and ("RQ2" in p7_left or "TOGLL" in p7_left)
 
     # p8 RQ3 finding + RQ4 intro
     p8_find = zone_text(doc[7], 300, 400, 40, 300)

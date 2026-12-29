@@ -330,7 +330,7 @@ static partial class TestSuite
         }
     }
 
-    private static bool TryDeleteDirectory(string path)
+    internal static bool TryDeleteDirectory(string path)
     {
         if (!Directory.Exists(path))
         {

@@ -23,6 +23,12 @@ static partial class TestSuite
 
     public static void RegisterPdfToImageTests(TestRunner runner)
     {
+        RegisterPdfToImageConversionTests(runner);
+        RegisterPdfToImageRendererTests(runner);
+    }
+
+    private static void RegisterPdfToImageConversionTests(TestRunner runner)
+    {
         runner.Run("PdfToImageOptions normalizes format and DPI parameters correctly", () =>
         {
             Assert.Equal("png", PdfToImageOptions.NormalizeFormat(""));
@@ -169,7 +175,10 @@ static partial class TestSuite
                 }
                 Assert.True(threw, "Processor must throw ArgumentException when page range resolves to empty.");
             }));
+    }
 
+    private static void RegisterPdfToImageRendererTests(TestRunner runner)
+    {
         runner.Run("PdfToImageProcessor, PdfPageThumbnailRenderer, and PrintPreviewQuery route through IPdfPageRenderer", () =>
             WithTempPdfContext("test-renderer-di", 1, (inputPath, _, _) =>
             {

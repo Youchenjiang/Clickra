@@ -29,9 +29,28 @@ internal static class PdfDrawnImageAnalyzer
             m.E * B + m.F * D + F);
     }
 
+    /// <summary>What one measurement collects across all content streams.</summary>
+    private sealed class WalkResults
+    {
+        public Dictionary<PdfObjectID, DrawnSize> Sizes { get; } = new();
+
+        /// <summary>Forms being walked right now, so a form that draws itself is not followed forever.</summary>
+        public HashSet<PdfObjectID> ActiveForms { get; } = new();
+    }
+
+    /// <summary>Graphics state of the content stream being walked.</summary>
+    private sealed class StreamScope(PdfDictionary? xobjects, Matrix2D ctm, int depth)
+    {
+        public PdfDictionary? XObjects { get; } = xobjects;
+        public Matrix2D Ctm { get; set; } = ctm;
+        public int Depth { get; } = depth;
+        public Stack<Matrix2D> SavedMatrices { get; } = new();
+        public List<string> Operands { get; } = new(8);
+    }
+
     public static Dictionary<PdfObjectID, DrawnSize> MeasureDrawnSizes(PdfDocument document)
     {
-        var result = new Dictionary<PdfObjectID, DrawnSize>();
+        var results = new WalkResults();
         foreach (PdfPage page in document.Pages)
         {
             byte[] content = ReadPageContentBytes(page);
@@ -39,11 +58,9 @@ internal static class PdfDrawnImageAnalyzer
                 continue;
 
             PdfDictionary? resources = page.Elements.GetDictionary("/Resources");
-            var stack = new Stack<Matrix2D>();
-            var activeForms = new HashSet<PdfObjectID>();
-            WalkContentStream(content, resources, Matrix2D.Identity, stack, activeForms, result, depth: 0);
+            WalkContentStream(content, resources, Matrix2D.Identity, depth: 0, results);
         }
-        return result;
+        return results.Sizes;
     }
 
     private static byte[] ReadPageContentBytes(PdfPage page)
@@ -55,173 +72,179 @@ internal static class PdfDrawnImageAnalyzer
         for (int i = 0; i < page.Contents.Elements.Count; i++)
         {
             PdfItem item = page.Contents.Elements[i];
-            if (item is PdfReference r) item = r.Value!;
+            if (item is PdfReference r) item = r.Value;
             if (item is PdfDictionary { Stream: not null } dict)
-            {
-                try
-                {
-                    byte[] decoded = dict.Stream.UnfilteredValue;
-                    if (decoded.Length > 0)
-                    {
-                        if (ms.Length > 0) ms.WriteByte((byte)' ');
-                        ms.Write(decoded, 0, decoded.Length);
-                    }
-                }
-                catch { /* Skip unreadable content stream */ }
-            }
+                AppendDecodedStream(ms, dict.Stream);
         }
         return ms.ToArray();
     }
 
+    private static void AppendDecodedStream(MemoryStream output, PdfDictionary.PdfStream stream)
+    {
+        try
+        {
+            byte[] decoded = stream.UnfilteredValue;
+            if (decoded.Length == 0)
+                return;
+            if (output.Length > 0) output.WriteByte((byte)' ');
+            output.Write(decoded, 0, decoded.Length);
+        }
+        catch { /* Skip unreadable content stream */ }
+    }
+
     private static void WalkContentStream(
-        byte[] bytes,
-        PdfDictionary? resources,
-        Matrix2D ctm,
-        Stack<Matrix2D> stack,
-        HashSet<PdfObjectID> activeForms,
-        Dictionary<PdfObjectID, DrawnSize> result,
-        int depth)
+        byte[] bytes, PdfDictionary? resources, Matrix2D ctm, int depth, WalkResults results)
     {
         if (depth > 16 || bytes.Length == 0)
             return;
 
-        PdfDictionary? xobjects = resources?.Elements.GetDictionary("/XObject");
-        var operands = new List<string>(8);
+        var scope = new StreamScope(resources?.Elements.GetDictionary("/XObject"), ctm, depth);
         int i = 0;
-
         while (i < bytes.Length)
         {
             SkipWhitespaceAndComments(bytes, ref i);
             if (i >= bytes.Length)
                 break;
 
-            byte b = bytes[i];
-            if (b == (byte)'(')
-            {
+            if (IsDelimiter(bytes[i]))
+                ReadDelimitedOperand(bytes, scope.Operands, ref i);
+            else
+                HandleToken(ReadRegularToken(bytes, ref i), scope, results);
+        }
+    }
+
+    /// <summary>Reads a string, dictionary, array or name operand; any other delimiter is stepped over.</summary>
+    private static void ReadDelimitedOperand(byte[] bytes, List<string> operands, ref int i)
+    {
+        switch (bytes[i])
+        {
+            case (byte)'(':
                 SkipLiteralString(bytes, ref i);
                 operands.Add("(str)");
-                continue;
-            }
-            if (b == (byte)'<')
-            {
+                break;
+            case (byte)'<':
                 if (i + 1 < bytes.Length && bytes[i + 1] == (byte)'<')
                     SkipDictionary(bytes, ref i);
                 else
                     SkipHexString(bytes, ref i);
                 operands.Add("<hex>");
-                continue;
-            }
-            if (b == (byte)'[')
-            {
+                break;
+            case (byte)'[':
                 SkipArray(bytes, ref i);
                 operands.Add("[arr]");
-                continue;
-            }
-            if (b == (byte)'/' )
-            {
+                break;
+            case (byte)'/':
                 operands.Add(ReadName(bytes, ref i));
-                continue;
-            }
-            if (IsDelimiter(b))
-            {
+                break;
+            default:
                 i++;
-                continue;
-            }
-
-            string token = ReadRegularToken(bytes, ref i);
-            if (token.Length == 0)
-                continue;
-
-            if (IsOperator(token))
-            {
-                HandleOperator(token, operands, stack, xobjects, activeForms, result, depth, ref ctm);
-                operands.Clear();
-            }
-            else
-            {
-                if (operands.Count > 16)
-                    operands.RemoveAt(0);
-                operands.Add(token);
-            }
+                break;
         }
     }
 
-    private static void HandleOperator(
-        string op,
-        List<string> operands,
-        Stack<Matrix2D> stack,
-        PdfDictionary? xobjects,
-        HashSet<PdfObjectID> activeForms,
-        Dictionary<PdfObjectID, DrawnSize> result,
-        int depth,
-        ref Matrix2D ctm)
+    private static void HandleToken(string token, StreamScope scope, WalkResults results)
+    {
+        if (IsOperator(token))
+        {
+            HandleOperator(token, scope, results);
+            scope.Operands.Clear();
+            return;
+        }
+
+        if (scope.Operands.Count > 16)
+            scope.Operands.RemoveAt(0);
+        scope.Operands.Add(token);
+    }
+
+    private static void HandleOperator(string op, StreamScope scope, WalkResults results)
     {
         switch (op)
         {
             case "q":
-                if (stack.Count < 128)
-                    stack.Push(ctm);
+                if (scope.SavedMatrices.Count < 128)
+                    scope.SavedMatrices.Push(scope.Ctm);
                 break;
             case "Q":
-                if (stack.Count > 0)
-                    ctm = stack.Pop();
+                if (scope.SavedMatrices.Count > 0)
+                    scope.Ctm = scope.SavedMatrices.Pop();
                 break;
-            case "cm" when operands.Count >= 6:
-            {
-                int n = operands.Count;
-                if (TryParseDouble(operands[n - 6], out double a)
-                    && TryParseDouble(operands[n - 5], out double b)
-                    && TryParseDouble(operands[n - 4], out double c)
-                    && TryParseDouble(operands[n - 3], out double d)
-                    && TryParseDouble(operands[n - 2], out double e)
-                    && TryParseDouble(operands[n - 1], out double f))
-                {
-                    ctm = ctm.Multiply(new Matrix2D(a, b, c, d, e, f));
-                }
+            case "cm":
+                if (TryReadMatrixOperands(scope.Operands, out Matrix2D matrix))
+                    scope.Ctm = scope.Ctm.Multiply(matrix);
                 break;
-            }
-            case "Do" when operands.Count >= 1 && xobjects != null:
-            {
-                string name = operands[^1];
-                if (!name.StartsWith('/'))
-                    break;
-                if (xobjects.Elements[name] is not PdfReference xRef || xRef.Value is not PdfDictionary xDict)
-                    break;
-
-                string subtype = xDict.Elements.GetName("/Subtype");
-                if (subtype == "/Image")
-                {
-                    double wPt = Math.Sqrt(ctm.A * ctm.A + ctm.B * ctm.B);
-                    double hPt = Math.Sqrt(ctm.C * ctm.C + ctm.D * ctm.D);
-                    if (wPt > 0 && hPt > 0)
-                    {
-                        PdfObjectID oid = xRef.ObjectID;
-                        result[oid] = result.TryGetValue(oid, out DrawnSize prev)
-                            ? new DrawnSize(Math.Max(prev.WidthPt, wPt), Math.Max(prev.HeightPt, hPt))
-                            : new DrawnSize(wPt, hPt);
-                    }
-                }
-                else if (subtype == "/Form" && xDict.Stream != null && activeForms.Add(xRef.ObjectID))
-                {
-                    try
-                    {
-                        byte[] formBytes = xDict.Stream.UnfilteredValue;
-                        Matrix2D formMatrix = ReadFormMatrix(xDict);
-                        PdfDictionary? formRes = xDict.Elements.GetDictionary("/Resources") ?? xobjects;
-                        var formStack = new Stack<Matrix2D>();
-                        WalkContentStream(formBytes, formRes, ctm.Multiply(formMatrix), formStack, activeForms, result, depth + 1);
-                    }
-                    catch { /* Skip unreadable Form XObject */ }
-                    finally
-                    {
-                        activeForms.Remove(xRef.ObjectID);
-                    }
-                }
+            case "Do":
+                DrawXObject(scope, results);
                 break;
-            }
             default:
                 // Other PDF content operators do not alter CTM or draw XObjects.
                 return;
+        }
+    }
+
+    private static bool TryReadMatrixOperands(List<string> operands, out Matrix2D matrix)
+    {
+        matrix = Matrix2D.Identity;
+        if (operands.Count < 6)
+            return false;
+
+        Span<double> values = stackalloc double[6];
+        for (int k = 0; k < values.Length; k++)
+        {
+            if (!TryParseDouble(operands[operands.Count - 6 + k], out values[k]))
+                return false;
+        }
+
+        matrix = new Matrix2D(values[0], values[1], values[2], values[3], values[4], values[5]);
+        return true;
+    }
+
+    private static void DrawXObject(StreamScope scope, WalkResults results)
+    {
+        if (scope.XObjects == null || scope.Operands.Count == 0)
+            return;
+
+        string name = scope.Operands[^1];
+        if (!name.StartsWith('/')
+            || scope.XObjects.Elements[name] is not PdfReference { Value: PdfDictionary xobject } reference)
+        {
+            return;
+        }
+
+        string subtype = xobject.Elements.GetName("/Subtype");
+        if (subtype == "/Image")
+            RecordDrawnImage(reference.ObjectID, scope.Ctm, results.Sizes);
+        else if (subtype == "/Form")
+            WalkForm(reference.ObjectID, xobject, scope, results);
+    }
+
+    private static void RecordDrawnImage(PdfObjectID oid, Matrix2D ctm, Dictionary<PdfObjectID, DrawnSize> sizes)
+    {
+        double wPt = Math.Sqrt(ctm.A * ctm.A + ctm.B * ctm.B);
+        double hPt = Math.Sqrt(ctm.C * ctm.C + ctm.D * ctm.D);
+        if (wPt > 0 && hPt > 0)
+        {
+            sizes[oid] = sizes.TryGetValue(oid, out DrawnSize prev)
+                ? new DrawnSize(Math.Max(prev.WidthPt, wPt), Math.Max(prev.HeightPt, hPt))
+                : new DrawnSize(wPt, hPt);
+        }
+    }
+
+    private static void WalkForm(PdfObjectID oid, PdfDictionary form, StreamScope scope, WalkResults results)
+    {
+        if (form.Stream == null || !results.ActiveForms.Add(oid))
+            return;
+
+        try
+        {
+            byte[] formBytes = form.Stream.UnfilteredValue;
+            PdfDictionary? formResources = form.Elements.GetDictionary("/Resources") ?? scope.XObjects;
+            WalkContentStream(
+                formBytes, formResources, scope.Ctm.Multiply(ReadFormMatrix(form)), scope.Depth + 1, results);
+        }
+        catch { /* Skip unreadable Form XObject */ }
+        finally
+        {
+            results.ActiveForms.Remove(oid);
         }
     }
 

@@ -78,15 +78,3 @@ internal sealed record TaskFileData
     internal string? ParkedSince { get; init; }
     internal string? Notices { get; init; }
 }
-
-internal sealed record LegacyActiveRecordCompletion
-{
-    internal string Command { get; init; } = string.Empty;
-    internal string StartTime { get; init; } = string.Empty;
-    internal bool IsSuccess { get; init; }
-    internal string ErrorMessage { get; init; } = string.Empty;
-    internal string? EndTime { get; init; }
-    internal long ElapsedMs { get; init; }
-    internal string? InputPaths { get; init; }
-    internal string? OutputPath { get; init; }
-}

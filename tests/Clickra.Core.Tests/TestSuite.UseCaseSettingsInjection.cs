@@ -32,6 +32,7 @@ static partial class TestSuite
 {
     private const string SamplePdfFile = "sample.pdf";
     private const string NotesMdFile = "notes.md";
+    private const string PhotoJpgFile = "photo.jpg";
 
     public static void RegisterUseCaseSettingsInjectionTests(TestRunner runner)
     {
@@ -158,7 +159,7 @@ static partial class TestSuite
             var useCase = new ImageFormatConvertUseCase(ImageFormatConvertUseCase.PngCommand);
             var requestWithLang = new ConversionRequest(
                 ImageFormatConvertUseCase.PngCommand,
-                new[] { "photo.jpg" },
+                new[] { PhotoJpgFile },
                 new Dictionary<string, object>
                 {
                     [ExecutionLocalizationOptions.LanguageKey] = "zh-CN"
@@ -168,7 +169,7 @@ static partial class TestSuite
 
             var requestWithoutLang = new ConversionRequest(
                 ImageFormatConvertUseCase.PngCommand,
-                new[] { "photo.jpg" });
+                new[] { PhotoJpgFile });
             ConversionPlan defaultPlan = useCase.Plan(requestWithoutLang);
             Assert.Equal(SettingsController.Language, (string)defaultPlan.NormalizedOptions[ExecutionLocalizationOptions.LanguageKey]);
         });
@@ -285,6 +286,9 @@ static partial class TestSuite
             Assert.Equal(SettingsController.Language, (string)defaultPlan.NormalizedOptions[OfficeConversionOptions.LanguageKey]);
         });
 
+        runner.Run("Use case options injection: every use case reads the settings it was given", TestUseCasesReadInjectedSettings);
+        runner.RunGuard("Use cases do not reach for the global settings themselves", TestUseCasesDoNotReadGlobalSettings);
+
         runner.Run("Unified conversion execution: ConversionExecutionService plans and delegates properly", () =>
         {
             var options = new Dictionary<string, object>
@@ -315,5 +319,81 @@ static partial class TestSuite
             Assert.False(ConversionExecutionController.RequiresOptions(DecryptPdfUseCase.CommandName), "Controller rejects decrypt-pdf options");
             Assert.True(ConversionExecutionController.HasCapability(DecryptPdfUseCase.CommandName, ConversionCapability.Password), "Controller has password capability for decrypt-pdf");
         });
+    }
+
+    private static IReadOnlyDictionary<string, object> PlanWithoutOptions(IConversionUseCase useCase, string input) =>
+        useCase.Plan(new ConversionRequest(useCase.Command, new[] { input })).NormalizedOptions;
+
+    private static void TestUseCasesReadInjectedSettings()
+    {
+        var settings = new FakeConversionSettings
+        {
+            Language = "ja",
+            OfficeEngineValue = ClickraSettings.OfficeEngineLibreOffice,
+            LibreOfficePath = Path.Combine(Path.GetTempPath(), "Fake", "soffice.exe"),
+            LibreOfficeRemovalPendingRestart = true,
+            PdfCompressionImageLevel = 2,
+            ImageCompressionLevel = 3,
+            ImageCompressionMaxDimension = 1600,
+            PdfToImageFormat = "webp",
+            PdfToImageDpi = 300,
+            PdfToImageStitch = true,
+            MarkdownTheme = MarkdownPdfOptions.ThemeAcademic,
+            MarkdownPaper = MarkdownPdfOptions.PaperLetter,
+            TranslationTargetLanguage = "ko",
+            TranslateEngine = TranslationEngineFactory.CustomAiEngine,
+            TranslateAiEndpoint = "http://localhost:11434/v1",
+            TranslateAiApiKey = "fake-key",
+            TranslateAiModel = "fake-model",
+            PrintCopies = 3,
+            PrintGrayscale = true
+        };
+
+        var office = PlanWithoutOptions(new WordToPdfUseCase(settings), "report.docx");
+        Assert.Equal(ClickraSettings.OfficeEngineLibreOffice, (string)office[OfficeConversionOptions.EngineKey]);
+        Assert.Equal(settings.LibreOfficePath, (string)office[OfficeConversionOptions.LibreOfficePathKey]);
+        Assert.True((bool)office[OfficeConversionOptions.LibreOfficeRemovalPendingRestartKey], "Office must read the injected restart flag.");
+        Assert.Equal("ja", (string)office[OfficeConversionOptions.LanguageKey]);
+
+        Assert.Equal("high", (string)PlanWithoutOptions(new CompressPdfUseCase(settings), SamplePdfFile)[CompressPdfUseCase.LevelOptionKey]);
+
+        var image = PlanWithoutOptions(new ImgCompressUseCase(settings), PhotoJpgFile);
+        Assert.Equal(ImageCompressionOptions.ToOptionName(ImageCompressionOptions.FromSliderLevel(3)), (string)image["level"]);
+        Assert.Equal(1600, (int)image["max_dimension"]);
+        Assert.Equal("ja", (string)PlanWithoutOptions(
+            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.PngCommand, settings), PhotoJpgFile)[ExecutionLocalizationOptions.LanguageKey]);
+
+        var pdfToImage = PlanWithoutOptions(new PdfToImageUseCase(settings), SamplePdfFile);
+        Assert.Equal("webp", (string)pdfToImage[PdfToImageOptions.FormatOptionKey]);
+        Assert.Equal(300, (int)pdfToImage[PdfToImageOptions.DpiOptionKey]);
+        Assert.True((bool)pdfToImage[PdfToImageOptions.StitchOptionKey], "PDF to image must read the injected stitch setting.");
+
+        var markdown = PlanWithoutOptions(new MarkdownToWordUseCase(settings), NotesMdFile);
+        Assert.Equal(MarkdownPdfOptions.ThemeAcademic, (string)markdown[MarkdownPdfOptions.ThemeKey]);
+        Assert.Equal(MarkdownPdfOptions.PaperLetter, (string)markdown[MarkdownPdfOptions.PaperKey]);
+
+        Assert.Equal("ja", (string)PlanWithoutOptions(new DecryptPdfUseCase(settings), SamplePdfFile)[ExecutionLocalizationOptions.LanguageKey]);
+
+        var translation = PlanWithoutOptions(new TranslatePdfUseCase(settings), SamplePdfFile);
+        Assert.Equal("ko", (string)translation[TranslatePdfUseCase.TargetLanguageOptionKey]);
+        Assert.Equal(TranslationEngineFactory.CustomAiEngine, (string)translation[TranslatePdfUseCase.EngineOptionKey]);
+        Assert.Equal("fake-key", (string)translation[TranslatePdfUseCase.AiApiKeyOptionKey]);
+
+        var print = PrintPdfOptions.FromDictionary(PlanWithoutOptions(new PrintPdfUseCase(settings: settings), SamplePdfFile));
+        Assert.Equal(3, print.Copies);
+        Assert.True(print.Grayscale, "Print must read the injected grayscale setting.");
+    }
+
+    private static void TestUseCasesDoNotReadGlobalSettings()
+    {
+        string root = FindRepoRoot() ?? throw new TestSkippedException(RepositoryRootMissingMessage);
+        string core = Path.Combine(root, "src", ArchitectureCoreProjectDirectory);
+        string[] offenders = Directory.EnumerateFiles(core, "*UseCase*.cs", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("SettingsController.", StringComparison.Ordinal))
+            .Select(file => NormalizeRepoPath(root, file))
+            .ToArray();
+        Assert.True(offenders.Length == 0,
+            "Use cases must read saved settings through the IConversionSettings they are given:" +
+            Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 }

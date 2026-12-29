@@ -1,0 +1,87 @@
+name: Publish .NET tool package
+
+# Republishes only the .NET tool of a version that is already released, for when the release run did not get
+# to it. It builds from the release tag, and it has no permission to change the GitHub Release or the Store.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, for example v4.2.1.0
+        required: true
+        type: string
+
+concurrency:
+  group: publish-dotnet-tool
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish .NET tool to GitHub Packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check the tag format
+        id: target
+        shell: bash
+        env:
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Error: Invalid release tag format '$TAG_NAME'. Expected vX.X.X.X" >&2
+            exit 1
+          fi
+          # NuGet drops a last part of 0, so v4.2.1.0 is listed as 4.2.1.
+          version="${TAG_NAME#v}"
+          echo "version=${version%.0}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Pack .NET Tool
+        run: dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o publish/nupkg -warnaserror
+
+      - name: Publish to GitHub Packages (NuGet)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          package="publish/nupkg/Clickra.$VERSION.nupkg"
+          if [[ ! -f "$package" ]]; then
+            echo "Error: Expected $package, but the build produced: $(ls publish/nupkg)" >&2
+            exit 1
+          fi
+          # A version that is already there is left alone, so running this twice changes nothing.
+          dotnet nuget push "$package" \
+            --source "https://nuget.pkg.github.com/$OWNER/index.json" \
+            --api-key "$GH_TOKEN" \
+            --skip-duplicate
+
+      - name: Confirm the version is listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          for attempt in {1..10}; do
+            listed="$(curl --proto '=https' -fsSL --user "$OWNER:$GH_TOKEN" "https://nuget.pkg.github.com/$OWNER/download/clickra/index.json" | jq -r '.versions[]' || true)"
+            if grep -Fxq -e "$VERSION" -e "$VERSION.0" <<< "$listed"; then
+              echo "Clickra $VERSION is listed in GitHub Packages."
+              exit 0
+            fi
+            echo "Attempt $attempt: Clickra $VERSION is not listed yet."
+            sleep 10
+          done
+          echo "Error: Clickra $VERSION was pushed but is not listed. Versions found: $listed" >&2
+          exit 1

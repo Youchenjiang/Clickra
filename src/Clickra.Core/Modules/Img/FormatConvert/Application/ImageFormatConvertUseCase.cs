@@ -16,9 +16,11 @@ public sealed class ImageFormatConvertUseCase : PerFileConversionUseCaseBase
     public const string HeicCommand = "img-to-heic";
 
     private readonly string _targetFormat;
+    private readonly IConversionSettings _settings;
 
-    public ImageFormatConvertUseCase(string command)
+    public ImageFormatConvertUseCase(string command, IConversionSettings? settings = null)
     {
+        _settings = settings ?? SavedConversionSettings.Instance;
         Command = command switch
         {
             PngCommand => PngCommand,
@@ -48,7 +50,7 @@ public sealed class ImageFormatConvertUseCase : PerFileConversionUseCaseBase
             : new Dictionary<string, object>(request.Options, StringComparer.Ordinal);
         if (!options.ContainsKey(ExecutionLocalizationOptions.LanguageKey) || options[ExecutionLocalizationOptions.LanguageKey] is null)
         {
-            options[ExecutionLocalizationOptions.LanguageKey] = SettingsController.Language;
+            options[ExecutionLocalizationOptions.LanguageKey] = _settings.Language;
         }
         return options;
     }
@@ -58,9 +60,9 @@ public sealed class ImageFormatConvertUseCase : PerFileConversionUseCaseBase
         IReadOnlyList<string> outputs,
         ConversionRequest request)
     {
-        string? language = request.Options?.TryGetValue(ExecutionLocalizationOptions.LanguageKey, out object? lang) == true
-            ? lang?.ToString()
-            : null;
+        object? requested = null;
+        _ = request.Options?.TryGetValue(ExecutionLocalizationOptions.LanguageKey, out requested);
+        string language = requested?.ToString() ?? _settings.Language;
         ImageOutputSafety.EnsureUniqueOutputs(outputs, language);
         ImageOutputSafety.EnsureOutputsDoNotOverwriteInputs(inputs, outputs, language);
     }

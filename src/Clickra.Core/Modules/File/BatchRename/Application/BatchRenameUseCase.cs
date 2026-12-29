@@ -53,17 +53,9 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
         if (targetFiles.Count == 0)
             throw new InvalidOperationException("No target files found for batch rename.");
 
-        BatchRenamePlan? renamePlan = null;
-        if (request.Options is not null && request.Options.TryGetValue("plan", out object? planObj) && planObj is BatchRenamePlan p)
-        {
-            renamePlan = p;
-        }
-
-        var options = request.Options is not null && request.Options.TryGetValue("options", out object? optObj) && optObj is BatchRenameOptions opt
-            ? opt
-            : DefaultBatchRenameOptions;
-
-        renamePlan ??= BatchRenameEngine.GeneratePlan(targetFiles, options);
+        var options = request.Options?.GetValueOrDefault("options") as BatchRenameOptions ?? DefaultBatchRenameOptions;
+        var renamePlan = request.Options?.GetValueOrDefault("plan") as BatchRenamePlan
+            ?? BatchRenameEngine.GeneratePlan(targetFiles, options);
 
         var normalizedOptions = new Dictionary<string, object>
         {
@@ -96,18 +88,9 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
 
         try
         {
-            BatchRenamePlan renamePlan;
-            if (plan.NormalizedOptions.TryGetValue("plan", out object? planObj) && planObj is BatchRenamePlan p)
-            {
-                renamePlan = p;
-            }
-            else
-            {
-                var options = plan.NormalizedOptions.TryGetValue("options", out object? optObj) && optObj is BatchRenameOptions opt
-                    ? opt
-                    : DefaultBatchRenameOptions;
-                renamePlan = BatchRenameEngine.GeneratePlan(plan.Inputs, options);
-            }
+            var options = plan.NormalizedOptions.GetValueOrDefault("options") as BatchRenameOptions ?? DefaultBatchRenameOptions;
+            var renamePlan = plan.NormalizedOptions.GetValueOrDefault("plan") as BatchRenamePlan
+                ?? BatchRenameEngine.GeneratePlan(plan.Inputs, options);
 
             if (renamePlan.Items.All(i => i.Status == RenameItemStatus.Unchanged))
             {

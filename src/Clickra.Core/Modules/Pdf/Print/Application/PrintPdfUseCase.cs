@@ -16,11 +16,14 @@ public sealed class PrintPdfUseCase : PerFileConversionUseCaseBase
 
     private readonly IPrinterDiscoveryService _printerDiscovery;
     private readonly Action<string, PrintPdfOptions, Action<int, int, string>?, CancellationToken> _printAction;
+    private readonly IConversionSettings _settings;
 
     public PrintPdfUseCase(
         IPrinterDiscoveryService? printerDiscovery = null,
-        Action<string, PrintPdfOptions, Action<int, int, string>?, CancellationToken>? printAction = null)
+        Action<string, PrintPdfOptions, Action<int, int, string>?, CancellationToken>? printAction = null,
+        IConversionSettings? settings = null)
     {
+        _settings = settings ?? SavedConversionSettings.Instance;
         _printerDiscovery = printerDiscovery ?? new SystemPrinterDiscoveryService();
         _printAction = printAction ?? ((path, opts, prog, ct) => PdfPrintProcessor.Print(path, opts, prog, ct));
     }
@@ -74,25 +77,25 @@ public sealed class PrintPdfUseCase : PerFileConversionUseCaseBase
         var source = request.Options is null
             ? new Dictionary<string, object>(StringComparer.Ordinal)
             : new Dictionary<string, object>(request.Options, StringComparer.Ordinal);
-        if (!source.ContainsKey(PrintPdfOptions.PrinterNameKey) && !string.IsNullOrWhiteSpace(SettingsController.PrintPrinter))
+        if (!source.ContainsKey(PrintPdfOptions.PrinterNameKey) && !string.IsNullOrWhiteSpace(_settings.PrintPrinter))
         {
-            source[PrintPdfOptions.PrinterNameKey] = SettingsController.PrintPrinter;
+            source[PrintPdfOptions.PrinterNameKey] = _settings.PrintPrinter;
         }
-        source.TryAdd(PrintPdfOptions.CopiesKey, SettingsController.PrintCopies);
-        source.TryAdd(PrintPdfOptions.DuplexKey, SettingsController.PrintDuplex);
-        source.TryAdd(PrintPdfOptions.OrientationKey, SettingsController.PrintOrientation);
-        source.TryAdd(PrintPdfOptions.FitToPageKey, SettingsController.PrintFitToPage);
-        source.TryAdd(PrintPdfOptions.DarkenTextKey, SettingsController.PrintDarkenText);
-        source.TryAdd(PrintPdfOptions.PagesPerSheetKey, SettingsController.PrintPagesPerSheet);
-        source.TryAdd(PrintPdfOptions.PageOrderKey, SettingsController.PrintPageOrder);
-        source.TryAdd(PrintPdfOptions.PageBorderKey, SettingsController.PrintPageBorder);
-        source.TryAdd(PrintPdfOptions.ScaleKey, SettingsController.PrintScale);
-        source.TryAdd(PrintPdfOptions.ScalePercentKey, SettingsController.PrintScalePercent);
-        source.TryAdd(PrintPdfOptions.GrayscaleKey, SettingsController.PrintGrayscale);
-        source.TryAdd(PrintPdfOptions.CollateKey, SettingsController.PrintCollate);
-        if (!source.ContainsKey(PrintPdfOptions.PaperSizeKey) && !string.IsNullOrWhiteSpace(SettingsController.PrintPaper))
+        source.TryAdd(PrintPdfOptions.CopiesKey, _settings.PrintCopies);
+        source.TryAdd(PrintPdfOptions.DuplexKey, _settings.PrintDuplex);
+        source.TryAdd(PrintPdfOptions.OrientationKey, _settings.PrintOrientation);
+        source.TryAdd(PrintPdfOptions.FitToPageKey, _settings.PrintFitToPage);
+        source.TryAdd(PrintPdfOptions.DarkenTextKey, _settings.PrintDarkenText);
+        source.TryAdd(PrintPdfOptions.PagesPerSheetKey, _settings.PrintPagesPerSheet);
+        source.TryAdd(PrintPdfOptions.PageOrderKey, _settings.PrintPageOrder);
+        source.TryAdd(PrintPdfOptions.PageBorderKey, _settings.PrintPageBorder);
+        source.TryAdd(PrintPdfOptions.ScaleKey, _settings.PrintScale);
+        source.TryAdd(PrintPdfOptions.ScalePercentKey, _settings.PrintScalePercent);
+        source.TryAdd(PrintPdfOptions.GrayscaleKey, _settings.PrintGrayscale);
+        source.TryAdd(PrintPdfOptions.CollateKey, _settings.PrintCollate);
+        if (!source.ContainsKey(PrintPdfOptions.PaperSizeKey) && !string.IsNullOrWhiteSpace(_settings.PrintPaper))
         {
-            source[PrintPdfOptions.PaperSizeKey] = SettingsController.PrintPaper;
+            source[PrintPdfOptions.PaperSizeKey] = _settings.PrintPaper;
         }
 
         var options = PrintPdfOptions.FromDictionary(source);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using Clickra.Core.Rendering;
 using PdfSharp.Drawing;
@@ -29,10 +30,10 @@ internal static class PdfCompressionSampleCorpus
     {
         Directory.CreateDirectory(outputDirectory);
         var paths = new List<string>(Definitions.Count);
-        foreach (var def in Definitions)
+        foreach (string fileName in Definitions.Select(definition => definition.FileName))
         {
-            string path = Path.Combine(outputDirectory, def.FileName);
-            GenerateSample(def.FileName, path);
+            string path = Path.Combine(outputDirectory, fileName);
+            GenerateSample(fileName, path);
             paths.Add(path);
         }
         return paths;
@@ -56,9 +57,7 @@ internal static class PdfCompressionSampleCorpus
     private static void CreatePosterAlpha(string path)
     {
         using var doc = new PdfDocument();
-        var page = doc.AddPage();
-        page.Width = XUnit.FromPoint(595);
-        page.Height = XUnit.FromPoint(842);
+        var page = AddA4Page(doc);
 
         var xobjs = new PdfDictionary(doc);
         var sb = new StringBuilder();
@@ -71,8 +70,8 @@ internal static class PdfCompressionSampleCorpus
             byte[] mask = CreateGradientAlphaBytes(w, h, seed: 200 + i);
 
             // Use Fastest compression to mimic unoptimized Flate streams from design tools.
-            var smask = AddRawImageXObject(doc, w, h, "/DeviceGray", CompressFlate(mask, CompressionLevel.Fastest));
-            var img = AddRawImageXObject(doc, w, h, "/DeviceRGB", CompressFlate(rgb, CompressionLevel.Fastest), smask);
+            var smask = AddImageXObject(doc, w, h, PdfKey.DeviceGray, PdfKey.FlateDecode, CompressFlate(mask, CompressionLevel.Fastest));
+            var img = AddImageXObject(doc, w, h, PdfKey.DeviceRgb, PdfKey.FlateDecode, CompressFlate(rgb, CompressionLevel.Fastest), smask);
             string name = $"/Im{i + 1}";
             xobjs.Elements.SetReference(name, img);
 
@@ -81,7 +80,7 @@ internal static class PdfCompressionSampleCorpus
             sb.AppendLine($"q 180 0 0 180 {x:F2} {y:F2} cm {name} Do Q");
         }
 
-        page.Resources.Elements["/XObject"] = xobjs;
+        page.Resources.Elements[PdfKey.XObject] = xobjs;
         SetUncompressedContent(page, sb.ToString());
         doc.Save(path);
     }
@@ -91,18 +90,16 @@ internal static class PdfCompressionSampleCorpus
         using var doc = new PdfDocument();
         for (int p = 0; p < 2; p++)
         {
-            var page = doc.AddPage();
-            page.Width = XUnit.FromPoint(595);
-            page.Height = XUnit.FromPoint(842);
+            var page = AddA4Page(doc);
 
             int w = 1500, h = 2100;
             byte[] rgb = CreateScanPageRgb(w, h, seed: 300 + p);
             byte[] jpeg = EncodeRawRgbToJpeg(w, h, rgb, quality: 92);
-            var img = AddJpegImageXObject(doc, w, h, "/DeviceRGB", jpeg);
+            var img = AddImageXObject(doc, w, h, PdfKey.DeviceRgb, PdfKey.DctDecode, jpeg);
 
             var xobjs = new PdfDictionary(doc);
             xobjs.Elements.SetReference("/Scan", img);
-            page.Resources.Elements["/XObject"] = xobjs;
+            page.Resources.Elements[PdfKey.XObject] = xobjs;
             SetUncompressedContent(page, "q 360 0 0 504 117 169 cm /Scan Do Q");
         }
         doc.Save(path);
@@ -111,20 +108,18 @@ internal static class PdfCompressionSampleCorpus
     private static void CreatePhotoAlbum(string path)
     {
         using var doc = new PdfDocument();
-        var page = doc.AddPage();
-        page.Width = XUnit.FromPoint(595);
-        page.Height = XUnit.FromPoint(842);
+        var page = AddA4Page(doc);
 
         byte[] largeJpeg = EncodeRawRgbToJpeg(1600, 1200, CreateNoisyRgbBytes(1600, 1200, seed: 401), quality: 96);
         byte[] smallJpeg = EncodeRawRgbToJpeg(600, 400, CreateNoisyRgbBytes(600, 400, seed: 402), quality: 96);
 
-        var imLarge = AddJpegImageXObject(doc, 1600, 1200, "/DeviceRGB", largeJpeg);
-        var imSmall = AddJpegImageXObject(doc, 600, 400, "/DeviceRGB", smallJpeg);
+        var imLarge = AddImageXObject(doc, 1600, 1200, PdfKey.DeviceRgb, PdfKey.DctDecode, largeJpeg);
+        var imSmall = AddImageXObject(doc, 600, 400, PdfKey.DeviceRgb, PdfKey.DctDecode, smallJpeg);
 
         var xobjs = new PdfDictionary(doc);
         xobjs.Elements.SetReference("/Im1", imLarge);
         xobjs.Elements.SetReference("/Im2", imSmall);
-        page.Resources.Elements["/XObject"] = xobjs;
+        page.Resources.Elements[PdfKey.XObject] = xobjs;
 
         SetUncompressedContent(page, "q 240 0 0 180 60 560 cm /Im1 Do Q\nq 300 0 0 200 60 280 cm /Im2 Do Q");
         doc.Save(path);
@@ -133,21 +128,19 @@ internal static class PdfCompressionSampleCorpus
     private static void CreateChartsScreenshots(string path)
     {
         using var doc = new PdfDocument();
-        var page = doc.AddPage();
-        page.Width = XUnit.FromPoint(595);
-        page.Height = XUnit.FromPoint(842);
+        var page = AddA4Page(doc);
 
         int w = 1200, h = 800;
         byte[] chart1 = CreateCrispChartRgb(w, h, variant: 0);
         byte[] chart2 = CreateCrispChartRgb(w, h, variant: 1);
 
-        var im1 = AddRawImageXObject(doc, w, h, "/DeviceRGB", CompressFlate(chart1, CompressionLevel.Fastest));
-        var im2 = AddRawImageXObject(doc, w, h, "/DeviceRGB", CompressFlate(chart2, CompressionLevel.Fastest));
+        var im1 = AddImageXObject(doc, w, h, PdfKey.DeviceRgb, PdfKey.FlateDecode, CompressFlate(chart1, CompressionLevel.Fastest));
+        var im2 = AddImageXObject(doc, w, h, PdfKey.DeviceRgb, PdfKey.FlateDecode, CompressFlate(chart2, CompressionLevel.Fastest));
 
         var xobjs = new PdfDictionary(doc);
         xobjs.Elements.SetReference("/Ch1", im1);
         xobjs.Elements.SetReference("/Ch2", im2);
-        page.Resources.Elements["/XObject"] = xobjs;
+        page.Resources.Elements[PdfKey.XObject] = xobjs;
 
         SetUncompressedContent(page, "q 240 0 0 160 60 580 cm /Ch1 Do Q\nq 240 0 0 160 60 360 cm /Ch2 Do Q");
         doc.Save(path);
@@ -159,9 +152,7 @@ internal static class PdfCompressionSampleCorpus
         var sb = new StringBuilder();
         for (int p = 0; p < 2; p++)
         {
-            var page = doc.AddPage();
-            page.Width = XUnit.FromPoint(595);
-            page.Height = XUnit.FromPoint(842);
+            var page = AddA4Page(doc);
             sb.Clear();
             for (int row = 0; row < 40; row++)
             {
@@ -181,16 +172,14 @@ internal static class PdfCompressionSampleCorpus
 
         for (int p = 0; p < 5; p++)
         {
-            var page = doc.AddPage();
-            page.Width = XUnit.FromPoint(595);
-            page.Height = XUnit.FromPoint(842);
+            var page = AddA4Page(doc);
 
-            var smask = AddRawImageXObject(doc, 400, 400, "/DeviceGray", CompressFlate(logoMask, CompressionLevel.Fastest));
-            var logo = AddRawImageXObject(doc, 400, 400, "/DeviceRGB", CompressFlate(logoRgb, CompressionLevel.Fastest), smask);
+            var smask = AddImageXObject(doc, 400, 400, PdfKey.DeviceGray, PdfKey.FlateDecode, CompressFlate(logoMask, CompressionLevel.Fastest));
+            var logo = AddImageXObject(doc, 400, 400, PdfKey.DeviceRgb, PdfKey.FlateDecode, CompressFlate(logoRgb, CompressionLevel.Fastest), smask);
 
             var xobjs = new PdfDictionary(doc);
             xobjs.Elements.SetReference("/Logo", logo);
-            page.Resources.Elements["/XObject"] = xobjs;
+            page.Resources.Elements[PdfKey.XObject] = xobjs;
             SetUncompressedContent(page, $"q 80 0 0 80 40 720 cm /Logo Do Q\nq 0.1 0.1 0.1 rg 40 {660 - p * 10} 200 10 re f Q");
         }
         doc.Save(path);
@@ -199,55 +188,48 @@ internal static class PdfCompressionSampleCorpus
     private static void CreateSameSizeGrid(string path)
     {
         using var doc = new PdfDocument();
-        var page = doc.AddPage();
-        page.Width = XUnit.FromPoint(595);
-        page.Height = XUnit.FromPoint(842);
+        var page = AddA4Page(doc);
 
         var xobjs = new PdfDictionary(doc);
         var sb = new StringBuilder();
         for (int i = 0; i < 4; i++)
         {
             byte[] jpg = EncodeRawRgbToJpeg(400, 400, CreateNoisyRgbBytes(400, 400, seed: 700 + i), quality: 95);
-            var im = AddJpegImageXObject(doc, 400, 400, "/DeviceRGB", jpg);
+            var im = AddImageXObject(doc, 400, 400, PdfKey.DeviceRgb, PdfKey.DctDecode, jpg);
             string name = $"/Tile{i + 1}";
             xobjs.Elements.SetReference(name, im);
             double x = 60 + (i % 2) * 240;
             double y = 520 - (i / 2) * 240;
             sb.AppendLine($"q 96 0 0 96 {x:F1} {y:F1} cm {name} Do Q");
         }
-        page.Resources.Elements["/XObject"] = xobjs;
+        page.Resources.Elements[PdfKey.XObject] = xobjs;
         SetUncompressedContent(page, sb.ToString());
         doc.Save(path);
     }
 
-    private static PdfDictionary AddRawImageXObject(PdfDocument doc, int w, int h, string colorSpace, byte[] flateBytes, PdfDictionary? smask = null)
+    private static PdfPage AddA4Page(PdfDocument doc)
     {
-        var dict = new PdfDictionary(doc);
-        dict.Elements.SetName("/Type", "/XObject");
-        dict.Elements.SetName("/Subtype", "/Image");
-        dict.Elements.SetInteger("/Width", w);
-        dict.Elements.SetInteger("/Height", h);
-        dict.Elements.SetName("/ColorSpace", colorSpace);
-        dict.Elements.SetInteger("/BitsPerComponent", 8);
-        dict.Elements.SetName("/Filter", "/FlateDecode");
-        if (smask != null)
-            dict.Elements.SetReference("/SMask", smask);
-        dict.CreateStream(flateBytes);
-        doc.Internals.AddObject(dict);
-        return dict;
+        var page = doc.AddPage();
+        page.Width = XUnit.FromPoint(595);
+        page.Height = XUnit.FromPoint(842);
+        return page;
     }
 
-    private static PdfDictionary AddJpegImageXObject(PdfDocument doc, int w, int h, string colorSpace, byte[] jpegBytes)
+    /// <summary>Adds an 8-bit image whose bytes are already encoded with <paramref name="filter"/>.</summary>
+    internal static PdfDictionary AddImageXObject(
+        PdfDocument doc, int w, int h, string colorSpace, string filter, byte[] encoded, PdfDictionary? smask = null)
     {
         var dict = new PdfDictionary(doc);
-        dict.Elements.SetName("/Type", "/XObject");
-        dict.Elements.SetName("/Subtype", "/Image");
-        dict.Elements.SetInteger("/Width", w);
-        dict.Elements.SetInteger("/Height", h);
-        dict.Elements.SetName("/ColorSpace", colorSpace);
-        dict.Elements.SetInteger("/BitsPerComponent", 8);
-        dict.Elements.SetName("/Filter", "/DCTDecode");
-        dict.CreateStream(jpegBytes);
+        dict.Elements.SetName(PdfKey.Type, PdfKey.XObject);
+        dict.Elements.SetName(PdfKey.Subtype, PdfKey.Image);
+        dict.Elements.SetInteger(PdfKey.Width, w);
+        dict.Elements.SetInteger(PdfKey.Height, h);
+        dict.Elements.SetName(PdfKey.ColorSpace, colorSpace);
+        dict.Elements.SetInteger(PdfKey.BitsPerComponent, 8);
+        dict.Elements.SetName(PdfKey.Filter, filter);
+        if (smask != null)
+            dict.Elements.SetReference(PdfKey.SMask, smask);
+        dict.CreateStream(encoded);
         doc.Internals.AddObject(dict);
         return dict;
     }
@@ -260,7 +242,7 @@ internal static class PdfCompressionSampleCorpus
             content.CreateStream(bytes);
         else
             content.Stream.Value = bytes;
-        content.Elements.Remove("/Filter");
+        content.Elements.Remove(PdfKey.Filter);
     }
 
     private static byte[] CompressFlate(byte[] raw, CompressionLevel level)
@@ -387,30 +369,29 @@ internal static class PdfCompressionSampleCorpus
             for (int x = 0; x < width; x++)
             {
                 int idx = (y * width + x) * 3;
-                byte r = 250, g = 250, b = 252;
-                if (x % 80 == 0 || y % 80 == 0)
-                {
-                    r = 210; g = 216; b = 224;
-                }
-                if (x > 100 && x < width - 100 && y > 100 && y < height - 100)
-                {
-                    int bar = (x - 100) / 140;
-                    if ((x - 100) % 140 < 90 && y > height - 120 - ((bar + variant + 1) * 90 % 500))
-                    {
-                        (r, g, b) = (bar % 3) switch
-                        {
-                            0 => ((byte)0, (byte)120, (byte)212),
-                            1 => ((byte)16, (byte)124, (byte)65),
-                            _ => ((byte)216, (byte)59, (byte)1),
-                        };
-                    }
-                }
+                (byte r, byte g, byte b) = CrispChartPixel(x, y, width, height, variant);
                 buf[idx] = r;
                 buf[idx + 1] = g;
                 buf[idx + 2] = b;
             }
         }
         return buf;
+    }
+
+    private static (byte R, byte G, byte B) CrispChartPixel(int x, int y, int width, int height, int variant)
+    {
+        bool insidePlot = x > 100 && x < width - 100 && y > 100 && y < height - 100;
+        int bar = (x - 100) / 140;
+        if (insidePlot && (x - 100) % 140 < 90 && y > height - 120 - ((bar + variant + 1) * 90 % 500))
+        {
+            return (bar % 3) switch
+            {
+                0 => (0, 120, 212),
+                1 => (16, 124, 65),
+                _ => (216, 59, 1),
+            };
+        }
+        return x % 80 == 0 || y % 80 == 0 ? ((byte)210, (byte)216, (byte)224) : ((byte)250, (byte)250, (byte)252);
     }
 
     private static byte[] CreateSolidCircleMask(int width, int height)

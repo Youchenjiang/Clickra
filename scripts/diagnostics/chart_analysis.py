@@ -1,7 +1,7 @@
 """Analyze or compare chart-region text. Merged from analyze_chart_text/verify_chart_text."""
 import argparse
 import fitz
-from _pdf_utils import SOURCES
+from _pdf_utils import SOURCES, text_lines
 
 
 def chart_regions(page):
@@ -22,23 +22,23 @@ def overlap_area(a, b):
     return max(0, x1 - x0) * max(0, y1 - y0)
 
 
+def visible_spans(page):
+    """Text and box of every span that holds more than spaces."""
+    for line in text_lines(page):
+        for span in line.get("spans", []):
+            text = span.get("text", "").strip()
+            if text:
+                yield text, fitz.Rect(span["bbox"])
+
+
 def spans_in_regions(page):
     regs = chart_regions(page)
     out = []
-    for block in page.get_text("dict")["blocks"]:
-        if block.get("type") != 0:
-            continue
-        for line in block.get("lines", []):
-            for span in line.get("spans", []):
-                t = span.get("text", "").strip()
-                if not t:
-                    continue
-                s = fitz.Rect(span["bbox"])
-                cx, cy = (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2
-                for ri, reg in enumerate(regs):
-                    if reg.contains(fitz.Point(cx, cy)):
-                        out.append((t, tuple(round(v, 1) for v in s), ri))
-                        break
+    for text, box in visible_spans(page):
+        center = fitz.Point((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
+        ri = next((i for i, reg in enumerate(regs) if reg.contains(center)), None)
+        if ri is not None:
+            out.append((text, tuple(round(v, 1) for v in box), ri))
     return out
 
 
@@ -48,26 +48,21 @@ def analyze_overlap(pdf_path, pages):
         page = doc[pn - 1]
         regs = chart_regions(page)
         print(f"\n=== {pdf_path} p{pn} paths={len(regs)} ===")
-        for block in page.get_text("dict")["blocks"]:
-            if block.get("type") != 0:
-                continue
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    text = span.get("text", "").strip()
-                    if not text:
-                        continue
-                    srect = fitz.Rect(span["bbox"])
-                    best, best_area = None, 0
-                    for pi, prect in enumerate(regs):
-                        area = overlap_area(srect, prect)
-                        if area > best_area:
-                            best_area = area
-                            best = (pi, prect)
-                    if best and best_area > 1:
-                        pi, prect = best
-                        print(f"  SPAN [{srect.x0:.0f},{srect.y0:.0f},{srect.x1:.0f},{srect.y1:.0f}] "
-                              f"path#{pi} overlap={best_area:.0f} text={text[:60]!r}")
+        for text, box in visible_spans(page):
+            areas = [overlap_area(box, reg) for reg in regs]
+            best_area = max(areas, default=0)
+            if best_area > 1:
+                print(f"  SPAN [{box.x0:.0f},{box.y0:.0f},{box.x1:.0f},{box.y1:.0f}] "
+                      f"path#{areas.index(best_area)} overlap={best_area:.0f} text={text[:60]!r}")
     doc.close()
+
+
+def _text_at(spans, bbox):
+    """Text of the first span whose top left corner is within 3 points of bbox."""
+    for text, box, _ri in spans:
+        if abs(box[0] - bbox[0]) < 3 and abs(box[1] - bbox[1]) < 3:
+            return text
+    return None
 
 
 def compare_regions(src_pdf, trn_pdf, pages):
@@ -78,11 +73,11 @@ def compare_regions(src_pdf, trn_pdf, pages):
         ts = spans_in_regions(tdoc[pn - 1])
         print(f"\n=== p{pn} src={len(ss)} trn={len(ts)} ===")
         for text, bbox, _ri in ss[:25]:
-            match = [x for x in ts if abs(x[1][0] - bbox[0]) < 3 and abs(x[1][1] - bbox[1]) < 3]
-            status = "OK" if match and match[0][0] == text else ("POS" if match else "MISS")
-            trn_text = match[0][0] if match else "-"
-            if status != "OK":
-                print(f"  [{status}] src={text!r} trn={trn_text!r} @ {bbox}")
+            trn_text = _text_at(ts, bbox)
+            if trn_text is None:
+                print(f"  [MISS] src={text!r} trn='-' @ {bbox}")
+            elif trn_text != text:
+                print(f"  [POS] src={text!r} trn={trn_text!r} @ {bbox}")
     sdoc.close()
     tdoc.close()
 

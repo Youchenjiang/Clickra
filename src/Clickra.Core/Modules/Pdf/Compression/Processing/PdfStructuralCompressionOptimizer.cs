@@ -71,9 +71,8 @@ internal static class PdfStructuralCompressionOptimizer
             PdfCompressionOptimizationReport report = PdfImageStreamCodec.OptimizeImages(
                 document,
                 settings,
-                onProgress: onImageProgress,
-                cancellationToken: cancellationToken,
-                maxDegreeOfParallelism: maxDegreeOfParallelism);
+                new ImageOptimizationRun { OnProgress = onImageProgress, MaxDegreeOfParallelism = maxDegreeOfParallelism },
+                cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
             PdfLosslessStreamOptimizer.RecompressFlateStreams(

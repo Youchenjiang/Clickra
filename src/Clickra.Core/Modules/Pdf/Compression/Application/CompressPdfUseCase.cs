@@ -12,6 +12,10 @@ public sealed class CompressPdfUseCase : PerFileConversionUseCaseBase
     public const string CommandName = "compress-pdf";
     public const string LevelOptionKey = "level";
 
+    private readonly IConversionSettings _settings;
+
+    public CompressPdfUseCase(IConversionSettings? settings = null) => _settings = settings ?? SavedConversionSettings.Instance;
+
     public override string Command => CommandName;
     public override IReadOnlySet<ConversionCapability> Capabilities =>
         new HashSet<ConversionCapability> { ConversionCapability.Compression, ConversionCapability.Password };
@@ -48,7 +52,7 @@ public sealed class CompressPdfUseCase : PerFileConversionUseCaseBase
         if (!callerSuppliedLevel)
         {
             int sliderLevel = ClickraSettings.NormalizePdfCompressLevel(
-                SettingsController.PdfCompressionImageLevel);
+                _settings.PdfCompressionImageLevel);
             PdfCompressionLevel level = PdfCompressionOptions.FromSliderLevel(sliderLevel);
             options[LevelOptionKey] = PdfCompressionOptions.ToOptionName(level);
         }

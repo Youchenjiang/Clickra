@@ -595,7 +595,6 @@
   "ui_print_previous_sheet": "上一张纸",
   "ui_print_printer": "打印机",
   "ui_print_printer_setting": "按打印机设置",
-  "ui_print_scale_percent": "缩放比例",
   "ui_print_searching_printers": "正在搜索打印机…",
   "ui_print_sheet_back_of": "第 {no} 张背面，共 {count} 张",
   "ui_print_sheet_front_of": "第 {no} 张正面，共 {count} 张",

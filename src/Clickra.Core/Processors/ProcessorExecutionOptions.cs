@@ -32,10 +32,4 @@ internal static class ProcessorExecutionOptions
         options.TryGetValue(OutputPathsKey, out object? value)
             ? value as IReadOnlyList<string>
             : null;
-
-    public static string ReadDataDirectory(IReadOnlyDictionary<string, object>? options) =>
-        options is not null &&
-        options.TryGetValue(DataDirectoryKey, out object? value)
-            ? Convert.ToString(value) ?? string.Empty
-            : string.Empty;
 }

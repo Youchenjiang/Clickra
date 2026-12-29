@@ -65,10 +65,11 @@ public static partial class ClickraLog
         string command,
         string taskId,
         IEnumerable<string>? knownPaths = null,
-        ConversionPasswordCache? passwordCache = null)
+        ConversionPasswordCache? passwordCache = null,
+        IReadOnlyDictionary<string, object>? options = null)
     {
         TaskScopeState? previous = CurrentTaskScope.Value;
-        var state = new TaskScopeState(command, taskId, knownPaths, passwordCache);
+        var state = new TaskScopeState(command, taskId, knownPaths, passwordCache, options);
         CurrentTaskScope.Value = state;
         return new TaskScopeLease(previous);
     }
@@ -349,6 +350,7 @@ public static partial class ClickraLog
             return new RedactionContext([], secrets);
         }
 
+        secrets.AddRange(scope.OptionSecrets);
         if (scope.PasswordCache is not null)
         {
             secrets.AddRange(scope.PasswordCache.GetSnapshot());
@@ -492,13 +494,23 @@ public static partial class ClickraLog
             string command,
             string taskId,
             IEnumerable<string>? knownPaths,
-            ConversionPasswordCache? passwordCache)
+            ConversionPasswordCache? passwordCache,
+            IReadOnlyDictionary<string, object>? options)
         {
             _command = command;
             _shortTaskId = taskId.Length > 4 ? taskId[..4] : taskId;
             _knownPaths = knownPaths?.Where(p => !string.IsNullOrWhiteSpace(p)).ToList() ?? [];
             PasswordCache = passwordCache;
+            OptionSecrets = options?
+                .Where(option => IsSensitiveOptionKey(option.Key))
+                .Select(option => option.Value as string)
+                .OfType<string>()
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToArray() ?? [];
         }
+
+        /// <summary>Passwords and keys given for this run, which may never have been saved in the settings.</summary>
+        public IReadOnlyList<string> OptionSecrets { get; }
 
         public ConversionPasswordCache? PasswordCache { get; }
 

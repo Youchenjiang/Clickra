@@ -8,19 +8,39 @@ using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using Clickra.Shared;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     internal enum ComObjectType { Factory, Command, Enum }
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct UniversalObject
     {
-        public IntPtr PrimaryVTable;
-        public IntPtr SelectionVTable;
+        // Windows reads the two method tables by position, so the order of the fields must stay.
+        private readonly IntPtr _primaryVTable;
+        private readonly IntPtr _selectionVTable;
         public int RefCount;
         public ComObjectType Type;
         public int Data;
-        public IntPtr ShellItems;
+        private IntPtr _shellItems;
+
+        internal UniversalObject(IntPtr primaryVTable, IntPtr selectionVTable, ComObjectType type, int data)
+        {
+            _primaryVTable = primaryVTable;
+            _selectionVTable = selectionVTable;
+            RefCount = 1;
+            Type = type;
+            Data = data;
+            _shellItems = IntPtr.Zero;
+        }
+
+        internal readonly IntPtr PrimaryVTable => _primaryVTable;
+        internal readonly IntPtr SelectionVTable => _selectionVTable;
+
+        internal IntPtr ShellItems
+        {
+            readonly get => _shellItems;
+            set => _shellItems = value;
+        }
     }
 
     [SuppressMessage("SonarQube", "S6640", Justification = "NativeAOT COM vtable interop requires unsafe code")]
@@ -29,6 +49,7 @@ namespace ClickraShell
         private const int E_NOTIMPL = -2_147_467_263;
         private const int E_NOINTERFACE = -2_147_467_262;
         private const int E_FAIL = -2_147_467_259;
+        private const int CLASS_E_CLASSNOTAVAILABLE = -2_147_221_231;
         private const uint SIGDN_FILESYSPATH = 0x8005_8000;
 
         private static readonly string[] MenuKeys = { "Menu_Ppt2Pdf", "Menu_Word2Pdf", "Menu_Excel2Pdf", "Menu_MergePdf", "Menu_CompressPdf", "Menu_Img2Pdf", "Menu_ImgMerge", "Menu_ImgStitch", "Menu_ImgCompress", "Menu_TranslatePdf", "Menu_DecryptPdf", "Menu_SplitPdf", "Menu_PrintPdf", "Menu_ImgToPng", "Menu_ImgToJpg", "Menu_ImgToWebp", "Menu_ImgToGif", "Menu_ImgToHeic", "Menu_Md2Pdf", "Menu_Md2Word", "Menu_Pdf2Img", "Menu_BatchRename" };
@@ -51,11 +72,19 @@ namespace ClickraShell
         internal static unsafe int CreateObject(IntPtr vt, Guid* riid, IntPtr* ppv, ComObjectType type, int data = -1)
         {
             IntPtr instance = Marshal.AllocCoTaskMem(Marshal.SizeOf<UniversalObject>());
-            var obj = new UniversalObject { PrimaryVTable = vt, SelectionVTable = Exporter.GetSelectionVt(), RefCount = 1, Type = type, Data = data, ShellItems = IntPtr.Zero };
+            var obj = new UniversalObject(vt, ComVTables.Selection, type, data);
             Marshal.StructureToPtr(obj, instance, false);
             int hr = QIInternal(instance, riid, ppv);
             ReleaseInternal(instance);
             return hr;
+        }
+
+        /// <summary>DllGetClassObject: creates the class factory when the shell asks for Clickra's class.</summary>
+        internal static unsafe int CreateFactory(IntPtr rclsid, IntPtr riid, IntPtr ppv)
+        {
+            *(IntPtr*)ppv = IntPtr.Zero;
+            if (*(Guid*)rclsid != Guids.Clsid) return CLASS_E_CLASSNOTAVAILABLE;
+            return CreateObject(ComVTables.Factory, (Guid*)riid, (IntPtr*)ppv, ComObjectType.Factory);
         }
 
         /// <summary>Implements IUnknown QueryInterface for the primary or selection vtable,
@@ -113,7 +142,7 @@ namespace ClickraShell
         }
 
         /// <summary>IClassFactory.CreateInstance — creates a new command object.</summary>
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })] public static unsafe int CreateInstance(IntPtr _this, IntPtr outer, Guid* riid, IntPtr* ppv) => CreateObject(Exporter.GetCommandVt(), riid, ppv, ComObjectType.Command);
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })] public static unsafe int CreateInstance(IntPtr _this, IntPtr outer, Guid* riid, IntPtr* ppv) => CreateObject(ComVTables.Command, riid, ppv, ComObjectType.Command);
         /// <summary>IClassFactory.LockServer — no-op for this in-process factory.</summary>
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })] public static int LockServer(IntPtr _this, int fLock) => 0;
 
@@ -251,31 +280,40 @@ namespace ClickraShell
         private static unsafe List<string> GetFiles(IntPtr psi)
         {
             var files = new List<string>();
-            if (psi != IntPtr.Zero)
+            if (psi == IntPtr.Zero) return files;
+
+            IntPtr vt = *(IntPtr*)psi;
+            var getCount = (delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)(*(IntPtr*)(vt + 7 * IntPtr.Size));
+            var getItemAt = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)(*(IntPtr*)(vt + 8 * IntPtr.Size));
+            uint count = 0;
+            if (getCount(psi, &count) != 0) return files;
+
+            for (uint i = 0; i < count; i++)
             {
-                IntPtr vt = *(IntPtr*)psi;
-                delegate* unmanaged[Stdcall]<IntPtr, uint*, int> getCount = (delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)(*(IntPtr*)(vt + 7 * IntPtr.Size));
-                delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int> getItemAt = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)(*(IntPtr*)(vt + 8 * IntPtr.Size));
-                uint count = 0;
-                if (getCount(psi, &count) == 0) {
-                    for (uint i = 0; i < count; i++) {
-                        IntPtr item = IntPtr.Zero;
-                        if (getItemAt(psi, i, &item) == 0) {
-                            IntPtr ivt = *(IntPtr*)item;
-                            delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int> getName = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)(*(IntPtr*)(ivt + 5 * IntPtr.Size));
-                            IntPtr namePtr = IntPtr.Zero;
-                            if (getName(item, SIGDN_FILESYSPATH, &namePtr) == 0) {
-                                string? path = Marshal.PtrToStringUni(namePtr);
-                                if (!string.IsNullOrEmpty(path)) files.Add(path);
-                                Marshal.FreeCoTaskMem(namePtr);
-                            }
-                            delegate* unmanaged[Stdcall]<IntPtr, uint> releaseChild = (delegate* unmanaged[Stdcall]<IntPtr, uint>)(*(IntPtr*)(ivt + 2 * IntPtr.Size));
-                            releaseChild(item);
-                        }
-                    }
-                }
+                IntPtr item = IntPtr.Zero;
+                if (getItemAt(psi, i, &item) != 0) continue;
+
+                string? path = TakeItemPath(item);
+                if (!string.IsNullOrEmpty(path)) files.Add(path);
             }
             return files;
+        }
+
+        /// <summary>Reads the file system path of an IShellItem and releases the item.</summary>
+        private static unsafe string? TakeItemPath(IntPtr item)
+        {
+            IntPtr vt = *(IntPtr*)item;
+            var release = (delegate* unmanaged[Stdcall]<IntPtr, uint>)(*(IntPtr*)(vt + 2 * IntPtr.Size));
+            var getName = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)(*(IntPtr*)(vt + 5 * IntPtr.Size));
+            string? path = null;
+            IntPtr namePtr = IntPtr.Zero;
+            if (getName(item, SIGDN_FILESYSPATH, &namePtr) == 0)
+            {
+                path = Marshal.PtrToStringUni(namePtr);
+                Marshal.FreeCoTaskMem(namePtr);
+            }
+            release(item);
+            return path;
         }
 
         /// <summary>IExplorerCommand.GetFlags — canonical name only for the root command.</summary>
@@ -288,7 +326,7 @@ namespace ClickraShell
             var p = (UniversalObject*)_this;
             if (p->Data != -1) { *ppEnum = IntPtr.Zero; return 1; }
             Guid iid = Guids.IID_IEnumExplorerCommand;
-            return CreateObject(Exporter.GetEnumVt(), &iid, ppEnum, ComObjectType.Enum, 0);
+            return CreateObject(ComVTables.Enum, &iid, ppEnum, ComObjectType.Enum, 0);
         }
 
         /// <summary>IExplorerCommand.Invoke — launches Clickra.exe with the sub-command and the
@@ -302,7 +340,7 @@ namespace ClickraShell
             if (idx == -1) return 0;
             if (psi == IntPtr.Zero) psi = obj->ShellItems;
 
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = new();
             sb.Append(SubArgs[idx]);
             var files = GetFiles(psi);
             foreach (var f in files) sb.Append(" \"").Append(f).Append("\"");
@@ -347,7 +385,7 @@ namespace ClickraShell
             var p = (UniversalObject*)_this;
             uint f = 0; Guid iid = Guids.IID_IExplorerCommand;
             while (f < celt && p->Data < SubArgs.Length) {
-                CreateObject(Exporter.GetCommandVt(), &iid, &rgelt[f], ComObjectType.Command, p->Data);
+                CreateObject(ComVTables.Command, &iid, &rgelt[f], ComObjectType.Command, p->Data);
                 p->Data++; f++;
             }
             if (pcelt != null) *pcelt = f;
@@ -360,4 +398,3 @@ namespace ClickraShell
         /// <summary>IEnumExplorerCommand.Clone — not implemented for this enumerator.</summary>
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })] public static unsafe int EnumClone(IntPtr _this, IntPtr* ppv) { *ppv = IntPtr.Zero; return E_NOTIMPL; }
     }
-}

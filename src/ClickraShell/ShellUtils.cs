@@ -3,25 +3,19 @@ using System.IO;
 using System.Linq;
 using System.Globalization;
 using System.Xml.Linq;
-using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
-namespace ClickraShell
-{
+namespace ClickraShell;
+
     internal static class ShellUtils
     {
-        public static unsafe string GetModuleDir()
+        public static string GetModuleDir()
         {
-            IntPtr fnPtr = (IntPtr)(delegate* unmanaged[Stdcall]<IntPtr, uint>)&ComMethods.PrimaryAddRef;
-            if (Kernel32.GetModuleHandleExW(6, fnPtr, out IntPtr hModule))
-            {
-                unsafe
-                {
-                    char* buf = stackalloc char[260];
-                    uint len = Kernel32.GetModuleFileNameW(hModule, buf, 260);
-                    if (len > 0) return Path.GetDirectoryName(new string(buf, 0, (int)len)) ?? string.Empty;
-                }
-            }
-            return string.Empty;
+            // Any address inside this DLL identifies it; the first entry of a method table is one.
+            IntPtr addressInModule = Marshal.ReadIntPtr(ComVTables.Selection);
+            if (!Kernel32.TryFindModule(addressInModule, out IntPtr module)) return string.Empty;
+
+            return Path.GetDirectoryName(Kernel32.GetModulePath(module)) ?? string.Empty;
         }
 
         public static string GetString(string key)
@@ -103,4 +97,3 @@ namespace ClickraShell
             catch { return null; }
         }
     }
-}

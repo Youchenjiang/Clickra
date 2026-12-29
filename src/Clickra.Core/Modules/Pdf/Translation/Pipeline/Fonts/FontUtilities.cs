@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using PdfSharp.Drawing;
@@ -43,69 +44,53 @@ public static class FontUtilities
 
     public static bool IsLineBold(TextLine line)
     {
-        if (line == null || line.Words == null || line.Words.Count == 0) return false;
-        int totalCount = 0;
-        int boldCount = 0;
-        foreach (var word in line.Words)
-        {
-            foreach (var letter in word.Letters)
-            {
-                totalCount++;
-                if (IsSourceFontBold(letter.FontName))
-                {
-                    boldCount++;
-                }
-            }
-        }
-        return totalCount > 0 && ((double)boldCount / totalCount) > 0.5;
+        if (line?.Words == null) return false;
+
+        var letters = line.Words.SelectMany(word => word.Letters).ToList();
+        int boldCount = letters.Count(letter => IsSourceFontBold(letter.FontName));
+        return letters.Count > 0 && ((double)boldCount / letters.Count) > 0.5;
     }
 
     public static string NormalizeMathValue(string val)
     {
         if (string.IsNullOrEmpty(val)) return val;
+
         var sb = new StringBuilder();
-        for (int i = 0; i < val.Length; i++)
+        foreach (Rune rune in val.EnumerateRunes())
         {
-            int cp = val[i];
-            if (i < val.Length - 1 && char.IsHighSurrogate(val[i]) && char.IsLowSurrogate(val[i + 1]))
-            {
-                cp = char.ConvertToUtf32(val[i], val[i + 1]);
-                i++;
-            }
-
-            if (cp < 0x20 || cp == 0x7F)
-            {
-                continue;
-            }
-
-            if (cp == 0x20DD)
-            {
-                if (sb.Length > 0 && sb[^1] is >= '1' and <= '9')
-                {
-                    sb[^1] = (char)(0x2460 + (sb[^1] - '1'));
-                }
-                else if (sb.Length > 0 && sb[^1] == '0')
-                {
-                    sb[^1] = '\u24EA';
-                }
-                continue;
-            }
-
-            if (cp == 0x02D8)
-            {
-                continue;
-            }
-
-            if (cp >= 0x1D400 && cp <= 0x1D7FF)
-            {
-                sb.Append(NormalizeMathCodePoint(cp));
-            }
-            else
-            {
-                sb.Append(char.ConvertFromUtf32(cp));
-            }
+            AppendNormalized(sb, rune.Value);
         }
         return sb.ToString();
+    }
+
+    private static void AppendNormalized(StringBuilder sb, int cp)
+    {
+        // Control characters and the breve accent have no glyph of their own.
+        if (cp < 0x20 || cp is 0x7F or 0x02D8) return;
+
+        if (cp == 0x20DD)
+        {
+            EncloseLastDigit(sb);
+            return;
+        }
+
+        sb.Append(cp is >= 0x1D400 and <= 0x1D7FF ? NormalizeMathCodePoint(cp) : char.ConvertFromUtf32(cp));
+    }
+
+    /// <summary>Turns a digit followed by an enclosing circle into one circled digit.</summary>
+    private static void EncloseLastDigit(StringBuilder sb)
+    {
+        if (sb.Length == 0) return;
+
+        char last = sb[^1];
+        if (last is >= '1' and <= '9')
+        {
+            sb[^1] = (char)(0x2460 + (last - '1'));
+        }
+        else if (last == '0')
+        {
+            sb[^1] = '\u24EA';
+        }
     }
 
     private static string NormalizeMathCodePoint(int cp)
@@ -220,19 +205,7 @@ public static class FontUtilities
         {
             return "Cambria Math";
         }
-        if (originalFontName.Contains("Courier", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("Console", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("Inconsolata", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("Typewriter", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("NimbusMon", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("MonL", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("cmtt", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("ectt", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("sftt", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("Teletype", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
-                 originalFontName.Contains("Code", StringComparison.OrdinalIgnoreCase) ||
-                 Regex.IsMatch(originalFontName, @"tt\d+", RegexOptions.IgnoreCase))
+        if (IsMonospaceFont(originalFontName))
         {
             return "Courier New";
         }
@@ -283,35 +256,27 @@ public static class FontUtilities
         return fontName;
     }
 
+    private static readonly string[] MonospaceNameParts =
+    [
+        "Courier", "Console", "Inconsolata", "Typewriter", "NimbusMon", "MonL",
+        "cmtt", "ectt", "sftt", "Teletype", "Mono", "Code"
+    ];
+
     public static bool IsMonospaceFont(string fontName)
     {
         if (string.IsNullOrEmpty(fontName)) return false;
-        return fontName.Contains("Courier", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("Console", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("Inconsolata", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("Typewriter", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("NimbusMon", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("MonL", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("cmtt", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("ectt", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("sftt", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("Teletype", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
-               fontName.Contains("Code", StringComparison.OrdinalIgnoreCase) ||
-               Regex.IsMatch(fontName, @"tt\d+", RegexOptions.IgnoreCase);
+        return HasMonospaceName(fontName) ||
+               Regex.IsMatch(fontName, @"tt\d+", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
     }
+
+    internal static bool HasMonospaceName(string fontName) =>
+        Array.Exists(MonospaceNameParts, part => fontName.Contains(part, StringComparison.OrdinalIgnoreCase));
 
     public static bool ShouldMergeFormula(MathFormula formula, double averageFontSize)
     {
         if (formula.Letters.Count <= 1) return false;
 
-        foreach (var l in formula.Letters)
-        {
-            if (l.Value.Length == 1 && IsMathOrGreekCharacter(l.Value[0]))
-            {
-                return false;
-            }
-        }
+        if (formula.Letters.Any(l => l.Value.Length == 1 && IsMathOrGreekCharacter(l.Value[0]))) return false;
 
         double minY = formula.Letters.Min(l => l.RelativeY);
         double maxY = formula.Letters.Max(l => l.RelativeY);

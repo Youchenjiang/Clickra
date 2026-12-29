@@ -60,11 +60,33 @@ def open_pdf(path):
 
 def get_spans(page, mode="dict"):
     for b in page.get_text(mode)["blocks"]:
-        if "lines" not in b:
-            continue
-        for line in b["lines"]:
-            for span in line["spans"]:
-                yield span
+        for line in b.get("lines", []):
+            yield from line["spans"]
+
+
+def text_lines(page):
+    """Lines of the text blocks on a page; image blocks are left out."""
+    for b in page.get_text("dict")["blocks"]:
+        if b.get("type") == 0:
+            yield from b.get("lines", [])
+
+
+def line_text(line):
+    return "".join(s.get("text", "") for s in line["spans"]).strip()
+
+
+def line_bounds(line):
+    """Smallest box (x0, y0, x1, y1) around the spans of a line."""
+    boxes = [s["bbox"] for s in line["spans"]]
+    return (
+        min(b[0] for b in boxes), min(b[1] for b in boxes),
+        max(b[2] for b in boxes), max(b[3] for b in boxes),
+    )
+
+
+def raw_span_text(span):
+    """Text of a span read in rawdict mode, which lists characters instead of a string."""
+    return "".join(c.get("c", "") for c in span.get("chars", []))
 
 
 def get_text(page, mode="text"):
@@ -87,25 +109,22 @@ def find_simplified_chars(text):
     return {c: text.count(c) for c in set(text) if CJK_RE.match(c) and _cc.convert(c) != c}
 
 
+def _span_problems(font, text, checks):
+    if "tofu" in checks:
+        for c in text:
+            if c in ("\x00", "\ufffd"):
+                yield {"type": "tofu", "char": c, "font": font, "text": text[:60]}
+    if "cjk_font_latin" in checks and any(fn in font for fn in CJK_FONT_NAMES):
+        for c in text:
+            if 0x0080 <= ord(c) <= 0x024F:
+                yield {"type": "cjk_latin", "char": c, "codepoint": f"U+{ord(c):04X}", "font": font, "text": text[:60]}
+
+
 def find_problematic_chars(page, checks=None):
     checks = checks or ("tofu", "cjk_font_latin")
     results = []
-    for b in page.get_text("rawdict")["blocks"]:
-        if "lines" not in b:
-            continue
-        for line in b["lines"]:
-            for span in line["spans"]:
-                font = span.get("font", "")
-                text = span.get("text", "")
-                if "tofu" in checks:
-                    for c in text:
-                        if c in ("\x00", "\ufffd"):
-                            results.append({"type": "tofu", "char": c, "font": font, "text": text[:60]})
-                if "cjk_font_latin" in checks and any(fn in font for fn in CJK_FONT_NAMES):
-                    for c in text:
-                        o = ord(c)
-                        if 0x0080 <= o <= 0x024F:
-                            results.append({"type": "cjk_latin", "char": c, "codepoint": f"U+{o:04X}", "font": font, "text": text[:60]})
+    for span in get_spans(page, "rawdict"):
+        results.extend(_span_problems(span.get("font", ""), raw_span_text(span), checks))
     return results
 
 
@@ -191,34 +210,37 @@ def render_link_overlay(pdf_path, page_idx, out_path, zoom=2.0):
     return out_path
 
 
+def _text_under_link(page, link):
+    words = page.get_text("words", clip=fitz.Rect(link["from"]))
+    return "".join(w[4] for w in words).strip()
+
+
+def _same_link_text(expected, actual):
+    exp_core = re.sub(r"\s+", "", expected)
+    act_core = re.sub(r"\s+", "", actual)
+    citation = re.search(r"\[[^\]]+\]", exp_core)
+    if citation:
+        exp_core = citation.group(0)
+    return exp_core in actual or actual in expected or exp_core == act_core
+
+
+def _link_text_pairs(ds, dt):
+    """Page number, link number and the text under each link that has text in the source."""
+    for pno, (ps, pt) in enumerate(zip(ds, dt), start=1):
+        for i, (src_link, trn_link) in enumerate(zip(ps.get_links(), pt.get_links())):
+            expected = _text_under_link(ps, src_link)
+            if expected:
+                yield pno, i, expected, _text_under_link(pt, trn_link)
+
+
 def validate_link_alignment(src_pdf, trn_pdf):
     ds = fitz.open(str(src_pdf))
     dt = fitz.open(str(trn_pdf))
-    ok = bad = 0
-    samples = []
-    for pno in range(min(len(ds), len(dt))):
-        ps, pt = ds[pno], dt[pno]
-        ls, lt = ps.get_links(), pt.get_links()
-        for i in range(min(len(ls), len(lt))):
-            r = fitz.Rect(ls[i]["from"])
-            words_s = ps.get_text("words", clip=r)
-            expected = "".join(w[4] for w in words_s).strip()
-            if not expected:
-                continue
-            r_t = fitz.Rect(lt[i]["from"])
-            words_t = pt.get_text("words", clip=r_t)
-            actual = "".join(w[4] for w in words_t).strip()
-            exp_core = re.sub(r"\s+", "", expected)
-            act_core = re.sub(r"\s+", "", actual)
-            m = re.search(r"\[[^\]]+\]", exp_core)
-            if m:
-                exp_core = m.group(0)
-            if exp_core in actual or actual in expected or exp_core == act_core:
-                ok += 1
-            else:
-                bad += 1
-                if len(samples) < 15:
-                    samples.append((pno + 1, i, expected, actual[:60]))
+    pairs = list(_link_text_pairs(ds, dt))
     ds.close()
     dt.close()
-    return {"ok": ok, "bad": bad, "rate": ok / (ok + bad) * 100 if ok + bad else 0, "samples": samples}
+    mismatches = [(pno, i, expected, actual[:60]) for pno, i, expected, actual in pairs
+                  if not _same_link_text(expected, actual)]
+    bad = len(mismatches)
+    ok = len(pairs) - bad
+    return {"ok": ok, "bad": bad, "rate": ok / len(pairs) * 100 if pairs else 0, "samples": mismatches[:15]}

@@ -710,40 +710,33 @@ public sealed class MarkdownToPdfProcessor : MarkdownSingleFileProcessorBase
                 segments.Add(new InlineSegment(" ", isHeader, false, false, null));
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Table token wrapping preserves explicit newline, whitespace, and font fallback behavior in one pass.")]
         private List<InlineDrawPiece?> BuildTablePieces(List<InlineSegment> segments, double maxPieceWidth)
         {
             var pieces = new List<InlineDrawPiece?>();
             foreach (InlineSegment segment in segments)
             {
-                if (segment.Text == "\n")
-                {
-                    pieces.Add(null);
-                    continue;
-                }
-
-                string text = NormalizeDisplayGlyphs(segment.Text);
-                XBrush brush = segment.Url is not null
-                    ? new XSolidBrush(_accentColor)
-                    : new XSolidBrush(_textColor);
-                foreach (string token in TokenizeForWrapping(text))
+                XBrush brush = new XSolidBrush(segment.Url is not null ? _accentColor : _textColor);
+                foreach (string token in TokenizeForWrapping(NormalizeDisplayGlyphs(segment.Text)))
                 {
                     if (token == "\n")
-                    {
                         pieces.Add(null);
-                        continue;
-                    }
-
-                    XFont font = CreateFont(
-                        token,
-                        segment.Code ? _layout.CodeFontSizePoints : _layout.TableFontSizePoints,
-                        GetInlineStyle(segment),
-                        segment.Code && !ContainsCjk(token));
-                    foreach (string pieceText in BreakToken(token, font, maxPieceWidth))
-                        pieces.Add(new InlineDrawPiece(pieceText, segment.Url, segment.Code, font, brush, _graphics!.MeasureString(pieceText, font).Width));
+                    else
+                        AddTablePieces(pieces, segment, token, brush, maxPieceWidth);
                 }
             }
             return pieces;
+        }
+
+        private void AddTablePieces(
+            List<InlineDrawPiece?> pieces, InlineSegment segment, string token, XBrush brush, double maxPieceWidth)
+        {
+            XFont font = CreateFont(
+                token,
+                segment.Code ? _layout.CodeFontSizePoints : _layout.TableFontSizePoints,
+                GetInlineStyle(segment),
+                segment.Code && !ContainsCjk(token));
+            foreach (string pieceText in BreakToken(token, font, maxPieceWidth))
+                pieces.Add(new InlineDrawPiece(pieceText, segment.Url, segment.Code, font, brush, _graphics!.MeasureString(pieceText, font).Width));
         }
 
         private void RenderTableRow(List<TableCellLayout> cells, bool isHeader, double indent, IReadOnlyList<double> columnWidths)

@@ -8,11 +8,13 @@ namespace Clickra.Core.Fonts;
     /// <summary>Resolves Latin and CJK font faces for PDF generation.</summary>
     public class ClickraFontResolver : IFontResolver
     {
+        private const string ArialFace = "arial";
+        private const string JhengHeiFace = "msjh";
+        private const string KaiUFace = "kaiu";
+        private const string MalgunFace = "malgun";
+        private const string MsGothicFace = "msgothic";
         private const string NotoSansTcFace = "notosanstc";
         private const string PMingLiUFace = "pmingliu";
-
-        /// <summary>Default fallback font family.</summary>
-        public string DefaultFontName => "Arial";
 
         /// <summary>Maps a template font family to a supported canonical font name.</summary>
         public static bool TryGetCanonicalTemplateFamily(string familyName, out string canonicalFamily)
@@ -39,96 +41,70 @@ namespace Clickra.Core.Fonts;
             return canonicalFamily.Length > 0;
         }
 
-        /// <summary>Resolves the requested family and emphasis to an available PDF font face.</summary>
-        // skipcq: CS-R1140 — ordered font aliases must preserve family precedence and style fallback semantics.
-        public FontResolverInfo? ResolveTypeface(string familyName, bool isBold, bool isItalic)
+        /// <summary>Where the bold and italic form of a font face comes from.</summary>
+        private enum Emphasis
         {
-            string suffix = "";
-            if (isBold && isItalic) suffix = "|bi";
-            else if (isBold) suffix = "|b";
-            else if (isItalic) suffix = "|i";
+            /// <summary>The face has its own bold and italic files.</summary>
+            OwnFiles,
 
-            if (string.IsNullOrEmpty(familyName))
-            {
-                return new FontResolverInfo("arial" + suffix);
-            }
+            /// <summary>The face has a bold file; PDFsharp slants it for italic.</summary>
+            BoldFileOnly,
 
-            string name = familyName.ToLowerInvariant().Trim();
+            /// <summary>PDFsharp thickens and slants the regular file.</summary>
+            Simulated,
 
-            // Map family names to unique faces
-            if (name.Contains("dfkai") || name.Contains("kaiu") ||
-                name.Contains("標楷") || name.Contains("标楷"))
-            {
-                // CJK translation output must use the real regular KaiU face.
-                // Bold is simulated by the renderer so no unsupported CJK
-                // bold face (or tofu-producing fallback) is embedded.
-                return new FontResolverInfo("kaiu");
-            }
-            if (name.Contains("jhenghei") || name.Contains("正黑"))
-            {
-                string face = isBold ? "msjh|b" : "msjh";
-                return new FontResolverInfo(face, false, isItalic);
-            }
-            if (name.Contains("yahei") || name.Contains("雅黑"))
-            {
-                return new FontResolverInfo("kaiu");
-            }
-            if (name.Contains("noto sans tc"))
-            {
-                return new FontResolverInfo(NotoSansTcFace);
-            }
-            if (name.Contains(PMingLiUFace) || name.Contains("新細明"))
-            {
-                return new FontResolverInfo(PMingLiUFace, isBold, isItalic);
-            }
-            if (name.Contains("malgun"))
-            {
-                return new FontResolverInfo("malgun" + suffix);
-            }
-            if (name.Contains("ms gothic") || name.Contains("msgothic"))
-            {
-                return new FontResolverInfo("msgothic" + suffix);
-            }
-            if (name.Contains("cambria"))
-            {
-                return new FontResolverInfo("cambria" + suffix);
-            }
-            if (name.Contains("calibri"))
-            {
-                return new FontResolverInfo("calibri" + suffix);
-            }
-            if (name.Contains("constantia"))
-            {
-                return new FontResolverInfo("constantia" + suffix);
-            }
-            if (name.Contains("times"))
-            {
-                return new FontResolverInfo("times" + suffix);
-            }
-            if (name.Contains("segoe ui symbol") || name.Contains("symbol") || name.Contains("math") || name.Contains("cmsy") || name.Contains("msam") || name.Contains("msbm"))
-            {
-                return new FontResolverInfo("seguisym");
-            }
-            if (name.Contains("consolas"))
-            {
-                return new FontResolverInfo("consolas" + suffix);
-            }
-            if (name.Contains("courier") || name.Contains("mono") || name.Contains("nimbusmon") || name.Contains("monl") || name.Contains("cmtt"))
-            {
-                return new FontResolverInfo("courier" + suffix);
-            }
-            if (name.Contains("segoe"))
-            {
-                return new FontResolverInfo("segoeui" + suffix);
-            }
-            if (name.Contains("arial"))
-            {
-                return new FontResolverInfo("arial" + suffix);
-            }
-
-            // Fallback
-            return new FontResolverInfo("arial" + suffix);
+            /// <summary>Always the regular file, whatever was asked for.</summary>
+            None
         }
+
+        private sealed record FamilyRule(string Face, Emphasis Emphasis, params string[] NameParts);
+
+        /// <summary>Font names to look for, in order: the first rule with a matching part wins.</summary>
+        private static readonly FamilyRule[] FamilyRules =
+        [
+            // CJK translation output must use the real regular KaiU face.
+            // Bold is simulated by the renderer so no unsupported CJK
+            // bold face (or tofu-producing fallback) is embedded.
+            new(KaiUFace, Emphasis.None, "dfkai", "kaiu", "標楷", "标楷"),
+            new(JhengHeiFace, Emphasis.BoldFileOnly, "jhenghei", "正黑"),
+            new(KaiUFace, Emphasis.None, "yahei", "雅黑"),
+            new(NotoSansTcFace, Emphasis.None, "noto sans tc"),
+            new(PMingLiUFace, Emphasis.Simulated, PMingLiUFace, "新細明"),
+            new(MalgunFace, Emphasis.OwnFiles, MalgunFace),
+            new(MsGothicFace, Emphasis.OwnFiles, "ms gothic", MsGothicFace),
+            new("cambria", Emphasis.OwnFiles, "cambria"),
+            new("calibri", Emphasis.OwnFiles, "calibri"),
+            new("constantia", Emphasis.OwnFiles, "constantia"),
+            new("times", Emphasis.OwnFiles, "times"),
+            new("seguisym", Emphasis.None, "symbol", "math", "cmsy", "msam", "msbm"),
+            new("consolas", Emphasis.OwnFiles, "consolas"),
+            new("courier", Emphasis.OwnFiles, "courier", "mono", "nimbusmon", "monl", "cmtt"),
+            new("segoeui", Emphasis.OwnFiles, "segoe")
+        ];
+
+        private static readonly FamilyRule DefaultRule = new(ArialFace, Emphasis.OwnFiles);
+
+        /// <summary>Resolves the requested family and emphasis to an available PDF font face.</summary>
+        public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic)
+        {
+            string name = (familyName ?? "").ToLowerInvariant();
+            FamilyRule rule = Array.Find(FamilyRules, candidate => candidate.NameParts.Any(name.Contains)) ?? DefaultRule;
+            return rule.Emphasis switch
+            {
+                Emphasis.None => new FontResolverInfo(rule.Face),
+                Emphasis.Simulated => new FontResolverInfo(rule.Face, bold, italic),
+                Emphasis.BoldFileOnly => new FontResolverInfo(bold ? rule.Face + "|b" : rule.Face, false, italic),
+                _ => new FontResolverInfo(rule.Face + GetStyleSuffix(bold, italic))
+            };
+        }
+
+        private static string GetStyleSuffix(bool bold, bool italic) => (bold, italic) switch
+        {
+            (true, true) => "|bi",
+            (true, false) => "|b",
+            (false, true) => "|i",
+            _ => ""
+        };
 
         /// <summary>Returns embeddable font data for the specified resolved face.</summary>
         public byte[]? GetFont(string faceName)
@@ -157,7 +133,7 @@ namespace Clickra.Core.Fonts;
             return ResolveFallbackFontBytes(baseFace, style);
         }
 
-        private byte[]? ResolveFallbackFontBytes(string baseFace, string style)
+        private static byte[]? ResolveFallbackFontBytes(string baseFace, string style)
         {
             if (baseFace == NotoSansTcFace)
             {
@@ -188,7 +164,7 @@ namespace Clickra.Core.Fonts;
         }
 
         private static bool IsCjkFace(string baseFace) =>
-            baseFace is NotoSansTcFace or "kaiu" or "msjh" or "msgothic" or "msyh" or "malgun";
+            baseFace is NotoSansTcFace or KaiUFace or JhengHeiFace or MsGothicFace or "msyh" or MalgunFace;
 
         private static byte[]? TryReadFontFile(string? path)
         {
@@ -205,106 +181,69 @@ namespace Clickra.Core.Fonts;
             }
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Explicit family/style mapping mirrors Windows font filenames and keeps fallback behavior auditable.")]
-        // skipcq: CS-R1140 — the explicit family/style mapping mirrors installed Windows font filenames.
-        private string GetFontPath(string baseFace, string style)
+        /// <summary>The Windows file names of one font face.</summary>
+        private sealed record FaceFiles(string Regular, string? Bold = null, string? Italic = null, string? BoldItalic = null)
         {
-            string file = baseFace switch
+            public string ForStyle(string style) => style switch
             {
-                "kaiu" => "kaiu.ttf",
-                NotoSansTcFace => "NotoSansTC-VF.ttf",
-                "msjh" => style switch
-                {
-                    "b" or "bi" => "msjhbd.ttc",
-                    _ => "msjh.ttc"
-                },
-                PMingLiUFace => "mingliu.ttc",
-                "msyh" => "msyh.ttc", // Use standard Windows Microsoft YaHei TTC
-                "msgothic" => "msgothic.ttc", // Use standard Windows MS Gothic TTC
-                "malgun" => style switch // Malgun Gothic (Korean)
-                {
-                    "b" => "malgunbd.ttf",
-                    _ => "malgun.ttf"
-                },
-                "courier" => style switch
-                {
-                    "b" => "courbd.ttf",
-                    "i" => "couri.ttf",
-                    "bi" => "courbi.ttf",
-                    _ => "cour.ttf"
-                },
-                "consolas" => style switch
-                {
-                    "b" => "consolab.ttf",
-                    "i" => "consolai.ttf",
-                    "bi" => "consolaz.ttf",
-                    _ => "consola.ttf"
-                },
-                "seguisym" => "seguisym.ttf",
-                "cambria" => style switch
-                {
-                    "b" => "cambriab.ttf",
-                    "i" => "cambriai.ttf",
-                    "bi" => "cambriaz.ttf",
-                    _ => "cambria.ttc"
-                },
-                "calibri" => style switch
-                {
-                    "b" => "calibrib.ttf",
-                    "i" => "calibrii.ttf",
-                    "bi" => "calibriz.ttf",
-                    _ => "calibri.ttf"
-                },
-                "constantia" => style switch
-                {
-                    "b" => "constanb.ttf",
-                    "i" => "constani.ttf",
-                    "bi" => "constanz.ttf",
-                    _ => "constan.ttf"
-                },
-                "times" => style switch
-                {
-                    "b" => "timesbd.ttf",
-                    "i" => "timesi.ttf",
-                    "bi" => "timesbi.ttf",
-                    _ => "times.ttf"
-                },
-                "segoeui" => style switch
-                {
-                    "b" => "segoeuib.ttf",
-                    "i" => "segoeuii.ttf",
-                    "bi" => "segoeuiz.ttf",
-                    _ => "segoeui.ttf"
-                },
-                _ => style switch // arial
-                {
-                    "b" => "arialbd.ttf",
-                    "i" => "ariali.ttf",
-                    "bi" => "arialbi.ttf",
-                    _ => "arial.ttf"
-                }
-            };
+                "b" => Bold,
+                "i" => Italic,
+                "bi" => BoldItalic,
+                _ => null
+            } ?? Regular;
+        }
 
+        private static readonly Dictionary<string, FaceFiles> FilesByFace = new()
+        {
+            [ArialFace] = new("arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"),
+            [KaiUFace] = new("kaiu.ttf"),
+            [NotoSansTcFace] = new("NotoSansTC-VF.ttf"),
+            [JhengHeiFace] = new("msjh.ttc", Bold: "msjhbd.ttc", BoldItalic: "msjhbd.ttc"),
+            [PMingLiUFace] = new("mingliu.ttc"),
+            ["msyh"] = new("msyh.ttc"), // Use standard Windows Microsoft YaHei TTC
+            [MsGothicFace] = new("msgothic.ttc"), // Use standard Windows MS Gothic TTC
+            [MalgunFace] = new("malgun.ttf", Bold: "malgunbd.ttf"), // Malgun Gothic (Korean)
+            ["courier"] = new("cour.ttf", "courbd.ttf", "couri.ttf", "courbi.ttf"),
+            ["consolas"] = new("consola.ttf", "consolab.ttf", "consolai.ttf", "consolaz.ttf"),
+            ["seguisym"] = new("seguisym.ttf"),
+            ["cambria"] = new("cambria.ttc", "cambriab.ttf", "cambriai.ttf", "cambriaz.ttf"),
+            ["calibri"] = new("calibri.ttf", "calibrib.ttf", "calibrii.ttf", "calibriz.ttf"),
+            ["constantia"] = new("constan.ttf", "constanb.ttf", "constani.ttf", "constanz.ttf"),
+            ["times"] = new("times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"),
+            ["segoeui"] = new("segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf")
+        };
+
+        private static string GetFontPath(string baseFace, string style)
+        {
+            string file = FilesByFace.GetValueOrDefault(baseFace, FilesByFace[ArialFace]).ForStyle(style);
             return PlatformFontResolver.ResolveFontFilePath(file) ?? file;
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "TTC parsing validates each binary table boundary explicitly before reconstructing a standalone font.")]
+        private const uint CollectionTag = 0x74746366; // "ttcf"
+        private const uint HeadTableTag = 0x68656164; // "head"
+
+        /// <summary>One table of a font inside a collection: where its directory entry and its data are.</summary>
+        private readonly record struct FontTable(int Record, int SourceOffset, int Length);
+
         private static byte[] ExtractTtcFace(byte[] collection, int faceIndex)
         {
-            if (collection.Length < 16 || collection[0] != (byte)'t' || collection[1] != (byte)'t' ||
-                collection[2] != (byte)'c' || collection[3] != (byte)'f') return collection;
+            if (collection.Length < 16 || ReadUInt32(collection, 0) != CollectionTag) return collection;
 
             int faceCount = checked((int)ReadUInt32(collection, 8));
             if (faceIndex < 0 || faceIndex >= faceCount) throw new InvalidDataException("Invalid TTC face index.");
             int faceOffset = checked((int)ReadUInt32(collection, 12 + (faceIndex * 4)));
             if (faceOffset < 0 || faceOffset + 12 > collection.Length) throw new InvalidDataException("Invalid TTC face offset.");
 
-            int tableCount = ReadUInt16(collection, faceOffset + 4);
-            int directorySize = 12 + (tableCount * 16);
-            if (faceOffset + directorySize > collection.Length) throw new InvalidDataException("Invalid TTC table directory.");
+            return BuildStandaloneFont(collection, faceOffset, ReadFontTables(collection, faceOffset));
+        }
 
-            var tables = new (int Record, int SourceOffset, int Length)[tableCount];
-            int totalSize = directorySize;
+        private static FontTable[] ReadFontTables(byte[] collection, int faceOffset)
+        {
+            int tableCount = ReadUInt16(collection, faceOffset + 4);
+            if (faceOffset + 12 + (tableCount * 16) > collection.Length)
+                throw new InvalidDataException("Invalid TTC table directory.");
+
+            var tables = new FontTable[tableCount];
             for (int i = 0; i < tableCount; i++)
             {
                 int record = faceOffset + 12 + (i * 16);
@@ -312,24 +251,27 @@ namespace Clickra.Core.Fonts;
                 int length = checked((int)ReadUInt32(collection, record + 12));
                 if (sourceOffset < 0 || length < 0 || sourceOffset + length > collection.Length)
                     throw new InvalidDataException("Invalid TTC table range.");
-                tables[i] = (record, sourceOffset, length);
-                totalSize = checked(totalSize + Align4(length));
+                tables[i] = new FontTable(record, sourceOffset, length);
             }
+            return tables;
+        }
 
+        private static byte[] BuildStandaloneFont(byte[] collection, int faceOffset, FontTable[] tables)
+        {
+            int directorySize = 12 + (tables.Length * 16);
+            int totalSize = tables.Aggregate(directorySize, (size, table) => checked(size + Align4(table.Length)));
             byte[] font = new byte[totalSize];
             Buffer.BlockCopy(collection, faceOffset, font, 0, directorySize);
+
             int destination = directorySize;
             int headDestination = -1;
-            for (int i = 0; i < tableCount; i++)
+            for (int i = 0; i < tables.Length; i++)
             {
-                (int record, int sourceOffset, int length) = tables[i];
-                int outputRecord = 12 + (i * 16);
-                WriteUInt32(font, outputRecord + 8, (uint)destination);
-                Buffer.BlockCopy(collection, sourceOffset, font, destination, length);
-                if (collection[record] == (byte)'h' && collection[record + 1] == (byte)'e' &&
-                    collection[record + 2] == (byte)'a' && collection[record + 3] == (byte)'d')
-                    headDestination = destination;
-                destination += Align4(length);
+                FontTable table = tables[i];
+                WriteUInt32(font, 12 + (i * 16) + 8, (uint)destination);
+                Buffer.BlockCopy(collection, table.SourceOffset, font, destination, table.Length);
+                if (ReadUInt32(collection, table.Record) == HeadTableTag) headDestination = destination;
+                destination += Align4(table.Length);
             }
 
             if (headDestination >= 0 && headDestination + 12 <= font.Length)

@@ -21,38 +21,23 @@ internal static class PdfChartLabelClassifier
         {
             return true;
         }
-        int wordCount = txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
-        if (wordCount <= 4 && para.Height <= 22 && txt.IndexOf('.') < 0) return true;
+        if (Regex.IsMatch(txt, @"^\([abc]\)|^(?:I\.G\.|V\.A\.|E\.?|Cost|Models?)$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
+        {
+            return true;
+        }
+        return HasChartLabelSize(para, txt) || IsLikelyBarChartAxisLabel(para);
+    }
+
+    /// <summary>Short text in a small box, as chart axes, legends and values are drawn.</summary>
+    private static bool HasChartLabelSize(PdfParagraph para, string txt)
+    {
         if (para.Height <= 14 && txt.Length <= 8) return true;
-        if (txt.StartsWith("(a)", StringComparison.OrdinalIgnoreCase) ||
-            txt.StartsWith("(b)", StringComparison.OrdinalIgnoreCase) ||
-            txt.StartsWith("(c)", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-        if (Regex.IsMatch(txt, @"^(I\.G\.|V\.A\.|E\.?|Cost|Models?)$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
-        {
-            return true;
-        }
-        if (txt.Contains('%') && para.Width < 30 && para.Height >= 25)
-        {
-            return true;
-        }
-        if (IsLikelyBarChartAxisLabel(para))
-        {
-            return true;
-        }
-        if (txt.Equals("LLM", StringComparison.OrdinalIgnoreCase) && para.Height <= 14)
-        {
-            return true;
-        }
-        if (wordCount <= 6 && para.Height <= 12 &&
-            (txt.Contains('–') || txt.Contains('-')) &&
-            txt.IndexOf('.') < 0)
-        {
-            return true;
-        }
-        return false;
+        if (txt.Contains('%') && para.Width < 30 && para.Height >= 25) return true;
+        if (txt.Contains('.')) return false;
+
+        int wordCount = txt.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Length;
+        return (wordCount <= 4 && para.Height <= 22) ||
+               (wordCount <= 6 && para.Height <= 12 && (txt.Contains('–') || txt.Contains('-')));
     }
 
     public static bool IsChartTickGlyph(PdfParagraph para)

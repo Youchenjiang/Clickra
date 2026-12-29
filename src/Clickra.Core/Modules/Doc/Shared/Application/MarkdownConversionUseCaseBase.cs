@@ -9,6 +9,10 @@ namespace Clickra.Core.Modules.Doc.Shared.Application;
 /// <summary>Shared option and validation behavior for Markdown document conversions.</summary>
 public abstract class MarkdownConversionUseCaseBase : PerFileConversionUseCaseBase
 {
+    private readonly IConversionSettings _settings;
+
+    protected MarkdownConversionUseCaseBase(IConversionSettings? settings) => _settings = settings ?? SavedConversionSettings.Instance;
+
     public override IReadOnlySet<ConversionCapability> Capabilities =>
         new HashSet<ConversionCapability> { ConversionCapability.MarkdownOptions };
 
@@ -40,10 +44,10 @@ public abstract class MarkdownConversionUseCaseBase : PerFileConversionUseCaseBa
             : new Dictionary<string, object>(request.Options, StringComparer.Ordinal);
         if (!source.ContainsKey(MarkdownPdfOptions.ThemeKey) && !source.ContainsKey(MarkdownPdfOptions.TemplatePathKey))
         {
-            string savedTheme = SettingsController.MarkdownTheme;
+            string savedTheme = _settings.MarkdownTheme;
             if (savedTheme == ClickraSettings.MarkdownThemeWordTemplate)
             {
-                string path = SettingsController.MarkdownTemplatePath;
+                string path = _settings.MarkdownTemplatePath;
                 if (!string.IsNullOrWhiteSpace(path)) source[MarkdownPdfOptions.TemplatePathKey] = path;
             }
             else
@@ -51,9 +55,9 @@ public abstract class MarkdownConversionUseCaseBase : PerFileConversionUseCaseBa
                 source[MarkdownPdfOptions.ThemeKey] = savedTheme;
             }
         }
-        source.TryAdd(MarkdownPdfOptions.PaperKey, SettingsController.MarkdownPaper);
-        source.TryAdd(MarkdownPdfOptions.TextSizeKey, SettingsController.MarkdownTextSize);
-        source.TryAdd(MarkdownPdfOptions.CodeThemeKey, SettingsController.MarkdownCodeTheme);
+        source.TryAdd(MarkdownPdfOptions.PaperKey, _settings.MarkdownPaper);
+        source.TryAdd(MarkdownPdfOptions.TextSizeKey, _settings.MarkdownTextSize);
+        source.TryAdd(MarkdownPdfOptions.CodeThemeKey, _settings.MarkdownCodeTheme);
 
         Dictionary<string, object> options = MarkdownPdfOptions.Create(
             MarkdownPdfOptions.GetTheme(source),
@@ -63,7 +67,7 @@ public abstract class MarkdownConversionUseCaseBase : PerFileConversionUseCaseBa
             MarkdownPdfOptions.GetTemplatePath(source));
         string language = request.Options?.TryGetValue(ExecutionLocalizationOptions.LanguageKey, out object? lang) == true && lang is not null
             ? lang.ToString()!
-            : SettingsController.Language;
+            : _settings.Language;
         options[ExecutionLocalizationOptions.LanguageKey] = language;
         return options;
     }

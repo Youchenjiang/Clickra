@@ -15,71 +15,24 @@ internal static class PdfParagraphMathClassifier
             : fontName;
     }
 
-    public static bool IsMathWord(Word word)
-    {
-        foreach (var letter in word.Letters)
-        {
-            var fontName = letter.FontName;
-            if (fontName != null && PdfParagraph.MathFontRegex.IsMatch(CleanFontName(fontName)))
-            {
-                return true;
-            }
-
-            if (letter.Value == null) continue;
-            if (letter.Value.StartsWith("(cid:", StringComparison.OrdinalIgnoreCase)) return true;
-            foreach (int cp in GetCodepoints(letter.Value))
-            {
-                if (IsMathCodepoint(cp)) return true;
-            }
-        }
-        return false;
-    }
+    public static bool IsMathWord(Word word) => word.Letters.Any(IsMathLetter);
 
     public static bool IsMathCharacter(Letter letter, bool isMathWord, double averageFontSize)
     {
-        if (letter.Value == "\u2022" || letter.Value == "\u2022")
-        {
-            return false;
-        }
+        if (letter.Value == "\u2022") return false;
 
-        var fontName = letter.FontName;
-        if (fontName != null && PdfParagraph.MathFontRegex.IsMatch(CleanFontName(fontName)))
-        {
-            return true;
-        }
-
-        if (letter.Value?.StartsWith("(cid:", StringComparison.OrdinalIgnoreCase) == true) return true;
-
-        if (letter.Value != null)
-        {
-            foreach (int cp in GetCodepoints(letter.Value))
-            {
-                if (IsMathCodepoint(cp)) return true;
-            }
-
-            if (isMathWord && letter.PointSize < averageFontSize * 0.79) return true;
-        }
-
-        return false;
+        return IsMathLetter(letter) ||
+               (isMathWord && letter.Value != null && letter.PointSize < averageFontSize * 0.79);
     }
 
     public static bool IsMathLine(TextLine line)
     {
-        if (Regex.IsMatch(line.Text.Trim(), @"\(\d+\)\s*$")) return true;
+        string text = line.Text.Trim();
+        if (Regex.IsMatch(text, @"\(\d+\)\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))) return true;
 
-        if (Regex.IsMatch(line.Text.Trim(), @"^\s*(?:[•\-*]|\d+[\.\)]|[a-zA-Z][\.\)]|\[\d+\])\s*$")) return false;
+        if (Regex.IsMatch(text, @"^\s*(?:[•\-*]|\d+[\.\)]|[a-zA-Z][\.\)]|\[\d+\])\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))) return false;
 
-        int proseLetters = 0;
-        foreach (var word in line.Words)
-        {
-            bool isProseWord = IsProseWord(word);
-            if (isProseWord)
-            {
-                proseLetters += word.Letters.Count;
-            }
-        }
-
-        return proseLetters <= 2;
+        return line.Words.Where(IsProseWord).Sum(word => word.Letters.Count) <= 2;
     }
 
     private static bool IsProseWord(Word word)
@@ -87,55 +40,34 @@ internal static class PdfParagraphMathClassifier
         if (word.Letters.Count <= 1) return false;
 
         int nonAlphaCount = word.Letters.Count(l => l.Value.Length > 0 && !char.IsLetter(l.Value[0]));
-        if ((double)nonAlphaCount / word.Letters.Count > 0.3) return false;
-
-        foreach (var letter in word.Letters)
-        {
-            var fontName = letter.FontName;
-            if (fontName != null && PdfParagraph.MathFontRegex.IsMatch(CleanFontName(fontName)))
-            {
-                return false;
-            }
-
-            if (letter.Value == null) continue;
-            if (letter.Value.StartsWith("(cid:", StringComparison.OrdinalIgnoreCase)) return false;
-            foreach (int cp in GetCodepoints(letter.Value))
-            {
-                if (IsMathCodepoint(cp)) return false;
-            }
-        }
-
-        return true;
+        return (double)nonAlphaCount / word.Letters.Count <= 0.3 && !IsMathWord(word);
     }
 
-    private static bool IsMathCodepoint(int codepoint)
+    /// <summary>A letter from a math font, one the PDF gives no character for, or a math symbol.</summary>
+    private static bool IsMathLetter(Letter letter)
     {
-        if ((codepoint >= 0x0370 && codepoint <= 0x03FF) || (codepoint >= 0x1F00 && codepoint <= 0x1FFF)) return true;
-        if (codepoint >= 0x2200 && codepoint <= 0x22FF) return true;
-        if (codepoint >= 0x2A00 && codepoint <= 0x2AFF) return true;
-        if (codepoint >= 0x2100 && codepoint <= 0x214F) return true;
-        if (codepoint >= 0x2190 && codepoint <= 0x21FF) return true;
-        if (codepoint >= 0x27F0 && codepoint <= 0x27FF) return true;
-        if (codepoint >= 0x2900 && codepoint <= 0x297F) return true;
-        if ((codepoint >= 0x27C0 && codepoint <= 0x27EF) || (codepoint >= 0x2980 && codepoint <= 0x29FF)) return true;
-        if (codepoint >= 0x1D400 && codepoint <= 0x1D7FF) return true;
-        return false;
+        if (letter.FontName != null && PdfParagraph.MathFontRegex.IsMatch(CleanFontName(letter.FontName))) return true;
+        if (letter.Value == null) return false;
+
+        return letter.Value.StartsWith("(cid:", StringComparison.OrdinalIgnoreCase) ||
+               letter.Value.EnumerateRunes().Any(rune => IsMathCodepoint(rune.Value));
     }
 
-    private static IEnumerable<int> GetCodepoints(string s)
-    {
-        if (string.IsNullOrEmpty(s)) yield break;
-        for (int i = 0; i < s.Length; i++)
-        {
-            if (i < s.Length - 1 && char.IsHighSurrogate(s[i]) && char.IsLowSurrogate(s[i + 1]))
-            {
-                yield return char.ConvertToUtf32(s[i], s[i + 1]);
-                i++;
-            }
-            else
-            {
-                yield return s[i];
-            }
-        }
-    }
+    private static readonly (int First, int Last)[] MathCodepointRanges =
+    [
+        (0x0370, 0x03FF), // Greek
+        (0x1F00, 0x1FFF), // Greek extended
+        (0x2100, 0x214F), // Letterlike symbols
+        (0x2190, 0x21FF), // Arrows
+        (0x2200, 0x22FF), // Mathematical operators
+        (0x27C0, 0x27EF), // Miscellaneous mathematical symbols A
+        (0x27F0, 0x27FF), // Supplemental arrows A
+        (0x2900, 0x297F), // Supplemental arrows B
+        (0x2980, 0x29FF), // Miscellaneous mathematical symbols B
+        (0x2A00, 0x2AFF), // Supplemental mathematical operators
+        (0x1D400, 0x1D7FF) // Mathematical alphanumeric symbols
+    ];
+
+    private static bool IsMathCodepoint(int codepoint) =>
+        Array.Exists(MathCodepointRanges, range => codepoint >= range.First && codepoint <= range.Last);
 }

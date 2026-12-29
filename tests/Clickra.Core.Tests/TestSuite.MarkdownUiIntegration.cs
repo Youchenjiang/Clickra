@@ -63,7 +63,7 @@ static partial class TestSuite
             Assert.Equal(key, keyItems[index]);
             Assert.Equal(icon, iconItems[index]);
         }
-        RequireInOrder(shell, "StringBuilder sb = new StringBuilder();", "sb.Append(SubArgs[idx]);", "var files = GetFiles(psi);", "foreach (var f in files)");
+        RequireInOrder(shell, "StringBuilder sb = new();", "sb.Append(SubArgs[idx]);", "var files = GetFiles(psi);", "foreach (var f in files)");
         Assert.True(shell.Contains("sb.Append(\" \\\"\").Append(f).Append(\"\\\"\");", StringComparison.Ordinal),
             "Explorer must quote each selected file path when forwarding a Markdown command.");
     }

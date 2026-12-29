@@ -15,10 +15,12 @@ static partial class TestSuite
 {
     private const string SampleRedactionToken = "tok-xyz-123";
     private const string ZhTwLang = "zh-TW";
+    private const string FixedDateLogFile = "clickra-2026-11-28.log";
 
     public static void RegisterClickraLogTests(TestRunner runner)
     {
         runner.Run("ClickraLog: redacts paths, secrets, query strings, and sensitive options", TestClickraLogRedaction);
+        runner.Run("ClickraLog: hides a key given for one run that was never saved", TestClickraLogHidesUnsavedRunKey);
         runner.Run("ClickraLog: unwraps nested, aggregate, and external process exceptions", TestClickraLogExceptionUnwrapping);
         runner.Run("ClickraLog: rotates at 5 MB and switches file on date change", TestClickraLogRotation);
         runner.Run("ClickraLog: cleans logs older than 14 days while keeping recent and non-log files", TestClickraLogRetentionCleanup);
@@ -74,6 +76,28 @@ static partial class TestSuite
         Assert.True(summary.Contains("pdfPassword=***", StringComparison.Ordinal), "pdfPassword must be ***.");
     }
 
+    private static void TestClickraLogHidesUnsavedRunKey()
+    {
+        string logDir = CreateTempLogDir();
+        try
+        {
+            var options = new Dictionary<string, object> { ["aiApiKey"] = SampleRedactionToken, ["aiModel"] = "sample-model" };
+            using (ClickraLog.BeginTask("translate-pdf", "0123", options: options))
+            {
+                ClickraLog.EnqueueForTests("ERROR", "test-key", $"sample-model rejected key {SampleRedactionToken}", null, logDir,
+                    new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.FromHours(8)));
+            }
+            ClickraLog.Flush();
+
+            string content = File.ReadAllText(Path.Combine(logDir, FixedDateLogFile));
+            Assert.True(content.Contains("sample-model rejected key ***", StringComparison.Ordinal), $"Expected the key to be hidden: {content}");
+        }
+        finally
+        {
+            DeleteTempLogDir(logDir);
+        }
+    }
+
     private static void TestClickraLogExceptionUnwrapping()
     {
         string logDir = CreateTempLogDir();
@@ -88,7 +112,7 @@ static partial class TestSuite
             ClickraLog.EnqueueForTests("ERROR", "test-ex", "operation failed", agg, logDir, new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.FromHours(8)));
             ClickraLog.Flush();
 
-            string logFile = Path.Combine(logDir, "clickra-2026-11-28.log");
+            string logFile = Path.Combine(logDir, FixedDateLogFile);
             Assert.True(File.Exists(logFile), "Expected log file to be created.");
             string content = File.ReadAllText(logFile);
             Assert.True(content.Contains("level-1 failure", StringComparison.Ordinal), "Must contain inner1.");
@@ -109,7 +133,7 @@ static partial class TestSuite
         try
         {
             var day1 = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Local);
-            string primary = Path.Combine(logDir, "clickra-2026-11-28.log");
+            string primary = Path.Combine(logDir, FixedDateLogFile);
             File.WriteAllBytes(primary, new byte[ClickraLog.MaxFileBytes]);
 
             string rotated = ClickraLog.ResolveLogFilePathForWrite(logDir, day1, 100, ClickraLog.MaxFileBytes);
@@ -187,7 +211,7 @@ static partial class TestSuite
             Task.WaitAll(t1, t2);
             ClickraLog.Flush(TimeSpan.FromSeconds(10));
 
-            string logFile = Path.Combine(logDir, "clickra-2026-11-28.log");
+            string logFile = Path.Combine(logDir, FixedDateLogFile);
             string[] lines = File.ReadAllLines(logFile);
             int headerCount = lines.Count(l => l.StartsWith("2026-11-28 11:00:00.000", StringComparison.Ordinal));
             Assert.Equal(1000L, (long)headerCount);

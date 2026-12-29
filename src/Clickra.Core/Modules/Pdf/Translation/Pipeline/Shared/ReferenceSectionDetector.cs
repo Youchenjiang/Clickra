@@ -8,7 +8,8 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
     {
         private static readonly Regex NumberedHeadingRegex = new(
             @"^(\d{1,2})\.\s*(?:REFERENCES?|BIBLIOGRAPHY|參考文獻)\s*\.?\s*$",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            RegexOptions.IgnoreCase | RegexOptions.Compiled,
+            TimeSpan.FromSeconds(1));
 
         public static bool IsHeadingText(string txt)
         {
@@ -58,7 +59,7 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
         public static bool IsReferenceParagraph(PdfParagraph para)
         {
             string txt = para.TextWithPlaceholders.Trim();
-            return Regex.IsMatch(txt, @"^\[\d+\]") ||
+            return Regex.IsMatch(txt, @"^\[\d+\]", RegexOptions.None, TimeSpan.FromSeconds(1)) ||
                    txt.Contains("http", StringComparison.OrdinalIgnoreCase) ||
                    txt.Contains("doi:", StringComparison.OrdinalIgnoreCase) ||
                    txt.Contains("www.", StringComparison.OrdinalIgnoreCase);
@@ -82,14 +83,14 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
                 txt.Contains("ACKNOWLEDGEMENT", StringComparison.OrdinalIgnoreCase))
                 return true;
 
-            if (Regex.IsMatch(txt, @"^\d{1,2}\.\s+[A-Za-z\u4e00-\u9fff]"))
+            if (Regex.IsMatch(txt, @"^\d{1,2}\.\s+[A-Za-z\u4e00-\u9fff]", RegexOptions.None, TimeSpan.FromSeconds(1)))
                 return true;
 
-            if (Regex.IsMatch(txt, @"^Appendix\s+[A-Z]", RegexOptions.IgnoreCase))
+            if (Regex.IsMatch(txt, @"^Appendix\s+[A-Z]", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
                 return true;
-            if (Regex.IsMatch(txt, @"^[A-Z]\s+Prompts\b", RegexOptions.IgnoreCase))
+            if (Regex.IsMatch(txt, @"^[A-Z]\s+Prompts\b", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
                 return true;
-            if (Regex.IsMatch(txt, @"^[A-Z]\.\d+\s", RegexOptions.IgnoreCase))
+            if (Regex.IsMatch(txt, @"^[A-Z]\.\d+\s", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
                 return true;
             // Do not terminate on a bare "A. Name" line. Bibliography entries
             // and wrapped author lists commonly begin that way; treating it as

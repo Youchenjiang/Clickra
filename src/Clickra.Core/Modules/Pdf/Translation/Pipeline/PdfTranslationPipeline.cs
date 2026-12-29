@@ -12,6 +12,16 @@ using PdfSharp.Pdf.IO;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 
+/// <summary>One PDF to translate: where it is, where the result goes, and which service does the work.</summary>
+public sealed record PdfTranslationRequest(string InputPath, string OutputPath, string TargetLanguage)
+{
+    /// <summary>Language of progress and error messages.</summary>
+    public string Language { get; init; } = ClickraSettings.DefaultEmpty;
+
+    /// <summary>The service the caller picked; null uses the saved one.</summary>
+    public TranslationEngineChoice? Engine { get; init; }
+}
+
 public static class PdfTranslationPipeline
 {
     /// <summary>Structured paragraph flags after the translation layout pipeline for one page.</summary>
@@ -48,13 +58,13 @@ public static class PdfTranslationPipeline
         ShouldProtectDiagramRegionFromParagraph = PdfOverlayMaskPlanner.ShouldProtectDiagramRegionFromParagraph
     };
 
-    public static void TranslatePdf(string inputPath, string outputPath, string targetLang, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default) =>
-        TranslatePdf(inputPath, outputPath, targetLang, ClickraSettings.DefaultEmpty, string.Empty, onProgress, cancellationToken);
-
-    public static void TranslatePdf(string inputPath, string outputPath, string targetLang, string language, string dataDirectory, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default)
+    public static void TranslatePdf(PdfTranslationRequest request, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default)
     {
+        string inputPath = request.InputPath;
+        string targetLang = request.TargetLanguage;
+        string language = request.Language;
         ClickraDebug.Clear();
-        string finalOutputPath = Path.GetFullPath(outputPath);
+        string finalOutputPath = Path.GetFullPath(request.OutputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(finalOutputPath) ?? ".");
         string partialOutputPath = finalOutputPath + ".partial";
         string healthPath = Path.Combine(
@@ -65,7 +75,7 @@ public static class PdfTranslationPipeline
         string providerName = string.Empty;
         int sourcePages = 0;
 
-        try { PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver(); } catch { }
+        UseClickraFonts();
         try
         {
             using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -89,9 +99,10 @@ public static class PdfTranslationPipeline
             PdfReferenceSectionBypasser.Apply(pageParagraphs, pageWidths, PdfPageReadingOrder.GetPageReadingOrder);
 
             onProgress?.Invoke(30, 100, Localization.T("pdf_progress_translating", language));
-            providerName = TranslationEngineFactory.Create().Name;
+            ITranslationEngine translator = TranslationEngineFactory.Create(request.Engine);
+            providerName = translator.Name;
             stageReport = PdfParagraphTranslationStage.TranslatePages(
-                pageParagraphs, inputPath, targetLang, language, dataDirectory, onProgress, operationToken);
+                pageParagraphs, translator, targetLang, language, onProgress, operationToken);
 
             if (System.IO.File.Exists(partialOutputPath)) System.IO.File.Delete(partialOutputPath);
             layoutSummary = PdfTranslatedPdfRebuilder.Rebuild(
@@ -180,6 +191,20 @@ public static class PdfTranslationPipeline
         }
     }
 
+    /// <summary>PDFsharp accepts a font resolver only once, before its first font is used.</summary>
+    private static void UseClickraFonts()
+    {
+        if (PdfSharp.Fonts.GlobalFontSettings.FontResolver is ClickraFontResolver) return;
+        try
+        {
+            PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ClickraFontResolver();
+        }
+        catch (Exception ex)
+        {
+            PdfTranslationFallbackLog.Skipped("Using the fonts PDFsharp already has", ex);
+        }
+    }
+
     /// <summary>Collects human-readable layout warnings from the rebuilt document
     /// diagnostics, one entry per violated health threshold.</summary>
     private static List<string> CollectLayoutWarnings(PdfTranslationLayoutSummary layoutSummary, int overflowEntries, int guardClipEntries)
@@ -258,12 +283,6 @@ public static class PdfTranslationPipeline
 
     public static string PostProcessTranslation(string originalText, string translatedText, string targetLang) =>
         TranslationPostProcessor.PostProcessTranslation(originalText, translatedText, targetLang);
-
-    // Compatibility surface for the existing figure regression contract. The
-    // classifier owns the implementation; keep this private forwarding method
-    // so older reflection-based tests continue to exercise the same rule.
-    private static bool IsLikelyBarChartAxisLabel(PdfParagraph para) =>
-        PdfChartLabelClassifier.IsLikelyBarChartAxisLabel(para);
 
     private static UglyToad.PdfPig.PdfDocument OpenPigDocument(string inputPath)
     {

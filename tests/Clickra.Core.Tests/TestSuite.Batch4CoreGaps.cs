@@ -61,12 +61,20 @@ static partial class TestSuite
             new() { Character = 'l', Left = 29, Right = 33, Bottom = 20, Top = 32 },
             new() { Character = 'o', Left = 33, Right = 41, Bottom = 20, Top = 32 }
         };
+        var para = new PdfParagraph { X0 = 0, Y0 = 0, X1 = 100, Y1 = 50 };
         List<RenderedChar>? matchedChars = PdfAnnotationTextMatcher.FindAnnotationCharacters(
-            renderedChars, "Hello", occurrenceIdx: 0, relCenterX: 0.25, relCenterY: 0.5, relWidth: 0.3,
-            paraX0: 0, paraY0: 0, paraWidth: 100, paraHeight: 50);
+            renderedChars,
+            new ParagraphAnnotationInfo
+            {
+                PdfAnnotation = null!,
+                Text = "Hello",
+                RelCenterX = 0.25,
+                RelCenterY = 0.5,
+                RelWidth = 0.3
+            },
+            para);
         Assert.True(matchedChars is { Count: 5 }, "FindAnnotationCharacters must match all 5 characters of 'Hello'.");
 
-        var para = new PdfParagraph { X0 = 0, Y0 = 0, X1 = 100, Y1 = 50 };
         var letters = new List<PdfLetter>
         {
             new() { Value = "H", Left = 10, Right = 18, Bottom = 20, Top = 32 }

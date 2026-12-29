@@ -2,31 +2,26 @@
 import argparse
 import fitz
 import re
-from _pdf_utils import has_cjk, ENG_RE, SOURCES, find_simplified_chars
+from _pdf_utils import has_cjk, ENG_RE, SOURCES, find_simplified_chars, line_text, text_lines
+
+CODE_LINE_RE = re.compile(r"(ParcelFileDescriptor|openFile|Listing|Vulnerable|return\s)")
 
 
 def body_spans(doc, page_idx, x_split=300):
-    page = doc[page_idx]
     left_body, right_body = [], []
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
+    for line in text_lines(doc[page_idx]):
+        text = line_text(line)
+        if not text or CODE_LINE_RE.search(text):
             continue
-        for line in b.get("lines", []):
-            line_text = "".join(s.get("text", "") for s in line.get("spans", []))
-            line_text = line_text.strip()
-            if not line_text:
-                continue
-            x0 = min(s["bbox"][0] for s in line["spans"])
-            if re.search(r"(ParcelFileDescriptor|openFile|Listing|Vulnerable|return\s)", line_text):
-                continue
-            is_cjk = has_cjk(line_text)
-            is_eng = bool(ENG_RE.search(line_text)) and not is_cjk
-            col = "right" if x0 > x_split else "left"
-            entry = (round(x0, 1), line_text[:100])
-            if is_cjk:
-                (right_body if col == "right" else left_body).append(("cjk", entry))
-            elif is_eng:
-                (right_body if col == "right" else left_body).append(("eng", entry))
+        if has_cjk(text):
+            language = "cjk"
+        elif ENG_RE.search(text):
+            language = "eng"
+        else:
+            continue
+        x0 = min(s["bbox"][0] for s in line["spans"])
+        column = right_body if x0 > x_split else left_body
+        column.append((language, (round(x0, 1), text[:100])))
     return left_body, right_body
 
 

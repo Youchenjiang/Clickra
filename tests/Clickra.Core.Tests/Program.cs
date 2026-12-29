@@ -6,15 +6,12 @@ string testDataDir = Path.Combine(TestSuite.GetTestDataRoot(), $"clickra-test-da
 Directory.CreateDirectory(testDataDir);
 Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", testDataDir);
 
-int benchIdx = Array.IndexOf(args, "--pdf-benchmark");
-if (benchIdx >= 0)
+if (args.Contains("--pdf-benchmark", StringComparer.Ordinal))
 {
-    string outDir = benchIdx + 1 < args.Length ? args[benchIdx + 1] : Path.Combine(testDataDir, "pdf-bench");
-    int extraIdx = Array.IndexOf(args, "--extra");
-    string? extraPath = extraIdx >= 0 && extraIdx + 1 < args.Length ? args[extraIdx + 1] : null;
-    int extraDirIdx = Array.IndexOf(args, "--extra-dir");
-    string? extraDir = extraDirIdx >= 0 && extraDirIdx + 1 < args.Length ? args[extraDirIdx + 1] : null;
-    return PdfCompressionBenchmark.RunCliBenchmark(outDir, extraPath, extraDir);
+    return PdfCompressionBenchmark.RunCliBenchmark(
+        ValueAfter("--pdf-benchmark") ?? Path.Combine(testDataDir, "pdf-bench"),
+        ValueAfter("--extra"),
+        ValueAfter("--extra-dir"));
 }
 
 // Mirrors tests/PdfRegression/run_translation_tests.py --require-fixtures:
@@ -34,27 +31,21 @@ if (guardsOnly && functionalOnly)
     return 2;
 }
 
-var filterMode = TestFilterMode.All;
-if (guardsOnly)
+TestFilterMode filterMode = (guardsOnly, functionalOnly) switch
 {
-    filterMode = TestFilterMode.GuardsOnly;
-}
-else if (functionalOnly)
-{
-    filterMode = TestFilterMode.FunctionalOnly;
-}
+    (true, _) => TestFilterMode.GuardsOnly,
+    (_, true) => TestFilterMode.FunctionalOnly,
+    _ => TestFilterMode.All,
+};
 
 if (clean)
 {
     var (dirs, files) = TestSuite.CleanStaleArtifacts(testDataDir);
     Console.WriteLine($"[Clean] Cleaned {dirs} stale directory(s) and {files} leftover artifact file(s).");
 }
-int filterIdx = Array.FindIndex(args, a => a.Equals("--filter", StringComparison.OrdinalIgnoreCase));
-string? nameFilter = filterIdx >= 0 && filterIdx + 1 < args.Length ? args[filterIdx + 1] : null;
-int repeatIdx = Array.FindIndex(args, a => a.Equals("--repeat", StringComparison.OrdinalIgnoreCase));
-int repeatCount = repeatIdx >= 0 && repeatIdx + 1 < args.Length && int.TryParse(args[repeatIdx + 1], out int r) ? Math.Max(1, r) : 1;
+int repeatCount = int.TryParse(ValueAfter("--repeat"), out int repeat) ? Math.Max(1, repeat) : 1;
 
-var runner = new TestRunner(requireFixtures, filterMode, nameFilter, repeatCount);
+var runner = new TestRunner(requireFixtures, filterMode, ValueAfter("--filter"), repeatCount);
 
 TestSuite.RegisterPentestGrayPromptTests(runner);
 TestSuite.RegisterFinalProjectTests(runner);
@@ -119,16 +110,13 @@ if (filterMode != TestFilterMode.FunctionalOnly)
 }
 runner.PrintSummary();
 
-try
-{
-    if (Directory.Exists(testDataDir))
-    {
-        Directory.Delete(testDataDir, recursive: true);
-    }
-}
-catch
-{
-    // Best-effort cleanup of the isolated data dir.
-}
+TestSuite.TryDeleteDirectory(testDataDir);
 
 return runner.Failures == 0 ? 0 : 1;
+
+// The argument right after an option, or null when the option is missing or comes last.
+string? ValueAfter(string option)
+{
+    int index = Array.FindIndex(args, arg => arg.Equals(option, StringComparison.OrdinalIgnoreCase));
+    return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+}

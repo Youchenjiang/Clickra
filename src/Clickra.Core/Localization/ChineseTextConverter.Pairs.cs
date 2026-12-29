@@ -1,5 +1,5 @@
-namespace Clickra.Core
-{
+namespace Clickra.Core;
+
     internal static partial class ChineseTextConverter
     {
         private static string[] BuildPairs()
@@ -7828,4 +7828,3 @@ namespace Clickra.Core
             return result.ToArray();
         }
     }
-}

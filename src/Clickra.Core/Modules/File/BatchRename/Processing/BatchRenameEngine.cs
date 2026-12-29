@@ -24,73 +24,53 @@ public static class BatchRenameEngine
             return new BatchRenamePlan([]);
         }
 
-        var sourcePathSet = new HashSet<string>(filePaths, StringComparer.OrdinalIgnoreCase);
-        var targetCountMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var preliminaryItems = new List<(string Source, string Directory, string OriginalName, string NewName, string NewPath)>(filePaths.Count);
-
-        int currentNumber = options.Numbering?.StartIndex ?? 1;
+        int number = options.Numbering?.StartIndex ?? 1;
         int step = options.Numbering?.Step ?? 1;
-
-        for (int i = 0; i < filePaths.Count; i++)
+        var renames = new List<ProposedRename>(filePaths.Count);
+        foreach (string source in filePaths)
         {
-            string sourcePath = filePaths[i];
-            string dir = Path.GetDirectoryName(sourcePath) ?? "";
-            string origName = Path.GetFileName(sourcePath);
-
-            string newName = TransformName(sourcePath, options, currentNumber);
-            string newPath = Path.Combine(dir, newName);
-
-            preliminaryItems.Add((sourcePath, dir, origName, newName, newPath));
-            targetCountMap[newPath] = targetCountMap.TryGetValue(newPath, out int count) ? count + 1 : 1;
-
-            currentNumber += step;
+            string newName = TransformName(source, options, number);
+            renames.Add(new ProposedRename(source, newName, Path.Combine(Path.GetDirectoryName(source) ?? "", newName)));
+            number += step;
         }
 
-        var finalItems = new List<RenameItem>(preliminaryItems.Count);
+        var sources = new HashSet<string>(filePaths, StringComparer.OrdinalIgnoreCase);
+        var sharedTargets = renames
+            .GroupBy(rename => rename.NewPath, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (source, _, origName, newName, newPath) in preliminaryItems)
+        return new BatchRenamePlan(renames.ConvertAll(rename =>
         {
-            if (!System.IO.File.Exists(source))
-            {
-                finalItems.Add(new RenameItem(source, origName, newName, newPath,
-                    RenameItemStatus.MissingSourceFile, "Source file does not exist."));
-                continue;
-            }
+            var (status, message) = CheckRename(rename, sources, sharedTargets);
+            return new RenameItem(
+                rename.Source, Path.GetFileName(rename.Source), rename.NewName, rename.NewPath, status, message);
+        }));
+    }
 
-            if (string.Equals(source, newPath, StringComparison.OrdinalIgnoreCase))
-            {
-                finalItems.Add(new RenameItem(source, origName, newName, newPath,
-                    RenameItemStatus.Unchanged, "Filename is unchanged."));
-                continue;
-            }
+    private readonly record struct ProposedRename(string Source, string NewName, string NewPath);
 
-            string? validationError = RenameSafetyGuard.ValidateFilename(newName);
-            if (validationError != null)
-            {
-                finalItems.Add(new RenameItem(source, origName, newName, newPath,
-                    RenameItemStatus.InvalidFilename, validationError));
-                continue;
-            }
+    private static (RenameItemStatus Status, string? Message) CheckRename(
+        ProposedRename rename, HashSet<string> sources, HashSet<string> sharedTargets)
+    {
+        if (!System.IO.File.Exists(rename.Source))
+            return (RenameItemStatus.MissingSourceFile, "Source file does not exist.");
 
-            if (targetCountMap[newPath] > 1)
-            {
-                finalItems.Add(new RenameItem(source, origName, newName, newPath,
-                    RenameItemStatus.ConflictDuplicateTarget, "Multiple files in this batch target the same filename."));
-                continue;
-            }
+        if (string.Equals(rename.Source, rename.NewPath, StringComparison.OrdinalIgnoreCase))
+            return (RenameItemStatus.Unchanged, "Filename is unchanged.");
 
-            if (System.IO.File.Exists(newPath) && !sourcePathSet.Contains(newPath))
-            {
-                finalItems.Add(new RenameItem(source, origName, newName, newPath,
-                    RenameItemStatus.ConflictExistingFile, "A file with this name already exists in the target directory."));
-                continue;
-            }
+        string? validationError = RenameSafetyGuard.ValidateFilename(rename.NewName);
+        if (validationError != null)
+            return (RenameItemStatus.InvalidFilename, validationError);
 
-            finalItems.Add(new RenameItem(source, origName, newName, newPath,
-                RenameItemStatus.Valid, null));
-        }
+        if (sharedTargets.Contains(rename.NewPath))
+            return (RenameItemStatus.ConflictDuplicateTarget, "Multiple files in this batch target the same filename.");
 
-        return new BatchRenamePlan(finalItems);
+        if (System.IO.File.Exists(rename.NewPath) && !sources.Contains(rename.NewPath))
+            return (RenameItemStatus.ConflictExistingFile, "A file with this name already exists in the target directory.");
+
+        return (RenameItemStatus.Valid, null);
     }
 
     /// <summary>Transforms a single file name according to the options.</summary>

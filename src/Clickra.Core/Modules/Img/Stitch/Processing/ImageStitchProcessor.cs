@@ -37,9 +37,7 @@ public class ImageStitchProcessor : MultiFileProcessorBase
         {
             _stitched?.Dispose();
             foreach (var img in _images)
-            {
-                try { img?.Dispose(); } catch { }
-            }
+                img.Dispose();
         }
     }
 

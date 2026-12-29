@@ -12,14 +12,12 @@ using Clickra.Core.Rendering;
 public class ImageToPdfProcessor : MultiFileProcessorBase
 {
     private PdfDocument? _doc;
-    private string? _outputPath;
     private string _language = "";
     private readonly List<IDisposable> _pageResources = new();
 
     public new void Process(List<string> files, string? outputPath, Dictionary<string, object>? options = null, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(outputPath)) throw new ArgumentException("Output path is required for image to PDF conversion.");
-        _outputPath = outputPath;
         _language = ExecutionLocalizationOptions.ReadLanguage(options);
         _doc = new PdfDocument();
         _pageResources.Clear();

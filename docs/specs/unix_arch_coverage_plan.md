@@ -1,6 +1,6 @@
 # 發布文字把關，與 macOS／Linux 剩餘平台
 
-> 狀態：計畫中（2026-12-17 使用者同意方向，三項決定見第 10 節）。
+> 狀態：已完成（PR #281，4.2.1.0 於 2026-12-29 發布；2026-12-17 使用者同意方向，三項決定見第 10 節）。
 > 里程碑：[F1-17] v4.0.0 Unified Cross-Platform Modern GUI（新增階段，不另立編號）。第一部分的工具工作掛在同一個 PR，不另開分支（使用者規則：相關的工具修正併入下一個功能分支）。
 > 上層計畫：[unix_feature_parity_plan.md](unix_feature_parity_plan.md)、[unix_pdf_render_plan.md](unix_pdf_render_plan.md)。
 > 寫本計畫前已對照 `AGENTS.md`、`.agent/guidelines.md`、`docs/development/release/release_guideline.md`、`docs/ROADMAP.md` 開頭。

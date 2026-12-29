@@ -46,6 +46,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - PDF 壓縮品質與回歸（`TestSuite.PdfCompression`、`PdfCompressionBenchmark`）：涵蓋 7 份合成樣本＋6 份公開真實樣本，驗證輸出不膨脹、PdfPig 逐頁解析、`ZLibStream` 全串流完整解碼（含 `/SMask`、內容串流、字型串流與 `/DecodeParms` `/Predictor` 原樣保留；已全面移除 PDFsharp `FlateDecode.Encode` `BestCompression`——該編碼自 `v3.6.0.0` 起於內容串流產生缺少結尾檢查碼的不完整 zlib，雖多數閱讀器仍能容錯顯示但嚴格 `zlib` 解壓會失敗，自 `v3.10.0.0` 起於 `/SMask` 則會導致 `Windows.Data.Pdf` 與 `PyMuPDF` 均繪出黑塊與雜訊）、CTM 繪製 DPI 計算與 `4×`/`128 px` 保護、反鋸齒截圖 top-16 `>= 70%` 無損分流、1 通道灰階 JPEG（含 `WicGrayscaleJpegEncoder` `1×1`/奇數寬/大圖與 NativeAOT CLI 實測）、`high` 相對 `save_only` 零像素差異、未加密/加密輸出解鎖與壓不動原因五語訊息。針對 4.1.3.0 既有之無損串流進度回呼並行競爭（`ReportLosslessProgress` 在多串流並行處理時缺少鎖保護，導致回報進度倒退或並行呼叫監聽器），已在 `NativePdfCompressionEngine` 加入 `progressLock` 序列化並強制單調遞增（commit `8f05b4fe`）。
 - 右鍵精簡視窗的主要狀態切換與五種選項畫面（分割、列印、批次重新命名、Markdown、PDF 轉圖片 620×420）的「取消＝不執行、不寫歷史」；補齊右鍵 pdf2img 選項展開、五語系圖片清晰度選項與 DPI 數值對應、記憶預設值存回、JPG 與 WebP 輸出檔案格式與 magic bytes 內容驗證測試；列印選項 `NumericUpDown` 與 `ComboBox` 高度及垂直置中一致驗證；三入口（右鍵、主視窗、CLI）空路徑防護、五語系歷史頁缺少檔名替代顯示與停用按鈕驗證、真實資料目錄隔離防護；以及五語系（`zh-TW`、`zh-CN`、`en`、`ja`、`ko`）下主視窗與精簡視窗之分割／列印雙擊放大預覽工具列邊界、視窗暫時放大（880×640）與關閉還原尺寸驗證。
 - 輸出檔名相同時自動編號（2026-12-29，PR #281）：Office 轉 PDF 的規劃（三個動作、既有 `(2)` 時接續編號）、PDF 分割（每頁一份、多段、頁碼範圍相同的兩段），以及 PDF 轉圖片（逐頁、單頁、拼接）都檢查既有檔案內容沒有被改動。`TestSuite.OutputNaming` 另外涵蓋：一個工作在另一個工作寫檔前規劃並完成、檔名被其他程序鎖住、取消後釋放檔名、三種改名原因的說明與歷史紀錄、分割檔的實際檔名，以及暫停後繼續時的檔名與說明；`TestSuite.PdfUnlockStep` 涵蓋有密碼的 PDF 分割與轉圖片的檔名；桌面測試涵蓋結果清單、歷史紀錄與安靜模式通知的內容。還沒測：真正的 Microsoft Office、網路磁碟機上由兩台電腦同時處理同一個資料夾、改名後超過路徑長度上限。
+- 技術債清理（2026-12-29，`refactor/tech-debt`）：PDF 壓縮的長測試拆成六個獨立測試（樣本、壓縮幅度、解除擁有者限制、保留列濾波、極高解析度、螢幕截圖），斷言與門檻不變。`TestSuite.UseCaseSettingsInjection` 用只存在記憶體裡的設定檢查九個用例，並防止用例再直接讀全域設定。`TestSuite.Translation` 完整翻譯一份 PDF，確認使用的是當次選的服務而不是儲存的服務；`TestSuite.ClickraLog` 確認只給這一次用的金鑰不會寫進日誌。發布流程另有守衛：附件檢查讀取的資料夾必須是下載附件的資料夾，單獨補發 .NET 工具的流程不能更動 Release 或 Store。
 
 ## 3. 還缺的（依風險排序）
 
@@ -82,7 +83,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 | `PowerShellHelper`、`LibreOfficeHelper`、`LibreOfficeEngineInstaller` | 30%～36% | 只測了組指令、解析輸出、錯誤分類、雜湊驗證；真的啟動 Office 或 LibreOffice 的部分沒有 |
 | `BatchRenameUseCase` | 40% | 規則組合還有缺 |
 | `PdfPageThumbnailRenderer` | 24% | Windows 內建 PDF 引擎的各種失敗路徑 |
-| `LegacyActiveRecordStore` | 0% | 讀舊版資料格式的相容程式；需要舊格式的範例資料 |
+| `LegacyActiveRecordStore` | — | 2026-12-29 已移除（`refactor/tech-debt`）：沒有任何地方再讀寫 `active.tmp`；仍測試舊檔案不讀也不刪 |
 | `compress-pdf`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）執行。同一份 2000×2000 擬真照片 PDF（10.79 MB）於 Windows（`11,316,414 → 198,225 bytes`，`98.25%`）、Ubuntu（`11,309,334 → 265,994 bytes`，`97.65%`）與 macOS（`11,314,934 → 271,564 bytes`，`97.60%`）皆通過 CI 實測，能力表開放為 `Available` |
 | `md2word`（非 Windows） | — | 已改由 `IBitmapService`（SkiaSharp）量測圖片尺寸。含圖片 `.md` 於 Windows、Ubuntu、macOS CI 皆產出 `cx=1905000, cy=1143000, ratio=1.667` 之 `.docx`，能力表開放為 `Available` |
 | 影像動作與格式（非 Windows） | — | `img2pdf`、`img-merge`、`img-stitch`、`img-compress` 與 `img-to-png`/`jpg`/`webp` 已由 SkiaSharp 實作並通過雙平台 CI 實測；輸入支援 JPEG/PNG/WebP/GIF/BMP，TIFF 與 HEIC/HEIF 解碼不支援（選檔階段攔截），輸出 `img-to-gif` 與 `img-to-heic` 維持停用（僅支援 Windows）。**Linux 限制**：目前 CLI 與 Desktop 採用不含 fontconfig 的 `SkiaSharp.NativeAssets.Linux.NoDependencies`，無法依字元查找系統字型，**不得用於繪製文字**（僅限影像解碼／縮放／編碼）。 |
@@ -98,6 +99,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。**多螢幕混合縮放情境**：本機若僅有單一主要顯示器或無法動態切換多螢幕 Per-Monitor DPI，跨螢幕拖曳視窗時的 Avalonia RenderScaling 動態重繪、以及實體雙螢幕右鍵首次出現是否閃爍屬於無法在 Headless 環境完整自動覆蓋的限制，需仰賴實機多螢幕驗證（定位純函式已於 `Clickra.Desktop.Tests` 驗證）。
 - macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（`Clickra.app`＋zip、Linux tarball）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫；**`ManagedGifEncoder`（macOS／Linux 共用 GIF 輸出）**：本機已通過 SkiaSharp GIF 解碼、少色無損（含透明與 ±1 相近色）、255/256/257 顏色邊界、LZW 邊界、漸層 PSNR 與 4000×3000 基準測試；**macOS `ImageIO`（HEIC 輸入輸出／TIFF 輸入）**：P/Invoke 封裝已建立，實機解編碼驗證標為「**待 CI 驗證**」；**Linux TIFF 輸入**：`BitMiracle.LibTiff.NET` 探測待 CI 驗證；**Intel Mac（`osx-x64`）CI runner `macos-15-intel` 預計於 2027-08-02 開始退場、2027-11-29 完全退役**（屆時須改由 Apple Silicon Rosetta 或實機驗證）；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
+- **關閉後清掉右鍵選單殘留程序**：守衛只檢查 `Program.cs` 有呼叫；要在 Windows 用右鍵選單開一次、關掉視窗後立刻從設定解除安裝，確認不會顯示仍在執行。
 
 ### 3.5 完全沒有量測的
 
@@ -108,7 +110,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 
 ### 3.6 該刪而不是該測的
 
-- `TaskProgressController.cs`（77 行）、`ConversionTaskProgressController.cs`（16 行）：舊進度視窗留下的，已沒有人呼叫。刪除要改 `src/`，併入下一個會升版的 PR。
+- 目前沒有。原本列在這裡的 `TaskProgressController.cs` 與 `ConversionTaskProgressController.cs` 已於 2026-12-29 移除（`refactor/tech-debt`）。
 
 ## 4. 測試怎麼寫（沿用計畫書的規則）
 

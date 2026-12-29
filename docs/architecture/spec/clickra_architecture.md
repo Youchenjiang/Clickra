@@ -250,7 +250,7 @@ flowchart TB
 
         Compat["ClickraStorage\ncompatibility facade"]
 
-        PersistenceOwners["Settings / History / Task records /\nParked transitions / Retention / Legacy active"]
+        PersistenceOwners["Settings / History / Task records /\nParked transitions / Retention"]
 
         Runtime["StorageRuntime"]
 
@@ -269,8 +269,6 @@ flowchart TB
         HistoryFile["history.log"]
 
         TaskFiles["task-*.tmp"]
-
-        LegacyFile["active.tmp"]
 
     end
 
@@ -352,8 +350,6 @@ flowchart TB
     Storage --> HistoryFile
 
     Storage --> TaskFiles
-
-    Storage --> LegacyFile
 
 ```
 
@@ -617,8 +613,6 @@ flowchart TB
 
 - `ConversionTaskLifecycle` for application-level task creation/completion/parking orchestration;
 
-- `ConversionTaskProgressController` for progress-index persistence, including compatibility writes.
-
 
 
 The PDF translation use case has migrated to `Modules.PdfTranslation.Application.TranslatePdfUseCase`; PDF compression has migrated to `Modules/PdfCompression`; PDF decryption has migrated to `Modules/PdfDecrypt`; PDF merging has migrated to `Modules/PdfMerge`; PDF splitting has migrated to `Modules/PdfSplit`; image conversion has migrated to `Modules/Image`; Office conversion has migrated to `Modules/Office`; Markdown document conversion has migrated to `Modules.Markdown`; settings gateways have migrated to `Modules.Settings.Application`; history/parked-task query and action gateways have migrated to `Modules.HistoryTasks.Application`. These continue to consume shared contracts where appropriate. UI surfaces still ask these owners to perform product operations instead of coordinating persistence or processor behavior themselves.
@@ -843,7 +837,7 @@ Shared conversion contracts, generic processor execution/localization helpers, `
 
 
 
-This migration establishes a clean, decoupled lifecycle boundary. `ConversionTaskLifecycle` orchestrates task recording, progression, completion, and rollback through `ITaskLifecycleRepository` rather than coupling directly to `ClickraStorage` or concrete store internals. Concrete persistence (`TaskRecordStore`, `TaskQueueStore`, `ParkedTaskCoordinator`, and legacy `active.tmp` compatibility) resides in `Clickra.Core.Storage` and implements `ITaskLifecycleRepository`.
+This migration establishes a clean, decoupled lifecycle boundary. `ConversionTaskLifecycle` orchestrates task recording, progression, completion, and rollback through `ITaskLifecycleRepository` rather than coupling directly to `ClickraStorage` or concrete store internals. Concrete persistence (`TaskRecordStore`, `TaskQueueStore`, and `ParkedTaskCoordinator`) resides in `Clickra.Core.Storage` and implements `ITaskLifecycleRepository`.
 
 
 
@@ -882,8 +876,6 @@ Important ownership includes:
 - `TaskRecordStore` — the `task-*.tmp` file format and record I/O;
 
 - `TaskQueueStore` — normal task lifecycle persistence over task records;
-
-- `LegacyActiveRecordStore` — the preserved `active.tmp` compatibility format and lifecycle;
 
 - `ParkedTaskCoordinator` — private/internal owner of parked-task atomic transitions;
 
@@ -956,8 +948,6 @@ Presentation code is intentionally shared in the Core assembly so Desktop and CL
 - `Modules.HistoryTasks.Presentation.HistoryPresentationController` / `HistoryFeed` — history/task state, derived wording, retention presentation, and available actions;
 
 - `Modules.Settings.Presentation.SettingsPresentationController` / `SettingDescriptor` — settings screen state, descriptors, bounds, and LibreOffice presentation actions;
-
-- `Presentation.Progress.TaskProgressController` — semantic progress and terminal-state owner;
 
 - `Presentation.Convert.ConvertCommandMetadata` — source-driven command metadata and color governance;
 
@@ -1072,13 +1062,9 @@ flowchart TB
 
     HistoryPresentation["Modules.HistoryTasks.Presentation\nHistoryPresentationController / HistoryFeed"]
 
-    ProgressPresentation["TaskProgressController"]
-
     HistoryQuery["Modules.HistoryTasks.Application\nHistoryQueryController / HistoryController"]
 
     Parked["Modules.HistoryTasks.Application\nParkedTaskController"]
-
-    Progress["ConversionTaskProgressController"]
 
     Lifecycle["ConversionTaskLifecycle"]
 
@@ -1094,8 +1080,6 @@ flowchart TB
 
     Coordinator["ParkedTaskCoordinator\nprivate atomic transition owner"]
 
-    Legacy["LegacyActiveRecordStore\nactive.tmp compatibility"]
-
     Pruner["TaskPruningCoordinator"]
 
 
@@ -1104,8 +1088,6 @@ flowchart TB
 
     CliUI --> HistoryPresentation
 
-    DesktopUI --> ProgressPresentation
-
 
 
 
@@ -1113,15 +1095,11 @@ flowchart TB
 
     HistoryPresentation --> Parked
 
-    ProgressPresentation --> Progress
-
 
 
     HistoryQuery --> Facade
 
     Parked --> Facade
-
-    Progress --> Facade
 
     Lifecycle --> Facade
 
@@ -1130,8 +1108,6 @@ flowchart TB
     Facade --> Queue
 
     Facade --> Coordinator
-
-    Facade --> Legacy
 
     Queue --> Records
 
@@ -1160,10 +1136,6 @@ Preserved behavior includes:
 - resume identity/index semantics;
 
 - retention semantics;
-
-- legacy `active.tmp` compatibility;
-
-- best-effort progress-index writes required by compatibility behavior.
 
 
 

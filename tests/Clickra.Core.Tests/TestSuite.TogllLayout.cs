@@ -70,7 +70,7 @@ static partial class TestSuite
                     region.Y1 <= explanation.Y0 ||
                     region.X1 <= explanation.X0 ||
                     region.X0 >= explanation.X1),
-                $"Figure 2 clip must not overlap equation 1 explanation at " +
+                "Figure 2 clip must not overlap equation 1 explanation at " +
                 $"[{explanation.X0:F1},{explanation.Y0:F1},{explanation.X1:F1},{explanation.Y1:F1}].");
         });
 

@@ -17,6 +17,10 @@ public sealed class PdfToImageUseCase : PerFileConversionUseCaseBase
 {
     public const string CommandName = "pdf2img";
 
+    private readonly IConversionSettings _settings;
+
+    public PdfToImageUseCase(IConversionSettings? settings = null) => _settings = settings ?? SavedConversionSettings.Instance;
+
     public override string Command => CommandName;
     protected override string UseCaseName => nameof(PdfToImageUseCase);
     protected override string InputRequirementError => "At least one PDF file is required.";
@@ -37,9 +41,9 @@ public sealed class PdfToImageUseCase : PerFileConversionUseCaseBase
         }
 
         // Whatever the caller leaves out comes from 設定 › 功能預設值 (right-click runs pass nothing).
-        normalized.TryAdd(PdfToImageOptions.FormatOptionKey, SettingsController.PdfToImageFormat);
-        normalized.TryAdd(PdfToImageOptions.DpiOptionKey, SettingsController.PdfToImageDpi);
-        normalized.TryAdd(PdfToImageOptions.StitchOptionKey, SettingsController.PdfToImageStitch);
+        normalized.TryAdd(PdfToImageOptions.FormatOptionKey, _settings.PdfToImageFormat);
+        normalized.TryAdd(PdfToImageOptions.DpiOptionKey, _settings.PdfToImageDpi);
+        normalized.TryAdd(PdfToImageOptions.StitchOptionKey, _settings.PdfToImageStitch);
 
         string format = PdfToImageOptions.NormalizeFormat(
             normalized.TryGetValue(PdfToImageOptions.FormatOptionKey, out var f) ? f as string : null);

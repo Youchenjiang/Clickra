@@ -5,7 +5,6 @@ import argparse
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 from pdf_test_common import ROOT, SOURCE_DIR, SOURCE_MAP, TRANSLATED_DIR, TRANSLATED_MAP
 

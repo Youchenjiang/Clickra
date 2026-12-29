@@ -58,7 +58,7 @@ internal static class PdfTableMisclassifiedProseCleanup
 
     private static bool IsProseTextPattern(PdfParagraph para, string txt)
     {
-        if (txt.StartsWith("•") || txt.StartsWith("·") ||
+        if (txt.StartsWith('•') || txt.StartsWith('·') ||
             txt.StartsWith("To sum up", StringComparison.OrdinalIgnoreCase)) return true;
 
         if (txt.StartsWith("and ", StringComparison.OrdinalIgnoreCase) && para.Height <= 20) return true;

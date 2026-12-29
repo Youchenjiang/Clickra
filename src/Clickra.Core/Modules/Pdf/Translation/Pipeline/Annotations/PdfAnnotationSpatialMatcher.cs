@@ -83,50 +83,37 @@ internal static class PdfAnnotationSpatialMatcher
         double lineTolerance = 4.0;
 
         var lineChars = cleanRendered
-            .Select((rc, idx) => (rc, idx))
-            .Where(t => Math.Abs(((t.rc.Bottom + t.rc.Top) / 2.0) - bestLineY) <= lineTolerance)
+            .Where(rc => Math.Abs(((rc.Bottom + rc.Top) / 2.0) - bestLineY) <= lineTolerance)
             .ToList();
-        if (lineChars.Count == 0)
-        {
-            lineChars = cleanRendered.Select((rc, idx) => (rc, idx)).ToList();
-        }
 
-        int bestStart = 0;
+        List<RenderedChar>? best = null;
         double minDist = double.MaxValue;
         for (int start = 0; start < lineChars.Count; start++)
         {
-            var cluster = new List<RenderedChar>();
-            double usedWidth = 0;
-            for (int j = start; j < lineChars.Count; j++)
-            {
-                cluster.Add(lineChars[j].rc);
-                usedWidth += lineChars[j].rc.Right - lineChars[j].rc.Left;
-                if (usedWidth >= targetWidth) break;
-            }
-            if (cluster.Count == 0) continue;
-
-            double cx = cluster.Average(rc => (rc.Left + rc.Right) / 2.0);
-            double cy = cluster.Average(rc => (rc.Bottom + rc.Top) / 2.0);
-            double dx = cx - targetPdfX;
-            double dy = cy - targetPdfY;
+            var run = TakeWidth(lineChars, start, targetWidth);
+            double dx = run.Average(rc => (rc.Left + rc.Right) / 2.0) - targetPdfX;
+            double dy = run.Average(rc => (rc.Bottom + rc.Top) / 2.0) - targetPdfY;
             double dist = dx * dx + dy * dy;
             if (dist < minDist)
             {
                 minDist = dist;
-                bestStart = start;
+                best = run;
             }
         }
+        return best;
+    }
 
-        var result = new List<RenderedChar>();
-        double widthUsed = 0;
-        for (int j = bestStart; j < lineChars.Count; j++)
+    /// <summary>The characters from <paramref name="start"/> on that together fill the wanted width.</summary>
+    private static List<RenderedChar> TakeWidth(List<RenderedChar> chars, int start, double width)
+    {
+        var run = new List<RenderedChar>();
+        double used = 0;
+        for (int i = start; i < chars.Count && used < width; i++)
         {
-            result.Add(lineChars[j].rc);
-            widthUsed += lineChars[j].rc.Right - lineChars[j].rc.Left;
-            if (widthUsed >= targetWidth) break;
+            run.Add(chars[i]);
+            used += chars[i].Right - chars[i].Left;
         }
-
-        return result.Count > 0 ? result : null;
+        return run;
     }
 
     private static double GetOccurrenceCenterDistance(

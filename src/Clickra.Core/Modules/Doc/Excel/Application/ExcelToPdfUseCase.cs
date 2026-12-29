@@ -1,4 +1,5 @@
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Doc.Excel.Application;
@@ -10,6 +11,11 @@ using Clickra.Core.Modules.Doc.Excel.Processing;
 public sealed class ExcelToPdfUseCase : OfficeToPdfUseCaseBase
 {
     public const string CommandName = "excel2pdf";
+
+    public ExcelToPdfUseCase(IConversionSettings? settings = null)
+        : base(settings)
+    {
+    }
 
     public override string Command => CommandName;
 

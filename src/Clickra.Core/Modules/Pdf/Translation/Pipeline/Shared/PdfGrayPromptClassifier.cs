@@ -23,17 +23,18 @@ internal static class PdfGrayPromptClassifier
         if (string.IsNullOrWhiteSpace(txt)) return false;
         if (!IsGrayPromptBoxTitleParagraph(para)) return false;
         if (txt.Contains("(Simplified)", StringComparison.OrdinalIgnoreCase)) return true;
-        if (Regex.IsMatch(txt, @"\bPrompt\s*(?:\(Simplified\))?\s*$", RegexOptions.IgnoreCase))
+        if (Regex.IsMatch(txt, @"\bPrompt\s*(?:\(Simplified\))?\s*$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         {
             return true;
         }
-        if (Regex.IsMatch(txt, @"\bExample\s*$", RegexOptions.IgnoreCase))
+        if (Regex.IsMatch(txt, @"\bExample\s*$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         {
             return true;
         }
         if (Regex.IsMatch(txt,
                 @"(?:^|\b)(?:Prompt\s+for|System Message|Role-?play|\bCoT\b|Structured Output\b|Analysis Prompt\b)",
-                RegexOptions.IgnoreCase))
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1)))
         {
             return true;
         }

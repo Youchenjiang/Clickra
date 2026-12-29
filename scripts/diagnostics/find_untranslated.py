@@ -30,6 +30,11 @@ REF_TERMINATORS = re.compile(
 )
 
 
+TABLE_CAPTION_RE = re.compile(r"^(?:Table|TABLE|表)\s*\d+")
+SENTENCE_WORDS = ("in", "see", "shown", "of", "and", "or", "from", "on", "with",
+                  "below", "above", "shows", "depicts", "illustrates", "to", "for", "at", "using", "the")
+
+
 def get_gray_regions(page):
     regions = []
     for d in page.get_drawings():
@@ -65,19 +70,14 @@ def in_references_section(page_texts, page_idx):
 
 
 def is_table_page(page):
-    text = page.get_text()
-    for line in text.splitlines():
-        line_s = line.strip()
-        if re.match(r"^(?:Table|TABLE|表)\s*\d+", line_s):
-            words = line_s.split()
-            if words[0] in ("Table", "TABLE", "表") or re.match(r"^(?:Table|TABLE|表)\s*\d+", line_s):
-                prev_words = ("in", "see", "shown", "of", "and", "or", "from", "on", "with",
-                              "below", "above", "shows", "depicts", "illustrates", "to", "for", "at", "using", "the")
-                if len(words) > 1 and words[0].lower() in prev_words:
-                    continue
-                if len(words) > 1 and words[1].lower() in prev_words:
-                    continue
-                return True
+    """A line such as "Table 3 Results" is a caption; "Table 3 shows ..." is a sentence."""
+    for line in page.get_text().splitlines():
+        text = line.strip()
+        if not TABLE_CAPTION_RE.match(text):
+            continue
+        words = text.split()
+        if len(words) == 1 or words[1].lower() not in SENTENCE_WORDS:
+            return True
     return False
 
 

@@ -14,7 +14,6 @@ public class PdfMergeProcessor : MultiFileProcessorBase
 {
     private readonly object _syncLock = new();
     private PdfDocument? _outDoc;
-    private string? _outputPath;
     private string _language = "";
 
     public new void Process(List<string> files, string? outputPath, Dictionary<string, object>? options = null, Action<int, int, string>? onProgress = null, CancellationToken cancellationToken = default)
@@ -22,7 +21,6 @@ public class PdfMergeProcessor : MultiFileProcessorBase
         if (string.IsNullOrEmpty(outputPath)) throw new ArgumentException("Output path is required for PDF merge.");
         lock (_syncLock)
         {
-            _outputPath = outputPath;
             _language = ExecutionLocalizationOptions.ReadLanguage(options);
             _outDoc = new PdfDocument();
             try

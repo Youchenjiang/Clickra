@@ -38,10 +38,10 @@
 
 依目前規劃順序執行（實際版本號於開 PR 時依 [release_guideline.md](development/release/release_guideline.md) 決定）：
 
-1. **跨平台剩餘項目（規則為 4.2 之前完成）**：4.2.0.0（PR #280）發布時仍未完成 Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、macOS／Linux GIF 輸出、macOS HEIC／TIFF 支援；本分支以 **4.2.1.0（Patch）** 補齊剩餘架構套件與 GIF 輸出（macOS ImageIO 進行中），仍不做項目為 Linux HEIC（無相容授權方案）與 macOS 簽章（維持未簽章預覽），見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
-2. **技術債清理（獨立重構分支）**：以獨立重構分支處理技術債表未結案的 `D4`、`D5`、`D12–D21`（排在 `feat/unix-arch-coverage` 之後）。
+1. **跨平台剩餘項目（規則為 4.2 之前完成）：已於 4.2.1.0 完成**（PR #281，2026-12-29 發布）：Intel Mac（`osx-x64`）、ARM64 Linux（`linux-arm64`）、macOS／Linux GIF 輸出、macOS HEIC／TIFF 支援；仍不做項目為 Linux HEIC（無相容授權方案）與 macOS 簽章（維持未簽章預覽），見下方 `[F1-17]` 與 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。
+2. **技術債清理（`refactor/tech-debt`）：已完成**：技術債表的 `D4`、`D5`、`D12–D21` 全部結案（2026-12-29），轉檔結果不變；同一分支另修正翻譯沒有使用當次所選服務的問題，以及發布流程的附件檢查。使用者另指示一併清完 SonarCloud 的 302 個與 DeepSource 的 42 個舊問題（`D29`、`D30`），並處理沒人呼叫的程式（`D31`）；架構圖仍是 3.x 版面，需在 Windows 重畫（`D32`）。
 3. **Office 改走 COM**：Word／Excel／PowerPoint 轉 PDF 改以 NativeAOT 相容 COM 呼叫，免除 PowerShell 啟動成本與閃退風險（見下方 `[F3-6]` 及 [office_com_direct_plan.md](specs/office_com_direct_plan.md)）。
-4. **待接縫與兩個無人呼叫的檔案**：補齊受測接縫並清理或接回未使用的程式碼（詳見 [testing_status.md](development/testing_status.md)）。
+4. **待接縫**：補齊受測接縫；原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除（詳見 [testing_status.md](development/testing_status.md)）。
 5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
 6. **合併縮圖與預覽、功能圖示**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。
 
@@ -169,7 +169,7 @@
 
 - [ ] **[F1-17] v4.0.0 Unified Cross-Platform Modern GUI**：統一跨平台現代 XAML 介面。
 
-    - [ ] **階段：發布文字把關與 macOS／Linux 剩餘架構／格式（`feat/unix-arch-coverage`，目標版本 4.2.1.0）**：補齊 4.2.0.0 發布時尚未完成的 `osx-x64`、`linux-arm64`（CI 已通過）、GIF 輸出（`ManagedGifEncoder` 精確＋Median-Cut 調色盤與單元測試完成）及 macOS `ImageIO` P/Invoke 封裝（待 CI 實測）；Linux HEIC 與 macOS 簽章不做，詳見 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。另併入結果用詞統一與輸出檔名自動改名（[result_wording_plan.md](specs/result_wording_plan.md)）及精簡視窗多檔密碼一次取消／關閉確認（[compact_password_bulk_plan.md](specs/compact_password_bulk_plan.md)）。
+    - [x] **階段：發布文字把關與 macOS／Linux 剩餘架構／格式（`feat/unix-arch-coverage`，PR #281，4.2.1.0 於 2026-12-29 發布）**：補齊 4.2.0.0 發布時尚未完成的 `osx-x64`、`linux-arm64`（CI 已通過）、GIF 輸出（`ManagedGifEncoder` 精確＋Median-Cut 調色盤與單元測試完成）及 macOS `ImageIO` P/Invoke 封裝（CI 已通過）；Linux HEIC 與 macOS 簽章不做，詳見 [unix_arch_coverage_plan.md](specs/unix_arch_coverage_plan.md)。另併入結果用詞統一與輸出檔名自動改名（[result_wording_plan.md](specs/result_wording_plan.md)）及精簡視窗多檔密碼一次取消／關閉確認（[compact_password_bulk_plan.md](specs/compact_password_bulk_plan.md)）。
 
     - 規範詳見：[4.0 跨平台總計畫 (v4_cross_platform_master_plan.md)](specs/v4_cross_platform_master_plan.md)、[macOS 與 Linux 功能補齊與右鍵計畫 (unix_feature_parity_plan.md)](specs/unix_feature_parity_plan.md)、[macOS 與 Linux 桌面版計畫 (unix_desktop_plan.md)](specs/unix_desktop_plan.md)、[4.0 上線計畫 (v4_release_plan.md)](specs/archive/v4_release_plan.md)、[主視窗排隊計畫 (main_window_queue_plan.md)](specs/main_window_queue_plan.md)、[錯誤日誌計畫 (error_log_plan.md)](specs/error_log_plan.md)、[桌面端右鍵執行計畫 (context_menu_desktop_plan.md)](specs/context_menu_desktop_plan.md)、[4.0 桌面端版面規格 (v4_desktop_ui_layout.md)](specs/v4_desktop_ui_layout.md)、[4.0 桌面多語系計畫 (v4_localization_plan.md)](specs/v4_localization_plan.md)、[文案指南 (ui_writing_guide.md)](specs/ui_writing_guide.md)、[PDF 當場解鎖計畫 (pdf_password_unlock_plan.md)](specs/pdf_password_unlock_plan.md)、[功能圖示識別度計畫 (feature_icon_recognition_plan.md)](specs/feature_icon_recognition_plan.md)、[Office COM 直調計畫 (office_com_direct_plan.md)](specs/office_com_direct_plan.md)、[PowerPoint 使用者實例計畫 (powerpoint_user_instance_plan.md)](specs/powerpoint_user_instance_plan.md) 與 [補齊測試覆蓋計畫 (test_coverage_plan.md)](specs/test_coverage_plan.md)、[刪除舊介面原始碼計畫 (remove_legacy_ui_plan.md)](specs/remove_legacy_ui_plan.md)。
 
@@ -567,7 +567,7 @@
 
     - 新增 `FileTypes` UI 檔案類型註冊表（pdf / word / excel / ppt / image），為 Fluent 儀表板重設計提供基礎。
 
-    - Legacy `active.tmp` API 暫時保留，待 Clickra.CLI 遷移後移除。
+    - Legacy `active.tmp` API 暫時保留，待 Clickra.CLI 遷移後移除（已於 2026-12-29 `refactor/tech-debt` 移除）。
 
 - [x] **[R1-6] Dev Scaffolding Cleanup**：開發期清理與工具目錄收斂（v3.12.0 / 2026/10 完成）。
 
@@ -595,24 +595,24 @@
 
 | # | 優先 | 問題 | 位置 | 建議 |
 |---|---|---|---|---|
-| D4 | ⚪ | `LegacyActiveRecordStore` / `ConversionTaskProgressController` 仍保留舊相容紀錄寫入 | `Core/Storage/LegacyActiveRecordStore.cs`、`Core/Application/ConversionTaskProgressController.cs` | 與 `TaskProgressController.cs` 一併於下次會升版的 `refactor/` 移除或評估保留邊界 |
-| D5 | ⚪ | 多個模組的用例直接呼叫靜態 `SettingsController` 讀全域設定，而非由呼叫端傳入 | `OfficeToPdfUseCaseBase.cs`、`ImageFormatConvertUseCase.cs`、`ImgCompressUseCase.cs`、`TranslatePdfUseCase.cs`、`MarkdownConversionUseCaseBase.cs`、`CompressPdfUseCase.cs`、`DecryptPdfUseCase.cs` | 若重構請求選項傳遞時可順便改由呼叫端注入 |
+| D4 | ✅ | `LegacyActiveRecordStore` / `ConversionTaskProgressController` 仍保留舊相容紀錄寫入 | `Core/Storage/LegacyActiveRecordStore.cs`、`Core/Application/ConversionTaskProgressController.cs` | 與 `TaskProgressController.cs` 一併於下次會升版的 `refactor/` 移除或評估保留邊界；2026-12-29 已結案（`refactor/tech-debt`）：移除 `LegacyActiveRecordStore`、`ConversionTaskProgressController` 與 `TaskProgressController`；`src/` 已沒有任何地方讀寫 `active.tmp`，完成的工作一直都另外寫進 `history.log`，升級後不會少資料。舊版留下的 `active.tmp` 不讀也不刪（保留測試） |
+| D5 | ✅ | 多個模組的用例直接呼叫靜態 `SettingsController` 讀全域設定，而非由呼叫端傳入 | `OfficeToPdfUseCaseBase.cs`、`ImageFormatConvertUseCase.cs`、`ImgCompressUseCase.cs`、`TranslatePdfUseCase.cs`、`MarkdownConversionUseCaseBase.cs`、`CompressPdfUseCase.cs`、`DecryptPdfUseCase.cs` | 若重構請求選項傳遞時可順便改由呼叫端注入；2026-12-29 已結案（`refactor/tech-debt`）：新增 `IConversionSettings`，由 `ConversionUseCases` 統一傳給九個用例（表列七個，加上 `PrintPdfUseCase`、`PdfToImageUseCase`），並加守衛測試防止再直接讀 `SettingsController` |
 | D6 | ✅ | `LinuxContextMenuService.cs:99`（`csharpsquid:S3267` MINOR）：`foreach` 迴圈可簡化為 LINQ `Where` | `src/Clickra.Core/Modules/Sys/Settings/Application/LinuxContextMenuService.cs` | 2026-12-11 已處理：將篩選條件併入 `.Where(...)` |
 | D7 | ✅ | `MacOsServicesProvider.cs:109`（`csharpsquid:S1192` MINOR）：`'MacOsServices'` 字串重複 4 次 | `src/Clickra.Desktop/Platform/MacOsServicesProvider.cs` | 2026-12-11 已處理：抽出 `LogCategory` 常數 |
 | D8 | ✅ | `PdfCompressionEngine.cs:137,147`（`csharpsquid:S1192` MINOR ×2）：`'after'`（5 次）與 `'before'`（4 次）參數鍵字面量重複 | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfCompressionEngine.cs` | 2026-12-11 已處理：抽出 `beforeParam`／`afterParam` 區域常數 |
 | D9 | ✅ | `TestSuite.PdfCompression.cs:85`（`csharpsquid:S1192` MINOR）：`'zh-TW'` 字串重複 4 次 | `tests/Clickra.Core.Tests/TestSuite.PdfCompression.cs` | 2026-12-11 已處理：抽出 `zhTwLocale` 區域常數 |
 | D10 | ✅ | `ActionOptionsViewModel.cs:358`（`csharpsquid:S2325` MINOR）：`PlatformDisabledImageFormatsText` 可改為 `static` | `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` | 2026-12-11 已處理：補上 `SuppressMessage("SonarQube", "S2325", ...)`（Avalonia XAML 編譯繫結需使用執行個體屬性） |
 | D11 | ✅ | `verify_cli_parity.py:20,193,225`（`python:S3776` 複雜度 16/15、`python:S1192` `"small.jpg"`×3 與 `"<HHII"`×9，CRITICAL ×3） | `scripts/verify_cli_parity.py` | 2026-12-11 已處理：抽出 `_build_png_row`、常數與 `tiff_entries` 迴圈 |
-| D12 | ⚪ | `PdfImageStreamCodec.IsSupportedJpegStream` 圈複雜度 35、`ProcessSingleImage` 圈複雜度 26（DeepSource C#） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-11 暫不硬拆：PR #279 優先確保三平台壓縮行為一致與畫質下限正確，待後續壓縮改進 PR 一併拆分 JPEG marker 解析與決策子流程 |
-| D13 | ⚪ | `PdfCompressionBenchmark.InspectPdf` 圈複雜度 28 與複雜三元運算（DeepSource C# / SonarQube `S3776`） | `tests/Clickra.Core.Tests/PdfCompressionBenchmark.cs` | 2026-12-11 暫不硬拆：屬測試基準與報告輸出工具，待測試架構整併時拆分 |
-| D14 | ⚪ | `PdfCompressionSampleCorpus` 重複建立 `StringBuilder` 與 `S3776` 複雜度 21（DeepSource C# / SonarQube） | `tests/Clickra.Core.Tests/PdfCompressionSampleCorpus.cs` | 2026-12-11 暫不硬拆：屬七類測試樣本產生器，待測試架構整併時重構；另含 `S3267`（L32）與 `S1192`（L75 `'/DeviceRGB'`×8、L84 `'/XObject'`×8） |
-| D15 | ⚪ | `PdfCompressionEngine.Optimize` `csharpsquid:S3776`（複雜度 20/15，CRITICAL） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfCompressionEngine.cs:34` | 2026-12-12 補錄（PR #279）：待後續壓縮重構拆出檔案掃描／報表收斂子步驟 |
-| D16 | ⚪ | `PdfDrawnImageAnalyzer` `S3776`×3（L49 16/15、L76 28/15、L149 29/15）、`S107`（L149 8 參數）、`S8969`（L58 `!`） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfDrawnImageAnalyzer.cs` | 2026-12-12 補錄（PR #279）：CTM 矩陣分析流程待後續獨立拆函式與封裝選項物件 |
-| D17 | ⚪ | `PdfImageStreamCodec` 其餘 SonarQube 項目：`S3776`×5（L61/368/766/846/915）、`S107`×5（8–10 參數）、`S1854`×2（L353/823）、`S1172`（L846 `document`）、`S8969`×5、`S1192`（L87 `'/Image'`×5） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-12 補錄（PR #279）：與 D12 合併於後續壓縮重構時引入工作項目 context record 並清理冗餘賦值 |
-| D18 | ⚪ | `PdfLosslessStreamOptimizer` `S3776`×2（L47 36/15、L554 18/15）、`S107`（L437 8 參數）、`S1854`（L168 `decoded`）、`S1172`（L474 `document`）、`S8969`×3、`S1192`（L153）、`S3267`（L559） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfLosslessStreamOptimizer.cs` | 2026-12-12 補錄（PR #279）：待無損串流最佳化模組重構時一併拆分 |
-| D19 | ⚪ | `ManagedPixelResizer` `S107`×3（L106 13 參數、L149 9 參數、L205 10 參數） | `src/Clickra.Core/Rendering/ManagedPixelResizer.cs` | 2026-12-12 補錄（PR #279）：可於後續重構為 `ResampleSpanPlan` readonly struct 封裝軸向權重參數 |
-| D20 | ⚪ | `fetch_pdf_public_samples.py` `python:S1192`×2（L20 `"CC BY-SA 4.0"`×3、L28 `"CC BY 4.0"`×3，CRITICAL） | `scripts/fetch_pdf_public_samples.py` | 2026-12-12 補錄（PR #279）：抽出授權字串常數即可 |
-| D21 | ⚪ | 測試專案 SonarQube 項目：`PdfCompressionBenchmark`（`S3776`×4、`S107`×2、`S3267`×2）、`Program.cs`（`S3776` 20/15）、`TestSuite.BitmapService.cs`（L25 `S3776` 24/15）、`TestSuite.PdfCompression.cs`（L34 `S3776` 45/15、`S1192`×12） | `tests/Clickra.Core.Tests/` | 2026-12-12 補錄（PR #279）：與 D13／D14 併入後續測試架構整併處理 |
+| D12 | ✅ | `PdfImageStreamCodec.IsSupportedJpegStream` 圈複雜度 35、`ProcessSingleImage` 圈複雜度 26（DeepSource C#） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-11 暫不硬拆：PR #279 優先確保三平台壓縮行為一致與畫質下限正確，待後續壓縮改進 PR 一併拆分 JPEG marker 解析與決策子流程；2026-12-29 已結案（`refactor/tech-debt`）：JPEG 標頭解析拆成逐段讀取，單張圖片的流程拆成讀取、分類、編碼、選擇四步 |
+| D13 | ✅ | `PdfCompressionBenchmark.InspectPdf` 圈複雜度 28 與複雜三元運算（DeepSource C# / SonarQube `S3776`） | `tests/Clickra.Core.Tests/PdfCompressionBenchmark.cs` | 2026-12-11 暫不硬拆：屬測試基準與報告輸出工具，待測試架構整併時拆分；2026-12-29 已結案（`refactor/tech-debt`）：`InspectPdf` 改為依串流種類分組統計，複雜三元運算移入具名函式；報告與比對圖片前後完全相同 |
+| D14 | ✅ | `PdfCompressionSampleCorpus` 重複建立 `StringBuilder` 與 `S3776` 複雜度 21（DeepSource C# / SonarQube） | `tests/Clickra.Core.Tests/PdfCompressionSampleCorpus.cs` | 2026-12-11 暫不硬拆：屬七類測試樣本產生器，待測試架構整併時重構；另含 `S3267`（L32）與 `S1192`（L75 `'/DeviceRGB'`×8、L84 `'/XObject'`×8）；2026-12-29 已結案（`refactor/tech-debt`）：頁面與圖片物件改由共用函式建立，PDF 名稱集中到 `PdfKey`；七份樣本前後位元組完全相同 |
+| D15 | ✅ | `PdfCompressionEngine.Optimize` `csharpsquid:S3776`（複雜度 20/15，CRITICAL） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfCompressionEngine.cs:34` | 2026-12-12 補錄（PR #279）：待後續壓縮重構拆出檔案掃描／報表收斂子步驟；2026-12-29 已結案（`refactor/tech-debt`）：`Compress` 拆成寫出壓縮檔與選擇要發布的檔案兩步，進度文字集中到一個類別 |
+| D16 | ✅ | `PdfDrawnImageAnalyzer` `S3776`×3（L49 16/15、L76 28/15、L149 29/15）、`S107`（L149 8 參數）、`S8969`（L58 `!`） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfDrawnImageAnalyzer.cs` | 2026-12-12 補錄（PR #279）：CTM 矩陣分析流程待後續獨立拆函式與封裝選項物件；2026-12-29 已結案（`refactor/tech-debt`）：改為每個 PDF 繪圖指令一個函式，掃描結果集中在一個物件；圖片繪製尺寸前後相同 |
+| D17 | ✅ | `PdfImageStreamCodec` 其餘 SonarQube 項目：`S3776`×5（L61/368/766/846/915）、`S107`×5（8–10 參數）、`S1854`×2（L353/823）、`S1172`（L846 `document`）、`S8969`×5、`S1192`（L87 `'/Image'`×5） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfImageStreamCodec.cs` | 2026-12-12 補錄（PR #279）：與 D12 合併於後續壓縮重構時引入工作項目 context record 並清理冗餘賦值；2026-12-29 已結案（`refactor/tech-debt`）：引入 `ImageOptimizationRun` 等工作物件取代長參數；順帶修正部分點陣圖被釋放兩次；輸出位元組、決策與進度前後相同 |
+| D18 | ✅ | `PdfLosslessStreamOptimizer` `S3776`×2（L47 36/15、L554 18/15）、`S107`（L437 8 參數）、`S1854`（L168 `decoded`）、`S1172`（L474 `document`）、`S8969`×3、`S1192`（L153）、`S3267`（L559） | `src/Clickra.Core/Modules/Pdf/Compression/Processing/PdfLosslessStreamOptimizer.cs` | 2026-12-12 補錄（PR #279）：待無損串流最佳化模組重構時一併拆分；2026-12-29 已結案（`refactor/tech-debt`）：拆成挑選串流、準備批次、找最小編碼三步，共用列濾波與色彩通道判斷；輸出前後相同 |
+| D19 | ✅ | `ManagedPixelResizer` `S107`×3（L106 13 參數、L149 9 參數、L205 10 參數） | `src/Clickra.Core/Rendering/ManagedPixelResizer.cs` | 2026-12-12 補錄（PR #279）：可於後續重構為 `ResampleSpanPlan` readonly struct 封裝軸向權重參數；2026-12-29 已結案（`refactor/tech-debt`）：以 `AxisPlan`／`ResamplePlan`／`RowBlend` 封裝軸向權重；縮放像素前後相同 |
+| D20 | ✅ | `fetch_pdf_public_samples.py` `python:S1192`×2（L20 `"CC BY-SA 4.0"`×3、L28 `"CC BY 4.0"`×3，CRITICAL） | `scripts/fetch_pdf_public_samples.py` | 2026-12-12 補錄（PR #279）：抽出授權字串常數即可；2026-12-29 已結案（`refactor/tech-debt`）：抽出 `CC_BY_4`、`CC_BY_SA_4` 常數 |
+| D21 | ✅ | 測試專案 SonarQube 項目：`PdfCompressionBenchmark`（`S3776`×4、`S107`×2、`S3267`×2）、`Program.cs`（`S3776` 20/15）、`TestSuite.BitmapService.cs`（L25 `S3776` 24/15）、`TestSuite.PdfCompression.cs`（L34 `S3776` 45/15、`S1192`×12） | `tests/Clickra.Core.Tests/` | 2026-12-12 補錄（PR #279）：與 D13／D14 併入後續測試架構整併處理；2026-12-29 已結案（`refactor/tech-debt`）：四個測試檔依情境拆開，重複字串改用 `PdfKey`；原本一個長測試拆成六個，斷言與門檻不變 |
 | D22 | ✅ | 已於 PR #280 解決：拆出 `RegisterPrintLayoutTests`、`RegisterCupsAndRotationTests`、`RenderSampleAndRecord`、`ExtractCellInkMask` 與 `TestSuite.PdfToImage` 輔助函式 | `tests/Clickra.Core.Tests/`、`scripts/tools/PdfiumProbe/` | 2026-12-15 已結案（PR #280） |
 | D23 | ✅ | 已於 PR #280 解決：拆出 `TryMatchCmapSubtable`、`CheckFormat4Segment` 降低 `PdfiumFallbackFontProvider` 複雜度 | `src/Clickra.Core/Rendering/PdfiumFallbackFontProvider.cs` | 2026-12-15 已結案（PR #280） |
 | D24 | ✅ | 已於 PR #280 解決：拆出 `CupsPrintParser`、`CupsVectorPdfBuilder`、`PdfPrintProcessor` 輔助函式並引入 `PrintSheetRenderRequest` | `src/Clickra.Core/Modules/Pdf/Print/` | 2026-12-15 已結案（PR #280） |
@@ -620,6 +620,10 @@
 | D26 | ✅ | 已於 PR #280 解決：拆出 `ImageDpiMetadataHelper` 與 `PdfToImageProcessor` 輔助函式 | `src/Clickra.Core/Rendering/`、`src/Clickra.Core/Modules/Pdf/ToImage/` | 2026-12-15 已結案（PR #280） |
 | D27 | ✅ | 已於 PR #280 解決：拆出 `App.axaml.cs`、`PrintPreviewViewModel.cs`、`SplitWorkspaceViewModel.cs`、`ZoomPreviewViewModel.cs` 輔助函式並修正靜態/LINQ 問題 | `src/Clickra.Desktop/` | 2026-12-15 已結案（PR #280） |
 | D28 | ✅ | CI 工作流與樣本生成腳本代碼氣味：`.github/workflows/ci.yml`（L323, L337 `S7677` stderr 重定向）、`scripts/gen_missing_glyph_probe_pdfs.py`（L42, L45 `S1192` 字典字面量重複） | `.github/workflows/`、`scripts/` | 2026-12-12 已處理（PR #280）：重定向 stderr 並抽出模組常數 |
+| D29 | ✅ | SonarCloud 主線累積的 302 個舊問題（安全性 71、可靠性 2、可維護性 229，共 31 種規則） | `src/`、`tests/`、`scripts/`、`docs/architecture/diagrams/viewer.css` | 2026-12-29 已結案（`refactor/tech-debt`）：全部改寫，前後輸出比對相同；只有 `src/ClickraShell/ComVTables.cs` 保留兩處標註（COM 回呼函式的位址只能在 unsafe 程式碼取得，`DllCanUnloadNow` 必須維持匯出方法）。SonarCloud 掃描 PR #282 後確認 302 個都會在合併後關閉，沒有新問題 |
+| D30 | ✅ | DeepSource 主線 42 個舊問題（17 種，多為寫法） | `src/ClickraShell/`、`src/Clickra.CLI/Cli/`、`src/Clickra.Core/`、`tests/PdfRegression/` | 2026-12-29 已結案（`refactor/tech-debt`）：全部修正，PR #282 掃描新列出的 30 個也一併處理；CLI 收到錯誤輸入時改為正常結束，結束碼仍為 1 |
+| D31 | ✅ | 4.0 移除舊介面後沒人呼叫的程式，以及被吞掉的錯誤 | `ConversionTaskCleanup`、`DashboardPresentationController`、`PdfPrintPreviewQuery`、`PrintTextKeys`、`PrintBatchPlanner`、`ClickraShellProcess` | 2026-12-29 已結案（`refactor/tech-debt`）：前四個移除；列印預覽改用 `PrintBatchPlanner`，不再自己算一次；桌面版結束時重新呼叫 `ClickraShellProcess`，補回 4.0 漏接的步驟（清掉右鍵選單殘留程序，避免解除安裝時顯示仍在執行）；PDF 翻譯略過的步驟寫入記錄檔 |
+| D32 | ⚪ | 架構圖仍畫 3.x 的 Fluent 與原生視窗，沒有桌面版 | `scripts/architecture/generate_layers.py`、`docs/architecture/diagrams/` | 2026-12-29 盤點時發現：卡片清單要依 4.x 重寫，且產生器需要在 Windows 以 MSBuild 建置整個方案才能讀出引用關係，因此未併入 `refactor/tech-debt` |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 

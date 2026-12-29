@@ -2,7 +2,7 @@
 import argparse
 import fitz
 from collections import Counter
-from _pdf_utils import SOURCES, CJK_FONT_NAMES
+from _pdf_utils import SOURCES, CJK_FONT_NAMES, raw_span_text
 
 
 def _categorize_char(c):
@@ -28,7 +28,7 @@ def _iter_spans(page):
 
 def _record_span(span, font_counter, font_chars, font_ranges):
     font = span.get("font", "unknown")
-    text = span.get("text", "")
+    text = raw_span_text(span)
     font_counter[font] += len(text)
     if font not in font_chars:
         font_chars[font] = set()
@@ -49,33 +49,34 @@ def _collect_page_fonts(page):
     return font_counter, font_chars, font_ranges
 
 
+def _is_cjk_font(font):
+    return any(cjk in font for cjk in CJK_FONT_NAMES)
+
+
+def _print_latin_in_cjk_fonts(font_chars):
+    issues = {}
+    for font, chars in font_chars.items():
+        latin_chars = [ch for ch in chars if 0x0080 <= ord(ch) <= 0x024F]
+        if latin_chars and _is_cjk_font(font):
+            issues[font] = latin_chars[:5]
+    if not issues:
+        return
+    print("  ** Potential issues:")
+    for font, chars in issues.items():
+        print(f"    {font}: CJK font rendering Latin chars: {[repr(ch) for ch in chars]}")
+
+
 def analyze_fonts(pdf_path, pages=None):
     doc = fitz.open(str(pdf_path))
     pages = pages or list(range(1, len(doc) + 1))
 
     for p in pages:
-        page = doc[p - 1]
-        font_counter, font_chars, font_ranges = _collect_page_fonts(page)
+        font_counter, font_chars, font_ranges = _collect_page_fonts(doc[p - 1])
         print(f"\n=== Page {p} ===")
         for font, count in font_counter.most_common(10):
-            chars = font_chars[font]
-            ranges = font_ranges[font]
-            is_cjk = any(cjk in font for cjk in CJK_FONT_NAMES)
-            flag = " [CJK]" if is_cjk else ""
-            print(f"  {font}: {count} chars, {len(chars)} unique, ranges={ranges}{flag}")
-
-        potential_issues = []
-        for font, chars in font_chars.items():
-            if not any(cjk in font for cjk in CJK_FONT_NAMES):
-                continue
-            latin_chars = [ch for ch in chars if 0x0080 <= ord(ch) <= 0x024F]
-            if latin_chars:
-                potential_issues.append((font, latin_chars[:5]))
-
-        if potential_issues:
-            print("  ** Potential issues:")
-            for font, chars in potential_issues:
-                print(f"    {font}: CJK font rendering Latin chars: {[repr(ch) for ch in chars]}")
+            flag = " [CJK]" if _is_cjk_font(font) else ""
+            print(f"  {font}: {count} chars, {len(font_chars[font])} unique, ranges={font_ranges[font]}{flag}")
+        _print_latin_in_cjk_fonts(font_chars)
 
     doc.close()
 

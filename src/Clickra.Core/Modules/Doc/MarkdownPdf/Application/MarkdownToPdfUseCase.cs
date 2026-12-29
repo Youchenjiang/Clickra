@@ -1,5 +1,6 @@
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 using Clickra.Core.Modules.Doc.MarkdownPdf.Processing;
 
@@ -9,6 +10,11 @@ namespace Clickra.Core.Modules.Doc.MarkdownPdf.Application;
 public sealed class MarkdownToPdfUseCase : MarkdownConversionUseCaseBase
 {
     public const string CommandName = "md2pdf";
+
+    public MarkdownToPdfUseCase(IConversionSettings? settings = null)
+        : base(settings)
+    {
+    }
 
     public override string Command => CommandName;
 

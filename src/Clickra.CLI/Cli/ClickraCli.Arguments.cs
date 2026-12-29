@@ -6,8 +6,8 @@ using System.Runtime.InteropServices;
 using Clickra.Core;
 using Clickra.Core.Processors;
 
-namespace Clickra
-{
+namespace Clickra;
+
     partial class ClickraCli
     {
         private static int _lastProgressLineLength;
@@ -20,6 +20,9 @@ namespace Clickra
 
         internal static string Loc(string key, params object[] args) =>
             Localization.T(key, args);
+
+        /// <summary>The command was called in a way it can't work with; the reason was already shown.</summary>
+        internal sealed class CliUsageException(string message) : InvalidOperationException(message);
 
         /// <summary>Filters out files whose extension is not allowed for the command,
         /// warning or failing depending on quiet mode.</summary>
@@ -36,7 +39,7 @@ namespace Clickra
                 string msg = Loc("cli_err_invalid_format", command, allowedList, invalidList);
                 Console.WriteLine(Loc("cli_err_prefix") + msg);
                 if (!quiet) ShowWarning(msg, Loc("cli_err_invalid_format_title"));
-                Environment.Exit(1);
+                throw new CliUsageException(msg);
             }
         }
 
@@ -73,7 +76,10 @@ namespace Clickra
                 Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
                 Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
             }
-            catch { }
+            catch
+            {
+                // No terminal to write to: the command still runs, only without printed text.
+            }
         }
 
         /// <summary>Writes an inline progress line to the console with ANSI colors and Unicode bar when supported.</summary>
@@ -231,8 +237,7 @@ namespace Clickra
                 string msg = Loc("cli_err_min_files", command, min, files.Count);
                 Console.WriteLine(Loc("cli_err_prefix") + msg);
                 if (!quiet) ShowWarning(msg, Loc("cli_err_min_files_title"));
-                Environment.Exit(1);
+                throw new CliUsageException(msg);
             }
         }
     }
-}

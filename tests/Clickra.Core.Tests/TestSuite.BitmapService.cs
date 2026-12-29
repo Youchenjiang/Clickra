@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using Clickra.Core.Modules.Pdf.Compression.Processing;
 using Clickra.Core.Rendering;
 using SkiaSharp;
 
@@ -28,128 +29,164 @@ internal static class BitmapServiceContractTests
         Directory.CreateDirectory(tempDir);
         try
         {
-            string pngPath = Path.Combine(tempDir, "sample.png");
-            string alphaPath = Path.Combine(tempDir, "alpha.png");
-            byte[] pngBytes = CreateSamplePngBytes(64, 48, transparentStrip: false);
-            byte[] alphaBytesFile = CreateSamplePngBytes(32, 24, transparentStrip: true);
-            File.WriteAllBytes(pngPath, pngBytes);
-            File.WriteAllBytes(alphaPath, alphaBytesFile);
-
-            BitmapMetadata meta = service.GetMetadata(pngPath);
-            Assert(meta.Width == 64 && meta.Height == 48, $"Expected 64x48 metadata, got {meta.Width}x{meta.Height}");
-            Assert(meta.HorizontalDpi > 0 && meta.VerticalDpi > 0, "DPI must be positive");
-            Assert(service.IsWebpEncoderAvailable(), "WebP encoder must be available");
-            Assert(!service.IsMultiFrameImage(pngPath, ".png"), "PNG must not report multi-frame");
-
-            using IBitmapImage fromFile = service.LoadFromFile(pngPath);
-            using IBitmapImage fromBytes = service.LoadFromBytes(pngBytes);
-            Assert(fromFile.Width == 64 && fromFile.Height == 48, "LoadFromFile dimensions mismatch");
-            Assert(fromBytes.Width == 64 && fromBytes.Height == 48, "LoadFromBytes dimensions mismatch");
-
-            using IBitmapImage resized = service.ResizeHighQuality(fromFile, 32, 24);
-            Assert(resized.Width == 32 && resized.Height == 24, $"Expected resized 32x24, got {resized.Width}x{resized.Height}");
-
-            using IBitmapImage alphaImg = service.LoadFromFile(alphaPath);
-            using IBitmapImage stitched = service.StitchVertical([fromFile, alphaImg]);
-            Assert(stitched.Width == 64 && stitched.Height == 72, $"Expected stitched 64x72, got {stitched.Width}x{stitched.Height}");
-
-            service.SplitRgbaAndEncodeJpeg(alphaImg, 80, extractAlpha: true, out byte[] jpgBytes, out byte[]? alphaChannel);
-            Assert(jpgBytes.Length > 2 && jpgBytes[0] == 0xFF && jpgBytes[1] == 0xD8, "JPEG output must start with SOI marker");
-            Assert(alphaChannel is not null && alphaChannel.Length == 32 * 24, "Extracted alpha channel size mismatch");
-            Assert(alphaChannel![0] == 0 && alphaChannel[(32 * 24) - 1] == 255, "Alpha channel values were not preserved");
-
-            using var reuseStream = new MemoryStream();
-            service.SaveToStream(alphaImg, reuseStream, ClickraImageFormat.Png);
-            Assert(reuseStream.Length > 8, "Source image must remain usable (not double-disposed) after SplitRgbaAndEncodeJpeg");
-
-            service.SplitRgbaAndEncodeJpeg(fromFile, 80, extractAlpha: false, out byte[] opaqueJpg, out byte[]? noAlpha);
-            Assert(opaqueJpg.Length > 2 && opaqueJpg[0] == 0xFF && opaqueJpg[1] == 0xD8, "Opaque JPEG must start with SOI marker");
-            Assert(noAlpha is null, "Alpha channel must be null when extractAlpha is false");
-
-            foreach (var (format, ext) in new[]
-            {
-                (ClickraImageFormat.Png, ".png"),
-                (ClickraImageFormat.Jpeg, ".jpg"),
-                (ClickraImageFormat.Webp, ".webp"),
-            })
-            {
-                string outPath = Path.Combine(tempDir, $"out{ext}");
-                service.SaveToFile(resized, outPath, format, 85);
-                Assert(File.Exists(outPath) && new FileInfo(outPath).Length > 0, $"Saved {format} file is empty");
-                using IBitmapImage decoded = service.LoadFromFile(outPath);
-                Assert(decoded.Width == 32 && decoded.Height == 24, $"Re-decoded {format} dimensions mismatch");
-            }
-
-            using var stream = new MemoryStream();
-            service.SaveToStream(resized, stream, ClickraImageFormat.Png);
-            Assert(stream.Length > 8, "SaveToStream PNG produced empty stream");
-            _ = service.TryCreateIndexedPngBitmap(fromFile, CancellationToken.None);
-
-            // Raw pixel load, color counting, and 1-ch / 3-ch JPEG encoding contracts
-            byte[] grayRaw = new byte[16 * 16];
-            for (int i = 0; i < grayRaw.Length; i++) grayRaw[i] = (byte)(i % 4 * 60);
-            using IBitmapImage grayBmp = service.LoadFromRawPixels(16, 16, 1, grayRaw);
-            Assert(grayBmp.Width == 16 && grayBmp.Height == 16, "Expected 16x16 raw gray bitmap.");
-            Assert(service.CountDistinctColors(grayBmp, 257) == 4, "Expected 4 distinct colors in grayRaw.");
-            byte[] grayRoundtrip = service.EncodeRawPixels(grayBmp, 1);
-            Assert(grayRoundtrip.Length == 256 && grayRoundtrip[1] == grayRaw[1], "Expected 1-channel raw pixel roundtrip.");
-            byte[] grayJpg = service.EncodeJpeg(grayBmp, 1, 80);
-            Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(grayJpg, 1),
-                "Expected 1-channel grayscale JPEG SOF0 component count == 1.");
-
-            // Edge-case dimensions for 1-channel grayscale JPEG (1x1, odd widths, large) and failure-path checks
-            foreach (var (gw, gh) in new[] { (1, 1), (17, 13), (101, 63), (2048, 1024) })
-            {
-                byte[] edgePixels = new byte[gw * gh];
-                for (int i = 0; i < edgePixels.Length; i++)
-                    edgePixels[i] = (byte)((i * 29) & 0xFF);
-                using IBitmapImage edgeBmp = service.LoadFromRawPixels(gw, gh, 1, edgePixels);
-                byte[] edgeJpg = service.EncodeJpeg(edgeBmp, 1, 80);
-                Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(edgeJpg, 1),
-                    $"Expected 1-channel grayscale JPEG for {gw}x{gh}.");
-                using IBitmapImage decodedEdge = service.LoadFromBytes(edgeJpg);
-                Assert(decodedEdge.Width == gw && decodedEdge.Height == gh,
-                    $"Decoded grayscale JPEG dimensions mismatch for {gw}x{gh}: got {decodedEdge.Width}x{decodedEdge.Height}.");
-            }
-
-            bool threwOnBadChannel = false;
-            try { _ = service.EncodeJpeg(grayBmp, 4, 80); }
-            catch (ArgumentOutOfRangeException) { threwOnBadChannel = true; }
-            Assert(threwOnBadChannel, "EncodeJpeg must reject unsupported channel count 4.");
-
-            bool threwOnBadRaw = false;
-            try { using var _ = service.LoadFromRawPixels(0, 10, 1, Array.Empty<byte>()); }
-            catch (ArgumentOutOfRangeException) { threwOnBadRaw = true; }
-            Assert(threwOnBadRaw, "LoadFromRawPixels must reject zero width.");
-
-#if !WINDOWS
-            if (ReferenceEquals(service, WindowsBitmapService.Instance))
-            {
-                bool threwNotSupported = false;
-                try { _ = service.EncodeJpeg(grayBmp, 1, 80); }
-                catch (PlatformNotSupportedException) { threwNotSupported = true; }
-                Assert(threwNotSupported, "WindowsBitmapService on non-WINDOWS target must throw PlatformNotSupportedException for 1-ch JPEG.");
-            }
-#endif
-
-            byte[] rgbRaw = new byte[16 * 16 * 3];
-            for (int i = 0; i < 256; i++)
-            {
-                rgbRaw[i * 3] = (byte)i;
-                rgbRaw[i * 3 + 1] = (byte)(255 - i);
-                rgbRaw[i * 3 + 2] = (byte)((i * 3) & 0xFF);
-            }
-            using IBitmapImage rgbBmp = service.LoadFromRawPixels(16, 16, 3, rgbRaw);
-            Assert(service.CountDistinctColors(rgbBmp, 257) == 256, "Expected 256 distinct colors.");
-            byte[] rgbJpg = service.EncodeJpeg(rgbBmp, 3, 80);
-            Assert(Clickra.Core.Modules.Pdf.Compression.Processing.PdfImageStreamCodec.IsSupportedJpegStream(rgbJpg, 3),
-                "Expected 3-channel RGB JPEG SOF0 component count == 3.");
+            CheckFileRoundTrips(service, tempDir);
         }
         finally
         {
             if (Directory.Exists(tempDir))
                 Directory.Delete(tempDir, recursive: true);
         }
+
+        CheckGrayscalePixels(service);
+        CheckGrayscaleJpegSizes(service);
+        CheckInvalidArgumentsAreRejected(service);
+        CheckRgbPixels(service);
+    }
+
+    private static void AssertSize(IBitmapImage image, int width, int height, string what) =>
+        Assert(image.Width == width && image.Height == height, $"{what}: expected {width}x{height}, got {image.Width}x{image.Height}");
+
+    private static void AssertStartsLikeJpeg(byte[] bytes, string what) =>
+        Assert(bytes.Length > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8, $"{what} must start with SOI marker");
+
+    private static void AssertThrows<TException>(Action action, string failureMessage) where TException : Exception
+    {
+        bool threw = false;
+        try { action(); }
+        catch (TException) { threw = true; }
+        Assert(threw, failureMessage);
+    }
+
+    /// <summary>Loads, resizes, stitches, splits and saves two PNG files.</summary>
+    private static void CheckFileRoundTrips(IBitmapService service, string tempDir)
+    {
+        string pngPath = Path.Combine(tempDir, "sample.png");
+        string alphaPath = Path.Combine(tempDir, "alpha.png");
+        byte[] pngBytes = CreateSamplePngBytes(64, 48, transparentStrip: false);
+        File.WriteAllBytes(pngPath, pngBytes);
+        File.WriteAllBytes(alphaPath, CreateSamplePngBytes(32, 24, transparentStrip: true));
+
+        BitmapMetadata meta = service.GetMetadata(pngPath);
+        Assert(meta.Width == 64 && meta.Height == 48, $"Expected 64x48 metadata, got {meta.Width}x{meta.Height}");
+        Assert(meta.HorizontalDpi > 0 && meta.VerticalDpi > 0, "DPI must be positive");
+        Assert(service.IsWebpEncoderAvailable(), "WebP encoder must be available");
+        Assert(!service.IsMultiFrameImage(pngPath, ".png"), "PNG must not report multi-frame");
+
+        using IBitmapImage fromFile = service.LoadFromFile(pngPath);
+        using IBitmapImage fromBytes = service.LoadFromBytes(pngBytes);
+        AssertSize(fromFile, 64, 48, "LoadFromFile");
+        AssertSize(fromBytes, 64, 48, "LoadFromBytes");
+
+        using IBitmapImage resized = service.ResizeHighQuality(fromFile, 32, 24);
+        AssertSize(resized, 32, 24, "ResizeHighQuality");
+
+        using IBitmapImage alphaImg = service.LoadFromFile(alphaPath);
+        using IBitmapImage stitched = service.StitchVertical([fromFile, alphaImg]);
+        AssertSize(stitched, 64, 72, "StitchVertical");
+
+        CheckAlphaSplit(service, fromFile, alphaImg);
+        CheckSavedFormats(service, resized, tempDir);
+        _ = service.TryCreateIndexedPngBitmap(fromFile, CancellationToken.None);
+    }
+
+    private static void CheckAlphaSplit(IBitmapService service, IBitmapImage opaque, IBitmapImage transparent)
+    {
+        service.SplitRgbaAndEncodeJpeg(transparent, 80, extractAlpha: true, out byte[] jpgBytes, out byte[]? alphaChannel);
+        AssertStartsLikeJpeg(jpgBytes, "JPEG output");
+        Assert(alphaChannel is not null && alphaChannel.Length == 32 * 24, "Extracted alpha channel size mismatch");
+        Assert(alphaChannel![0] == 0 && alphaChannel[(32 * 24) - 1] == 255, "Alpha channel values were not preserved");
+
+        using var reuseStream = new MemoryStream();
+        service.SaveToStream(transparent, reuseStream, ClickraImageFormat.Png);
+        Assert(reuseStream.Length > 8, "Source image must remain usable (not double-disposed) after SplitRgbaAndEncodeJpeg");
+
+        service.SplitRgbaAndEncodeJpeg(opaque, 80, extractAlpha: false, out byte[] opaqueJpg, out byte[]? noAlpha);
+        AssertStartsLikeJpeg(opaqueJpg, "Opaque JPEG");
+        Assert(noAlpha is null, "Alpha channel must be null when extractAlpha is false");
+    }
+
+    private static void CheckSavedFormats(IBitmapService service, IBitmapImage image, string tempDir)
+    {
+        foreach (var (format, ext) in new[]
+        {
+            (ClickraImageFormat.Png, ".png"),
+            (ClickraImageFormat.Jpeg, ".jpg"),
+            (ClickraImageFormat.Webp, ".webp"),
+        })
+        {
+            string outPath = Path.Combine(tempDir, $"out{ext}");
+            service.SaveToFile(image, outPath, format, 85);
+            Assert(File.Exists(outPath) && new FileInfo(outPath).Length > 0, $"Saved {format} file is empty");
+            using IBitmapImage decoded = service.LoadFromFile(outPath);
+            AssertSize(decoded, image.Width, image.Height, $"Re-decoded {format}");
+        }
+
+        using var stream = new MemoryStream();
+        service.SaveToStream(image, stream, ClickraImageFormat.Png);
+        Assert(stream.Length > 8, "SaveToStream PNG produced empty stream");
+    }
+
+    private static byte[] CreateGrayPixels() =>
+        Enumerable.Range(0, 16 * 16).Select(i => (byte)(i % 4 * 60)).ToArray();
+
+    private static void CheckGrayscalePixels(IBitmapService service)
+    {
+        byte[] grayRaw = CreateGrayPixels();
+        using IBitmapImage grayBmp = service.LoadFromRawPixels(16, 16, 1, grayRaw);
+        AssertSize(grayBmp, 16, 16, "Raw gray bitmap");
+        Assert(service.CountDistinctColors(grayBmp, 257) == 4, "Expected 4 distinct colors in grayRaw.");
+        byte[] grayRoundtrip = service.EncodeRawPixels(grayBmp, 1);
+        Assert(grayRoundtrip.Length == 256 && grayRoundtrip[1] == grayRaw[1], "Expected 1-channel raw pixel roundtrip.");
+        Assert(PdfImageStreamCodec.IsSupportedJpegStream(service.EncodeJpeg(grayBmp, 1, 80), 1),
+            "Expected 1-channel grayscale JPEG SOF0 component count == 1.");
+    }
+
+    /// <summary>One-channel JPEGs at a single pixel, at odd widths, and at a large size.</summary>
+    private static void CheckGrayscaleJpegSizes(IBitmapService service)
+    {
+        foreach (var (width, height) in new[] { (1, 1), (17, 13), (101, 63), (2048, 1024) })
+        {
+            byte[] pixels = new byte[width * height];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = (byte)((i * 29) & 0xFF);
+            using IBitmapImage image = service.LoadFromRawPixels(width, height, 1, pixels);
+            byte[] jpeg = service.EncodeJpeg(image, 1, 80);
+            Assert(PdfImageStreamCodec.IsSupportedJpegStream(jpeg, 1), $"Expected 1-channel grayscale JPEG for {width}x{height}.");
+            using IBitmapImage decoded = service.LoadFromBytes(jpeg);
+            AssertSize(decoded, width, height, "Decoded grayscale JPEG");
+        }
+    }
+
+    private static void CheckInvalidArgumentsAreRejected(IBitmapService service)
+    {
+        using IBitmapImage gray = service.LoadFromRawPixels(16, 16, 1, CreateGrayPixels());
+        AssertThrows<ArgumentOutOfRangeException>(() => service.EncodeJpeg(gray, 4, 80),
+            "EncodeJpeg must reject unsupported channel count 4.");
+        AssertThrows<ArgumentOutOfRangeException>(() => service.LoadFromRawPixels(0, 10, 1, Array.Empty<byte>()).Dispose(),
+            "LoadFromRawPixels must reject zero width.");
+
+#if !WINDOWS
+        if (ReferenceEquals(service, WindowsBitmapService.Instance))
+        {
+            AssertThrows<PlatformNotSupportedException>(() => service.EncodeJpeg(gray, 1, 80),
+                "WindowsBitmapService on non-WINDOWS target must throw PlatformNotSupportedException for 1-ch JPEG.");
+        }
+#endif
+    }
+
+    private static void CheckRgbPixels(IBitmapService service)
+    {
+        byte[] rgbRaw = new byte[16 * 16 * 3];
+        for (int i = 0; i < 256; i++)
+        {
+            rgbRaw[i * 3] = (byte)i;
+            rgbRaw[i * 3 + 1] = (byte)(255 - i);
+            rgbRaw[i * 3 + 2] = (byte)((i * 3) & 0xFF);
+        }
+        using IBitmapImage rgbBmp = service.LoadFromRawPixels(16, 16, 3, rgbRaw);
+        Assert(service.CountDistinctColors(rgbBmp, 257) == 256, "Expected 256 distinct colors.");
+        Assert(PdfImageStreamCodec.IsSupportedJpegStream(service.EncodeJpeg(rgbBmp, 3, 80), 3),
+            "Expected 3-channel RGB JPEG SOF0 component count == 3.");
     }
 
     public static void RunCrossPlatformParityContract()

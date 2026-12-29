@@ -6,6 +6,7 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string PowerPointApp = "PowerPoint";
     private const string NullDisplay = "<null>";
     private const string OfficeTestLanguage = "en-US";
 
@@ -146,7 +147,7 @@ static partial class TestSuite
                 OfficeEngineDetector.GetMicrosoftOfficeProgId("Excel") ?? NullDisplay);
             Assert.Equal(
                 "PowerPoint.Application",
-                OfficeEngineDetector.GetMicrosoftOfficeProgId("PowerPoint") ?? NullDisplay);
+                OfficeEngineDetector.GetMicrosoftOfficeProgId(PowerPointApp) ?? NullDisplay);
             Assert.True(
                 OfficeEngineDetector.GetMicrosoftOfficeProgId("Unknown") is null,
                 "Unknown Office application types must not map to a COM ProgID.");
@@ -158,7 +159,7 @@ static partial class TestSuite
             // The mapping semantics are asserted separately above.
             _ = OfficeEngineDetector.IsMicrosoftOfficeReady("Word");
             _ = OfficeEngineDetector.IsMicrosoftOfficeReady("Excel");
-            _ = OfficeEngineDetector.IsMicrosoftOfficeReady("PowerPoint");
+            _ = OfficeEngineDetector.IsMicrosoftOfficeReady(PowerPointApp);
             Assert.False(
                 OfficeEngineDetector.IsMicrosoftOfficeReady("Unknown"),
                 "Unknown Office application types must not be reported as registered.");
@@ -168,7 +169,7 @@ static partial class TestSuite
         {
             Assert.Equal("Word", OfficeEngineDetector.GetOfficeAppForCommand("word2pdf") ?? NullDisplay);
             Assert.Equal("Excel", OfficeEngineDetector.GetOfficeAppForCommand("excel2pdf") ?? NullDisplay);
-            Assert.Equal("PowerPoint", OfficeEngineDetector.GetOfficeAppForCommand("ppt2pdf") ?? NullDisplay);
+            Assert.Equal(PowerPointApp, OfficeEngineDetector.GetOfficeAppForCommand("ppt2pdf") ?? NullDisplay);
             Assert.True(
                 OfficeEngineDetector.GetOfficeAppForCommand("merge-pdf") is null,
                 "Non-Office commands must not require an Office application.");
@@ -304,8 +305,8 @@ static partial class TestSuite
         runner.Run("Office engine lock serializes concurrent callers and emits waiting message", () =>
         {
             string testMutex = $"Local\\ClickraTestLock_{Guid.NewGuid():N}";
-            var req1 = new OfficeConversionRequest("PowerPoint", "a.pptx", "a.pdf", 0, 2);
-            var req2 = new OfficeConversionRequest("PowerPoint", "b.pptx", "b.pdf", 1, 2);
+            var req1 = new OfficeConversionRequest(PowerPointApp, "a.pptx", "a.pdf", 0, 2);
+            var req2 = new OfficeConversionRequest(PowerPointApp, "b.pptx", "b.pdf", 1, 2);
             var messages = new System.Collections.Concurrent.ConcurrentQueue<string>();
             using var firstAcquired = new ManualResetEventSlim(false);
             using var allowRelease = new ManualResetEventSlim(false);
@@ -313,7 +314,7 @@ static partial class TestSuite
 
             var t1 = Task.Run(() =>
             {
-                using (OfficeEngineLock.AcquireForRequest(testMutex, "PowerPoint", req1, "zh-TW", null, CancellationToken.None))
+                using (OfficeEngineLock.AcquireForRequest(testMutex, PowerPointApp, req1, "zh-TW", null, CancellationToken.None))
                 {
                     firstAcquired.Set();
                     allowRelease.Wait();
@@ -326,7 +327,7 @@ static partial class TestSuite
             {
                 using (OfficeEngineLock.AcquireForRequest(
                     testMutex,
-                    "PowerPoint",
+                    PowerPointApp,
                     req2,
                     "zh-TW",
                     (_, _, msg) => messages.Enqueue(msg),

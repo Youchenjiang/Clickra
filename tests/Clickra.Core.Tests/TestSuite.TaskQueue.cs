@@ -51,8 +51,8 @@ static partial class TestSuite
             TestResumeClaimRefreshesPid);
         runner.Run("Task queue: active tasks whose owner process died are pruned as Canceled",
             TestDeadPidTaskPrunedAsAbandoned);
-        runner.Run("Task queue: legacy active.tmp is preserved and queue orders newest first",
-            TestLegacyActiveTmpPreserved);
+        runner.Run("Task queue: a leftover active.tmp is ignored and left alone, and the queue orders newest first",
+            TestLeftoverActiveTmpIsIgnored);
         runner.Run("Task queue: cancelling a parked task records one canceled line and removes it",
             TestCancellingParkedTaskRecordsCanceledLine);
         runner.Run("Task queue: parked tasks never expire while completed tasks are pruned after TTL",
@@ -65,8 +65,6 @@ static partial class TestSuite
             TestConversionLifecycleRecordsDispatchFailure);
         runner.Run("Conversion lifecycle owns per-file resume checkpoints",
             TestConversionLifecycleOwnsResumeCheckpoint);
-        runner.Run("Conversion task cleanup removes completed presentation records",
-            TestConversionTaskCleanupRemovesTask);
         runner.Run("Conversion lifecycle task id matches its persisted record",
             TestConversionLifecycleTaskIdMatchesPersistedRecord);
         runner.Run("Conversion output planning preserves each source directory",
@@ -79,20 +77,10 @@ static partial class TestSuite
             TestConversionLifecycleRunnerPreservesFailureClassification);
         runner.Run("Conversion lifecycle delegates to custom task lifecycle repository",
             TestConversionLifecycleDelegatesToCustomRepository);
-        runner.Run("Conversion task cleanup delegates to custom task lifecycle repository",
-            TestConversionTaskCleanupDelegatesToCustomRepository);
         runner.Run("Conversion lifecycle rolls back created task when in-progress transition fails",
             TestConversionLifecycleRollsBackTaskWhenInProgressFails);
         runner.RunGuard("Conversion lifecycle: shared Core task tracking",
             TestConversionLifecycleIsShared);
-    }
-
-    private static void TestConversionTaskCleanupRemovesTask()
-    {
-        string taskId = ClickraStorage.StartTask(CmdDecryptPdf, 1, TestInDir + FileA);
-        Assert.True(ClickraStorage.GetTask(taskId).HasValue, "Task must exist before application cleanup.");
-        ConversionTaskCleanup.Delete(taskId);
-        Assert.False(ClickraStorage.GetTask(taskId).HasValue, "Application cleanup must remove the task record.");
     }
 
     private static void TestConversionLifecycleOwnsResumeCheckpoint()
@@ -171,7 +159,6 @@ static partial class TestSuite
     }
 
     private const string MockTaskId = "mock-task-123";
-    private const string MockCleanupTaskId = "mock-task-456";
 
     private static void TestConversionLifecycleDelegatesToCustomRepository()
     {
@@ -210,14 +197,6 @@ static partial class TestSuite
         lifecycle.Delete();
         Assert.True(repo.DeletedTasks.Count == 1, "Must delete task exactly once.");
         Assert.Equal(MockTaskId, repo.DeletedTasks[0]);
-    }
-
-    private static void TestConversionTaskCleanupDelegatesToCustomRepository()
-    {
-        var repo = new RecordingTaskLifecycleRepository();
-        ConversionTaskCleanup.Delete(MockCleanupTaskId, repository: repo);
-        Assert.True(repo.DeletedTasks.Count == 1, "Must delete task via repository.");
-        Assert.Equal(MockCleanupTaskId, repo.DeletedTasks[0]);
     }
 
     private static void TestConversionLifecycleRollsBackTaskWhenInProgressFails()
@@ -664,7 +643,7 @@ static partial class TestSuite
         finally { ClickraStorage.DeleteTask(a); }
     }
 
-    private static void TestLegacyActiveTmpPreserved()
+    private static void TestLeftoverActiveTmpIsIgnored()
     {
         string dataDir = ClickraStorage.GetDataDir();
         string legacy = Path.Combine(dataDir, "active.tmp");
@@ -675,7 +654,7 @@ static partial class TestSuite
         string second = ClickraStorage.StartTask("compress-pdf", 1, TestInDir + "\\z.pdf");
         try
         {
-            Assert.True(File.Exists(legacy), "Legacy active.tmp must be preserved for CLI compatibility.");
+            Assert.True(File.Exists(legacy), "A file that an older version left behind must not be deleted.");
             var active = ClickraStorage.GetActiveTasks();
             Assert.True(active.Count == 2, $"Expected 2 active tasks, got {active.Count}.");
             Assert.True(active[0].Id == second, "Newest task must come first in the queue.");

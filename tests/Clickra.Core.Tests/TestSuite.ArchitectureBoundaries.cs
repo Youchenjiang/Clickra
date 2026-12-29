@@ -1776,7 +1776,7 @@ static partial class TestSuite
         Assert.True(
             violations.Count == 0,
             "Presentation and UI layers (including module Presentation boundaries) must use application or presentation query models " +
-            "(such as VisualSplitModel or PdfPrintPreviewQuery) instead of direct PdfPageThumbnailRenderer calls:" +
+            "(such as VisualSplitModel or PrintPreviewQuery) instead of direct PdfPageThumbnailRenderer calls:" +
             Environment.NewLine + string.Join(Environment.NewLine, violations));
 
         string pdfToImageProcessing = Path.Combine(modulesDirectory, "Pdf", "ToImage", ArchitectureProcessingDirectory);
@@ -1833,10 +1833,7 @@ static partial class TestSuite
         foreach ((string relativePath, string expectedNamespace) in new[]
                  {
                      (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConvertWorkspaceController.cs"), "Clickra.Core.Presentation.Convert"),
-                     (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs"), "Clickra.Core.Presentation.Convert"),
-                     (Path.Combine(ArchitecturePresentationDirectory, "Progress", "TaskProgressController.cs"), "Clickra.Core.Presentation.Progress"),
-                     (Path.Combine(ArchitecturePresentationDirectory, "Dashboard", "DashboardPresentationController.cs"), "Clickra.Core.Presentation.Dashboard")
-
+                     (Path.Combine(ArchitecturePresentationDirectory, "Convert", "ConversionExecutionController.cs"), "Clickra.Core.Presentation.Convert")
                  })
         {
             string file = Path.Combine(core, relativePath);
@@ -1865,7 +1862,6 @@ static partial class TestSuite
                      "HistoryStore.cs",
                      "TaskRecordStore.cs",
                      "TaskQueueStore.cs",
-                     "LegacyActiveRecordStore.cs",
                      "ParkedTaskCoordinator.cs",
                      "TaskPruningCoordinator.cs",
                      "TaskRecords.cs"
@@ -1907,8 +1903,10 @@ static partial class TestSuite
             "Task lifecycle persistence must be owned by TaskQueueStore behind ClickraStorage.");
         Assert.True(facade.Contains("HistoryStore.Read(", StringComparison.Ordinal),
             "History persistence must be owned by HistoryStore behind ClickraStorage.");
-        Assert.True(facade.Contains("LegacyActiveRecordStore.Start(", StringComparison.Ordinal),
-            "legacy active.tmp compatibility must be owned by LegacyActiveRecordStore.");
+        Assert.False(
+            Directory.EnumerateFiles(storage, "*.cs", SearchOption.AllDirectories)
+                .Any(file => File.ReadAllText(file).Contains("active.tmp", StringComparison.Ordinal)),
+            "Tasks are recorded one file each; the retired shared active.tmp record must not come back.");
     }
 
     private static void TestStorageDoesNotOwnLocalizedPresentationText()

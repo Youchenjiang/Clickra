@@ -40,8 +40,15 @@ static partial class TestSuite
     private const string WordParagraphTypeValue = "paragraph";
     private const string WordTypefaceAttributeName = "typeface";
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "This method registers independent Markdown Word test cases; splitting registration adds indirection without reducing test logic.")]
     public static void RegisterMarkdownToWordTests(TestRunner runner)
+    {
+        RegisterMarkdownWordContractTests(runner);
+        RegisterMarkdownWordStructureTests(runner);
+        RegisterWordTemplateImportTests(runner);
+        RegisterMarkdownWordListTests(runner);
+    }
+
+    private static void RegisterMarkdownWordContractTests(TestRunner runner)
     {
         runner.Run("Markdown to Word use case snapshots options and output planning", () =>
             AssertMarkdownUseCasePlanning(
@@ -136,7 +143,10 @@ static partial class TestSuite
                     result.Error ?? "Expected Markdown to Word use-case execution to succeed.");
                 Assert.True(File.Exists(plan.Outputs[0]), "The application use case must produce the planned DOCX output.");
             }));
+    }
 
+    private static void RegisterMarkdownWordStructureTests(TestRunner runner)
+    {
         runner.Run("Markdown to Word: common structures produce a valid DOCX package", () =>
             RunWithTempDirectory(tempDir =>
             {
@@ -372,7 +382,10 @@ static partial class TestSuite
                         $"DOCX inline code run {marker} must stay within Word's half-point quantization of the shared PDF code size.");
                 }
             }));
+    }
 
+    private static void RegisterWordTemplateImportTests(TestRunner runner)
+    {
         runner.Run("Markdown to Word: imported template changes DOCX styles and layout", () =>
             RunWithTempDirectory(tempDir =>
             {
@@ -528,7 +541,10 @@ static partial class TestSuite
                 Assert.Equal("480", body.Element(w + "pPr")!.Element(w + "ind")!.Attribute(w + WordFirstLineAttributeName)!.Value);
                 Assert.Equal("both", body.Element(w + "pPr")!.Element(w + "jc")!.Attribute(w + "val")!.Value);
             }));
+    }
 
+    private static void RegisterMarkdownWordListTests(TestRunner runner)
+    {
         runner.Run("Markdown to Word: Academic list paragraphs do not inherit body first-line indent", () =>
             RunWithTempDirectory(tempDir =>
             {

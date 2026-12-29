@@ -17,37 +17,41 @@ using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
+using Clickra.Core.Modules.Sys.Settings.Application;
 
 namespace Clickra.Core.Application;
 
 /// <summary>Product-wide catalog of application conversion use cases.</summary>
 public static class ConversionUseCases
 {
+    // The one place that decides where use cases read saved settings from.
+    private static readonly IConversionSettings Settings = SavedConversionSettings.Instance;
+
     private static readonly ConversionUseCaseRegistry Registry = new(
         new IConversionUseCase[]
         {
             new BatchRenameUseCase(),
-            new CompressPdfUseCase(),
-            new DecryptPdfUseCase(),
-            new ExcelToPdfUseCase(),
-            new ImgCompressUseCase(),
-            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.PngCommand),
-            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.JpgCommand),
-            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.WebpCommand),
-            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.GifCommand),
-            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.HeicCommand),
+            new CompressPdfUseCase(Settings),
+            new DecryptPdfUseCase(Settings),
+            new ExcelToPdfUseCase(Settings),
+            new ImgCompressUseCase(Settings),
+            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.PngCommand, Settings),
+            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.JpgCommand, Settings),
+            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.WebpCommand, Settings),
+            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.GifCommand, Settings),
+            new ImageFormatConvertUseCase(ImageFormatConvertUseCase.HeicCommand, Settings),
             new ImgMergeUseCase(),
             new Img2PdfUseCase(),
             new ImgStitchUseCase(),
             new MergePdfUseCase(),
-            new MarkdownToPdfUseCase(),
-            new MarkdownToWordUseCase(),
-            new PptToPdfUseCase(),
-            new PrintPdfUseCase(),
+            new MarkdownToPdfUseCase(Settings),
+            new MarkdownToWordUseCase(Settings),
+            new PptToPdfUseCase(Settings),
+            new PrintPdfUseCase(settings: Settings),
             new SplitPdfUseCase(),
-            new PdfToImageUseCase(),
-            new TranslatePdfUseCase(),
-            new WordToPdfUseCase()
+            new PdfToImageUseCase(Settings),
+            new TranslatePdfUseCase(Settings),
+            new WordToPdfUseCase(Settings)
         });
 
     public static IReadOnlyCollection<string> Commands => Registry.Commands;

@@ -79,28 +79,17 @@ internal static class PdfParagraphLayoutAnalyzer
             return PdfParagraph.TextAlignment.Left;
         }
 
-        double totalLeftGap = 0;
-        double totalRightGap = 0;
-        int lineCountWithGaps = 0;
-        foreach (var line in lines)
-        {
-            double leftGap = line.BoundingBox.Left - x0;
-            double rightGap = x1 - line.BoundingBox.Right;
-            if (leftGap > 5 && rightGap > 5)
-            {
-                totalLeftGap += leftGap;
-                totalRightGap += rightGap;
-                lineCountWithGaps++;
-            }
-        }
-
-        if (lineCountWithGaps <= 0)
+        var gaps = lines
+            .Select(line => (Left: line.BoundingBox.Left - x0, Right: x1 - line.BoundingBox.Right))
+            .Where(gap => gap.Left > 5 && gap.Right > 5)
+            .ToList();
+        if (gaps.Count == 0)
         {
             return PdfParagraph.TextAlignment.Left;
         }
 
-        double avgLeft = totalLeftGap / lineCountWithGaps;
-        double avgRight = totalRightGap / lineCountWithGaps;
+        double avgLeft = gaps.Average(gap => gap.Left);
+        double avgRight = gaps.Average(gap => gap.Right);
         double diff = Math.Abs(avgLeft - avgRight);
         if (diff < 15)
         {
@@ -115,7 +104,7 @@ internal static class PdfParagraphLayoutAnalyzer
     private static bool IsReferenceText(string textWithPlaceholders)
     {
         string trimmedText = textWithPlaceholders.Trim();
-        return Regex.IsMatch(trimmedText, @"^\[\d+\]") ||
+        return Regex.IsMatch(trimmedText, @"^\[\d+\]", RegexOptions.None, TimeSpan.FromSeconds(1)) ||
                trimmedText.Contains("http", StringComparison.OrdinalIgnoreCase) ||
                trimmedText.Contains("doi:", StringComparison.OrdinalIgnoreCase) ||
                trimmedText.Contains("www.", StringComparison.OrdinalIgnoreCase);

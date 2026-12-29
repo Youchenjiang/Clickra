@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Clickra.Core.Modules.Pdf.Translation.Model;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
@@ -26,31 +27,29 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
                 if (literal.Length < 3)
                     continue;
 
-                int placeholderIndex = text.IndexOf(placeholder, StringComparison.Ordinal);
-                int literalIndex = -1;
-                int searchFrom = 0;
-                int closestDistance = int.MaxValue;
-                while (searchFrom < text.Length)
-                {
-                    int candidate = text.IndexOf(literal, searchFrom, StringComparison.Ordinal);
-                    if (candidate < 0) break;
-                    int distance = Math.Abs(candidate - placeholderIndex);
-                    if (distance < closestDistance)
-                    {
-                        closestDistance = distance;
-                        literalIndex = candidate;
-                    }
-                    searchFrom = candidate + literal.Length;
-                }
-
+                int literalIndex = FindClosest(
+                    text, literal, text.IndexOf(placeholder, StringComparison.Ordinal));
                 if (literalIndex >= 0)
                 {
                     text = text.Remove(literalIndex, literal.Length);
-                    text = System.Text.RegularExpressions.Regex.Replace(text, @"[ \t]{2,}", " ");
+                    text = Regex.Replace(text, @"[ \t]{2,}", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
                 }
             }
 
             return text;
         }
 
+        /// <summary>Start of the occurrence nearest to a position, or -1 when the text has none.</summary>
+        private static int FindClosest(string text, string value, int position)
+        {
+            int closest = -1;
+            int candidate = text.IndexOf(value, StringComparison.Ordinal);
+            while (candidate >= 0)
+            {
+                if (closest < 0 || Math.Abs(candidate - position) < Math.Abs(closest - position))
+                    closest = candidate;
+                candidate = text.IndexOf(value, candidate + value.Length, StringComparison.Ordinal);
+            }
+            return closest;
+        }
     }

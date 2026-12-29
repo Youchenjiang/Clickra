@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.1.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.2.0.
 
 ---
 
@@ -15,15 +15,10 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Results now use the same words everywhere: "Stop" is now "Cancel", and "Not completed" is now "Failed". After you cancel, Clickra tells you how many files were not converted and points to History to run them again.
-- When several PDFs need passwords, the compact window now has a "Cancel the rest" button, so you no longer have to skip them one by one. "Stop all" in the main window is now "Cancel the rest" too.
-- Closing the compact window while it asks for a password now checks whether to cancel the files not yet processed, or lets you go back to enter the password.
-- When a result has the same name as an existing file, image, Office, Markdown, and PDF actions now add a number (such as "a (2).png") and keep both files, even for parallel jobs. Results and History show the new name.
-- Button labels are now centered, and password, cancel, and failure messages in the compact window wrap so they show in full.
-- Right-click PDF to image opens options before converting; clarity choices explain output quality and file-size trade-offs.
-- Fixed double-click zoom in the compact PDF split window, its placement on the correct monitor, and alignment of the print copies field.
-- Fixed random file names from password-protected PDFs, wrong or missing names in History, and PDF compression progress moving backwards.
-- macOS and Linux: added Intel Mac and Linux ARM64 builds and image to GIF conversion. macOS can also read HEIC and TIFF images, and save HEIC where the system supports it.
+- PDF translation now uses the service you pick in the translation options. Before, picking "Custom AI service" without choosing "Set as default" still sent the text to Google Translate, and the other way round.
+- An API key used for one translation without being saved no longer appears in log files.
+- Closing Clickra now also ends the background process left by the right-click menu. It could make Windows say that Clickra was still running during an uninstall.
+- When PDF translation skips a step, the reason is now written to the log file, which helps when you report a problem.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

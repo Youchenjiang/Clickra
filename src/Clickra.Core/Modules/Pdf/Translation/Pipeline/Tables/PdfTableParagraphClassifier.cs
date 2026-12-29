@@ -9,72 +9,40 @@ namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 
 internal static class PdfTableParagraphClassifier
 {
+    private static readonly HashSet<string> WordsBeforeTableReference =
+    [
+        "in", "see", "shown", "of", "and", "or", "from", "on", "with", "below", "above", "shows",
+        "depicts", "illustrates", "to", "for", "at", "using", "the"
+    ];
+
+    /// <summary>Whether "Table" or "表" opens a caption rather than sitting inside a sentence.</summary>
     public static bool IsTableCaptionWord(Word w, List<Word> words)
     {
-        if (w.Text.Equals("表", StringComparison.OrdinalIgnoreCase))
-        {
-            // Geometric check for "表"
-            double centerY = w.BoundingBox.Centroid.Y;
-            double lineTolerance = w.BoundingBox.Height * 0.5;
-            foreach (var other in words)
-            {
-                if (other == w) continue;
-                if (Math.Abs(other.BoundingBox.Centroid.Y - centerY) < lineTolerance && other.BoundingBox.Right < w.BoundingBox.Left)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
+        bool isChinese = w.Text.Equals("表", StringComparison.OrdinalIgnoreCase);
+        if (!isChinese && !w.Text.Equals("Table", StringComparison.OrdinalIgnoreCase)) return false;
 
-        if (w.Text.Equals("Table", StringComparison.OrdinalIgnoreCase))
-        {
-            double centerY = w.BoundingBox.Centroid.Y;
-            double lineTolerance = w.BoundingBox.Height * 0.5;
+        double centerY = w.BoundingBox.Centroid.Y;
+        double lineTolerance = w.BoundingBox.Height * 0.5;
+        bool hasWordToTheLeft = words.Any(other =>
+            other != w &&
+            Math.Abs(other.BoundingBox.Centroid.Y - centerY) < lineTolerance &&
+            other.BoundingBox.Right < w.BoundingBox.Left);
+        if (hasWordToTheLeft) return false;
 
-            // 1. Check if there is any word to the left on the same line
-            foreach (var other in words)
-            {
-                if (other == w) continue;
-                if (Math.Abs(other.BoundingBox.Centroid.Y - centerY) < lineTolerance && other.BoundingBox.Right < w.BoundingBox.Left)
-                {
-                    return false;
-                }
-            }
-
-            // 2. Check preceding words in reading order (if they are close textually or temporally)
-            int idx = words.IndexOf(w);
-            if (idx > 0)
-            {
-                var prevWord = words[idx - 1];
-                string prevText = prevWord.Text.Trim().ToLowerInvariant();
-                if (Math.Abs(prevWord.BoundingBox.Centroid.Y - centerY) < lineTolerance * 3.0)
-                {
-                    var preps = new HashSet<string> {
-                        "in", "see", "shown", "of", "and", "or", "from", "on", "with", "below", "above", "shows", "depicts", "illustrates", "to", "for", "at", "using", "the"
-                    };
-                    if (preps.Contains(prevText))
-                    {
-                        return false;
-                    }
-
-                    if (idx > 1)
-                    {
-                        var prev2Word = words[idx - 2];
-                        string prev2Text = prev2Word.Text.Trim().ToLowerInvariant();
-                        if (preps.Contains(prev2Text))
-                        {
-                            return false;
-                        }
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        return false;
+        return isChinese || !FollowsReferenceWord(words, words.IndexOf(w), centerY, lineTolerance);
     }
+
+    /// <summary>Checks the preceding words in reading order, such as "shown in Table 2" across a line break.</summary>
+    private static bool FollowsReferenceWord(List<Word> words, int index, double centerY, double lineTolerance)
+    {
+        if (index <= 0) return false;
+        if (Math.Abs(words[index - 1].BoundingBox.Centroid.Y - centerY) >= lineTolerance * 3.0) return false;
+
+        return IsReferenceWord(words[index - 1]) || (index > 1 && IsReferenceWord(words[index - 2]));
+    }
+
+    private static bool IsReferenceWord(Word word) =>
+        WordsBeforeTableReference.Contains(word.Text.Trim().ToLowerInvariant());
 
     public static bool IsTableParagraph(PdfParagraph para)
     {
@@ -82,7 +50,7 @@ internal static class PdfTableParagraphClassifier
         if (string.IsNullOrWhiteSpace(txt)) return true;
 
         // Section number fragments (e.g. "2", "2.1") are not table data.
-        if (Regex.IsMatch(txt, @"^\d{1,2}(?:\.\d{1,2})?$"))
+        if (Regex.IsMatch(txt, @"^\d{1,2}(?:\.\d{1,2})?$", RegexOptions.None, TimeSpan.FromSeconds(1)))
             return false;
 
         int letterCount = txt.Count(char.IsLetter);

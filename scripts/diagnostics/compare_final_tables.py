@@ -5,7 +5,7 @@ import json
 import numpy as np
 from pathlib import Path
 from PIL import Image
-from _pdf_utils import out_dir, SOURCES
+from _pdf_utils import out_dir, SOURCES, text_lines
 
 SRC = SOURCES["final"]
 TRN = Path(str(SRC).replace(".pdf", "_translated.pdf"))
@@ -38,52 +38,41 @@ def pig_to_fitz_bbox(page, pig_bbox):
     return fitz.Rect(x0, h - y1, x1, h - y0)
 
 
+def _center_inside(corners, rect):
+    x0, y0, x1, y1 = corners
+    return rect[0] <= (x0 + x1) / 2 <= rect[2] and rect[1] <= (y0 + y1) / 2 <= rect[3]
+
+
 def drawing_stats_in_rect(page, rect):
-    drawings = page.get_drawings()
-    lines, rects, curves = [], [], []
-    rx0, ry0, rx1, ry1 = rect
-    for d in drawings:
-        for item in d.get("items", []):
-            kind = item[0]
-            if kind == "l":
-                p1, p2 = item[1], item[2]
-                cx = (p1.x + p2.x) / 2
-                cy = (p1.y + p2.y) / 2
-                if rx0 <= cx <= rx1 and ry0 <= cy <= ry1:
-                    lines.append((round(p1.x, 1), round(p1.y, 1), round(p2.x, 1), round(p2.y, 1)))
-            elif kind == "re":
-                r = item[1]
-                cx = (r.x0 + r.x1) / 2
-                cy = (r.y0 + r.y1) / 2
-                if rx0 <= cx <= rx1 and ry0 <= cy <= ry1:
-                    rects.append((round(r.x0, 1), round(r.y0, 1), round(r.x1, 1), round(r.y1, 1)))
-            elif kind == "c":
-                curves.append(item)
-    return {"line_count": len(lines), "rect_count": len(rects), "curve_count": len(curves), "lines": lines[:30], "rects": rects[:20]}
+    lines, rects = [], []
+    curve_count = 0
+    for item in (item for d in page.get_drawings() for item in d.get("items", [])):
+        if item[0] == "l":
+            lines.append((item[1].x, item[1].y, item[2].x, item[2].y))
+        elif item[0] == "re":
+            rects.append((item[1].x0, item[1].y0, item[1].x1, item[1].y1))
+        elif item[0] == "c":
+            curve_count += 1
+    lines = [tuple(round(v, 1) for v in line) for line in lines if _center_inside(line, rect)]
+    rects = [tuple(round(v, 1) for v in box) for box in rects if _center_inside(box, rect)]
+    return {"line_count": len(lines), "rect_count": len(rects), "curve_count": curve_count, "lines": lines[:30], "rects": rects[:20]}
 
 
 def spans_in_rect(page, rect, _label=""):
     spans = []
-    for b in page.get_text("dict")["blocks"]:
-        if b.get("type") != 0:
+    for span in (span for line in text_lines(page) for span in line.get("spans", [])):
+        t = span.get("text", "").strip()
+        if not t or not fitz.Rect(span["bbox"]).intersects(rect):
             continue
-        for line in b.get("lines", []):
-            for span in line.get("spans", []):
-                sb = fitz.Rect(span["bbox"])
-                if not sb.intersects(rect):
-                    continue
-                t = span.get("text", "").strip()
-                if not t:
-                    continue
-                spans.append({
-                    "text": t,
-                    "bbox": [round(x, 1) for x in span["bbox"]],
-                    "font": span.get("font", ""),
-                    "size": round(span.get("size", 0), 2),
-                    "color": span.get("color", 0),
-                    "cjk": bool(re.search(r"[\u4e00-\u9fff]", t)),
-                    "eng": bool(re.search(r"[A-Za-z]{2,}", t)),
-                })
+        spans.append({
+            "text": t,
+            "bbox": [round(x, 1) for x in span["bbox"]],
+            "font": span.get("font", ""),
+            "size": round(span.get("size", 0), 2),
+            "color": span.get("color", 0),
+            "cjk": bool(re.search(r"[\u4e00-\u9fff]", t)),
+            "eng": bool(re.search(r"[A-Za-z]{2,}", t)),
+        })
     spans.sort(key=lambda s: (s["bbox"][1], s["bbox"][0]))
     return spans
 
@@ -181,6 +170,14 @@ def pixel_diff_stats(pix_s, pix_t):
   return {"changed_pixel_ratio": round(float(changed), 4), "mean_abs_diff": round(float(diff.mean()), 2)}
 
 
+def _print_list(title, items, mark=""):
+    if not items:
+        return
+    print(title)
+    for item in items:
+        print(f"  {mark}{item}")
+
+
 def analyze_page(page_num):
     page_idx = page_num - 1
     cfg = TABLE_REGIONS[page_num]
@@ -202,26 +199,11 @@ def analyze_page(page_num):
     st = spans_in_rect(doc_trn[page_idx], rect)
     sc = compare_spans(ss, st)
     print(f"Spans: src={sc['src_span_count']} trn={sc['trn_span_count']} (cjk in trn={sc['trn_cjk_count']} eng-only={sc['trn_eng_only_count']})")
-    if sc["missing_in_trn"]:
-        print("MISSING in translated (present in source):")
-        for t in sc["missing_in_trn"][:15]:
-            print(f"  - {t[:90]}")
-    if sc["extra_in_trn"]:
-        print("EXTRA in translated:")
-        for t in sc["extra_in_trn"][:15]:
-            print(f"  + {t[:90]}")
-    if sc["cjk_samples"]:
-        print("CJK in translated table region:")
-        for t in sc["cjk_samples"]:
-            print(f"  [?] {t}")
-    if sc["likely_double_layer"]:
-        print("Likely double-layer (same text same position):")
-        for t in sc["likely_double_layer"]:
-            print(f"  = {t}")
-    if sc["font_size_changes"]:
-        print("Font size changes:")
-        for t in sc["font_size_changes"]:
-            print(f"  {t}")
+    _print_list("MISSING in translated (present in source):", [t[:90] for t in sc["missing_in_trn"][:15]], "- ")
+    _print_list("EXTRA in translated:", [t[:90] for t in sc["extra_in_trn"][:15]], "+ ")
+    _print_list("CJK in translated table region:", sc["cjk_samples"], "[?] ")
+    _print_list("Likely double-layer (same text same position):", sc["likely_double_layer"], "= ")
+    _print_list("Font size changes:", sc["font_size_changes"])
 
     wr_s = white_ratio_bands(pix_s)
     wr_t = white_ratio_bands(pix_t)
