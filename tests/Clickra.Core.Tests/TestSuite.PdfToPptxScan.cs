@@ -68,7 +68,8 @@ static partial class TestSuite
         try
         {
             new PdfSketch(width, height).Page(content).Save(path);
-            using IBitmapImage bitmap = PdfPageRendererProvider.Current.RenderPageAtDpi(path, 1, ScannedPageConverter.Dpi);
+            using IBitmapImage bitmap = PdfPageRendererProvider.Current.RenderPageAtDpi(path, 1, ScannedPageConverter.Dpi)
+                ?? throw new InvalidOperationException("The page could not be drawn.");
             ColorImage image = ColorImage.From(bitmap);
             return new PdfSketch(width, height).ScannedPage(image.Width, image.Height, image.Data, hiddenText);
         }
