@@ -256,7 +256,7 @@ Assert-SparseManifestIconWiring 'src/resources/AppxManifest.xml'
 Assert-BuildIconWiring 'scripts/build_common.ps1'
 
 $featureCommands = @(
-    'word2pdf', 'excel2pdf', 'ppt2pdf', 'md2pdf', 'md2word', 'to-traditional', 'to-simplified',
+    'word2pdf', 'excel2pdf', 'ppt2pdf', 'md2pdf', 'md2word', 'word2md', 'to-traditional', 'to-simplified',
     'merge-pdf', 'compress-pdf', 'split-pdf', 'translate-pdf', 'decrypt-pdf', 'print-pdf', 'pdf2pptx',
     'img2pdf', 'img-merge', 'img-stitch', 'img-compress',
     'img-to-png', 'img-to-jpg', 'img-to-webp', 'img-to-gif', 'img-to-heic',
