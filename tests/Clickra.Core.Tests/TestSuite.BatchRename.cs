@@ -305,11 +305,12 @@ static partial class TestSuite
         runner.Run("BatchRename: Selected folders are renamed themselves, not the files in them", () =>
             RunInTempDir("clickra_test_rename_folders", tempDir =>
             {
+                const string noteName = "note.txt";
                 string[] folders = ["第 10 週", "第 2 週", "v1.2"];
                 foreach (string name in folders)
                 {
                     Directory.CreateDirectory(Path.Combine(tempDir, name));
-                    File.WriteAllText(Path.Combine(tempDir, name, "note.txt"), name);
+                    File.WriteAllText(Path.Combine(tempDir, name, noteName), name);
                 }
 
                 var targets = BatchRenameUseCase.ResolveTargets(
@@ -325,22 +326,22 @@ static partial class TestSuite
                 var result = BatchRenameExecutor.ExecuteAsync(plan).GetAwaiter().GetResult();
 
                 Assert.True(result.Succeeded, string.Join("; ", result.Errors));
-                Assert.Equal("v1.2", File.ReadAllText(Path.Combine(tempDir, "01_v1.2", "note.txt")));
-                Assert.Equal("第 2 週", File.ReadAllText(Path.Combine(tempDir, "02_第 2 週", "note.txt")));
-                Assert.Equal("第 10 週", File.ReadAllText(Path.Combine(tempDir, "03_第 10 週", "note.txt")));
+                Assert.Equal("v1.2", File.ReadAllText(Path.Combine(tempDir, "01_v1.2", noteName)));
+                Assert.Equal("第 2 週", File.ReadAllText(Path.Combine(tempDir, "02_第 2 週", noteName)));
+                Assert.Equal("第 10 週", File.ReadAllText(Path.Combine(tempDir, "03_第 10 週", noteName)));
                 Assert.Equal(3, Directory.GetFileSystemEntries(tempDir).Length);
             }));
 
         runner.Run("BatchRename: Folders and files see each other's names as taken", () =>
             RunInTempDir("clickra_test_rename_folder_conflict", tempDir =>
             {
-                string folder = Path.Combine(tempDir, "draft");
+                string folder = Path.Combine(tempDir, "plan");
                 Directory.CreateDirectory(folder);
-                Directory.CreateDirectory(Path.Combine(tempDir, "final"));
-                File.WriteAllText(Path.Combine(tempDir, "draft.txt"), "file");
+                Directory.CreateDirectory(Path.Combine(tempDir, "result"));
+                File.WriteAllText(Path.Combine(tempDir, "plan.txt"), "file");
 
                 var toExisting = BatchRenameEngine.GeneratePlan(
-                    [folder], new BatchRenameOptions(Replace: new ReplaceOptions("draft", "final")));
+                    [folder], new BatchRenameOptions(Replace: new ReplaceOptions("plan", "result")));
                 Assert.True(toExisting.Items[0].Status == RenameItemStatus.ConflictExistingFile, "A folder with that name exists.");
 
                 var toFile = BatchRenameEngine.GeneratePlan([folder], new BatchRenameOptions(Suffix: ".txt"));
@@ -353,12 +354,13 @@ static partial class TestSuite
         runner.Run("BatchRename: Folders can trade names, and change only their case", () =>
             RunInTempDir("clickra_test_rename_folder_swap", tempDir =>
             {
+                const string innerName = "in.txt";
                 string alpha = Path.Combine(tempDir, "alpha");
                 string beta = Path.Combine(tempDir, "beta");
                 Directory.CreateDirectory(alpha);
                 Directory.CreateDirectory(beta);
-                File.WriteAllText(Path.Combine(alpha, "in.txt"), "alpha");
-                File.WriteAllText(Path.Combine(beta, "in.txt"), "beta");
+                File.WriteAllText(Path.Combine(alpha, innerName), "first");
+                File.WriteAllText(Path.Combine(beta, innerName), "second");
 
                 var swap = new BatchRenamePlan(
                 [
@@ -367,8 +369,8 @@ static partial class TestSuite
                 ]);
                 var result = BatchRenameExecutor.ExecuteAsync(swap).GetAwaiter().GetResult();
                 Assert.True(result.Succeeded, string.Join("; ", result.Errors));
-                Assert.Equal("beta", File.ReadAllText(Path.Combine(alpha, "in.txt")));
-                Assert.Equal("alpha", File.ReadAllText(Path.Combine(beta, "in.txt")));
+                Assert.Equal("second", File.ReadAllText(Path.Combine(alpha, innerName)));
+                Assert.Equal("first", File.ReadAllText(Path.Combine(beta, innerName)));
 
                 var upper = BatchRenameEngine.GeneratePlan([alpha], new BatchRenameOptions(CaseTransform: CaseTransformMode.UpperCase));
                 var upperResult = BatchRenameExecutor.ExecuteAsync(upper).GetAwaiter().GetResult();

@@ -11,14 +11,16 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private static readonly string[] OneFolder = ["folder"];
+
     public static void RegisterFolderMenuTests(TestRunner runner)
     {
         runner.Run("Folder menu: a folder offers the conversions that fit some of its files", () =>
         {
             MenuSelection folder = SelectFolders(new() { [".docx"] = 2, [".PDF"] = 1, [".txt"] = 5 });
 
-            Assert.True(folder.Fits("word2pdf") && folder.Fits("compress-pdf"), "Word files and a PDF can be converted.");
-            Assert.False(folder.Fits("merge-pdf"), "One PDF cannot be merged.");
+            Assert.True(folder.Fits("word2pdf") && folder.Fits(CompressPdfCommand), "Word files and a PDF can be converted.");
+            Assert.False(folder.Fits(MergePdfCommand), "One PDF cannot be merged.");
             Assert.False(folder.Fits("img2pdf") || folder.Fits("ppt2pdf"), "There are no pictures or slides.");
             Assert.False(folder.Fits("batch-rename"), "Windows already renames a single folder.");
             Assert.False(SelectFolders([]).Fits("word2pdf"), "An empty folder offers nothing.");
@@ -33,18 +35,18 @@ static partial class TestSuite
         runner.Run("Folder menu: selected files must all fit, and count together with the folders", () =>
         {
             var inFolders = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [".pdf"] = 1 };
-            Assert.True(new MenuSelection(["a.pdf"], ["folder"], inFolders).Fits("merge-pdf"), "One PDF outside and one inside make two.");
-            Assert.False(new MenuSelection(["a.docx"], ["folder"], inFolders).Fits("compress-pdf"), "A selected Word file is no PDF.");
-            Assert.True(new MenuSelection(["a.docx"], ["folder"], inFolders).Fits("batch-rename"), "A file and a folder can be renamed together.");
-            Assert.False(new MenuSelection(["a.docx"], ["folder"], InFolders: null).Fits("compress-pdf"), "Not knowing the folder does not change the file.");
+            Assert.True(new MenuSelection([WorkspacePdfFile], OneFolder, inFolders).Fits(MergePdfCommand), "One PDF outside and one inside make two.");
+            Assert.False(new MenuSelection(["a.docx"], OneFolder, inFolders).Fits(CompressPdfCommand), "A selected Word file is no PDF.");
+            Assert.True(new MenuSelection(["a.docx"], OneFolder, inFolders).Fits("batch-rename"), "A file and a folder can be renamed together.");
+            Assert.False(new MenuSelection(["a.docx"], OneFolder, InFolders: null).Fits(CompressPdfCommand), "Not knowing the folder does not change the file.");
         });
 
         runner.Run("Folder menu: files alone follow the same rules as before", () =>
         {
-            Assert.True(new MenuSelection(["a.PDF", "b.pdf"], [], null).Fits("merge-pdf"), "Two PDFs can be merged.");
-            Assert.False(new MenuSelection(["a.pdf"], [], null).Fits("merge-pdf"), "One PDF cannot be merged.");
-            Assert.False(new MenuSelection(["a.pdf", "b.txt"], [], null).Fits("compress-pdf"), "Every file has to be a PDF.");
-            Assert.False(new MenuSelection(["noextension"], [], null).Fits("compress-pdf"), "A file without an extension is no PDF.");
+            Assert.True(new MenuSelection(["a.PDF", "b.pdf"], [], null).Fits(MergePdfCommand), "Two PDFs can be merged.");
+            Assert.False(new MenuSelection([WorkspacePdfFile], [], null).Fits(MergePdfCommand), "One PDF cannot be merged.");
+            Assert.False(new MenuSelection([WorkspacePdfFile, "b.txt"], [], null).Fits(CompressPdfCommand), "Every file has to be a PDF.");
+            Assert.False(new MenuSelection(["noextension"], [], null).Fits(CompressPdfCommand), "A file without an extension is no PDF.");
             Assert.False(new MenuSelection(["a.txt"], [], null).Fits("batch-rename"), "Renaming starts at two items.");
             Assert.True(new MenuSelection([], [], null).IsEmpty, "Nothing is selected.");
         });
@@ -54,28 +56,27 @@ static partial class TestSuite
             {
                 WriteFolderSample(tempDir);
                 var counts = FolderMenuScan.CountByExtension([tempDir], TimeSpan.FromSeconds(30));
-                Assert.True(counts is not null, "A small folder is counted in time.");
-                Assert.Equal(1, counts![".docx"]);
-                Assert.Equal(3, counts[".pdf"]);
+                Assert.True(counts?[".docx"] == 1, "The lock file is not counted as a document.");
+                Assert.True(counts?[".pdf"] == 3, "Hidden files and files in subfolders are not counted.");
             }));
 
         runner.Run("Folder menu: a slow folder shows every conversion instead of holding up the menu", () =>
         {
             using var release = new ManualResetEventSlim();
             int listings = 0;
-            IEnumerable<string> SlowFolder(string folder)
+            Func<string, IEnumerable<string>> slowFolder = _ =>
             {
                 Interlocked.Increment(ref listings);
                 release.Wait(TimeSpan.FromSeconds(30));
-                return ["a.pdf"];
-            }
+                return [WorkspacePdfFile];
+            };
 
             string[] folders = ["slow-" + Guid.NewGuid().ToString("N")];
             var patience = TimeSpan.FromMilliseconds(50);
             var watch = Stopwatch.StartNew();
             for (int command = 0; command < 23; command++)
             {
-                var counts = FolderMenuScan.CountByExtension(folders, patience, SlowFolder);
+                var counts = FolderMenuScan.CountByExtension(folders, patience, slowFolder);
                 Assert.True(counts is null, "The folder is not counted yet.");
                 Assert.True(new MenuSelection([], folders, counts).Fits("word2pdf"), "A command is not hidden before the count is known.");
             }
@@ -91,7 +92,7 @@ static partial class TestSuite
                 ["unreadable-" + Guid.NewGuid().ToString("N")],
                 TimeSpan.FromSeconds(30),
                 _ => throw new UnauthorizedAccessException());
-            Assert.Equal(0, counts!.Count);
+            Assert.True(counts?.Count == 0, "Nothing is found, and it is known in time.");
         });
 
         runner.Run("Folder contents: a folder becomes its fitting files in the order a file manager shows", () =>
@@ -99,7 +100,7 @@ static partial class TestSuite
             {
                 WriteFolderSample(tempDir);
                 string outside = Path.Combine(tempDir, "elsewhere.docx");
-                var files = ConvertCommandRegistry.ExpandDirectoryArguments("merge-pdf", [tempDir, outside]);
+                var files = ConvertCommandRegistry.ExpandDirectoryArguments(MergePdfCommand, [tempDir, outside]);
                 Assert.Equal("第 1 章.pdf|第 2 章.PDF|第 10 章.pdf|elsewhere.docx", string.Join('|', files.Select(Path.GetFileName)));
                 Assert.Equal(0, ConvertCommandRegistry.ListFolder(Path.Combine(tempDir, "missing")).Count);
             }));
@@ -112,7 +113,7 @@ static partial class TestSuite
     }
 
     private static MenuSelection SelectFolders(Dictionary<string, int> inFolders) =>
-        new([], ["folder"], new Dictionary<string, int>(inFolders, StringComparer.OrdinalIgnoreCase));
+        new([], OneFolder, new Dictionary<string, int>(inFolders, StringComparer.OrdinalIgnoreCase));
 
     private static void WriteFolderSample(string folder)
     {

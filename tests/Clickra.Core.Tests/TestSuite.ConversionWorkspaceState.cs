@@ -6,6 +6,7 @@ static partial class TestSuite
 {
     private const string WorkspacePdfFile = "a.pdf";
     private const string MergePdfCommand = "merge-pdf";
+    private const string CompressPdfCommand = "compress-pdf";
     private const string Md2WordCommand = "md2word";
 
     public static void RegisterConversionWorkspaceStateTests(TestRunner runner)
@@ -38,7 +39,7 @@ static partial class TestSuite
         var state = new ConvertWorkspaceController();
         Assert.False(state.TrySelectCommand("not-a-command"), "Unknown commands must never become selected workspace commands.");
         state.AddFiles(new[] { WorkspacePdfFile });
-        Assert.True(state.TrySelectCommand("compress-pdf"), "A single PDF must accept compress-pdf.");
+        Assert.True(state.TrySelectCommand(CompressPdfCommand), "A single PDF must accept compress-pdf.");
 
         state.AddFiles(new[] { "b.png" });
 
@@ -57,11 +58,11 @@ static partial class TestSuite
             state.AddFiles(new[] { folder });
 
             Assert.True(state.SelectedCommand is null, "A folder has no default conversion, whatever its name ends with.");
-            Assert.False(state.TrySelectCommand("compress-pdf"), "A folder is not a PDF.");
+            Assert.False(state.TrySelectCommand(CompressPdfCommand), "A folder is not a PDF.");
             Assert.True(state.TrySelectCommand("batch-rename"), "A folder can be renamed.");
 
             state.ReplaceFiles(new[] { WorkspacePdfFile });
-            Assert.True(state.TrySelectCommand("compress-pdf"), "Files chosen after the folder can be converted again.");
+            Assert.True(state.TrySelectCommand(CompressPdfCommand), "Files chosen after the folder can be converted again.");
         }
         finally
         {
@@ -75,7 +76,7 @@ static partial class TestSuite
         state.AddFiles(new[] { WorkspacePdfFile });
 
         Assert.False(state.TrySelectCommand(MergePdfCommand), "merge-pdf must reject a single PDF because it requires multiple files.");
-        Assert.True(state.TrySelectCommand("compress-pdf"), "compress-pdf must accept a single PDF.");
+        Assert.True(state.TrySelectCommand(CompressPdfCommand), "compress-pdf must accept a single PDF.");
         Assert.True(state.CanStart, "A compatible idle workspace must be startable.");
 
         state.BeginRun();
@@ -153,7 +154,7 @@ static partial class TestSuite
         }
 
         string[] directRun = [
-            "compress-pdf", "merge-pdf", "decrypt-pdf", "translate-pdf",
+            CompressPdfCommand, "merge-pdf", "decrypt-pdf", "translate-pdf",
             "ppt2pdf", "word2pdf", "excel2pdf",
             "img2pdf", "img-merge", "img-stitch", "img-compress",
             "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic"
