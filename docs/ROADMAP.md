@@ -55,6 +55,7 @@
 - 密碼欄在中文輸入法下直接打出英文，離開後恢復（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 在資料夾按右鍵轉換與批次重新命名（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 用真正的 Word 轉換簡繁（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 用真正的 Word 打開 Markdown 轉成的新 Word 檔，並把真正的 Word 檔轉成 Markdown（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -399,6 +400,8 @@
 - [x] **[F2-31] Markdown to PDF (2026/10/08 完成)**：將 `.md` / `.markdown` 文件轉為 PDF，保留標題、段落、清單、引用、程式碼區塊、表格、連結與圖片等常用 Markdown 結構，並整合 CLI、`Clickra.Desktop` 與 Explorer 右鍵選單（範本規格見 [markdown_document_templates.md](specs/markdown_document_templates.md)）。
 
     - 同步提供 Markdown → Word（DOCX），PDF / DOCX 共用文件樣式模型與 DOCX 範本匯入，避免兩種輸出各自維護排版規格。
+
+    - 反方向 Word → Markdown（`feat/word-to-markdown`，2026-12-30，待發布）：`.docx` 與 `.doc` 轉成 `.md`，三個系統都能用。Clickra 做出的 Word 檔可以轉回原本的 Markdown，論文範例在四種範本都一字不差；一起修正 Markdown 轉 PDF 與 Word 時會不見的文字、連結與註腳。做法與限制見 [word_to_markdown_plan.md](specs/word_to_markdown_plan.md)。
 
     - 學術範本改成 IEEE 雙欄論文版面（`feat/academic-columns`，2026-12-30）：PDF 與 Word 都是雙欄、標題與寬的圖表跨欄、表格為三線表、頁尾有頁碼，尺寸依使用者自己的 `md-to-ieee-docx` 工具；同時修正 Word 輸出的圖片被切掉、第二個編號清單接續前一個的號碼、「1. A. 作者」的「A.」不見，以及標楷體的名稱與粗體。
 
@@ -796,7 +799,7 @@ flowchart TD
 
 | **輕量多媒體** | 影片抽音訊 (MP3/WAV)、影片轉動態 GIF | ❌ 尚未具備 | `[F2-36]` | Windows Media Foundation COM 或本機調度 |
 
-| **電子書與排版** | Markdown 轉 PDF/DOCX，EPUB 互轉 | ⚠️ Markdown 轉 PDF/DOCX 已支援 | `[F2-37]` EPUB | 純 C# 解析 XHTML/CSS，產出標準 EPUB/PDF |
+| **電子書與排版** | Markdown 轉 PDF/DOCX，DOCX 轉 Markdown，EPUB 互轉 | ⚠️ Markdown 轉 PDF/DOCX 已支援；DOCX 轉 Markdown 待發布 | `[F2-37]` EPUB | 純 C# 解析 XHTML/CSS，產出標準 EPUB/PDF |
 
 
 
