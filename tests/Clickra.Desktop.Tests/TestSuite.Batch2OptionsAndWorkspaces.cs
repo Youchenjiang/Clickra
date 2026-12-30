@@ -283,7 +283,7 @@ static partial class TestSuite
             Assert.Equal(3, previews.Count);
             foreach (Image preview in previews)
             {
-                double fullHeight = preview.Bounds.Width * preview.Source!.Size.Height / preview.Source.Size.Width;
+                double fullHeight = preview.Bounds.Width * preview.Source.Size.Height / preview.Source.Size.Width;
                 Assert.Equal(0d, preview.Bounds.Y);
                 Assert.True(Math.Abs(preview.Bounds.Height - fullHeight) <= 1, $"The page is cut to {preview.Bounds.Height:F0} of {fullHeight:F0}.");
             }
