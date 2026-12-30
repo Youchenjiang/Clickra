@@ -115,9 +115,9 @@ internal static class WordMath
     private static string Escape(string text)
     {
         var latex = new StringBuilder();
-        for (int i = 0; i < text.Length; i++)
+        foreach (Rune letter in text.EnumerateRunes())
         {
-            string sign = char.IsSurrogatePair(text, i) ? ReadStyledLetter(char.ConvertToUtf32(text, i++)) : ReadSign(text[i]);
+            string sign = letter.IsBmp ? ReadSign((char)letter.Value) : ReadStyledLetter(letter.Value);
             if (sign.Length > 0 && char.IsAsciiLetter(sign[0]) && EndsWithCommand(latex)) latex.Append(' ');
             latex.Append(sign);
         }

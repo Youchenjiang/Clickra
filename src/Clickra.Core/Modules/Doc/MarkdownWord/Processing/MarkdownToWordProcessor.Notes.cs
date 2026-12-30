@@ -27,9 +27,10 @@ public sealed partial class MarkdownToWordProcessor
 
         private void FindRepeatedNotes(MarkdownDocument document)
         {
-            foreach (var marks in document.Descendants<FootnoteLink>().Where(mark => !mark.IsBackLink).GroupBy(mark => mark.Footnote.Order))
+            foreach (var marks in document.Descendants<FootnoteLink>().Where(mark => !mark.IsBackLink).GroupBy(mark => mark.Footnote.Order)
+                .Where(marks => marks.Skip(1).Any()))
             {
-                if (marks.Skip(1).Any()) _repeatedNotes[marks.Key] = false;
+                _repeatedNotes[marks.Key] = false;
             }
         }
 

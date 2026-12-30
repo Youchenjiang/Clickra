@@ -10,7 +10,7 @@ internal static class WordTypedNumber
     private const string ListId = "typed";
 
     private static readonly Regex Sign = new(
-        @"^\s*(?:(?<bullet>[•◦●○▪■‣·–-])|(?<number>[0-9]{1,3})[.)])\s+(?=\S)",
+        @"^\s*(?:[•◦●○▪■‣·–-]|(?<number>[0-9]{1,3})[.)])\s+(?=\S)",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
@@ -26,9 +26,8 @@ internal static class WordTypedNumber
         string rest = first.Text[Math.Min(match.Length, first.Text.Length)..];
         if (rest.Length > 0) pieces[0] = first with { Text = rest };
         else pieces.RemoveAt(0);
-        bool isBullet = match.Groups["bullet"].Success;
-        int value = isBullet ? 0 : int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture);
+        bool isNumber = int.TryParse(match.Groups["number"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int value);
         // Only the indent tells the level of a typed list.
-        return new WordNumber(ListId + indent, 0, isBullet, first.Text[..^rest.Length].Trim(), value, FitsMarkdown: true);
+        return new WordNumber(ListId + indent, 0, IsBullet: !isNumber, first.Text[..^rest.Length].Trim(), value, FitsMarkdown: true);
     }
 }

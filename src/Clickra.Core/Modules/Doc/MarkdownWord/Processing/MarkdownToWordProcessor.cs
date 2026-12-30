@@ -97,6 +97,8 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         private int _nextNumberingId = 1;
         private double _flowWidthPoints;
         private double _inlineCodeSizePoints;
+        private MarkdownHeadingAnchors _anchors = new();
+        private string? _frontMatter;
 
         /// <summary>Initializes a DOCX writer from the resolved Markdown template and presentation options.</summary>
         public DocxWriter(

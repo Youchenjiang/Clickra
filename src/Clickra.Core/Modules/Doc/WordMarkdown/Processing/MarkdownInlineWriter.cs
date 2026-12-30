@@ -24,6 +24,7 @@ internal sealed class MarkdownInlineWriter
     /// <summary>Signs that can have a meaning inside a line.</summary>
     private const string InlineSigns = "_*`[<~^$&{=+:\"|@";
     private const string MailScheme = "mailto:";
+    private const string PlainWebScheme = "http://";
     private const string AllSigns = InlineSigns + "]>}#!";
 
     private static readonly Regex LineStart = new(
@@ -38,6 +39,9 @@ internal sealed class MarkdownInlineWriter
     ];
 
     private sealed record Style(string EscapedSigns, char ItalicSign = '*', bool UsesTags = false);
+
+    private static readonly Style[] PlainStyles = [new(""), new("", ItalicSign: '_')];
+    private static readonly Style[] SafeStyles = [new(AllSigns), new(AllSigns, ItalicSign: '_'), new(AllSigns, UsesTags: true)];
 
     /// <summary>A format or link that is open at the current place.</summary>
     private sealed record Mark(MarkdownTextFormats Format, MarkdownLink? Link);
@@ -75,14 +79,11 @@ internal sealed class MarkdownInlineWriter
     /// <summary>Ways to write the text, from the plainest to the one that always works.</summary>
     private static IEnumerable<Style> FindStyles(List<MarkdownInlinePiece> pieces)
     {
-        yield return new Style("");
-        yield return new Style("", ItalicSign: '_');
+        foreach (Style style in PlainStyles) yield return style;
         string text = MarkdownInlineReader.TextOf(pieces);
         foreach (char sign in InlineSigns.Where(sign => text.Contains(sign, StringComparison.Ordinal)))
             yield return new Style(sign.ToString());
-        yield return new Style(AllSigns);
-        yield return new Style(AllSigns, ItalicSign: '_');
-        yield return new Style(AllSigns, UsesTags: true);
+        foreach (Style style in SafeStyles) yield return style;
     }
 
     private static MarkdownInlinePiece WithoutBreak(MarkdownInlinePiece piece) =>
@@ -146,8 +147,8 @@ internal sealed class MarkdownInlineWriter
     /// <summary>Whether a link shows its own address.</summary>
     private static bool IsAddress(MarkdownTextPiece text) =>
         text.Link is { Title: "" } link
-        && (link.Url.StartsWith("http://", StringComparison.Ordinal) || link.Url.StartsWith("https://", StringComparison.Ordinal) || link.Url.StartsWith(MailScheme, StringComparison.Ordinal))
-        && (link.Url == text.Text || link.Url == "http://" + text.Text || link.Url == MailScheme + text.Text);
+        && (link.Url.StartsWith(PlainWebScheme, StringComparison.Ordinal) || link.Url.StartsWith("https://", StringComparison.Ordinal) || link.Url.StartsWith(MailScheme, StringComparison.Ordinal))
+        && (link.Url == text.Text || link.Url == PlainWebScheme + text.Text || link.Url == MailScheme + text.Text);
 
     // Writing
 
@@ -201,7 +202,7 @@ internal sealed class MarkdownInlineWriter
     private int CountPieces(int index, Mark mark) => _pieces.Skip(index).TakeWhile(piece => Has(piece, mark)).Count();
 
     private static bool Has(MarkdownInlinePiece piece, Mark mark) =>
-        mark.Link is null ? piece.Format.HasFlag(mark.Format) : piece.Link == mark.Link;
+        mark.Link is null ? (piece.Format & mark.Format) != 0 : piece.Link == mark.Link;
 
     private string SignOf(MarkdownTextFormats format, bool closes)
     {
@@ -245,6 +246,8 @@ internal sealed class MarkdownInlineWriter
             case MarkdownCheckBoxPiece box:
                 _text.Append(box.IsChecked ? "\u2611" : "\u2610");
                 break;
+            default:
+                throw new InvalidOperationException($"Markdown has no form for {_pieces[index].GetType().Name}.");
         }
     }
 
@@ -257,7 +260,7 @@ internal sealed class MarkdownInlineWriter
 
     /// <summary>A link that shows its address is written as the address alone.</summary>
     private bool WritesAddress(int index) =>
-        _pieces[index] is MarkdownTextPiece text && IsAddress(text) && !text.IsCode && !text.Link!.Url.StartsWith("http://www.", StringComparison.Ordinal);
+        _pieces[index] is MarkdownTextPiece text && IsAddress(text) && !text.IsCode && !text.Link!.Url.StartsWith(PlainWebScheme + "www.", StringComparison.Ordinal);
 
     /// <summary>An address is found by itself when spaces are around it.</summary>
     private bool StandsAlone(int index)
@@ -296,7 +299,7 @@ internal sealed class MarkdownInlineWriter
         for (int i = 0; i < text.Length; i++)
         {
             char next = i + 1 < text.Length ? text[i + 1] : ' ';
-            bool isEscape = text[i] == '\\' && (char.IsAsciiLetterOrDigit(next) ? false : next is > ' ' and < '\u007F');
+            bool isEscape = text[i] == '\\' && !char.IsAsciiLetterOrDigit(next) && next is > ' ' and < '\u007F';
             // A number in square brackets with ^ would become the mark of a note.
             bool isNote = text[i] == '[' && next == '^';
             // Other programs drop what looks like an HTML tag, also when HTML has no such tag.

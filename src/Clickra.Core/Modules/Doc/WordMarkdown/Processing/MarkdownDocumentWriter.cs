@@ -80,11 +80,11 @@ internal sealed class MarkdownDocumentWriter
     private string WriteList(ListPart list, bool usesOtherSign)
     {
         var items = new List<string>();
+        string bullet = usesOtherSign ? "* " : "- ";
+        char afterNumber = usesOtherSign ? ')' : '.';
         for (int i = 0; i < list.Items.Count; i++)
         {
-            string sign = list.Start is { } start
-                ? $"{start + i}{(usesOtherSign ? ')' : '.')} "
-                : usesOtherSign ? "* " : "- ";
+            string sign = list.Start is { } start ? $"{start + i}{afterNumber} " : bullet;
             items.Add(sign + Indent(WriteItem(list.Items[i]), new string(' ', sign.Length)));
         }
         return string.Join('\n', items);

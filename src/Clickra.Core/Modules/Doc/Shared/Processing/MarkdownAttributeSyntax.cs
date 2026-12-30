@@ -24,7 +24,7 @@ internal sealed class MarkdownAttributeSyntax : IMarkdownExtension
         foreach (IAttributesParseable parser in pipeline.BlockParsers.OfType<IAttributesParseable>())
         {
             if (parser.TryParseAttributes is not { } parse) continue;
-            parser.TryParseAttributes = (BlockProcessor processor, ref StringSlice line, Markdig.Syntax.IBlock block) =>
+            parser.TryParseAttributes = (BlockProcessor processor, ref StringSlice line, Markdig.Syntax.IBlock block) => // skipcq: CS-R1138 — Markdig fixes the parameter order.
                 line.IndexOf('{') is >= 0 and var start && Attributes.IsMatch(line.Text, start) && parse(processor, ref line, block);
         }
     }

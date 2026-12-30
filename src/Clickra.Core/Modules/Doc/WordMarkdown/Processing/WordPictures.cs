@@ -30,7 +30,7 @@ internal sealed class WordPictures(WordPackage package, string markdownPath)
 
         string address = name is not null && IsAlreadyThere(name, content)
             ? name.Replace('\\', '/')
-            : $"{_folderName}/{AddFile(name is null ? partName : name, content)}";
+            : $"{_folderName}/{AddFile(name ?? partName, content)}";
         _addresses[key] = address;
         return address;
     }
@@ -69,7 +69,11 @@ internal sealed class WordPictures(WordPackage package, string markdownPath)
         {
             return HasContent(Path.GetFullPath(Path.Combine(_baseFolder, address)), content);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
         {
             return false;
         }
@@ -95,6 +99,6 @@ internal sealed class WordPictures(WordPackage package, string markdownPath)
         !string.IsNullOrWhiteSpace(name)
         && Path.GetExtension(name).Equals(extension, StringComparison.OrdinalIgnoreCase)
         && name[0] is not ('/' or '\\')
-        && !name.Any(ch => char.IsControl(ch) || ch is ':' or '*' or '?' or '"' or '<' or '>' or '|')
+        && name.All(ch => !char.IsControl(ch) && ch is not (':' or '*' or '?' or '"' or '<' or '>' or '|'))
         && Path.GetFileNameWithoutExtension(name).Trim(' ', '.').Length > 0;
 }

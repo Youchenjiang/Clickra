@@ -20,6 +20,9 @@ internal sealed class WordNumbering
     private static readonly Regex Placeholder = new("%([1-9])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex PlainNumber = new(@"^\(?%[1-9][.)]?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    private const string DefinitionId = "abstractNumId";
+    private const string DecimalFormat = "decimal";
+
     private readonly Dictionary<string, XElement> _definitions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, XElement> _lists = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int?[]> _counters = new(StringComparer.Ordinal);
@@ -28,7 +31,7 @@ internal sealed class WordNumbering
     public WordNumbering(XElement? root)
     {
         foreach (XElement definition in root.Children("abstractNum"))
-            _definitions.TryAdd(definition.Attr("abstractNumId") ?? "", definition);
+            _definitions.TryAdd(definition.Attr(DefinitionId) ?? "", definition);
         foreach (XElement list in root.Children("num"))
             _lists.TryAdd(list.Attr("numId") ?? "", list);
     }
@@ -41,8 +44,8 @@ internal sealed class WordNumbering
         if (listId is null or "0" || !_lists.TryGetValue(listId, out XElement? list)) return null;
         if (FindDefinition(list) is not { } definition || FindLevel(list, definition, level) is not { } format) return null;
 
-        string definitionId = definition.Attr("abstractNumId") ?? "";
-        string numberFormat = format.Val("numFmt") ?? "decimal";
+        string definitionId = definition.Attr(DefinitionId) ?? "";
+        string numberFormat = format.Val("numFmt") ?? DecimalFormat;
         if (numberFormat == "bullet")
         {
             // A bullet that is only a space marks one more paragraph of the item above it.
@@ -61,8 +64,8 @@ internal sealed class WordNumbering
         string FormatLevel(int shown)
         {
             int value = counters[shown] ?? StartOf(list, definition, shown);
-            string shownFormat = FindLevel(list, definition, shown).Val("numFmt") ?? "decimal";
-            return FormatNumber(value, isLegal ? "decimal" : shownFormat);
+            string shownFormat = FindLevel(list, definition, shown).Val("numFmt") ?? DecimalFormat;
+            return FormatNumber(value, isLegal ? DecimalFormat : shownFormat);
         }
     }
 
@@ -77,7 +80,7 @@ internal sealed class WordNumbering
     private int?[] Count(string listId, XElement list, XElement definition, int level)
     {
         // Lists with one definition count on from each other, unless a list says where it starts.
-        string key = definition.Attr("abstractNumId") ?? "";
+        string key = definition.Attr(DefinitionId) ?? "";
         if (!_counters.TryGetValue(key, out int?[]? counters)) _counters[key] = counters = new int?[LevelCount];
         int? restart = _started.Add((listId, level)) ? FindOverride(list, level).Val("startOverride").ToInt() : null;
         counters[level] = restart ?? (counters[level] + 1) ?? StartOf(list, definition, level);
@@ -85,12 +88,12 @@ internal sealed class WordNumbering
         return counters;
     }
 
-    private int StartOf(XElement list, XElement definition, int level) =>
+    private static int StartOf(XElement list, XElement definition, int level) =>
         FindLevel(list, definition, level).Val("start").ToInt() ?? 1;
 
     private XElement? FindDefinition(XElement list)
     {
-        if (!_definitions.TryGetValue(list.Val("abstractNumId") ?? "", out XElement? definition)) return null;
+        if (!_definitions.TryGetValue(list.Val(DefinitionId) ?? "", out XElement? definition)) return null;
         // A list style: another definition holds the levels.
         return definition.Val("numStyleLink") is { } styleLink
             ? _definitions.Values.FirstOrDefault(other => other.Val("styleLink") == styleLink) ?? definition
@@ -104,7 +107,7 @@ internal sealed class WordNumbering
         list.Children("lvlOverride").FirstOrDefault(entry => entry.Attr("ilvl").ToInt() == level);
 
     private static bool IsPlainFormat(string format) =>
-        format is "decimal" or "decimalZero" or "lowerLetter" or "upperLetter" or "lowerRoman" or "upperRoman";
+        format is DecimalFormat or "decimalZero" or "lowerLetter" or "upperLetter" or "lowerRoman" or "upperRoman";
 
     private static string FormatNumber(int value, string format) => format switch
     {

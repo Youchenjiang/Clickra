@@ -1,3 +1,4 @@
+using System.Text;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 
 namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;
@@ -48,13 +49,8 @@ internal static class InlineNormalizer
             yield return new Unit("", piece);
             yield break;
         }
-        for (int i = 0; i < text.Text.Length; i++)
-        {
-            int length = char.IsSurrogatePair(text.Text, i) ? 2 : 1;
-            string letter = text.Text.Substring(i, length);
-            yield return new Unit(letter == "\t" ? " " : letter, piece);
-            i += length - 1;
-        }
+        foreach (Rune letter in text.Text.EnumerateRunes())
+            yield return new Unit(letter.Value == '\t' ? " " : letter.ToString(), piece);
     }
 
     private static List<MarkdownInlinePiece> Join(List<Unit> units)
@@ -130,13 +126,13 @@ internal static class InlineNormalizer
     private static List<(int Start, int End)> FindRuns(List<Unit> units, Predicate<Unit> matches)
     {
         var runs = new List<(int, int)>();
-        for (int start = 0; start < units.Count; start++)
+        int start = 0;
+        while (start < units.Count)
         {
-            if (!matches(units[start])) continue;
             int end = start;
             while (end < units.Count && matches(units[end])) end++;
-            runs.Add((start, end));
-            start = end;
+            if (end > start) runs.Add((start, end));
+            start = end + 1;
         }
         return runs;
     }

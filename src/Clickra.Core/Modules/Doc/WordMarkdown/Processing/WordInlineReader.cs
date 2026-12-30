@@ -223,6 +223,9 @@ internal sealed class WordInlineReader(WordDocumentReader document, WordPart par
                 case "rect" when element.Attr("hr") is "t" or "true":
                     _content.HasLine = true;
                     break;
+                default:
+                    // Only says how the drawing looks.
+                    break;
             }
         }
     }

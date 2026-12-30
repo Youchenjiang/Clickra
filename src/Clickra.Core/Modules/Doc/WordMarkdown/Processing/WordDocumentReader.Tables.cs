@@ -23,9 +23,10 @@ internal sealed partial class WordDocumentReader
 
     /// <summary>Rows and cells can stand inside marks for form fields and tracked changes.</summary>
     private static IEnumerable<XElement> FindParts(XElement parent, string name) => parent.Elements().SelectMany(child =>
-        child.Is(name) ? [child]
-        : child.Is("sdt") || child.Is("sdtContent") || child.Is("ins") || child.Is("customXml") ? FindParts(child, name)
-        : []);
+    {
+        if (child.Is(name)) return [child];
+        return child.Name.LocalName is "sdt" or "sdtContent" or "ins" or "customXml" ? FindParts(child, name) : [];
+    });
 
     private bool IsHeaderCell(XElement cell) =>
         cell.Child("p") is { } paragraph && Styles.NameOf(Styles.StyleOf(paragraph.Child("pPr"))).StartsWith("table header", StringComparison.Ordinal);

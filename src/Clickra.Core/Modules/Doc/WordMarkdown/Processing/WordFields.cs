@@ -20,12 +20,12 @@ internal sealed class WordFields
     private readonly List<Field> _open = [];
 
     /// <summary>Whether text at this place is part of the document, and not an instruction or a table of contents.</summary>
-    public bool ShowsText => _open.TrueForAll(field => field.ShowsResult);
+    public bool ShowsText => _open.TrueForAll(open => open.ShowsResult);
 
     /// <summary>The instruction of the innermost field.</summary>
-    public string Instruction => _open is [.., var field] ? field.Instruction.ToString() : "";
+    public string Instruction => _open is [.., var last] ? last.Instruction.ToString() : "";
 
-    public MarkdownLink? Link => _open.FindLast(field => field.Link is not null)?.Link;
+    public MarkdownLink? Link => _open.FindLast(open => open.Link is not null)?.Link;
 
     public void ReadMark(XElement mark)
     {
@@ -70,32 +70,32 @@ internal sealed class WordFields
         string address = "";
         string anchor = "";
         string title = "";
-        List<string> words = SplitWords(instruction);
-        for (int i = 1; i < words.Count; i++)
+        var words = new Queue<string>(SplitWords(instruction).Skip(1));
+        while (words.TryDequeue(out string? word))
         {
-            string next = i + 1 < words.Count ? words[i + 1] : "";
-            switch (words[i])
+            switch (word)
             {
                 case "\\l":
-                    anchor = next;
-                    i++;
+                    anchor = TakeValue();
                     break;
                 case "\\o":
-                    title = next;
-                    i++;
+                    title = TakeValue();
                     break;
                 case "\\t":
-                    i++;
+                    // The window that the link opens in.
+                    TakeValue();
                     break;
                 case ['\\', ..]:
                     break;
                 default:
-                    address = words[i];
+                    address = word;
                     break;
             }
         }
         string url = address + (anchor.Length > 0 ? "#" + anchor : "");
         return url.Length > 0 ? new MarkdownLink(url, title) : null;
+
+        string TakeValue() => words.TryDequeue(out string? value) ? value : "";
     }
 
     private static string NameOf(string instruction) => instruction.Trim().Split(' ', 2)[0].ToUpperInvariant();

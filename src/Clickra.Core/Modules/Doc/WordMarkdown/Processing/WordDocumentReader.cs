@@ -320,7 +320,7 @@ internal sealed partial class WordDocumentReader
     /// <summary>Whether all of a paragraph is in a font for code. A style for code inside a line is meant as such.</summary>
     private bool IsCodeByFont(ParagraphSource source) =>
         source.Content.Pieces.TrueForAll(piece => piece is MarkdownTextPiece { IsCode: true } || IsBlank(piece))
-        && !source.Paragraph.Inside("rStyle").Any(style => HasInlineCodeStyle(style.Attr("val")));
+        && source.Paragraph.Inside("rStyle").All(style => !HasInlineCodeStyle(style.Attr("val")));
 
     private static string ReadCode(List<MarkdownInlinePiece> pieces) => string.Concat(pieces.Select(piece => piece switch
     {

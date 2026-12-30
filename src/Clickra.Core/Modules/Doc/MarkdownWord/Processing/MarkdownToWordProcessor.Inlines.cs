@@ -34,8 +34,6 @@ public sealed partial class MarkdownToWordProcessor
 
         private readonly Dictionary<string, string> _codeStyles = new(StringComparer.Ordinal);
         private readonly Dictionary<HeadingBlock, string> _headingBookmarks = new();
-        private MarkdownHeadingAnchors _anchors = new();
-        private string? _frontMatter;
         private int _nextBookmarkId = 1;
 
         private XElement CreateHeading(HeadingBlock heading, string style, int indentTwips = 0)
