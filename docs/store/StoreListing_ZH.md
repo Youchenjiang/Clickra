@@ -15,7 +15,7 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新增簡繁轉換：Word 檔、文字檔、Markdown 與字幕，按右鍵就能轉成繁體或簡體中文。
+- 新增簡繁轉換：Word 檔、文字檔、Markdown 與字幕，按右鍵就能轉成繁體或簡體中文，結果另存成新檔。
 - 依整個詞選字，用詞也會換成當地的說法，例如「软件」變成「軟體」。Word 檔的排版不變，舊的 Big5 與 GBK 文字檔也讀得懂。
 
 ## Product Features

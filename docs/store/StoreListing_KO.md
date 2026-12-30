@@ -15,7 +15,7 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 중국어 간체와 번체를 서로 변환할 수 있습니다. Word 문서, 텍스트 파일, Markdown, 자막을 마우스 오른쪽 단추로 클릭하면 됩니다.
+- 중국어 간체와 번체를 서로 변환할 수 있습니다. Word 문서, 텍스트 파일, Markdown, 자막을 마우스 오른쪽 단추로 클릭하면 되고, 결과는 새 파일로 저장됩니다.
 - 단어 단위로 알맞은 한자를 고르고, 용어도 그 지역에서 쓰는 말로 바꿉니다. Word 문서의 레이아웃은 그대로이며, 예전 Big5와 GBK 텍스트 파일도 읽을 수 있습니다.
 
 ## Product Features

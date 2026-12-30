@@ -15,7 +15,7 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 中国語の簡体字と繁体字を相互に変換できます。Word 文書、テキスト、Markdown、字幕を右クリックするだけです。
+- 中国語の簡体字と繁体字を相互に変換できます。Word 文書、テキスト、Markdown、字幕を右クリックするだけで、結果は新しいファイルに保存されます。
 - 単語ごとに正しい漢字を選び、用語もその地域の言い方に変わります。Word 文書のレイアウトはそのままで、古い Big5 や GBK のテキストも読み込めます。
 
 ## Product Features
