@@ -155,7 +155,7 @@ internal sealed class ChineseTextConverter
                 !CutsPhrase(rest, ownLength))
             {
                 AppendSegment(result, line, unmatched, position);
-                result.Append(ownResult, position, ownLength);
+                result.Add(ownResult, position, ownLength);
                 position = unmatched = position + ownLength;
             }
             else if (isPhrase)
@@ -195,7 +195,7 @@ internal sealed class ChineseTextConverter
         segment.AppendUnchanged(line[start..end], start);
         foreach (ChineseWordList step in _steps)
             segment = Replace(segment, step);
-        result.Append(segment);
+        result.Add(segment);
     }
 
     private static MappedText Replace(MappedText source, ChineseWordList words)
@@ -207,12 +207,12 @@ internal sealed class ChineseTextConverter
             if (words.TryMatch(text[position..], out int length, out string replacement))
             {
                 for (int i = 0; i < replacement.Length; i++)
-                    result.Append(replacement[i], source.Origins[position + Math.Min(i, length - 1)]);
+                    result.Add(replacement[i], source.Origins[position + Math.Min(i, length - 1)]);
                 position += length;
             }
             else
             {
-                result.Append(text[position], source.Origins[position]);
+                result.Add(text[position], source.Origins[position]);
                 position++;
             }
         }
@@ -292,19 +292,19 @@ internal sealed class ChineseTextConverter
         public List<char> Text { get; } = new(capacity);
         public List<int> Origins { get; } = new(capacity);
 
-        public void Append(char character, int origin)
+        public void Add(char character, int origin)
         {
             Text.Add(character);
             Origins.Add(origin);
         }
 
-        public void Append(string replacement, int start, int length)
+        public void Add(string replacement, int start, int length)
         {
             for (int i = 0; i < replacement.Length; i++)
-                Append(replacement[i], start + Math.Min(i, length - 1));
+                Add(replacement[i], start + Math.Min(i, length - 1));
         }
 
-        public void Append(MappedText other)
+        public void Add(MappedText other)
         {
             Text.AddRange(other.Text);
             Origins.AddRange(other.Origins);
@@ -313,7 +313,7 @@ internal sealed class ChineseTextConverter
         public void AppendUnchanged(ReadOnlySpan<char> text, int start)
         {
             for (int i = 0; i < text.Length; i++)
-                Append(text[i], start + i);
+                Add(text[i], start + i);
         }
     }
 }
