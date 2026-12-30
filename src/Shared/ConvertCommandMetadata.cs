@@ -23,6 +23,7 @@ public static class ConvertCommandMetadata
     private const string CmdImg2Pdf = "img2pdf";
     private const string CmdImgMerge = "img-merge";
     private const string FileTypeImage = "image";
+    private const string FileTypeText = "text";
 
     private sealed record CommandDef(
         string FileType,
@@ -40,6 +41,9 @@ public static class ConvertCommandMetadata
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff", ".webp", ".heic"];
     private static readonly string[] ImageCompressionExtensions = [".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".heif", ".hif"];
 
+    /// <summary>Everything with sentences that can be rewritten in place: Word documents, plain text and subtitles.</summary>
+    private static readonly string[] TextExtensions = [".doc", ".docx", ".txt", ".md", ".markdown", ".srt", ".vtt", ".ass", ".ssa"];
+
     private static readonly Dictionary<string, string[]> FileTypeExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ["pdf"] = PdfExtensions,
@@ -48,6 +52,7 @@ public static class ConvertCommandMetadata
         ["ppt"] = PptExtensions,
         ["markdown"] = MarkdownExtensions,
         [FileTypeImage] = ImageExtensions,
+        [FileTypeText] = TextExtensions,
     };
 
     private static readonly Dictionary<string, CommandDef> Commands = new(StringComparer.OrdinalIgnoreCase)
@@ -74,6 +79,8 @@ public static class ConvertCommandMetadata
         ["img-to-webp"] = new(FileTypeImage, ImageExtensions, 1, "cmd_img_to_webp", [".webp"]),
         ["img-to-gif"] = new(FileTypeImage, ImageExtensions, 1, "cmd_img_to_gif", [".gif"]),
         ["img-to-heic"] = new(FileTypeImage, ImageExtensions, 1, "cmd_img_to_heic", [".heic"]),
+        ["to-traditional"] = new(FileTypeText, TextExtensions, 1, "cmd_to_traditional"),
+        ["to-simplified"] = new(FileTypeText, TextExtensions, 1, "cmd_to_simplified"),
     };
 
     private static readonly string[] AllSupportedExtensionsValue = Commands.Values

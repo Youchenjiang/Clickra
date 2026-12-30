@@ -40,6 +40,8 @@
   "cmd_print_pdf": "Print PDF",
   "cmd_split_pdf": "Split PDF",
   "cmd_stitch_img": "Stitch Images",
+  "cmd_to_simplified": "To Simplified Chinese",
+  "cmd_to_traditional": "To Traditional Chinese",
   "cmd_translate_pdf": "Translate PDF",
   "cmd_word_to_pdf": "Word → PDF",
   "codec_heif_extension_name": "HEIF Image Extensions",

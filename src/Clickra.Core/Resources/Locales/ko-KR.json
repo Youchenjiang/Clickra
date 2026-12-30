@@ -40,6 +40,8 @@
   "cmd_print_pdf": "PDF 인쇄",
   "cmd_split_pdf": "PDF 분할",
   "cmd_stitch_img": "이미지 이어붙이기",
+  "cmd_to_simplified": "중국어 간체로 변환",
+  "cmd_to_traditional": "중국어 번체로 변환",
   "cmd_translate_pdf": "PDF 번역",
   "cmd_word_to_pdf": "Word → PDF",
   "codec_heif_extension_name": "HEIF 이미지 확장",
