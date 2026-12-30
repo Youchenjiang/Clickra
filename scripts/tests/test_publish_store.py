@@ -19,7 +19,7 @@ class VerifyCommitStatusTests(unittest.TestCase):
              mock.patch.object(publish_store.time, "sleep") as sleep:
             result = publish_store.verify_commit_status("token", "product", "submission")
 
-        self.assertEqual("confirmed", result)
+        self.assertEqual(result, "confirmed")
         sleep.assert_not_called()
 
     def test_commit_failed_fails_immediately(self):
@@ -36,9 +36,9 @@ class VerifyCommitStatusTests(unittest.TestCase):
              mock.patch.object(publish_store.time, "sleep") as sleep:
             result = publish_store.verify_commit_status("token", "product", "submission")
 
-        self.assertEqual("unverified", result)
-        self.assertEqual(publish_store.POST_COMMIT_POLL_ATTEMPTS, request.call_count)
-        self.assertEqual(publish_store.POST_COMMIT_POLL_ATTEMPTS - 1, sleep.call_count)
+        self.assertEqual(result, "unverified")
+        self.assertEqual(request.call_count, publish_store.POST_COMMIT_POLL_ATTEMPTS)
+        self.assertEqual(sleep.call_count, publish_store.POST_COMMIT_POLL_ATTEMPTS - 1)
         sleep.assert_called_with(publish_store.POST_COMMIT_POLL_INTERVAL_SECONDS)
 
     def test_unknown_final_status_fails_closed(self):
