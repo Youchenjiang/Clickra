@@ -17,6 +17,10 @@ public static class LinuxContextMenuService
     private const string ScriptsDirName = "scripts";
     private const string NemoActionName = "clickra.nemo_action";
     private const string DesktopFileName = "clickra.desktop";
+    private const string KdeMenuDirName = "servicemenus";
+
+    /// <summary>Dolphin shows the entry on a folder only when it is listed; the other file managers include folders.</summary>
+    private const string FolderMimeType = "inode/directory";
 
     private static readonly (string Locale, string Label)[] DesktopLocalizations =
     [
@@ -57,7 +61,7 @@ public static class LinuxContextMenuService
         [
             Path.Combine(dataHome, NautilusDirName, ScriptsDirName, scriptName),
             Path.Combine(dataHome, "nemo", "actions", NemoActionName),
-            Path.Combine(dataHome, "kio", "servicemenus", DesktopFileName),
+            Path.Combine(dataHome, "kio", KdeMenuDirName, DesktopFileName),
             Path.Combine(dataHome, "Thunar", "sendto", DesktopFileName),
         ];
     }
@@ -111,7 +115,7 @@ public static class LinuxContextMenuService
         string nemoPath = Path.Combine(dataHome, "nemo", "actions", NemoActionName);
         WriteManagedFile(nemoPath, BuildNemoAction(title, desktopExe));
 
-        string kdePath = Path.Combine(dataHome, "kio", "servicemenus", DesktopFileName);
+        string kdePath = Path.Combine(dataHome, "kio", KdeMenuDirName, DesktopFileName);
         WriteManagedFile(kdePath, BuildKdeServiceMenu(title, desktopExe));
 
         string thunarPath = Path.Combine(dataHome, "Thunar", "sendto", DesktopFileName);
@@ -182,6 +186,8 @@ public static class LinuxContextMenuService
             if (!IsClickraManagedFile(path))
                 return true;
             string content = System.IO.File.ReadAllText(path);
+            if (path.Contains(KdeMenuDirName, StringComparison.Ordinal) && !content.Contains(FolderMimeType, StringComparison.Ordinal))
+                return true; // written before folders were supported
             if (!content.Contains(desktopExe, StringComparison.Ordinal) || !content.Contains("Name[zh_TW]=", StringComparison.Ordinal))
                 return true;
         }
@@ -260,7 +266,7 @@ public static class LinuxContextMenuService
         $"{ManagedMarker}\n" +
         "[Desktop Entry]\n" +
         "Type=Service\n" +
-        "MimeType=application/octet-stream;\n" +
+        $"MimeType=application/octet-stream;{FolderMimeType};\n" +
         "Actions=ProcessWithClickra\n\n" +
         "[Desktop Action ProcessWithClickra]\n" +
         $"{BuildLocalizedNameLines(title)}\n" +
