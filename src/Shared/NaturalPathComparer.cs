@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Clickra.Core.Application;
+namespace Clickra.Shared;
 
 /// <summary>Orders names the way file managers show them: a number inside a name counts by its value, so 2 comes before 10.</summary>
 public sealed class NaturalPathComparer : IComparer<string>

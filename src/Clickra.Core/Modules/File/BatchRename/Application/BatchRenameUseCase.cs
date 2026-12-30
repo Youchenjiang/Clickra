@@ -9,6 +9,7 @@ using Clickra.Core.Modules.File.BatchRename.Domain;
 using Clickra.Core.Modules.File.BatchRename.Processing;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Processors;
+using Clickra.Shared;
 
 namespace Clickra.Core.Modules.File.BatchRename.Application;
 
