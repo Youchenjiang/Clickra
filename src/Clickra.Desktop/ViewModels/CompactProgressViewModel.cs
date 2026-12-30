@@ -194,7 +194,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             string actionName = FeatureTitle;
             if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
-            return string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase)
+            return IsRename
                 ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
                 : Strings.F("ui_compact_processing_title", (ActionParamKey, actionName), ("name", CurrentFileName));
         }
@@ -271,6 +271,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
+            if (IsRename) return RenamedInFolder;
+
             var pref = SettingsController.OutputDirectory;
             return pref.Kind switch
             {
@@ -286,12 +288,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase))
-            {
-                return Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } renameDir
-                    ? FormatInLocation(renameDir)
-                    : string.Empty;
-            }
+            if (IsRename) return RenamedInFolder.Length > 0 ? FormatInLocation(RenamedInFolder) : string.Empty;
 
             var pref = SettingsController.OutputDirectory;
             return pref.Kind switch
@@ -306,6 +303,11 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             };
         }
     }
+
+    private bool IsRename => string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Renaming leaves everything where it is, whatever folder converted files are saved to.</summary>
+    private string RenamedInFolder => Path.GetDirectoryName(Files.FirstOrDefault() ?? "") ?? "";
 
     private static string FormatInLocation(string dirPath)
     {
@@ -931,7 +933,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public void OpenOutputFolder()
     {
-        string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
+        string dir = IsRename
+            ? RenamedInFolder
+            : ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
         if (Directory.Exists(dir))
         {
             _services.External.Open(dir);
