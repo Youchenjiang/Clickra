@@ -83,7 +83,7 @@ internal sealed class FontMatcher
             .Where(font => !font.Italic && !System.IO.Path.GetFileName(font.Path).Contains('[') &&
                            font.Families.Any(family => wanted.Contains(FontNameParser.Normalize(family))))
             .GroupBy(font => (font.Family, font.Weight >= 600))
-            .Select(group => new Entry(group.OrderBy(font => Math.Abs(font.Weight - (group.Key.Item2 ? 700 : 400))).First()))
+            .Select(group => new Entry(group.MinBy(font => Math.Abs(font.Weight - (group.Key.Item2 ? 700 : 400)))!))
             .ToArray();
     }
 

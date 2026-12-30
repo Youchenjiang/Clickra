@@ -113,13 +113,13 @@ internal static unsafe partial class OnnxRuntimeApi
         Check(((delegate* unmanaged<nint, nint*, nint>)Function(Entry.SessionGetModelMetadata))(session, &metadata));
         try
         {
-            byte* value = null;
+            nint value = 0;
             fixed (byte* name = Encoding.UTF8.GetBytes(key + '\0'))
             {
-                Check(((delegate* unmanaged<nint, nint, byte*, byte**, nint>)Function(Entry.ModelMetadataLookupCustomMetadataMap))(
+                Check(((delegate* unmanaged<nint, nint, byte*, nint*, nint>)Function(Entry.ModelMetadataLookupCustomMetadataMap))(
                     metadata, Allocator(), name, &value));
             }
-            return value == null ? null : TakeText(value);
+            return value == 0 ? null : TakeText((byte*)value);
         }
         finally
         {
@@ -161,10 +161,10 @@ internal static unsafe partial class OnnxRuntimeApi
     private static T ReadValues<T>(nint value, ModelOutputReader<T> read)
     {
         long[] shape = ReadShape(value);
-        float* data = null;
-        Check(((delegate* unmanaged<nint, float**, nint>)Function(Entry.GetTensorMutableData))(value, &data));
+        nint data = 0;
+        Check(((delegate* unmanaged<nint, nint*, nint>)Function(Entry.GetTensorMutableData))(value, &data));
         int length = checked((int)shape.Aggregate(1L, (total, side) => total * side));
-        return read(new ReadOnlySpan<float>(data, length), shape);
+        return read(new ReadOnlySpan<float>((float*)data, length), shape);
     }
 
     private static long[] ReadShape(nint value)
@@ -188,9 +188,9 @@ internal static unsafe partial class OnnxRuntimeApi
 
     private static string ReadName(Entry entry, nint session)
     {
-        byte* name = null;
-        Check(((delegate* unmanaged<nint, nuint, nint, byte**, nint>)Function(entry))(session, 0, Allocator(), &name));
-        return TakeText(name);
+        nint name = 0;
+        Check(((delegate* unmanaged<nint, nuint, nint, nint*, nint>)Function(entry))(session, 0, Allocator(), &name));
+        return TakeText((byte*)name);
     }
 
     private static nint Allocator()
