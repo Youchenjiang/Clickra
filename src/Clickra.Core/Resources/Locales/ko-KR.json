@@ -43,6 +43,7 @@
   "cmd_to_simplified": "중국어 간체로 변환",
   "cmd_to_traditional": "중국어 번체로 변환",
   "cmd_translate_pdf": "PDF 번역",
+  "cmd_word_to_md": "Word → MD",
   "cmd_word_to_pdf": "Word → PDF",
   "codec_heif_extension_name": "HEIF 이미지 확장",
   "codec_missing_install_action": "코덱 설치",

@@ -43,6 +43,7 @@
   "cmd_to_simplified": "To Simplified Chinese",
   "cmd_to_traditional": "To Traditional Chinese",
   "cmd_translate_pdf": "Translate PDF",
+  "cmd_word_to_md": "Word → MD",
   "cmd_word_to_pdf": "Word → PDF",
   "codec_heif_extension_name": "HEIF Image Extensions",
   "codec_missing_install_action": "Install codec",

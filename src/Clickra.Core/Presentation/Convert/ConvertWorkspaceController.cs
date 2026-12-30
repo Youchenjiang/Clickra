@@ -44,6 +44,7 @@ public sealed class ConvertWorkspaceController
         new("ppt2pdf", "cmd_ppt_to_pdf", ConvertGroup, 0, true),
         new("md2pdf", "cmd_md_to_pdf", ConvertGroup, 0, false),
         new("md2word", "cmd_md_to_word", ConvertGroup, 0, false),
+        new("word2md", "cmd_word_to_md", ConvertGroup, 0, false),
         new("to-traditional", "cmd_to_traditional", ConvertGroup, 0, false),
         new("to-simplified", "cmd_to_simplified", ConvertGroup, 0, false),
         new("img2pdf", "cmd_img_to_pdf", ConvertGroup, 0, false),

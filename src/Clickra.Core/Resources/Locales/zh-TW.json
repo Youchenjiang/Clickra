@@ -43,6 +43,7 @@
   "cmd_to_simplified": "轉成簡體中文",
   "cmd_to_traditional": "轉成繁體中文",
   "cmd_translate_pdf": "翻譯 PDF",
+  "cmd_word_to_md": "Word → MD",
   "cmd_word_to_pdf": "Word → PDF",
   "codec_heif_extension_name": "HEIF 影像延伸",
   "codec_missing_install_action": "安裝編碼器",
