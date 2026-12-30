@@ -15,7 +15,7 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 在資料夾上按右鍵，就能直接轉換裡面的檔案，不必先打開資料夾全選。
+- 在資料夾上按右鍵，就能直接轉換裡面的檔案，不必先打開資料夾全選。子資料夾不會一起轉換。
 - 選取多個資料夾可以批次重新命名；有一個改不了時，全部恢復原本的名稱。
 
 ## Product Features

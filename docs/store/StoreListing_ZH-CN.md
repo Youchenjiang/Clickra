@@ -15,7 +15,7 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 在文件夹上点击右键，就能直接转换里面的文件，不必先打开文件夹全选。
+- 在文件夹上点击右键，就能直接转换里面的文件，不必先打开文件夹全选。子文件夹不会一起转换。
 - 选取多个文件夹可以批量重命名；有一个改不了时，全部恢复原来的名称。
 
 ## Product Features
