@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
@@ -37,7 +38,14 @@ static partial class TestSuite
         public static TextReaderOpener Open(params (string Text, RectD Place)[] lines) => (_, _) => new KnownText(lines);
 
         /// <summary>The places are given in points, as in the PDF but from the top.</summary>
-        public IReadOnlyList<RecognizedLine> Read(ColorImage page, CancellationToken cancellationToken) => lines.Select(line =>
+        public IReadOnlyList<RecognizedLine> Read(ColorImage page, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Assert.True(page.Width > 0 && page.Height > 0, "The page to read is empty.");
+            return lines.Select(Recognize).ToArray();
+        }
+
+        private static RecognizedLine Recognize((string Text, RectD Place) line)
         {
             const double Scale = ScannedPageConverter.Dpi / 72.0;
             (PointD from, PointD to) = (new PointD(line.Place.X0, line.Place.Y0) * Scale, new PointD(line.Place.X1, line.Place.Y1) * Scale);
@@ -45,7 +53,7 @@ static partial class TestSuite
             RecognizedCharacter[] characters = line.Text
                 .Select((character, index) => new RecognizedCharacter(character.ToString(), (index + 0.5) / line.Text.Length)).ToArray();
             return new RecognizedLine(region, TextTurn.Upright, characters, 0.99);
-        }).ToArray();
+        }
 
         public void Dispose()
         {
@@ -60,7 +68,7 @@ static partial class TestSuite
         try
         {
             new PdfSketch(width, height).Page(content).Save(path);
-            using IBitmapImage bitmap = PdfPageRendererProvider.Current.RenderPageAtDpi(path, 1, ScannedPageConverter.Dpi)!;
+            using IBitmapImage bitmap = PdfPageRendererProvider.Current.RenderPageAtDpi(path, 1, ScannedPageConverter.Dpi);
             ColorImage image = ColorImage.From(bitmap);
             return new PdfSketch(width, height).ScannedPage(image.Width, image.Height, image.Data, hiddenText);
         }
@@ -134,10 +142,16 @@ static partial class TestSuite
 
     private static void TestScanOnPhoto()
     {
-        var random = new Random(5);
-        double[] waves = Enumerable.Range(0, 12).Select(_ => random.NextDouble() * 6 + 1).ToArray();
+        // A simple sequence of numbers that look random and are the same in every run.
+        uint state = 5;
+        double Next()
+        {
+            state = unchecked(state * 1_664_525 + 1_013_904_223);
+            return (state >> 8) / (double)(1 << 24);
+        }
+        double[] waves = Enumerable.Range(0, 12).Select(_ => Next() * 6 + 1).ToArray();
         byte Tone(int x, int y, int channel) => (byte)Math.Clamp(
-            120 + 70 * Math.Sin(x / 90.0 * waves[channel] + waves[channel + 3]) * Math.Cos(y / 70.0 * waves[channel + 6]) + random.Next(-12, 12), 0, 255);
+            120 + 70 * Math.Sin(x / 90.0 * waves[channel] + waves[channel + 3]) * Math.Cos(y / 70.0 * waves[channel + 6]) + Next() * 24 - 12, 0, 255);
         var photo = new ColorImage(900, 600, FillRgb(900, 600, (x, y) => (Tone(x, y, 0), Tone(x, y, 1), Tone(x, y, 2))));
         Assert.True(LayerSplitter.Split(photo, CancellationToken.None).IsPhoto, "A photo has no layers.");
 
@@ -182,7 +196,7 @@ static partial class TestSuite
         public static byte[] Constant(long[] shape, float[] values, string key, string value)
         {
             byte[] raw = new byte[values.Length * sizeof(float)];
-            Buffer.BlockCopy(values, 0, raw, 0, raw.Length);
+            MemoryMarshal.AsBytes(values.AsSpan()).CopyTo(raw);
             byte[] tensor = [.. shape.SelectMany(side => Number(1, side)), .. Number(2, FloatType), .. Block(9, raw)];
             byte[] attribute = [.. Text(1, "value"), .. Block(5, tensor), .. Number(20, TensorAttribute)];
             return [.. Model([.. Text(2, "y"), .. Text(4, "Constant"), .. Block(5, attribute)]), .. Block(14, [.. Text(1, key), .. Text(2, value)])];
@@ -190,7 +204,7 @@ static partial class TestSuite
 
         private static byte[] Model(byte[] node)
         {
-            byte[] Value(string name) => [.. Text(1, name), .. Block(2, Block(1, Number(1, FloatType)))];
+            static byte[] Value(string name) => [.. Text(1, name), .. Block(2, Block(1, Number(1, FloatType)))];
             byte[] graph = [.. Block(1, node), .. Text(2, "tiny"), .. Block(11, Value("x")), .. Block(12, Value("y"))];
             return [.. Number(1, 8), .. Block(7, graph), .. Block(8, [.. Text(1, ""), .. Number(2, 13)])];
         }
@@ -206,6 +220,8 @@ static partial class TestSuite
             yield return (byte)value;
         }
     }
+
+    private const string ModelAddress = "https://models.example/package.zip";
 
     private sealed class FakeDownload(Func<HttpResponseMessage> answer) : HttpMessageHandler
     {
@@ -233,7 +249,7 @@ static partial class TestSuite
         byte[] download = packed.ToArray();
         string folder = Path.Combine(Path.GetTempPath(), $"clickra-models-{Guid.NewGuid():N}");
         var package = new ModelPackage(
-            new Uri("https://models.example/package.zip"), Hash(download),
+            new Uri(ModelAddress), Hash(download),
             new ModelFile("a.onnx", "models/a.onnx", Hash(detection)), new ModelFile("b.onnx", "models/b.onnx", Hash(recognition)));
         using var handler = new FakeDownload(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(download) });
         using var client = new HttpClient(handler);

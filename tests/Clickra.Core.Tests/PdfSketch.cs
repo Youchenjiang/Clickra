@@ -17,7 +17,7 @@ internal sealed class PdfSketch(double width, double height)
 
     /// <summary>A page that is nothing but one picture, like a scan.</summary>
     public PdfSketch ScannedPage(int pictureWidth, int pictureHeight, byte[] rgb, string content = "") => Page(
-        FormattableString.Invariant($"q {width} 0 0 {height} 0 0 cm /P1 Do Q {content}"), (pictureWidth, pictureHeight, rgb));
+        string.Create(CultureInfo.InvariantCulture, $"q {width} 0 0 {height} 0 0 cm /P1 Do Q {content}"), (pictureWidth, pictureHeight, rgb));
 
     public string Save(string path)
     {
@@ -28,44 +28,53 @@ internal sealed class PdfSketch(double width, double height)
     private byte[] Build()
     {
         var output = new MemoryStream();
-        var offsets = new List<long>();
         void Write(string text) => output.Write(Encoding.Latin1.GetBytes(text));
-        void Object(string dictionary, byte[]? stream = null)
+        long WriteObject(int number, PdfObject item)
         {
-            offsets.Add(output.Length);
-            Write($"{offsets.Count} 0 obj\n");
-            if (stream is null)
+            long offset = output.Length;
+            Write($"{number} 0 obj\n");
+            if (item.Stream is null)
             {
-                Write($"<< {dictionary} >>\nendobj\n");
-                return;
+                Write($"<< {item.Dictionary} >>\nendobj\n");
+                return offset;
             }
-            Write($"<< {dictionary} /Length {stream.Length} >>\nstream\n");
-            output.Write(stream);
+            Write($"<< {item.Dictionary} /Length {item.Stream.Length} >>\nstream\n");
+            output.Write(item.Stream);
             Write("\nendstream\nendobj\n");
+            return offset;
         }
 
-        // Objects 1 to 3 are shared; every page takes three more: page, content and picture.
         Write("%PDF-1.7\n");
-        Object("/Type /Catalog /Pages 2 0 R");
-        Object($"/Type /Pages /Count {_pages.Count} /Kids [{string.Join(' ', Enumerable.Range(0, _pages.Count).Select(i => $"{4 + 3 * i} 0 R"))}]");
-        Object("/Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding");
-        foreach (var page in _pages)
-        {
-            int self = offsets.Count + 1;
-            string size = string.Create(CultureInfo.InvariantCulture, $"{width} {height}");
-            Object($"/Type /Page /Parent 2 0 R /MediaBox [0 0 {size}] /Rotate {page.Rotation} /Contents {self + 1} 0 R " +
-                   $"/Resources << /Font << /F1 3 0 R >> /XObject << /P1 {self + 2} 0 R >> >>");
-            Object("", Encoding.Latin1.GetBytes(page.Content));
-            (int pictureWidth, int pictureHeight, byte[] rgb) = page.Picture ?? (1, 1, new byte[3]);
-            Object($"/Type /XObject /Subtype /Image /Width {pictureWidth} /Height {pictureHeight} " +
-                   "/ColorSpace /DeviceRGB /BitsPerComponent 8", rgb);
-        }
-
+        long[] offsets = ListObjects().Select((item, index) => WriteObject(index + 1, item)).ToArray();
         long table = output.Length;
-        Write($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
+        Write($"xref\n0 {offsets.Length + 1}\n0000000000 65535 f \n");
         foreach (long offset in offsets)
             Write($"{offset:D10} 00000 n \n");
-        Write($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n");
+        Write($"trailer\n<< /Size {offsets.Length + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n");
         return output.ToArray();
     }
+
+    /// <summary>Objects 1 to 3 are shared; every page takes three more: page, content and picture.</summary>
+    private IEnumerable<PdfObject> ListObjects()
+    {
+        yield return new("/Type /Catalog /Pages 2 0 R");
+        yield return new($"/Type /Pages /Count {_pages.Count} /Kids [{string.Join(' ', Enumerable.Range(0, _pages.Count).Select(i => $"{4 + 3 * i} 0 R"))}]");
+        yield return new("/Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding");
+        int number = 4;
+        foreach (var page in _pages)
+        {
+            string size = string.Create(CultureInfo.InvariantCulture, $"{width} {height}");
+            yield return new(
+                $"/Type /Page /Parent 2 0 R /MediaBox [0 0 {size}] /Rotate {page.Rotation} /Contents {number + 1} 0 R " +
+                $"/Resources << /Font << /F1 3 0 R >> /XObject << /P1 {number + 2} 0 R >> >>");
+            yield return new("", Encoding.Latin1.GetBytes(page.Content));
+            (int pictureWidth, int pictureHeight, byte[] rgb) = page.Picture ?? (1, 1, new byte[3]);
+            yield return new(
+                $"/Type /XObject /Subtype /Image /Width {pictureWidth} /Height {pictureHeight} " +
+                "/ColorSpace /DeviceRGB /BitsPerComponent 8", rgb);
+            number += 3;
+        }
+    }
+
+    private sealed record PdfObject(string Dictionary, byte[]? Stream = null);
 }

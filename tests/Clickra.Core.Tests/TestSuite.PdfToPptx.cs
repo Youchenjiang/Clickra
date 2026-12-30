@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
 using Clickra.Core.Application;
@@ -14,8 +15,8 @@ static partial class TestSuite
     private const string SlidePart = "ppt/slides/slide1.xml";
     private const double PointsPerSlideUnit = 1.0 / 12700;
 
-    private static readonly XNamespace SlideDrawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
-    private static readonly XNamespace SlideMarkup = "http://schemas.openxmlformats.org/presentationml/2006/main";
+    private static readonly XNamespace SlideDrawing = "http://schemas.openxmlformats.org/drawingml/2006/main"; // skipcq: CS-P1003 — XNamespace cannot be const.
+    private static readonly XNamespace SlideMarkup = "http://schemas.openxmlformats.org/presentationml/2006/main"; // skipcq: CS-P1003 — XNamespace cannot be const.
 
     public static void RegisterPdfToPptxTests(TestRunner runner)
     {
@@ -65,7 +66,7 @@ static partial class TestSuite
     private static (double X, double Y, double Width, double Height) PlaceOf(XElement item)
     {
         XElement offset = item.Descendants(SlideDrawing + "off").First(), extent = item.Descendants(SlideDrawing + "ext").First(ext => ext.Attribute("cx") is not null);
-        double Read(XElement element, string name) => (long)element.Attribute(name)! * PointsPerSlideUnit;
+        static double Read(XElement element, string name) => (long)element.Attribute(name)! * PointsPerSlideUnit;
         return (Read(offset, "x"), Read(offset, "y"), Read(extent, "cx"), Read(extent, "cy"));
     }
 
@@ -119,9 +120,9 @@ static partial class TestSuite
     private static void TestPdfShapesAreRecognized()
     {
         const double K = 0.5523;
-        string circle = FormattableString.Invariant(
+        string circle = string.Create(CultureInfo.InvariantCulture, 
             $"200 300 m 200 {300 + 50 * K} {150 + 50 * K} 350 150 350 c {150 - 50 * K} 350 100 {300 + 50 * K} 100 300 c ") +
-            FormattableString.Invariant($"100 {300 - 50 * K} {150 - 50 * K} 250 150 250 c {150 + 50 * K} 250 200 {300 - 50 * K} 200 300 c h f ");
+            string.Create(CultureInfo.InvariantCulture, $"100 {300 - 50 * K} {150 - 50 * K} 250 150 250 c {150 + 50 * K} 250 200 {300 - 50 * K} 200 300 c h f ");
         XDocument slide = ConvertToSlide(new PdfSketch(720, 540).Page(
             "0 0.5 0 rg " + circle + "0.5 0 0 rg 300 100 m 400 100 l 350 200 l h f 0.3 g [6 3] 0 d 2 w 0 0 1 RG 500 100 120 80 re B"));
         string?[] kinds = slide.Descendants(SlideMarkup + "sp")
@@ -161,7 +162,7 @@ static partial class TestSuite
                 string owner = Path.GetDirectoryName(Path.GetDirectoryName(part)!)!.Replace('\\', '/');
                 foreach (XElement relation in ReadXml(archive, part).Root!.Elements())
                 {
-                    var target = new Uri(new Uri($"http://file/{owner}/"), relation.Attribute("Target")!.Value);
+                    var target = new Uri(new Uri($"https://file/{owner}/"), relation.Attribute("Target")!.Value);
                     Assert.True(parts.Contains(target.AbsolutePath.TrimStart('/')), $"{part} refers to {target.AbsolutePath}, which does not exist.");
                 }
             }
