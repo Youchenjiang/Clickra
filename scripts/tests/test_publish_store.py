@@ -135,5 +135,34 @@ class ScreenshotTests(unittest.TestCase):
             self.assertEqual(publish_store.find_screenshot_files(image_dir, self.listings), ["en2.png", "en1.png"])
 
 
+class RepositoryListingTests(unittest.TestCase):
+    """The limits Partner Center sets, checked on the listings a release sends."""
+
+    def setUp(self):
+        self.root = SCRIPT_PATH.parents[1]
+        self.listings = publish_store.parse_all_listings(str(self.root))
+
+    def test_texts_stay_within_the_limits(self):
+        for lang, listing in self.listings.items():
+            with self.subTest(lang=lang):
+                self.assertTrue(listing["title"])
+                self.assertEqual(listing["devStudio"], "Youchen Jiang")
+                self.assertLessEqual(len(listing["description"]), 10000)
+                self.assertLessEqual(len(listing["features"]), 20)
+                self.assertLessEqual(max(map(len, listing["features"])), 200)
+                self.assertLessEqual(len(listing["keywords"]), 7)
+                self.assertLessEqual(max(map(len, listing["keywords"])), 40)
+                self.assertLessEqual(sum(len(k.split()) for k in listing["keywords"]), 21)
+
+    def test_screenshots_exist_and_have_captions(self):
+        image_dir = self.root / publish_store.IMAGE_DIR_NAME
+        publish_store.find_screenshot_files(str(image_dir), self.listings)
+        for lang, listing in self.listings.items():
+            with self.subTest(lang=lang):
+                self.assertTrue(1 <= len(listing["screenshots"]) <= 10)
+                for shot in listing["screenshots"]:
+                    self.assertTrue(1 <= len(shot["description"]) <= 200, shot)
+
+
 if __name__ == "__main__":
     unittest.main()
