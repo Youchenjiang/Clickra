@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform CLI parity verification for compress-pdf, md2word, pdf2pptx, and image actions."""
+"""Cross-platform CLI parity verification for compress-pdf, md2word, pdf2pptx, Chinese, and image actions."""
 import argparse
 import os
 import random
@@ -190,6 +190,32 @@ def verify_pdf_to_pptx(cli: Path, work: Path, env: dict[str, str]) -> None:
     print("pdf2pptx: page and scan are editable")
 
 
+def verify_chinese(cli: Path, work: Path, env: dict[str, str]) -> None:
+    """Converts subtitles stored in GBK and Big5, then a Word document whose text is split by its format."""
+    folder = work / "chinese"
+    folder.mkdir(exist_ok=True)
+    subtitles = folder / "gbk.srt"
+    subtitles.write_bytes("1\r\n头发很干净，软件在后面\r\n".encode("gbk"))
+    require(run_cli(cli, ["to-traditional", str(subtitles)], env).returncode == 0, "to-traditional of the subtitles failed")
+    text = (folder / "gbk_繁體.srt").read_bytes().decode("utf-8-sig")
+    require(text == "1\r\n頭髮很乾淨，軟體在後面\r\n", f"Wrong Traditional Chinese: {text!r}")
+
+    big5 = folder / "big5.txt"
+    big5.write_bytes("這個軟體很乾淨\n".encode("big5"))
+    require(run_cli(cli, ["to-simplified", "--keep-words", str(big5)], env).returncode == 0, "to-simplified failed")
+    text = (folder / "big5_简体.txt").read_bytes().decode("utf-8-sig")
+    require(text == "这个软体很干净\n", f"Wrong Simplified Chinese: {text!r}")
+
+    (folder / "report.md").write_text("# 报告\n\n头**发很干**净\n", encoding="utf-8")
+    require(run_cli(cli, ["md2word", str(folder / "report.md")], env).returncode == 0, "md2word for the report failed")
+    require(run_cli(cli, ["to-traditional", str(folder / "report.docx")], env).returncode == 0, "to-traditional of the report failed")
+    with zipfile.ZipFile(folder / "report_繁體.docx") as archive:
+        body = archive.read("word/document.xml").decode("utf-8")
+    text = " ".join("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", paragraph)) for paragraph in body.split("</w:p>"))
+    require("報告" in text and "頭髮很乾淨" in text, f"Wrong text in the Word document: {text!r}")
+    print("Chinese: GBK and Big5 text and a Word document are converted")
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -284,7 +310,10 @@ def main() -> int:
     # 7. pdf2pptx (own text, then a scan)
     verify_pdf_to_pptx(cli, work, env)
 
-    # 8. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
+    # 8. to-traditional and to-simplified
+    verify_chinese(cli, work, env)
+
+    # 9. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"
     probe_dir.mkdir(exist_ok=True)
     (probe_dir / "in_gif.gif").write_bytes(
@@ -358,7 +387,7 @@ def main() -> int:
         require(parse_png_info(tiff_input.with_suffix(".png"))[:2] == (256, 128), "macOS TIFF dimensions mismatch")
         print("macOS HEIC encode/decode and TIFF decode passed")
 
-    print("ALL 8 PARITY CHECKS PASSED")
+    print("ALL 9 PARITY CHECKS PASSED")
     return 0
 
 
