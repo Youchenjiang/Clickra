@@ -44,8 +44,8 @@ internal sealed partial class WordDocumentReader
     public static WordContent Read(WordPackage package, WordPictures pictures, CancellationToken cancellationToken)
     {
         var reader = new WordDocumentReader(package, pictures, cancellationToken);
-        IReadOnlyList<DocumentBlock> blocks = reader.ReadBlocks(package.Main.Root.Child("body"), package.Main);
-        IReadOnlyList<IReadOnlyList<DocumentBlock>> notes = reader.ReadNotes();
+        IReadOnlyList<IDocumentBlock> blocks = reader.ReadBlocks(package.Main.Root.Child("body"), package.Main);
+        IReadOnlyList<IReadOnlyList<IDocumentBlock>> notes = reader.ReadNotes();
         return new WordContent(blocks, notes, package.ReadFrontMatter(), reader.CreateAnchors(), reader.HasLostContent);
     }
 
@@ -101,11 +101,11 @@ internal sealed partial class WordDocumentReader
     private bool HasInlineCodeStyle(string? style) => Styles.IsNamed(
         style, WordMarks.InlineCodeStyle, "Verbatim Char", "HTML Code", "HTML Typewriter", "HTML Sample", "Source Text", "Code");
 
-    private IReadOnlyList<IReadOnlyList<DocumentBlock>> ReadNotes()
+    private IReadOnlyList<IReadOnlyList<IDocumentBlock>> ReadNotes()
     {
         WordPart? footnotes = _package.FindPart("footnotes");
         WordPart? endnotes = _package.FindPart("endnotes");
-        var notes = new List<IReadOnlyList<DocumentBlock>>();
+        var notes = new List<IReadOnlyList<IDocumentBlock>>();
         // A note can have marks of other notes, which adds to the list.
         for (int i = 0; i < _notes.Count; i++)
         {
@@ -130,7 +130,7 @@ internal sealed partial class WordDocumentReader
         return addresses;
     }
 
-    private IReadOnlyList<DocumentBlock> ReadBlocks(XElement? container, WordPart part, WordPlace place = WordPlace.Body)
+    private IReadOnlyList<IDocumentBlock> ReadBlocks(XElement? container, WordPart part, WordPlace place = WordPlace.Body)
     {
         var builder = new WordBlockBuilder();
         ReadInto(builder, container, part, place);
@@ -174,11 +174,11 @@ internal sealed partial class WordDocumentReader
         WordParagraphContent content = new WordInlineReader(this, part).Read(paragraph);
         if (IsContentsEntry(Styles.NameOf(style))) return;
 
-        if (content.Bookmarks.Exists(name => name.StartsWith(WordMarks.RuleBefore, StringComparison.Ordinal))) builder.Add(new RulePart(), 0);
+        if (content.Bookmarks.Exists(name => name.StartsWith(WordMarks.RuleBefore, StringComparison.Ordinal))) builder.Add(RulePart.Instance, 0);
         if (content.Pieces.TrueForAll(IsBlank)) ReadEmptyParagraph(builder, properties, style, content);
         else ReadText(builder, new ParagraphSource(paragraph, properties, style, number, content), place);
         foreach (XElement box in content.TextBoxes) ReadInto(builder, box, part, WordPlace.Body);
-        if (content.Bookmarks.Exists(name => name.StartsWith(WordMarks.RuleAfter, StringComparison.Ordinal))) builder.Add(new RulePart(), 0);
+        if (content.Bookmarks.Exists(name => name.StartsWith(WordMarks.RuleAfter, StringComparison.Ordinal))) builder.Add(RulePart.Instance, 0);
     }
 
     private sealed record ParagraphSource(
@@ -189,7 +189,7 @@ internal sealed partial class WordDocumentReader
         XElement? borders = Styles.FindParagraphProperty(properties, "pBdr");
         bool hasLine = HasBorder(borders, "bottom") || HasBorder(borders, "top") || HasBorder(borders, "between");
         bool isBox = HasBorder(borders, "left") || HasBorder(borders, "right");
-        if (content.HasLine || (hasLine && !isBox)) builder.Add(new RulePart(), IndentOf(properties));
+        if (content.HasLine || (hasLine && !isBox)) builder.Add(RulePart.Instance, IndentOf(properties));
         else if (FindCodeStyle(style) is { } codeStyle) builder.AddCode("", LanguageOf(codeStyle), codeStyle, IndentOf(properties));
         else builder.AddGap();
     }

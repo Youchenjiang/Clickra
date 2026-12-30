@@ -23,27 +23,27 @@ internal sealed class WordBlockBuilder
 
     private sealed record OpenList(ListPart List, string ListId, int Level, int TextIndent);
 
-    private readonly List<DocumentBlock> _blocks = [];
+    private readonly List<IDocumentBlock> _blocks = [];
     private readonly List<OpenList> _lists = [];
     private string? _codeKind;
     private int _emptyCodeLines;
     private bool _endsWholeCode;
-    private List<DocumentBlock>? _quote;
+    private List<IDocumentBlock>? _quote;
 
-    public IReadOnlyList<DocumentBlock> Blocks => _blocks;
+    public IReadOnlyList<IDocumentBlock> Blocks => _blocks;
 
     /// <summary>
     /// Adds a block, to the list item above it when it is indented like the text of that item. Text at the edge of the
     /// page never belongs to an item, also when the list stands there too.
     /// </summary>
-    public void Add(DocumentBlock block, int indent)
+    public void Add(IDocumentBlock block, int indent)
     {
         EndGroups();
         CloseLists(list => indent <= IndentTolerance || list.TextIndent > indent + IndentTolerance);
         Target.Add(block);
     }
 
-    public void AddItem(DocumentBlock block, WordNumber number, int textIndent)
+    public void AddItem(IDocumentBlock block, WordNumber number, int textIndent)
     {
         EndGroups();
         CloseLists(list => list.ListId == number.ListId ? list.Level > number.Level : list.TextIndent > textIndent + IndentTolerance);
@@ -69,9 +69,9 @@ internal sealed class WordBlockBuilder
         _codeKind = kind;
     }
 
-    public void AddQuoted(DocumentBlock block, int indent)
+    public void AddQuoted(IDocumentBlock block, int indent)
     {
-        List<DocumentBlock>? open = _quote;
+        List<IDocumentBlock>? open = _quote;
         if (open is null)
         {
             open = [];
@@ -99,13 +99,13 @@ internal sealed class WordBlockBuilder
         return true;
     }
 
-    private List<DocumentBlock> Target => _lists is [.., var last] ? last.List.Items[^1] : _blocks;
+    private List<IDocumentBlock> Target => _lists is [.., var last] ? last.List.Items[^1] : _blocks;
 
     private static bool Continues(OpenList list, WordNumber number) =>
         list.ListId == number.ListId && list.Level == number.Level && number.IsBullet == (list.List.Start is null)
         && (number.IsBullet || number.Value == list.List.Start + list.List.Items.Count);
 
-    private void StartList(DocumentBlock block, WordNumber number, int textIndent)
+    private void StartList(IDocumentBlock block, WordNumber number, int textIndent)
     {
         // A list beside the last one, and not inside its item, stands at the same indent.
         if (_lists is [.., var last] && (last.ListId == number.ListId

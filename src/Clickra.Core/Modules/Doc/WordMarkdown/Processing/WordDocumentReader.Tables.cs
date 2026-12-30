@@ -15,7 +15,7 @@ internal sealed partial class WordDocumentReader
         if (cells is [var only] && !IsHeaderCell(only))
         {
             if (IsQuote(properties, only)) builder.Add(ReadQuote(only, part), indent);
-            else foreach (DocumentBlock block in ReadBlocks(only, part)) builder.Add(block, indent);
+            else foreach (IDocumentBlock block in ReadBlocks(only, part)) builder.Add(block, indent);
             return;
         }
         if (cells.Count > 0) builder.Add(ReadCells(rows, part), indent);
@@ -57,7 +57,7 @@ internal sealed partial class WordDocumentReader
         int columnCount = grid.Max(row => row.Count);
         foreach (List<XElement?> row in grid) row.AddRange(new XElement?[columnCount - row.Count]);
 
-        List<IReadOnlyList<IReadOnlyList<DocumentBlock>>> content = grid.ConvertAll<IReadOnlyList<IReadOnlyList<DocumentBlock>>>(row =>
+        List<IReadOnlyList<IReadOnlyList<IDocumentBlock>>> content = grid.ConvertAll<IReadOnlyList<IReadOnlyList<IDocumentBlock>>>(row =>
             row.ConvertAll(cell => cell is null ? [] : ReadBlocks(cell, part, WordPlace.Cell)));
         content[0] = WithoutHeaderFormat(content[0]);
         var alignments = new List<ColumnAlignment>();
@@ -99,11 +99,11 @@ internal sealed partial class WordDocumentReader
     }
 
     /// <summary>A header is bold in any case, so bold text in all of it says nothing.</summary>
-    private static IReadOnlyList<IReadOnlyList<DocumentBlock>> WithoutHeaderFormat(IReadOnlyList<IReadOnlyList<DocumentBlock>> header)
+    private static IReadOnlyList<IReadOnlyList<IDocumentBlock>> WithoutHeaderFormat(IReadOnlyList<IReadOnlyList<IDocumentBlock>> header)
     {
         List<MarkdownInlinePiece> all = header.SelectMany(cell => cell).OfType<ParagraphPart>().SelectMany(paragraph => paragraph.Content).ToList();
         if (!all.TrueForAll(piece => piece.Format.HasFlag(MarkdownTextFormats.Bold) || IsBlank(piece))) return header;
-        return header.Select(cell => (IReadOnlyList<DocumentBlock>)cell.Select(block => block is ParagraphPart paragraph
+        return header.Select(cell => (IReadOnlyList<IDocumentBlock>)cell.Select(block => block is ParagraphPart paragraph
             ? new ParagraphPart(WithoutFormat(paragraph.Content, MarkdownTextFormats.Bold))
             : block).ToList()).ToList();
     }

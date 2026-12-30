@@ -22,7 +22,7 @@ internal sealed class MarkdownDocumentWriter
         return string.Join("\n\n", parts) + "\n";
     }
 
-    private List<string> WriteBlocks(IReadOnlyList<DocumentBlock> blocks)
+    private List<string> WriteBlocks(IReadOnlyList<IDocumentBlock> blocks)
     {
         var texts = new List<string>();
         bool usesOtherSign = false;
@@ -37,7 +37,7 @@ internal sealed class MarkdownDocumentWriter
         return texts;
     }
 
-    private string WriteBlock(DocumentBlock block) => block switch
+    private string WriteBlock(IDocumentBlock block) => block switch
     {
         HeadingPart heading => WriteHeading(heading),
         ParagraphPart paragraph => WriteInline(paragraph.Content, InlinePlace.Paragraph),
@@ -90,7 +90,7 @@ internal sealed class MarkdownDocumentWriter
         return string.Join('\n', items);
     }
 
-    private string WriteItem(List<DocumentBlock> blocks)
+    private string WriteItem(List<IDocumentBlock> blocks)
     {
         string box = "";
         if (blocks is [ParagraphPart { Content: [MarkdownCheckBoxPiece task, ..] } first, ..])
@@ -104,7 +104,7 @@ internal sealed class MarkdownDocumentWriter
         return box + string.Join(isPlain ? "\n" : "\n\n", texts);
     }
 
-    private string WriteNote(IReadOnlyList<DocumentBlock> note, int index) =>
+    private string WriteNote(IReadOnlyList<IDocumentBlock> note, int index) =>
         $"[^{index + 1}]: {Indent(string.Join("\n\n", WriteBlocks(note)), NoteIndent)}";
 
     /// <summary>Indents all lines but the first.</summary>
@@ -136,10 +136,10 @@ internal sealed class MarkdownDocumentWriter
     };
 
     /// <summary>A cell is one line in Markdown, so everything in it stands in that line.</summary>
-    private string WriteCell(IReadOnlyList<DocumentBlock> blocks) =>
+    private string WriteCell(IReadOnlyList<IDocumentBlock> blocks) =>
         string.Join("<br>", blocks.SelectMany(WriteInCell).Where(line => line.Length > 0));
 
-    private IEnumerable<string> WriteInCell(DocumentBlock block) => block switch
+    private IEnumerable<string> WriteInCell(IDocumentBlock block) => block switch
     {
         ParagraphPart paragraph => [WriteInline(paragraph.Content, InlinePlace.TableCell)],
         HeadingPart heading => [WriteInline(heading.Content, InlinePlace.TableCell)],
@@ -152,7 +152,7 @@ internal sealed class MarkdownDocumentWriter
         _ => []
     };
 
-    private IEnumerable<string> WriteItemInCell(ListPart list, List<DocumentBlock> item, int index)
+    private IEnumerable<string> WriteItemInCell(ListPart list, List<IDocumentBlock> item, int index)
     {
         string sign = list.Start is { } start ? $"{start + index}. " : "• ";
         return item.SelectMany(WriteInCell).Select((line, number) => number == 0 ? sign + line : line);
