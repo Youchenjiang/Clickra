@@ -6,6 +6,8 @@ namespace Clickra.Core.Tests;
 
 static partial class TestSuite
 {
+    private const string NautilusDirectory = "nautilus";
+    private const string InstalledLinuxExe = "/opt/clickra/Clickra.Desktop";
     private const string DefaultLinuxMenuTitle = "Process with Clickra";
     private const string FormerZhTwLinuxMenuTitle = "用 Clickra 處理";
     private const string ZhTwLinuxMenuTitle = "用搞定啦處理";
@@ -35,7 +37,7 @@ static partial class TestSuite
                         $"Missing Clickra marker in {target}");
                     Assert.True(content.Contains(exePath, StringComparison.Ordinal),
                         $"Missing executable path in {target}");
-                    if (!target.Contains("nautilus", StringComparison.Ordinal))
+                    if (!target.Contains(NautilusDirectory, StringComparison.Ordinal))
                     {
                         Assert.True(content.Contains("Name[zh_TW]=用搞定啦處理", StringComparison.Ordinal)
                             && content.Contains("Name[en]=Process with Clickra", StringComparison.Ordinal)
@@ -57,7 +59,7 @@ static partial class TestSuite
             string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
             try
             {
-                string nautilusDir = Path.Combine(tempHome, "nautilus", "scripts");
+                string nautilusDir = Path.Combine(tempHome, NautilusDirectory, "scripts");
                 Directory.CreateDirectory(nautilusDir);
                 string userScript = Path.Combine(nautilusDir, "User Custom Script");
                 File.WriteAllText(userScript, "#!/usr/bin/env bash\necho hello\n");
@@ -66,7 +68,7 @@ static partial class TestSuite
                 Directory.CreateDirectory(nemoDir);
                 string foreignNemo = Path.Combine(nemoDir, "clickra.nemo_action");
 
-                LinuxContextMenuService.Install("/opt/clickra/Clickra.Desktop", ZhTwLinuxMenuTitle, tempHome);
+                LinuxContextMenuService.Install(InstalledLinuxExe, ZhTwLinuxMenuTitle, tempHome);
                 File.WriteAllText(foreignNemo, "[Nemo Action]\nName=Third Party\nExec=other %F\n");
 
                 int removed = LinuxContextMenuService.Uninstall(tempHome);
@@ -98,7 +100,7 @@ static partial class TestSuite
                 Assert.True(refreshed, "Expected rewrite when executable path or language changed.");
                 Assert.True(LinuxContextMenuService.GetInstalledNautilusScriptName(tempHome) == ZhTwLinuxMenuTitle,
                     "Expected Nautilus script to be renamed to new language.");
-                Assert.True(!File.Exists(Path.Combine(tempHome, "nautilus", "scripts", DefaultLinuxMenuTitle)),
+                Assert.True(!File.Exists(Path.Combine(tempHome, NautilusDirectory, "scripts", DefaultLinuxMenuTitle)),
                     "Old English Nautilus script must be removed after rename.");
 
                 foreach (string target in LinuxContextMenuService.GetTargetPaths(tempHome, ZhTwLinuxMenuTitle))
@@ -131,12 +133,12 @@ static partial class TestSuite
         string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
         try
         {
-            const string exe = "/opt/clickra/Clickra.Desktop";
+            const string exe = InstalledLinuxExe;
             LinuxContextMenuService.Install(exe, FormerZhTwLinuxMenuTitle, tempHome);
 
             Assert.True(LinuxContextMenuService.RefreshExecutablePathIfInstalled(exe, ZhTwLinuxMenuTitle, tempHome),
                 "Expected the entry to be rewritten under the new name.");
-            string[] scripts = Directory.GetFiles(Path.Combine(tempHome, "nautilus", "scripts"));
+            string[] scripts = Directory.GetFiles(Path.Combine(tempHome, NautilusDirectory, "scripts"));
             Assert.Equal(1, scripts.Length);
             Assert.Equal(ZhTwLinuxMenuTitle, Path.GetFileName(scripts[0]));
         }
@@ -152,7 +154,7 @@ static partial class TestSuite
         string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
         try
         {
-            const string exe = "/opt/clickra/Clickra.Desktop";
+            const string exe = InstalledLinuxExe;
             LinuxContextMenuService.Install(exe, DefaultLinuxMenuTitle, tempHome);
             string kdePath = Path.Combine(tempHome, "kio", "servicemenus", "clickra.desktop");
             string installed = File.ReadAllText(kdePath);
@@ -187,7 +189,7 @@ static partial class TestSuite
         const string AppImage = "/home/me/Downloads/clickra-desktop-linux-x64.AppImage";
         const string MountedFolder = "/home/me/.cache/.mount_clickrAbCdEf";
         const string MountedExe = MountedFolder + "/usr/lib/clickra/Clickra.Desktop";
-        const string InstalledExe = "/opt/clickra/Clickra.Desktop";
+        const string InstalledExe = InstalledLinuxExe;
 
         Assert.Equal(AppImage, AppExecutable.ResolveRelaunchPath(MountedExe, AppImage, MountedFolder));
         Assert.Equal(AppImage, AppExecutable.ResolveRelaunchPath(MountedExe, AppImage, MountedFolder + "/"));
