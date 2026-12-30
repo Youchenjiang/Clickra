@@ -15,8 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Right-click a folder to convert the files in it, without opening it and selecting them first. Subfolders are not included.
-- Select several folders, with or without files, to rename them together. If one cannot be renamed, all of them keep their names.
+- Convert between Simplified and Traditional Chinese: right-click Word documents, text files, Markdown, or subtitles.
+- Characters are chosen by the whole word, and wording changes to what people say locally. Word documents keep their layout, and older Big5 and GBK text files can be read.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
@@ -29,6 +29,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 - One-click multi-PDF file merging
 - Academic PDF translation with formula protection and AI
 - Markdown to PDF and Word conversion
+- Simplified and Traditional Chinese conversion for Word, text, Markdown, and subtitles
 - PDF to editable PPTX conversion with text recognition for scanned pages
 - Multi-format image conversion: JPG, PNG, WebP, GIF, HEIC
 - Long image stitching and image-to-PDF packaging
