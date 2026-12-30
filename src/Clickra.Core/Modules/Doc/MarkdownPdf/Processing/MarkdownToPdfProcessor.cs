@@ -1313,9 +1313,9 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
             {
                 output.Add(new InlineSegment(
                     ReadPieceText(piece),
-                    bold || piece.Format.HasFlag(MarkdownTextFormat.Bold),
-                    italic || piece.Format.HasFlag(MarkdownTextFormat.Italic),
-                    piece.Format.HasFlag(MarkdownTextFormat.Code),
+                    bold || piece.Format.HasFlag(MarkdownTextFormats.Bold),
+                    italic || piece.Format.HasFlag(MarkdownTextFormats.Italic),
+                    piece.Format.HasFlag(MarkdownTextFormats.Code),
                     piece is MarkdownPicturePiece ? null : piece.Link?.Url,
                     (piece as MarkdownPicturePiece)?.Url));
             }

@@ -10,20 +10,20 @@ internal static class InlineNormalizer
 {
     private const string Brackets = "（）()「」『』【】《》〈〉[]“”‘’\"\"''";
 
-    private static readonly MarkdownTextFormat[] Formats =
+    private static readonly MarkdownTextFormats[] Formats =
     [
-        MarkdownTextFormat.Bold, MarkdownTextFormat.Italic, MarkdownTextFormat.Strikethrough, MarkdownTextFormat.Underline,
-        MarkdownTextFormat.Highlight, MarkdownTextFormat.Superscript, MarkdownTextFormat.Subscript
+        MarkdownTextFormats.Bold, MarkdownTextFormats.Italic, MarkdownTextFormats.Strikethrough, MarkdownTextFormats.Underline,
+        MarkdownTextFormats.Highlight, MarkdownTextFormats.Superscript, MarkdownTextFormats.Subscript
     ];
 
-    private const MarkdownTextFormat WithSigns = MarkdownTextFormat.Bold | MarkdownTextFormat.Italic | MarkdownTextFormat.Strikethrough;
+    private const MarkdownTextFormats WithSigns = MarkdownTextFormats.Bold | MarkdownTextFormats.Italic | MarkdownTextFormats.Strikethrough;
 
     /// <summary>One letter, or anything else that stands in a line.</summary>
     private sealed class Unit(string text, MarkdownInlinePiece piece)
     {
         public string Text { get; } = text;
         public MarkdownInlinePiece Piece { get; } = piece;
-        public MarkdownTextFormat Format { get; set; } = piece.Format;
+        public MarkdownTextFormats Format { get; set; } = piece.Format;
         public MarkdownLink? Link { get; set; } = piece.Link;
         public bool IsText => Piece is MarkdownTextPiece;
         public bool IsBreak => Piece is MarkdownBreakPiece;
@@ -36,7 +36,7 @@ internal static class InlineNormalizer
         List<Unit> units = pieces.SelectMany(Split).ToList();
         TrimLines(units);
         SeparateFormulas(units);
-        foreach (MarkdownTextFormat format in Formats) TrimFormat(units, format);
+        foreach (MarkdownTextFormats format in Formats) TrimFormat(units, format);
         TrimLinks(units);
         return Join(units);
     }
@@ -102,7 +102,7 @@ internal static class InlineNormalizer
 
     private static bool IsLetter(Unit unit) => unit is { IsText: true, IsSpace: false, IsPunctuation: false };
 
-    private static void TrimFormat(List<Unit> units, MarkdownTextFormat format)
+    private static void TrimFormat(List<Unit> units, MarkdownTextFormats format)
     {
         foreach ((int start, int end) in FindRuns(units, unit => unit.Format.HasFlag(format)))
         {

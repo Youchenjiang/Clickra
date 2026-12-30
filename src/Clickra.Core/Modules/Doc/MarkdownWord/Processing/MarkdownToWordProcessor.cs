@@ -354,7 +354,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         }
 
         private XElement CreateTextParagraph(string text, string style, int indentTwips = 0, bool bodyParagraph = false) =>
-            new(W + "p", ParagraphProperties(style, indentTwips, bodyParagraph), CreateRun(text, MarkdownTextFormat.None));
+            new(W + "p", ParagraphProperties(style, indentTwips, bodyParagraph), CreateRun(text, MarkdownTextFormats.None));
 
         private XElement CreateCodeParagraph(string code, string style, int indentTwips)
         {

@@ -67,23 +67,23 @@ internal sealed partial class WordDocumentReader
         .FirstOrDefault(element => element.Is("footnoteReference") || element.Is("endnoteReference"));
 
     /// <summary>Reads the format of a run, without what already belongs to the style of the whole paragraph.</summary>
-    public MarkdownTextFormat ReadFormat(XElement? properties)
+    public MarkdownTextFormats ReadFormat(XElement? properties)
     {
         string? style = properties.Val("rStyle");
-        var format = MarkdownTextFormat.None;
-        if (IsOn("b")) format |= MarkdownTextFormat.Bold;
-        if (IsOn("i")) format |= MarkdownTextFormat.Italic;
-        if (IsOn("strike") || IsOn("dstrike")) format |= MarkdownTextFormat.Strikethrough;
+        var format = MarkdownTextFormats.None;
+        if (IsOn("b")) format |= MarkdownTextFormats.Bold;
+        if (IsOn("i")) format |= MarkdownTextFormats.Italic;
+        if (IsOn("strike") || IsOn("dstrike")) format |= MarkdownTextFormats.Strikethrough;
         // The line under a link comes from its style and says nothing more.
-        if (properties.Val("u") is { } line && line != "none") format |= MarkdownTextFormat.Underline;
-        if (properties.Val("highlight") is { } color && color != "none") format |= MarkdownTextFormat.Highlight;
+        if (properties.Val("u") is { } line && line != "none") format |= MarkdownTextFormats.Underline;
+        if (properties.Val("highlight") is { } color && color != "none") format |= MarkdownTextFormats.Highlight;
         format |= (properties.Val("vertAlign") ?? Styles.FindRunProperty(style, "vertAlign").Attr("val")) switch
         {
-            "superscript" => MarkdownTextFormat.Superscript,
-            "subscript" => MarkdownTextFormat.Subscript,
-            _ => MarkdownTextFormat.None
+            "superscript" => MarkdownTextFormats.Superscript,
+            "subscript" => MarkdownTextFormats.Subscript,
+            _ => MarkdownTextFormats.None
         };
-        if (IsCode(properties)) format |= MarkdownTextFormat.Code;
+        if (IsCode(properties)) format |= MarkdownTextFormats.Code;
         return format;
 
         bool IsOn(string name) =>
@@ -201,7 +201,7 @@ internal sealed partial class WordDocumentReader
         int headingLevel = Math.Max(Styles.HeadingLevel(source.Properties), _visualHeadings.LevelOf(source.Paragraph));
         if (headingLevel > 0)
         {
-            List<MarkdownInlinePiece> title = WithoutFormat(pieces, MarkdownTextFormat.Bold);
+            List<MarkdownInlinePiece> title = WithoutFormat(pieces, MarkdownTextFormats.Bold);
             AddNumber(title, source.Number);
             var heading = new HeadingPart(headingLevel, title);
             _headings.Add((heading, source.Content.Bookmarks));
@@ -331,7 +331,7 @@ internal sealed partial class WordDocumentReader
     }));
 
     /// <summary>Leaves out a format that all of the text has, as in a heading that is bold anyway.</summary>
-    private static List<MarkdownInlinePiece> WithoutFormat(IReadOnlyList<MarkdownInlinePiece> pieces, MarkdownTextFormat format) =>
+    private static List<MarkdownInlinePiece> WithoutFormat(IReadOnlyList<MarkdownInlinePiece> pieces, MarkdownTextFormats format) =>
         pieces.All(piece => piece.Format.HasFlag(format) || IsBlank(piece))
             ? pieces.Select(piece => piece with { Format = piece.Format & ~format }).ToList()
             : pieces.ToList();

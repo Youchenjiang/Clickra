@@ -26,29 +26,29 @@ internal static class MarkdownHtmlTags
     /// <summary>The text of a block of HTML alone.</summary>
     public static string ReadText(string html) => WebUtility.HtmlDecode(CommentOrTag.Replace(html, "")).Trim();
 
-    public static MarkdownTextFormat FormatOf(string tagName) => tagName.ToLowerInvariant() switch
+    public static MarkdownTextFormats FormatOf(string tagName) => tagName.ToLowerInvariant() switch
     {
-        "b" or "strong" => MarkdownTextFormat.Bold,
-        "i" or "em" => MarkdownTextFormat.Italic,
-        "s" or "del" or "strike" => MarkdownTextFormat.Strikethrough,
-        "u" or "ins" => MarkdownTextFormat.Underline,
-        "mark" => MarkdownTextFormat.Highlight,
-        "sup" => MarkdownTextFormat.Superscript,
-        "sub" => MarkdownTextFormat.Subscript,
-        "code" or "kbd" or "samp" or "tt" => MarkdownTextFormat.Code,
-        _ => MarkdownTextFormat.None
+        "b" or "strong" => MarkdownTextFormats.Bold,
+        "i" or "em" => MarkdownTextFormats.Italic,
+        "s" or "del" or "strike" => MarkdownTextFormats.Strikethrough,
+        "u" or "ins" => MarkdownTextFormats.Underline,
+        "mark" => MarkdownTextFormats.Highlight,
+        "sup" => MarkdownTextFormats.Superscript,
+        "sub" => MarkdownTextFormats.Subscript,
+        "code" or "kbd" or "samp" or "tt" => MarkdownTextFormats.Code,
+        _ => MarkdownTextFormats.None
     };
 
-    public static string NameOf(MarkdownTextFormat format) => format switch
+    public static string NameOf(MarkdownTextFormats format) => format switch
     {
-        MarkdownTextFormat.Bold => "strong",
-        MarkdownTextFormat.Italic => "em",
-        MarkdownTextFormat.Strikethrough => "del",
-        MarkdownTextFormat.Underline => "u",
-        MarkdownTextFormat.Highlight => "mark",
-        MarkdownTextFormat.Superscript => "sup",
-        MarkdownTextFormat.Subscript => "sub",
-        MarkdownTextFormat.Code => "code",
+        MarkdownTextFormats.Bold => "strong",
+        MarkdownTextFormats.Italic => "em",
+        MarkdownTextFormats.Strikethrough => "del",
+        MarkdownTextFormats.Underline => "u",
+        MarkdownTextFormats.Highlight => "mark",
+        MarkdownTextFormats.Superscript => "sup",
+        MarkdownTextFormats.Subscript => "sub",
+        MarkdownTextFormats.Code => "code",
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "One format has one tag.")
     };
 }

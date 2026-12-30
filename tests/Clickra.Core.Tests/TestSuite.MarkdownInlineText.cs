@@ -43,15 +43,15 @@ static partial class TestSuite
     {
         IReadOnlyList<MarkdownInlinePiece> pieces = ReadMarkdownPieces("a<b>b<sup>c</sup></b><kbd>d</kbd>~~e~~**$f$**");
 
-        (string Text, MarkdownTextFormat Format)[] read = [.. pieces.Select(piece => (MarkdownInlineReader.TextOf([piece]), piece.Format))];
-        (string, MarkdownTextFormat)[] expected =
+        (string Text, MarkdownTextFormats Format)[] read = [.. pieces.Select(piece => (MarkdownInlineReader.TextOf([piece]), piece.Format))];
+        (string, MarkdownTextFormats)[] expected =
         [
-            ("a", MarkdownTextFormat.None),
-            ("b", MarkdownTextFormat.Bold),
-            ("c", MarkdownTextFormat.Bold | MarkdownTextFormat.Superscript),
-            ("d", MarkdownTextFormat.Code),
-            ("e", MarkdownTextFormat.Strikethrough),
-            ("f", MarkdownTextFormat.Bold)
+            ("a", MarkdownTextFormats.None),
+            ("b", MarkdownTextFormats.Bold),
+            ("c", MarkdownTextFormats.Bold | MarkdownTextFormats.Superscript),
+            ("d", MarkdownTextFormats.Code),
+            ("e", MarkdownTextFormats.Strikethrough),
+            ("f", MarkdownTextFormats.Bold)
         ];
         Assert.Equal(string.Join(' ', expected), string.Join(' ', read));
     }

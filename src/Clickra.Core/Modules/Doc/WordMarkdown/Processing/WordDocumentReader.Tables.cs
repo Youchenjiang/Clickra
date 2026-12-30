@@ -102,9 +102,9 @@ internal sealed partial class WordDocumentReader
     private static IReadOnlyList<IReadOnlyList<DocumentBlock>> WithoutHeaderFormat(IReadOnlyList<IReadOnlyList<DocumentBlock>> header)
     {
         List<MarkdownInlinePiece> all = header.SelectMany(cell => cell).OfType<ParagraphPart>().SelectMany(paragraph => paragraph.Content).ToList();
-        if (!all.TrueForAll(piece => piece.Format.HasFlag(MarkdownTextFormat.Bold) || IsBlank(piece))) return header;
+        if (!all.TrueForAll(piece => piece.Format.HasFlag(MarkdownTextFormats.Bold) || IsBlank(piece))) return header;
         return header.Select(cell => (IReadOnlyList<DocumentBlock>)cell.Select(block => block is ParagraphPart paragraph
-            ? new ParagraphPart(WithoutFormat(paragraph.Content, MarkdownTextFormat.Bold))
+            ? new ParagraphPart(WithoutFormat(paragraph.Content, MarkdownTextFormats.Bold))
             : block).ToList()).ToList();
     }
 }

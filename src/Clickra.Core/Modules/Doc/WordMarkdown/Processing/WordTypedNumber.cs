@@ -17,7 +17,7 @@ internal static class WordTypedNumber
     /// <summary>Takes the bullet or number off the text. Returns null when the text has none.</summary>
     public static WordNumber? Take(List<MarkdownInlinePiece> pieces, int indent)
     {
-        if (pieces is not [MarkdownTextPiece { Format: MarkdownTextFormat.None } first, ..]) return null;
+        if (pieces is not [MarkdownTextPiece { Format: MarkdownTextFormats.None } first, ..]) return null;
         // The sign and the text after it can have different formats.
         string next = pieces.Count > 1 && pieces[1] is not MarkdownBreakPiece ? "x" : "";
         Match match = Sign.Match(first.Text + next);

@@ -91,7 +91,7 @@ internal sealed class WordInlineReader(WordDocumentReader document, WordPart par
     private void ReadRun(XElement run, MarkdownLink? link)
     {
         XElement? properties = run.Child("rPr");
-        MarkdownTextFormat format = document.ReadFormat(properties);
+        MarkdownTextFormats format = document.ReadFormat(properties);
         bool isHidden = properties.Switch("vanish") == true;
         foreach (XElement child in run.Elements())
         {
@@ -117,7 +117,7 @@ internal sealed class WordInlineReader(WordDocumentReader document, WordPart par
 
     private void AddNote(XElement mark) => _content.Pieces.Add(new MarkdownNotePiece(document.NumberNote(mark)));
 
-    private void ReadRunContent(XElement element, XElement? properties, MarkdownTextFormat format, MarkdownLink? link)
+    private void ReadRunContent(XElement element, XElement? properties, MarkdownTextFormats format, MarkdownLink? link)
     {
         switch (element.Name.LocalName)
         {
@@ -159,13 +159,13 @@ internal sealed class WordInlineReader(WordDocumentReader document, WordPart par
         }
     }
 
-    private void AddText(string text, XElement? properties, MarkdownTextFormat format, MarkdownLink? link)
+    private void AddText(string text, XElement? properties, MarkdownTextFormats format, MarkdownLink? link)
     {
         if (text.Length == 0) return;
         string style = document.Styles.FullNameOf(properties.Val("rStyle"));
         if (style == WordMarks.MathStyle)
         {
-            _content.Pieces.Add(new MarkdownMathPiece(text, format & ~MarkdownTextFormat.Code, link));
+            _content.Pieces.Add(new MarkdownMathPiece(text, format & ~MarkdownTextFormats.Code, link));
         }
         else if (style == WordMarks.PictureLinkStyle && link is not null)
         {
@@ -196,7 +196,7 @@ internal sealed class WordInlineReader(WordDocumentReader document, WordPart par
     {
         ReadChildren(ruby.Child("rubyBase"), link);
         string reading = string.Concat(ruby.Child("rt")?.Inside("t").Select(text => text.Value) ?? []);
-        if (reading.Length > 0) AddText($"（{reading}）", null, MarkdownTextFormat.None, link);
+        if (reading.Length > 0) AddText($"（{reading}）", null, MarkdownTextFormats.None, link);
     }
 
     private void ReadDrawing(XElement drawing, MarkdownLink? link)

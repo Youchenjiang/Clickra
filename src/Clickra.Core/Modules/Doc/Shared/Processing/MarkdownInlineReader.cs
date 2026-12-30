@@ -12,7 +12,7 @@ internal sealed class MarkdownInlineReader
     private readonly List<MarkdownInlinePiece> _pieces = [];
 
     /// <summary>Formats opened by HTML tags. They stay open until their closing tag, across other formats.</summary>
-    private readonly List<MarkdownTextFormat> _openTags = [];
+    private readonly List<MarkdownTextFormats> _openTags = [];
 
     private MarkdownInlineReader()
     {
@@ -21,7 +21,7 @@ internal sealed class MarkdownInlineReader
     public static IReadOnlyList<MarkdownInlinePiece> Read(ContainerInline? content)
     {
         var reader = new MarkdownInlineReader();
-        if (content is not null) reader.ReadChildren(content, MarkdownTextFormat.None, null);
+        if (content is not null) reader.ReadChildren(content, MarkdownTextFormats.None, null);
         return reader._pieces;
     }
 
@@ -38,12 +38,12 @@ internal sealed class MarkdownInlineReader
         _ => ""
     }));
 
-    private void ReadChildren(ContainerInline parent, MarkdownTextFormat format, MarkdownLink? link)
+    private void ReadChildren(ContainerInline parent, MarkdownTextFormats format, MarkdownLink? link)
     {
         foreach (Inline child in parent) ReadInline(child, format, link);
     }
 
-    private void ReadInline(Inline inline, MarkdownTextFormat format, MarkdownLink? link)
+    private void ReadInline(Inline inline, MarkdownTextFormats format, MarkdownLink? link)
     {
         switch (inline)
         {
@@ -69,7 +69,7 @@ internal sealed class MarkdownInlineReader
         }
     }
 
-    private void ReadLeaf(Inline inline, MarkdownTextFormat format, MarkdownLink? link)
+    private void ReadLeaf(Inline inline, MarkdownTextFormats format, MarkdownLink? link)
     {
         switch (inline)
         {
@@ -77,7 +77,7 @@ internal sealed class MarkdownInlineReader
                 AddText(literal.Content.ToString(), format, link);
                 break;
             case CodeInline code:
-                AddText(code.Content, format | MarkdownTextFormat.Code, link);
+                AddText(code.Content, format | MarkdownTextFormats.Code, link);
                 break;
             case HtmlEntityInline entity:
                 AddText(entity.Transcoded.ToString(), format, link);
@@ -109,7 +109,7 @@ internal sealed class MarkdownInlineReader
         }
     }
 
-    private void AddText(string text, MarkdownTextFormat format, MarkdownLink? link)
+    private void AddText(string text, MarkdownTextFormats format, MarkdownLink? link)
     {
         if (text.Length == 0) return;
         if (_pieces.Count > 0 && _pieces[^1] is MarkdownTextPiece last && last.Format == format && last.Link == link)
@@ -118,13 +118,13 @@ internal sealed class MarkdownInlineReader
             _pieces.Add(new MarkdownTextPiece(text, format, link));
     }
 
-    private MarkdownTextFormat Current(MarkdownTextFormat format)
+    private MarkdownTextFormats Current(MarkdownTextFormats format)
     {
-        foreach (MarkdownTextFormat tag in _openTags) format |= tag;
+        foreach (MarkdownTextFormats tag in _openTags) format |= tag;
         return format;
     }
 
-    private void ReadTag(string tag, MarkdownTextFormat format, MarkdownLink? link)
+    private void ReadTag(string tag, MarkdownTextFormats format, MarkdownLink? link)
     {
         if (tag.StartsWith("<!", StringComparison.Ordinal) || tag.StartsWith("<?", StringComparison.Ordinal)) return;
         bool closes = tag.StartsWith("</", StringComparison.Ordinal);
@@ -144,23 +144,23 @@ internal sealed class MarkdownInlineReader
             return;
         }
 
-        MarkdownTextFormat formatOfTag = MarkdownHtmlTags.FormatOf(name);
-        if (formatOfTag == MarkdownTextFormat.None) return;
+        MarkdownTextFormats formatOfTag = MarkdownHtmlTags.FormatOf(name);
+        if (formatOfTag == MarkdownTextFormats.None) return;
         if (!closes) _openTags.Add(formatOfTag);
         else if (_openTags.LastIndexOf(formatOfTag) is >= 0 and var index) _openTags.RemoveAt(index);
     }
 
-    private static MarkdownTextFormat FormatOf(EmphasisInline emphasis) => (emphasis.DelimiterChar, emphasis.DelimiterCount) switch
+    private static MarkdownTextFormats FormatOf(EmphasisInline emphasis) => (emphasis.DelimiterChar, emphasis.DelimiterCount) switch
     {
-        ('*' or '_', 1) => MarkdownTextFormat.Italic,
-        ('*' or '_', _) => MarkdownTextFormat.Bold,
-        ('~', 1) => MarkdownTextFormat.Subscript,
-        ('~', _) => MarkdownTextFormat.Strikethrough,
-        ('^', _) => MarkdownTextFormat.Superscript,
-        ('+', _) => MarkdownTextFormat.Underline,
-        ('=', _) => MarkdownTextFormat.Highlight,
+        ('*' or '_', 1) => MarkdownTextFormats.Italic,
+        ('*' or '_', _) => MarkdownTextFormats.Bold,
+        ('~', 1) => MarkdownTextFormats.Subscript,
+        ('~', _) => MarkdownTextFormats.Strikethrough,
+        ('^', _) => MarkdownTextFormats.Superscript,
+        ('+', _) => MarkdownTextFormats.Underline,
+        ('=', _) => MarkdownTextFormats.Highlight,
         // The title of a work, written ""like this"".
-        ('"', _) => MarkdownTextFormat.Italic,
-        _ => MarkdownTextFormat.None
+        ('"', _) => MarkdownTextFormats.Italic,
+        _ => MarkdownTextFormats.None
     };
 }

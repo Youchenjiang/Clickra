@@ -144,7 +144,7 @@ internal sealed class MarkdownDocumentWriter
         ParagraphPart paragraph => [WriteInline(paragraph.Content, InlinePlace.TableCell)],
         HeadingPart heading => [WriteInline(heading.Content, InlinePlace.TableCell)],
         CodePart code => code.Text.Split('\n').Select(line =>
-            WriteInline([new MarkdownTextPiece(line, MarkdownTextFormat.Code)], InlinePlace.TableCell)),
+            WriteInline([new MarkdownTextPiece(line, MarkdownTextFormats.Code)], InlinePlace.TableCell)),
         MathPart math => [WriteInline([new MarkdownMathPiece(math.Latex.ReplaceLineEndings(" "))], InlinePlace.TableCell)],
         QuotePart quote => quote.Blocks.SelectMany(WriteInCell),
         ListPart list => list.Items.SelectMany((item, index) => WriteItemInCell(list, item, index)),

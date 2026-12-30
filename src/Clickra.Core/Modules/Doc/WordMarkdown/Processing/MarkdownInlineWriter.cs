@@ -31,16 +31,16 @@ internal sealed class MarkdownInlineWriter
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
-    private static readonly MarkdownTextFormat[] NestingOrder =
+    private static readonly MarkdownTextFormats[] NestingOrder =
     [
-        MarkdownTextFormat.Bold, MarkdownTextFormat.Italic, MarkdownTextFormat.Strikethrough, MarkdownTextFormat.Underline,
-        MarkdownTextFormat.Highlight, MarkdownTextFormat.Superscript, MarkdownTextFormat.Subscript
+        MarkdownTextFormats.Bold, MarkdownTextFormats.Italic, MarkdownTextFormats.Strikethrough, MarkdownTextFormats.Underline,
+        MarkdownTextFormats.Highlight, MarkdownTextFormats.Superscript, MarkdownTextFormats.Subscript
     ];
 
     private sealed record Style(string EscapedSigns, char ItalicSign = '*', bool UsesTags = false);
 
     /// <summary>A format or link that is open at the current place.</summary>
-    private sealed record Mark(MarkdownTextFormat Format, MarkdownLink? Link);
+    private sealed record Mark(MarkdownTextFormats Format, MarkdownLink? Link);
 
     private readonly IReadOnlyList<MarkdownInlinePiece> _pieces;
     private readonly InlinePlace _place;
@@ -190,7 +190,7 @@ internal sealed class MarkdownInlineWriter
     {
         MarkdownInlinePiece piece = _pieces[index];
         IEnumerable<Mark> marks = Array.ConvertAll(Array.FindAll(NestingOrder, format => piece.Format.HasFlag(format)), format => new Mark(format, null));
-        if (piece.Link is not null && !WritesAddress(index)) marks = marks.Append(new Mark(MarkdownTextFormat.None, piece.Link));
+        if (piece.Link is not null && !WritesAddress(index)) marks = marks.Append(new Mark(MarkdownTextFormats.None, piece.Link));
         foreach (Mark mark in marks.Where(mark => !_open.Contains(mark)).OrderByDescending(mark => CountPieces(index, mark)).ToList())
         {
             _text.Append(mark.Link is null ? SignOf(mark.Format, closes: false) : "[");
@@ -203,13 +203,13 @@ internal sealed class MarkdownInlineWriter
     private static bool Has(MarkdownInlinePiece piece, Mark mark) =>
         mark.Link is null ? piece.Format.HasFlag(mark.Format) : piece.Link == mark.Link;
 
-    private string SignOf(MarkdownTextFormat format, bool closes)
+    private string SignOf(MarkdownTextFormats format, bool closes)
     {
         string? sign = _style.UsesTags ? null : format switch
         {
-            MarkdownTextFormat.Bold => "**",
-            MarkdownTextFormat.Italic => _style.ItalicSign.ToString(),
-            MarkdownTextFormat.Strikethrough => "~~",
+            MarkdownTextFormats.Bold => "**",
+            MarkdownTextFormats.Italic => _style.ItalicSign.ToString(),
+            MarkdownTextFormats.Strikethrough => "~~",
             _ => null
         };
         return sign ?? $"<{(closes ? "/" : "")}{MarkdownHtmlTags.NameOf(format)}>";

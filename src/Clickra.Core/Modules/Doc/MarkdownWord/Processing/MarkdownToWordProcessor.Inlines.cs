@@ -166,12 +166,12 @@ public sealed partial class MarkdownToWordProcessor
             return hyperlink;
         }
 
-        private XElement CreateRun(string text, MarkdownTextFormat format, string? colorHex = null) =>
+        private XElement CreateRun(string text, MarkdownTextFormats format, string? colorHex = null) =>
             CreateRun(CreateText(text), format, colorHex);
 
-        private XElement CreateRun(XElement content, MarkdownTextFormat format, string? colorHex, string? style = null)
+        private XElement CreateRun(XElement content, MarkdownTextFormats format, string? colorHex, string? style = null)
         {
-            bool code = format.HasFlag(MarkdownTextFormat.Code);
+            bool code = format.HasFlag(MarkdownTextFormats.Code);
             var rPr = new XElement(W + "rPr");
             if (style is not null || code) rPr.Add(RunStyle(style ?? InlineCodeStyleName));
             // A style brings its own font.
@@ -181,20 +181,20 @@ public sealed partial class MarkdownToWordProcessor
                 AddRunSize(rPr, _inlineCodeSizePoints);
                 rPr.Add(new XElement(W + "shd", new XAttribute(W + "val", ClearShadingValue), new XAttribute(W + "fill", "F1F5F9")));
             }
-            if (format.HasFlag(MarkdownTextFormat.Bold)) rPr.Add(new XElement(W + "b"));
-            if (format.HasFlag(MarkdownTextFormat.Italic)) rPr.Add(new XElement(W + "i"));
-            if (format.HasFlag(MarkdownTextFormat.Strikethrough)) rPr.Add(new XElement(W + "strike"));
-            if (format.HasFlag(MarkdownTextFormat.Underline)) rPr.Add(new XElement(W + "u", new XAttribute(W + "val", SingleBorderValue)));
-            if (format.HasFlag(MarkdownTextFormat.Highlight)) rPr.Add(new XElement(W + "highlight", new XAttribute(W + "val", "yellow")));
+            if (format.HasFlag(MarkdownTextFormats.Bold)) rPr.Add(new XElement(W + "b"));
+            if (format.HasFlag(MarkdownTextFormats.Italic)) rPr.Add(new XElement(W + "i"));
+            if (format.HasFlag(MarkdownTextFormats.Strikethrough)) rPr.Add(new XElement(W + "strike"));
+            if (format.HasFlag(MarkdownTextFormats.Underline)) rPr.Add(new XElement(W + "u", new XAttribute(W + "val", SingleBorderValue)));
+            if (format.HasFlag(MarkdownTextFormats.Highlight)) rPr.Add(new XElement(W + "highlight", new XAttribute(W + "val", "yellow")));
             if (VerticalAlignmentOf(format) is { } alignment) rPr.Add(new XElement(W + "vertAlign", new XAttribute(W + "val", alignment)));
             if (!string.IsNullOrEmpty(colorHex)) rPr.Add(new XElement(W + ColorAttributeName, new XAttribute(W + "val", colorHex)));
             return new XElement(W + "r", rPr, content);
         }
 
-        private static string? VerticalAlignmentOf(MarkdownTextFormat format)
+        private static string? VerticalAlignmentOf(MarkdownTextFormats format)
         {
-            if (format.HasFlag(MarkdownTextFormat.Superscript)) return "superscript";
-            return format.HasFlag(MarkdownTextFormat.Subscript) ? "subscript" : null;
+            if (format.HasFlag(MarkdownTextFormats.Superscript)) return "superscript";
+            return format.HasFlag(MarkdownTextFormats.Subscript) ? "subscript" : null;
         }
 
         /// <summary>One line of a code block, whose shading belongs to the paragraph.</summary>

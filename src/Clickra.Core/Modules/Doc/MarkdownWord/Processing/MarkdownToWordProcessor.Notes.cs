@@ -82,7 +82,7 @@ public sealed partial class MarkdownToWordProcessor
 
             element.Elements().First().Element(W + "pPr")!.AddAfterSelf(
                 new XElement(W + "r", new XElement(W + "rPr", RunStyle(NoteReferenceStyleName)), new XElement(W + "footnoteRef")),
-                CreateRun(" ", MarkdownTextFormat.None));
+                CreateRun(" ", MarkdownTextFormats.None));
             return element;
         }
 
