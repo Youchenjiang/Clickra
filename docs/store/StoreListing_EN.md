@@ -43,8 +43,8 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Turn Word documents into Markdown: right-click a .docx or .doc file to convert its headings, tables, formulas, footnotes, and pictures. Pictures go into a folder next to the file.
-- Markdown that became a Word document can be turned back into Markdown. PDF and Word output no longer lose text in braces, symbols, or footnotes.
+- The Store name now says what the app does. After you install it, look for "Clickra" in the Start menu.
+- The app description is easier to read. It says that LibreOffice works too when you turn Office files into PDF.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

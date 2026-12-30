@@ -43,8 +43,8 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新增 Word 转 Markdown：在 .docx 或 .doc 上点击右键，标题、表格、公式、脚注与图片都会转成 Markdown，图片放在旁边的文件夹。
-- Markdown 转成 Word 后可以再转回来。转成 PDF 与 Word 时，也不再漏掉大括号、符号与脚注里的文字。
+- 商店名称改为“搞定啦：右键转换文件”，一看就知道用途。安装后在“开始”菜单里找“Clickra”就能打开。
+- 应用说明改得更好懂，并写明 Office 文件转 PDF 用 LibreOffice 也可以。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

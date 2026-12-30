@@ -43,8 +43,8 @@ PDF ツール
 Clickra は無料のオープンソースソフトです：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Word 文書を Markdown に変換できます。.docx や .doc を右クリックするだけで、見出し、表、数式、脚注、画像が Markdown になります。画像は隣のフォルダーに保存されます。
-- Markdown から作った Word 文書は、もう一度 Markdown に戻せます。PDF や Word に変換するとき、波かっこ、記号、脚注の文字が抜けることもなくなりました。
+- ストアでの名前が、できることのわかる名前になりました。インストール後は、スタート メニューの「Clickra」から開けます。
+- アプリの説明を読みやすくしました。Office ファイルの PDF 変換に LibreOffice も使えることを書いています。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
