@@ -15,8 +15,8 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 中国語の簡体字と繁体字を相互に変換できます。Word 文書、テキスト、Markdown、字幕を右クリックするだけで、結果は新しいファイルに保存されます。
-- 単語ごとに正しい漢字を選び、用語もその地域の言い方に変わります。Word 文書のレイアウトはそのままで、古い Big5 や GBK のテキストも読み込めます。
+- Word 文書を Markdown に変換できます。.docx や .doc を右クリックするだけで、見出し、表、数式、脚注、画像が Markdown になります。
+- Markdown から作った Word 文書は、もう一度 Markdown に戻せます。PDF や Word に変換するとき、波かっこ、記号、脚注の文字が抜けることもなくなりました。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
@@ -28,7 +28,7 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 - ページサムネイル付きビジュアル PDF 分割
 - 複数 PDF ファイルの高速結合
 - 数式保護対応の PDF 論文翻訳
-- Markdown から PDF／Word への変換
+- Markdown から PDF／Word への変換、Word から Markdown への変換
 - 中国語の簡体字と繁体字の相互変換：Word、テキスト、Markdown、字幕
 - PDF を編集可能な PPTX に変換、スキャンページの文字認識に対応
 - 画像形式変換：JPG、PNG、WebP、GIF、HEIC
