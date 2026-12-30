@@ -7,6 +7,7 @@ using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Print.Ports;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Desktop.L10n;
@@ -84,6 +85,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         _pdfImageFormat = Math.Max(0, Array.IndexOf(PdfImageFormats, SettingsController.PdfToImageFormat));
         _pdfImageDpi = DpiIndexOf(SettingsController.PdfToImageDpi);
         _pdfImagePages = "";
+        _slidePages = "";
         _pdfImageStitch = SettingsController.PdfToImageStitch;
         UpdatePdfImageCapabilities();
         _imageMaxDim = MaxDimIndexOf(SettingsController.ImageCompressionMaxDimension);
@@ -118,6 +120,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     // ----- which card -----
     public bool IsCompressPdf => _command == "compress-pdf";
     public bool IsPdfToImage => _command == "pdf2img";
+    public bool IsPdfToPptx => _command == PdfToPptxUseCase.CommandName;
     public bool IsTranslate => _command == "translate-pdf";
     public bool IsDecrypt => _command == "decrypt-pdf";
     public bool IsImageCompress => _command == "img-compress";
@@ -309,6 +312,10 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         int i = Array.IndexOf(DpiValues, dpi);
         return i >= 0 ? i : Array.IndexOf(DpiValues, PdfToImageOptions.DefaultDpi);
     }
+
+    // ----- PDF to PPTX -----
+    private string _slidePages = "";
+    public string SlidePages { get => _slidePages; set { _slidePages = value ?? ""; OnPropertyChanged(); } }
 
     // ----- translation -----
     public int TranslateLanguageIndex
@@ -1004,6 +1011,10 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         else if (IsPdfToImage)
         {
             BuildPdfToImageOptions(options);
+        }
+        else if (IsPdfToPptx)
+        {
+            options[PdfToPptxOptions.PagesOptionKey] = _slidePages.Trim();
         }
         else if (IsTranslate)
         {

@@ -207,7 +207,7 @@ static partial class TestSuite
         Assert.True(ci.Contains("verify_cli_parity.py --cli tmp/win-cli-extracted/Clickra.exe", StringComparison.Ordinal),
             "CI must run the Windows checks from the extracted archive, not from the publish folder.");
         Assert.True(script.Contains("$script:WebpRuntimeFiles", StringComparison.Ordinal) &&
-                    script.Contains("$script:VcRuntimeFile", StringComparison.Ordinal),
+                    script.Contains("$script:VcRuntimeFiles", StringComparison.Ordinal),
             "The Windows CLI archive must hold libwebp and the Visual C++ runtime.");
     }
 
@@ -216,9 +216,9 @@ static partial class TestSuite
         string buildCommon = ReadRepoFile(ScriptsDir, "build_common.ps1");
         string layout = FunctionBody(buildCommon, "Copy-AssemblyLayout");
         string check = FunctionBody(buildCommon, "Test-LayoutComplete");
-        Assert.True(layout.Contains("Copy-Item (Get-VcRuntimeFile)", StringComparison.Ordinal),
-            "The Store package must hold the Visual C++ runtime, or WebP does not work on a clean Windows.");
-        Assert.True(check.Contains("$script:VcRuntimeFile", StringComparison.Ordinal),
+        Assert.True(layout.Contains("Get-VcRuntimeFiles | Copy-Item", StringComparison.Ordinal),
+            "The Store package must hold the Visual C++ runtime, or WebP and text recognition do not work on a clean Windows.");
+        Assert.True(check.Contains("$script:VcRuntimeFiles", StringComparison.Ordinal),
             "A package without the Visual C++ runtime must not be built.");
 
         const string ImportCheck = "check_windows_imports.py";

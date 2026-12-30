@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.2.7.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.3.0.0 기준).
 
 ---
 
@@ -15,8 +15,8 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF 암호를 입력할 때 한글 입력기가 꺼져 영문과 숫자를 그대로 입력할 수 있습니다.
-- 입력한 암호를 표시할 수 있고, Enter 키를 누르면 바로 잠금을 해제합니다. 암호가 틀리면 바로 다시 입력할 수 있습니다.
+- 새 기능: PDF를 편집 가능한 PPTX로 변환합니다. 텍스트, 도형, 선, 그림을 PowerPoint에서 수정할 수 있습니다.
+- 스캔한 PDF도 변환할 수 있으며 텍스트는 사용자의 PC에서 인식합니다. 처음 사용할 때 약 27MB의 인식 모델을 다운로드합니다. 연결할 수 없으면 해당 페이지는 그림으로 유지됩니다. 확인할 페이지는 완료 후 알려 줍니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
@@ -29,6 +29,7 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 - 여러 PDF 파일 원클릭 병합
 - 수식 보존 PDF 논문 번역
 - Markdown to PDF 및 Word 변환
+- PDF를 편집 가능한 PPTX로 변환, 스캔 페이지 텍스트 인식 지원
 - 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
 - 세로 이미지 연결 및 이미지 PDF 묶기
 - 파일 및 폴더 일괄 이름 바꾸기 (일련번호, 찾기/바꾸기 및 정규식 지원)

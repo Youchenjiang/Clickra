@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.2.7.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.3.0.0.
 
 ---
 
@@ -15,8 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Typing a PDF password no longer goes through a Chinese, Japanese or Korean input method, so letters and numbers go in as typed.
-- You can show the password you typed, and press Enter to unlock the file. After a wrong password you can type again right away.
+- New: convert a PDF to an editable PPTX. Text, shapes, lines and pictures can all be changed in PowerPoint.
+- Scanned PDFs work too: their text is recognized on your PC. The first time, a recognition model of about 27 MB is downloaded. Without a connection those pages stay pictures. Clickra lists the pages to proofread.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
@@ -29,6 +29,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 - One-click multi-PDF file merging
 - Academic PDF translation with formula protection and AI
 - Markdown to PDF and Word conversion
+- PDF to editable PPTX conversion with text recognition for scanned pages
 - Multi-format image conversion: JPG, PNG, WebP, GIF, HEIC
 - Long image stitching and image-to-PDF packaging
 - Batch file and folder renaming with sequential numbering and regex search/replace

@@ -19,6 +19,7 @@ using Clickra.Core.Modules.Pdf.Merge.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Presentation.Convert;
 using Clickra.Core.Processors;
@@ -253,6 +254,9 @@ partial class ClickraCli
                 case "pdf2img":
                     return DispatchPdfCase(command, files, options.Quiet, 1,
                         () => HandlePdf2ImgQuiet(files, options));
+                case PdfToPptxUseCase.CommandName:
+                    return DispatchPdfCase(command, files, options.Quiet, 1,
+                        () => HandlePdf2PptxQuiet(files, options));
                 default:
                     return false;
             }
@@ -341,6 +345,14 @@ partial class ClickraCli
             }
             RunQuietUseCase(PdfToImageUseCase.CommandName, files, planOptions, cliOptions.OutputDir);
         }
+
+        /// <summary>Runs the pdf2pptx command in quiet mode.</summary>
+        private static void HandlePdf2PptxQuiet(List<string> files, DispatchOptions cliOptions)
+            => RunQuietUseCase(
+                PdfToPptxUseCase.CommandName,
+                files,
+                new Dictionary<string, object> { [PdfToPptxOptions.PagesOptionKey] = cliOptions.PagesOption },
+                cliOptions.OutputDir);
 
         /// <summary>Handles image conversion, merge and stitching commands.</summary>
         private static bool DispatchImageCommand(string command, List<string> files, bool quiet, string outputDir, string? outputDirOverride)
@@ -473,6 +485,8 @@ partial class ClickraCli
 
                 if (result.Status != ConversionResultStatus.Succeeded)
                     throw new InvalidOperationException(result.Error ?? Loc(ErrorProcessingFailedKey));
+                foreach (FileNoticeInfo notice in result.FileNotices)
+                    Console.WriteLine($"[Notice] {Path.GetFileName(notice.Path)}: {notice.Message}");
             }
             catch
             {

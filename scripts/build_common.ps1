@@ -16,7 +16,13 @@ $script:WebpRuntimeFiles = @(
     "libwebpdemux.dll",
     "libwebpmux.dll"
 )
-$script:VcRuntimeFile = "vcruntime140.dll"
+$script:TextRecognitionFile = "onnxruntime.dll"
+$script:VcRuntimeFiles = @(
+    "msvcp140.dll",
+    "msvcp140_1.dll",
+    "vcruntime140.dll",
+    "vcruntime140_1.dll"
+)
 $script:ThirdPartyNoticesFile = "THIRD-PARTY-NOTICES.txt"
 
 # ------------------------------------------------------------------
@@ -122,7 +128,7 @@ function Copy-AssemblyLayout {
             Copy-Item "$Root/src/Clickra.Desktop/Assets/Fonts/OFL.txt" "$LayoutDir/Assets/Fonts/OFL.txt"
         }
     }
-    Copy-Item (Get-VcRuntimeFile) "$LayoutDir/"
+    Get-VcRuntimeFiles | Copy-Item -Destination "$LayoutDir/"
     Copy-Item "$Root/$($script:ThirdPartyNoticesFile)" "$LayoutDir/"
     foreach ($bin in $ExtraBinaries) {
         Copy-Item "$PublishDir/$bin" "$LayoutDir/"
@@ -189,9 +195,9 @@ function Test-LayoutComplete {
         "resources.pri",
         "app.ico",
         "app.png",
-        $script:VcRuntimeFile,
+        $script:TextRecognitionFile,
         $script:ThirdPartyNoticesFile
-    ) + $script:WebpRuntimeFiles
+    ) + $script:VcRuntimeFiles + $script:WebpRuntimeFiles
     $missing = $required | Where-Object { -not (Test-Path "$LayoutDir/$_") }
     if ($missing) {
         throw "Layout incomplete — missing required files: $($missing -join ', ')"
@@ -282,11 +288,11 @@ function Add-VsInstallerToPath {
     }
 }
 
-# libwebp needs the Visual C++ runtime, which Windows does not include. Visual Studio
+# libwebp and ONNX Runtime need the Visual C++ runtime, which Windows does not include. Visual Studio
 # has a copy that may be shipped next to a program.
-function Get-VcRuntimeFile {
+function Get-VcRuntimeFiles {
     Add-VsInstallerToPath
-    $candidates = & vswhere.exe -latest -products * -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\$($script:VcRuntimeFile)"
+    $candidates = & vswhere.exe -latest -products * -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\$($script:VcRuntimeFiles[0])"
     Assert-NativeSuccess
     $newest = $candidates |
         Where-Object { $_ } |
@@ -294,9 +300,9 @@ function Get-VcRuntimeFile {
         Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending |
         Select-Object -First 1
     if (-not $newest) {
-        throw "Could not find the x64 $($script:VcRuntimeFile) in Visual Studio. Install the C++ workload."
+        throw "Could not find the x64 $($script:VcRuntimeFiles[0]) in Visual Studio. Install the C++ workload."
     }
-    return $newest.FullName
+    return $script:VcRuntimeFiles | ForEach-Object { Join-Path $newest.DirectoryName $_ }
 }
 
 # Sign an MSIX package with the dev certificate, generating it when missing.

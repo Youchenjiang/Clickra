@@ -461,7 +461,7 @@ static partial class TestSuite
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(21, allCommands.Length);
+        Assert.Equal(22, allCommands.Length);
 
         foreach (string command in allCommands)
         {
@@ -479,7 +479,7 @@ static partial class TestSuite
             .OrderBy(command => command, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(21, allCommands.Length);
+        Assert.Equal(22, allCommands.Length);
 
         // Every single registered command MUST exist in ConversionUseCases
         foreach (string command in allCommands)

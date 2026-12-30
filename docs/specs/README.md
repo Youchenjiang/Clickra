@@ -37,6 +37,7 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 | Specification | Target Scope | Status | Description |
 | :--- | :--- | :--- | :--- |
+| **[pdf_to_pptx_plan.md](pdf_to_pptx_plan.md)** | `[F2-11]` PDF → PPTX, mode 2 | 已實作，待發布 | Rebuild PDF pages as editable PowerPoint objects; scanned pages use PP-OCRv6 through ONNX Runtime, downloaded on first use. |
 | **[office_com_direct_plan.md](office_com_direct_plan.md)** | `[F3-6]` Office → PDF and completion notification | 已實作，Office 轉檔已實機確認，通知待確認 | Call Word/Excel/PowerPoint via NativeAOT-compatible COM and show notifications through the Windows API instead of PowerShell. |
 | **[libreoffice_engine_plan.md](libreoffice_engine_plan.md)** | `[F2-5]` LibreOffice Engine | 已實作 | Local LibreOffice headless document conversion engine and installer automation. |
 | **[markdown_document_templates.md](markdown_document_templates.md)** | `[F2-31]` Markdown to PDF/DOCX | 已實作 | Template architecture, typographic CSS models, and Word `.docx` template import. |

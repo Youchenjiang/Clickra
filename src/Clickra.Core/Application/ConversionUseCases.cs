@@ -16,6 +16,7 @@ using Clickra.Core.Modules.Pdf.Merge.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
 
@@ -50,6 +51,7 @@ public static class ConversionUseCases
             new PrintPdfUseCase(settings: Settings),
             new SplitPdfUseCase(),
             new PdfToImageUseCase(Settings),
+            new PdfToPptxUseCase(),
             new TranslatePdfUseCase(Settings),
             new WordToPdfUseCase(Settings)
         });

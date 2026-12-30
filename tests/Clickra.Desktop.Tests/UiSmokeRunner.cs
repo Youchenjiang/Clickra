@@ -146,7 +146,7 @@ internal static class UiSmokeRunner
             vm.CurrentPage = MainPage.Convert;
             string[] actionIds =
             [
-                "compress-pdf", "merge-pdf", "split-pdf", "pdf2img", "translate-pdf", "decrypt-pdf", "print-pdf",
+                "compress-pdf", "merge-pdf", "split-pdf", "pdf2img", "pdf2pptx", "translate-pdf", "decrypt-pdf", "print-pdf",
                 "word2pdf", "excel2pdf", "ppt2pdf", "md2pdf", "md2word",
                 "img2pdf", "img-merge", "img-stitch", "img-compress", "img-to-png", "batch-rename"
             ];

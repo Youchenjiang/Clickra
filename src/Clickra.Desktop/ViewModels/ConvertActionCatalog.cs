@@ -37,6 +37,7 @@ public static class ConvertActionCatalog
             Build("merge-pdf", Strings.T("ui_catalog_merge"), Strings.T("ui_catalog_combine_these_files_into_one"), Strings.T("ui_feature_merge_pdf"), MergeGeometry),
             Build("split-pdf", Strings.T("ui_catalog_split"), Strings.T("ui_catalog_split_each_file_into_several"), Strings.T("ui_feature_split_pdf"), SplitGeometry),
             Build("pdf2img", Strings.T("ui_catalog_convert_to_images"), Strings.T("ui_catalog_turn_each_page_into_an"), Strings.T("ui_feature_pdf_to_images"), ImgGeometry),
+            Build("pdf2pptx", Strings.T("ui_catalog_convert_to_pptx"), Strings.T("ui_catalog_turn_pdf_into_editable_slides"), "PDF → PPTX", DocGeometry),
             Build("translate-pdf", Strings.T("ui_catalog_translate"), Strings.T("ui_catalog_translate_the_text_into_another"), Strings.T("ui_feature_translate_pdf"), TranslateGeometry),
             Build("decrypt-pdf", Strings.T("ui_catalog_decrypt"), Strings.T("ui_catalog_remove_the_password_or_usage"), Strings.T("ui_feature_decrypt_pdf"), DecryptGeometry),
             Build("print-pdf", Strings.T("ui_catalog_print"), Strings.T("ui_catalog_send_files_to_a_printer"), Strings.T("ui_feature_print_pdf"), PrintGeometry),

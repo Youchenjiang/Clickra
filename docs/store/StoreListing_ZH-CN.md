@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.2.7.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.3.0.0。
 
 ---
 
@@ -15,8 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 输入 PDF 密码时不再停在中文输入法，直接打出英文和数字。
-- 可以显示输入的密码，输入后按 Enter 就开始解锁；密码不正确时可以直接重新输入。
+- 新功能：把 PDF 转成可以编辑的 PPTX，文字、图形、线条与图片都能在 PowerPoint 里修改。
+- 扫描的 PDF 也可以转，会先在你的电脑上识别文字；第一次使用会下载约 27 MB 的识别模型。没有网络时，这些页面保留成图片。完成后会列出需要校对的页面。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
@@ -29,6 +29,7 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 - 多个 PDF 文件快速合并
 - PDF 论文翻译，支持公式保护与自定义 AI 引擎
 - Markdown 转 PDF 与 Word
+- PDF 转成可编辑的 PPTX，扫描页自动识别文字
 - 图片格式互转：JPG、PNG、WebP、GIF、HEIC
 - 图片垂直长图拼接与封装 PDF
 - 文件与文件夹批量重命名，支持流水号、查找替换与正则表达式

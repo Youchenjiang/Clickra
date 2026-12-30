@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform CLI parity verification for compress-pdf, md2word, and image actions."""
+"""Cross-platform CLI parity verification for compress-pdf, md2word, pdf2pptx, and image actions."""
 import argparse
 import os
 import random
@@ -138,6 +138,58 @@ def run_cli(cli: Path, args: list[str], env: dict[str, str]) -> subprocess.Compl
     return proc
 
 
+def write_text_pdf(path: Path, content: bytes) -> None:
+    """Writes a one-page PDF (400 x 300 points) with Helvetica as F1."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content),
+    ]
+    data = b"%PDF-1.7\n"
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(data))
+        data += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = len(data)
+    data += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    data += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    data += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, table)
+    path.write_bytes(data)
+
+
+def read_slide(path: Path) -> tuple[str, str]:
+    """Returns the XML of the first slide and all of its text."""
+    with zipfile.ZipFile(path) as archive:
+        slide = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+    return slide, " ".join(re.findall(r"<a:t[^>]*>([^<]*)</a:t>", slide))
+
+
+def verify_pdf_to_pptx(cli: Path, work: Path, env: dict[str, str]) -> None:
+    """Converts a page with its own text, then the same page as a picture, which needs the recognition model."""
+    folder = work / "pdf2pptx"
+    folder.mkdir(exist_ok=True)
+    title = "Harbor walk 2026"
+    source = folder / "page.pdf"
+    write_text_pdf(source, b"0.1 0.4 0.6 rg 40 60 200 80 re f BT 0 g /F1 28 Tf 40 220 Td (" + title.encode() + b") Tj ET")
+    require(run_cli(cli, ["pdf2pptx", str(source)], env).returncode == 0, "pdf2pptx failed")
+    slide, text = read_slide(folder / "page.pptx")
+    require(text == title, f"pdf2pptx lost the text: {text!r}")
+    require('prst="rect"' in slide and "<p:pic>" not in slide, "pdf2pptx must keep the box as a shape")
+
+    require(run_cli(cli, ["pdf2img", str(source)], env).returncode == 0, "pdf2img for the scan failed")
+    pictures = list(folder.glob("*.png"))
+    require(len(pictures) == 1, f"pdf2img must write one picture, not {len(pictures)}")
+    picture = pictures[0].rename(folder / "scan.png")
+    require(run_cli(cli, ["img2pdf", str(picture)], env).returncode == 0, "img2pdf for the scan failed")
+    require(run_cli(cli, ["pdf2pptx", str(folder / "scan.pdf")], env).returncode == 0, "pdf2pptx of the scan failed")
+    slide, text = read_slide(folder / "scan.pptx")
+    require(text.replace(" ", "") == title.replace(" ", ""), f"Text recognition did not work: {text!r}")
+    require('prst="rect"' in slide and "<p:pic>" not in slide, "The box in the scan must become a shape")
+    print("pdf2pptx: page and scan are editable")
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -229,7 +281,10 @@ def main() -> int:
     require(jpg_after < jpg_before, f"Expected img-compress to shrink JPEG: {jpg_before} -> {jpg_after}")
     print(f"img-compress: {jpg_before} -> {jpg_after}")
 
-    # 7. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
+    # 7. pdf2pptx (own text, then a scan)
+    verify_pdf_to_pptx(cli, work, env)
+
+    # 8. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"
     probe_dir.mkdir(exist_ok=True)
     (probe_dir / "in_gif.gif").write_bytes(
@@ -303,7 +358,7 @@ def main() -> int:
         require(parse_png_info(tiff_input.with_suffix(".png"))[:2] == (256, 128), "macOS TIFF dimensions mismatch")
         print("macOS HEIC encode/decode and TIFF decode passed")
 
-    print("ALL 7 PARITY CHECKS PASSED")
+    print("ALL 8 PARITY CHECKS PASSED")
     return 0
 
 

@@ -166,6 +166,22 @@ flowchart TB
 
 
 
+    subgraph PdfToPptxModule["Modules/Pdf/ToPptx"]
+
+        PdfToPptxApplication["Application\nPdfToPptxUseCase / PdfToPptxOptions"]
+
+        PdfToPptxProcessing["Processing\nReading / Geometry / Text / Slides / Scan"]
+
+        PdfToPptxInfrastructure["Infrastructure\nONNX Runtime / recognition models"]
+
+        PdfToPptxApplication --> PdfToPptxProcessing
+
+        PdfToPptxProcessing --> PdfToPptxInfrastructure
+
+    end
+
+
+
     subgraph ImageModule["Modules/Image"]
 
         ImageApplication["Application\nformat / compression / stitch / merge / img2pdf"]
@@ -732,6 +748,30 @@ The semantic graph shows this slice has no domain-specific outgoing dependencies
 
 
 Shared conversion contracts, Progress/Cancellation tokens, and Localization remain outside the capability. The module enforces triple-guard architecture invariants (Direct2D native rasterization, fallback WIC encoding, and comprehensive input bounds checking).
+
+
+
+#### PDF to PPTX module
+
+
+
+`Modules/Pdf/ToPptx` rebuilds PDF pages as presentations with editable text, shapes, lines, and pictures:
+
+
+
+- `Application/PdfToPptxUseCase` — planning, in-place unlock, and execution;
+
+- `Processing/PresentationConverter` — sends each page down the normal or the scanned path and collects notices;
+
+- `Processing/Reading`, `Geometry`, `Text`, `Slides` — PdfPig page objects, polygon overlay, paragraphs, and direct PPTX writing;
+
+- `Processing/Scan` — text recognition, text removal, and splitting a flat picture into colour areas and pictures;
+
+- `Infrastructure/OnnxRuntimeApi` and `RecognitionModelStore` — the ONNX Runtime C interface, and models that are downloaded on first use and checked by SHA-256.
+
+
+
+Pages are drawn through `PdfPageRendererProvider`, and pixels go through `BitmapServiceProvider`, so the module has no platform-specific code. See [pdf_to_pptx_plan.md](../../specs/pdf_to_pptx_plan.md).
 
 
 

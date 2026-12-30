@@ -16,6 +16,7 @@ using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Desktop.ViewModels;
@@ -29,6 +30,7 @@ static partial class TestSuite
     public static void RegisterBatch2OptionsAndWorkspacesTests(TestRunner runner)
     {
         runner.Run("Batch 2 options: ActionOptionsViewModel builds compression and pdf2img options", TestActionOptionsCompressionAndPdfToImage);
+        runner.Run("Batch 2 options: ActionOptionsViewModel builds pdf2pptx options without settings defaults", TestActionOptionsPdfToPptx);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds translate and decrypt options", TestActionOptionsTranslateAndDecrypt);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds image format and markdown options", TestActionOptionsImageFormatsAndMarkdown);
         runner.Run("Batch 2 options: ActionOptionsViewModel print preserves printer selection after discovery", TestActionOptionsPrintDiscoveryAndOptions);
@@ -97,6 +99,17 @@ static partial class TestSuite
         options.UpdatePdfImageCapabilities(DesktopPlatform.Windows);
         Assert.True(options.IsPdfImagePngAllowed && options.IsPdfImageJpgAllowed && options.IsPdfImageWebpAllowed && options.IsReady,
             "Windows must allow all pdf2img formats and be ready.");
+    }
+
+    private static void TestActionOptionsPdfToPptx()
+    {
+        var options = new ActionOptionsViewModel();
+        options.Reset(PdfToPptxUseCase.CommandName);
+        Assert.True(options.IsPdfToPptx && options.IsReady && !options.HasDefaults, "The action needs no choice and has no default to save.");
+        options.SlidePages = " 2-3 ";
+        Assert.Equal("2-3", options.Build()[PdfToPptxOptions.PagesOptionKey]?.ToString());
+        options.Reset(PdfToPptxUseCase.CommandName);
+        Assert.Equal("", options.SlidePages);
     }
 
     private static void TestActionOptionsTranslateAndDecrypt()

@@ -15,10 +15,10 @@ New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 try {
     Copy-Item "$SourceDir/Clickra.exe" $stageDir
     Get-ChildItem $SourceDir -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName $stageDir }
-    Copy-Item (Get-VcRuntimeFile) $stageDir
+    Get-VcRuntimeFiles | Copy-Item -Destination $stageDir
     Copy-Item (Join-Path (Split-Path $PSScriptRoot -Parent) $script:ThirdPartyNoticesFile) $stageDir
 
-    $required = @("Clickra.exe", $script:VcRuntimeFile, $script:ThirdPartyNoticesFile) + $script:WebpRuntimeFiles
+    $required = @("Clickra.exe", $script:TextRecognitionFile, $script:ThirdPartyNoticesFile) + $script:VcRuntimeFiles + $script:WebpRuntimeFiles
     $missing = $required | Where-Object { -not (Test-Path (Join-Path $stageDir $_)) }
     if ($missing) {
         throw "Windows CLI package incomplete, missing: $($missing -join ', ')"
