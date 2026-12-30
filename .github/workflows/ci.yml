@@ -129,7 +129,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Windows CLI archive needs a library that a clean Windows does not have" }
 
       # Runs the released archive, not the publish folder, so a file missing from the archive fails here.
-      - name: Verify all 9 doc, PDF, Chinese, and image actions from extracted CLI archive (Windows)
+      - name: Verify all 10 doc, PDF, Chinese, and image actions from extracted CLI archive (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
         run: |
@@ -230,7 +230,7 @@ jobs:
           tar -xzf "tmp/unix-cli-package/clickra-cli-${{ matrix.rid }}.tar.gz" -C tmp/unix-cli-extracted
           ls -la tmp/unix-cli-extracted
 
-      - name: Verify all 9 doc, PDF, Chinese, and image actions from extracted CLI archive (Unix)
+      - name: Verify all 10 doc, PDF, Chinese, and image actions from extracted CLI archive (Unix)
         if: matrix.kind == 'publish'
         shell: bash
         run: |
@@ -240,7 +240,7 @@ jobs:
             ls -la tmp/unix-cli-extracted
           } > tmp/unix-cli-probe/cli-probe.log
           python3 scripts/verify_cli_parity.py --cli tmp/unix-cli-extracted/Clickra --workdir tmp/unix-cli-probe 2>&1 | tee -a tmp/unix-cli-probe/cli-probe.log
-          grep -q "^ALL 9 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
+          grep -q "^ALL 10 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
 
       - name: Verify macOS ImageIO decode under compacting GC
         if: matrix.kind == 'publish' && startsWith(matrix.rid, 'osx-')
