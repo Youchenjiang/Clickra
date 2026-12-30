@@ -12,6 +12,7 @@ static partial class TestSuite
     {
         runner.Run("COM calls pass text, numbers, yes/no and left-out arguments in order", TestComCallArguments);
         runner.Run("COM properties read numbers, yes/no values and objects", TestComPropertyReads);
+        runner.Run("COM lists give an entry by its number, and an empty property gives nothing", TestComListsAndEmptyProperties);
         runner.Run("COM property writes name their argument as the new value", TestComPropertyWrites);
         runner.Run("COM objects release every reference they take", TestComReferencesAreReleased);
         runner.Run("COM failures keep the member, error code and server message", TestComFailures);
@@ -63,6 +64,27 @@ static partial class TestSuite
         Assert.Throws<InvalidOperationException>(() => target.GetInt32("Name"));
         Assert.Throws<InvalidOperationException>(() => target.GetObject("Name"));
         Assert.Throws<InvalidOperationException>(() => target.CallObject("Nothing"));
+    }
+
+    private static void TestComListsAndEmptyProperties()
+    {
+        var entry = new FakeAutomationServer();
+        entry.Results[ComCountMember] = () => DispatchVariant.From(3);
+        var server = new FakeAutomationServer();
+        server.Results["Item"] = () => DispatchVariant.FromObjectPointer(entry.TakeReference());
+        server.Results["Next"] = () => DispatchVariant.FromObjectPointer(entry.TakeReference());
+        server.Results["Last"] = () => default;
+        using AutomationObject target = server.Connect(FakeComName);
+
+        using (IOfficeObject item = target.GetItem(7))
+            Assert.Equal(3, item.GetInt32(ComCountMember));
+        FakeAutomationCall call = server.Calls.Single();
+        Assert.Equal(7, call.Arguments.Single().Number);
+        Assert.Equal(3, call.Flags); // Office declares Item as a method in some lists and as a property in others.
+
+        using (IOfficeObject? next = target.GetOptionalObject("Next"))
+            Assert.Equal(3, next?.GetInt32(ComCountMember) ?? 0);
+        Assert.True(target.GetOptionalObject("Last") is null, "An empty property is no object.");
     }
 
     private static void TestComPropertyWrites()

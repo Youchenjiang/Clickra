@@ -22,9 +22,13 @@ internal sealed class FakeOffice : IOfficeProcesses
 
     public Dictionary<string, int> Numbers { get; } = new(StringComparer.Ordinal)
     {
+        ["Document.TrackRevisions"] = 0,
         ["Presentations.Count"] = 0,
         ["PowerPoint.Visible"] = 0
     };
+
+    /// <summary>How many more times the named property holds an object, for example "StoryRange.NextStoryRange".</summary>
+    public Dictionary<string, int> OptionalObjects { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Processes that appear when the program starts.</summary>
     public List<int> ProcessesOnStart { get; } = new() { OwnProcessId };
@@ -68,7 +72,7 @@ internal sealed class FakeOffice : IOfficeProcesses
         lock (_gate) _calls.Add(entry);
         if (Handlers.TryGetValue(member, out Action<object[]>? handler))
             handler(arguments);
-        else if (member is "Document.ExportAsFixedFormat" or "Workbook.ExportAsFixedFormat" or "Presentation.SaveAs")
+        else if (member is "Document.ExportAsFixedFormat" or "Document.SaveAs2" or "Workbook.ExportAsFixedFormat" or "Presentation.SaveAs")
             WriteExport(arguments);
     }
 
@@ -89,6 +93,16 @@ internal sealed class FakeOffice : IOfficeProcesses
         }
 
         public IOfficeObject GetObject(string name) => new Node(_office, name);
+
+        public IOfficeObject? GetOptionalObject(string name)
+        {
+            string member = $"{_name}.{name}";
+            if (_office.OptionalObjects.GetValueOrDefault(member) == 0) return null;
+            _office.OptionalObjects[member]--;
+            return new Node(_office, _name);
+        }
+
+        public IOfficeObject GetItem(int index) => CallObject("Item", index);
 
         public int GetInt32(string name) => _office.Numbers[$"{_name}.{name}"];
 
