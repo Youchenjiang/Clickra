@@ -8,11 +8,39 @@
 Clickra
 
 ## Description
-Clickra は、Windows のエクスプローラー向けに設計されたネイティブな右クリック拡張ツールです。ファイルを右クリックするだけで、Office 文書の PDF 変換、PDF の圧縮・分割・結合・パスワード解除、画像の形式変換や結合、Markdown 変換を素早く実行できます。
+エクスプローラーでファイルを右クリックすれば、その場で変換できます。Word・Excel・PowerPoint を PDF に変換し、PDF の結合・分割・圧縮や画像の形式変換もできます。別のソフトを開く必要はありません。
 
-主要なファイル処理はすべてローカル環境でオフライン実行されるため、プライバシーが安全に保護されます（論文翻訳機能のみオンライン通信を使用します）。無料・オープンソース、NativeAOT による高速起動で、バックグラウンド常駐サービスもありません。
+ファイルはパソコンの中に残ります。アップロードも会員登録も不要で、透かしも入りません。
 
-ソースコード：https://github.com/Youchenjiang/Clickra
+変換
+• Word を PDF に、Excel を PDF に、PowerPoint を PDF に
+• PDF を編集できる PowerPoint に。スキャンしたページの文字も認識
+• PDF を画像に：PNG、JPG、WebP
+• 画像を PDF に：JPG、PNG、WebP
+• 画像の形式変換：JPG、PNG、WebP、GIF、HEIC
+• Markdown を Word や PDF に。2 段組みの論文用テンプレート付き
+• Word を Markdown に。表、数式、脚注、画像もそのまま
+• 中国語の簡体字と繁体字の変換：Word、テキスト、Markdown、字幕
+
+PDF ツール
+• PDF の結合。順番は自由に変更
+• PDF の分割。ページを見ながら選択
+• PDF の圧縮
+• PDF のパスワード解除（パスワードがわかる場合）
+• PDF の印刷。複数ページを 1 枚にまとめ、プレビューで確認
+• PDF 論文の翻訳。レイアウトと数式を保持
+
+まとめて処理
+• 複数のファイルを選択、またはフォルダーごと右クリック
+• ファイルとフォルダーの名前を一括変更
+• 画像の圧縮、縦長の 1 枚への結合
+
+ご利用の前に
+• Office ファイルを PDF にするには、Microsoft Office か LibreOffice が必要です。LibreOffice は Clickra の設定からダウンロードできます。
+• HEIC には Microsoft の HEIF 拡張機能が必要な場合があります。
+• インターネットを使うのは、PDF の翻訳、LibreOffice のダウンロード、スキャンしたページを初めて処理するときの文字認識モデルのダウンロードだけです。翻訳では、選んだ翻訳サービスに文字が送信されます。ほかの機能はオフラインで使えます。
+
+Clickra は無料のオープンソースソフトです：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
 - Word 文書を Markdown に変換できます。.docx や .doc を右クリックするだけで、見出し、表、数式、脚注、画像が Markdown になります。画像は隣のフォルダーに保存されます。
@@ -20,23 +48,26 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
-- Windows エクスプローラーの右クリックメニューに統合、ファイルもフォルダーも直接処理
-- Word、Excel、PowerPoint をワンクリックで PDF 変換
-- ローカル Microsoft Office および LibreOffice 備援エンジンのサポート
-- 高品質なローカル PDF 智慧圧縮
-- PDF パスワード解除と事前保護
-- ページサムネイル付きビジュアル PDF 分割
-- 複数 PDF ファイルの高速結合
-- 数式保護対応の PDF 論文翻訳
-- Markdown から PDF／Word への変換、Word から Markdown への変換
-- 中国語の簡体字と繁体字の相互変換：Word、テキスト、Markdown、字幕
-- PDF を編集可能な PPTX に変換、スキャンページの文字認識に対応
-- 画像形式変換：JPG、PNG、WebP、GIF、HEIC
-- 長い画像の結合と画像から PDF へのパッケージ化
-- ファイルおよびフォルダーの一括名前変更（連番・検索置換・正規表現対応）
-- 主要な処理はローカルオフライン実行でプライバシーを保護
-- NativeAOT コンパイルによる高速起動、常駐サービスなし
-- 日本語、英語、繁中、簡中、韓国語の 5 言語完全対応
+- エクスプローラーの右クリックメニューからファイルを変換
+- Word・Excel・PowerPoint を PDF に変換
+- PDF を編集できる PowerPoint に変換
+- スキャンした PDF の文字を認識
+- PDF を好きな順番で結合
+- ページを見ながら PDF を分割
+- PDF を圧縮
+- パスワードがわかる PDF のパスワードを解除
+- PDF を PNG、JPG、WebP に変換
+- 画像を PDF に変換
+- 画像の形式を変換：JPG、PNG、WebP、GIF、HEIC
+- 画像の圧縮、縦長の 1 枚への結合
+- Markdown を Word と PDF に、Word を Markdown に変換
+- 中国語の簡体字と繁体字を相互に変換
+- レイアウトを保ったまま PDF 論文を翻訳
+- フォルダーごとまとめて変換
+- ファイルとフォルダーの名前を一括変更
+- パソコン内で処理し、アップロードは不要
+- ライトテーマとダークテーマ
+- 日本語、英語、繁体字中国語、簡体字中国語、韓国語に対応
 
 ## Short title
 Clickra
@@ -45,17 +76,25 @@ Clickra
 Clickra
 
 ## Short description
-Clickra は Windows エクスプローラー用の右クリック変換・PDF ツールです。Office 変換、PDF 圧縮/結合/分割/解除、画像、Markdown に対応し、主要処理はローカル実行です。
+ファイルを右クリックするだけで変換できます。Word・Excel・PowerPoint を PDF に、PDF を PowerPoint に。PDF の結合・分割・圧縮、画像や Markdown の変換も。パソコン内で処理し、アップロードは不要。無料のオープンソースです。
 
 ## Keywords
 *(最多 7 個)*
-- 右クリック
-- PDF結合
-- PDFパスワード
-- PDF圧縮
-- WordからPDF
-- PPTからPDF
-- 画像からPDF
+- Word PDF 変換
+- PDF 結合
+- PDF 圧縮
+- 右クリック 変換
+- PDF PowerPoint 変換
+- PDF パスワード解除
+- 画像 PDF 変換
+
+## Screenshots
+*(最大 10 枚、この順番で表示。形式は「ファイル名: 説明」、説明は 200 文字まで)*
+- ja2.png: ファイルをウィンドウにドラッグして、変換先を選択
+- ja1.png: パソコンで使える変換機能を確認
+
+## Developed by
+Youchen Jiang
 
 ## Copyright and trademark info
 © 2026 Youchen Jiang. All rights reserved.

@@ -8,11 +8,39 @@
 Clickra
 
 ## Description
-Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프로그램입니다. 파일을 마우스 우클릭하여 Office 문서의 PDF 변환, PDF 압축·분할·병합·암호 해제, 이미지 변환 및 세로 연결, Markdown 변환을 빠르게 실행할 수 있습니다.
+파일 탐색기에서 파일을 우클릭하면 그 자리에서 변환됩니다. Clickra는 Word, Excel, PPT를 PDF로 바꾸고, PDF를 합치고 나누고 압축하며, 이미지 형식도 변환합니다. 다른 프로그램을 열 필요가 없습니다.
 
-핵심 파일 처리는 외부 전송 없이 로컬에서 오프라인으로 안전하게 완료됩니다 (선택적 PDF 논문 번역 기능만 네트워크를 사용합니다). 무료 오픈 소스 소프트웨어이며 빠른 시작 속도와 상주 서비스 없는 깔끔한 실행 환경을 제공합니다.
+파일은 내 PC에 그대로 있습니다. 업로드도, 회원 가입도, 워터마크도 없습니다.
 
-소스 코드: https://github.com/Youchenjiang/Clickra
+변환
+• Word를 PDF로, Excel을 PDF로, PPT를 PDF로
+• PDF를 편집할 수 있는 PPT로, 스캔한 페이지의 글자도 인식
+• PDF를 이미지로: PNG, JPG, WebP
+• 이미지를 PDF로: JPG, PNG, WebP
+• 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
+• Markdown을 Word나 PDF로, 2단 논문 서식 제공
+• Word를 Markdown으로, 표와 수식, 각주, 그림까지 유지
+• 중국어 간체와 번체 변환: Word, 텍스트, Markdown, 자막
+
+PDF 도구
+• PDF 합치기, 순서는 원하는 대로
+• PDF 나누기, 페이지를 보면서 선택
+• PDF 압축
+• PDF 암호 해제 (암호를 알고 있을 때)
+• PDF 인쇄, 여러 페이지를 한 장에 모아 찍고 미리 보기로 확인
+• PDF 논문 번역, 레이아웃과 수식 유지
+
+한 번에 여러 파일 처리
+• 여러 파일을 선택하거나 폴더를 우클릭
+• 파일과 폴더 이름을 한꺼번에 바꾸기
+• 이미지 압축, 여러 장을 긴 이미지 한 장으로 잇기
+
+사용하기 전에
+• Office 파일을 PDF로 바꾸려면 PC에 Microsoft Office나 LibreOffice가 있어야 합니다. LibreOffice는 Clickra 설정에서 받을 수 있습니다.
+• HEIC에는 Microsoft의 HEIF 확장이 필요할 수 있습니다.
+• 인터넷은 PDF 번역, LibreOffice 다운로드, 스캔한 페이지를 처음 처리할 때 글자 인식 모델을 받는 데에만 사용합니다. 번역할 때는 선택한 번역 서비스로 글이 전송됩니다. 다른 기능은 모두 오프라인으로 쓸 수 있습니다.
+
+Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
 - Word 문서를 Markdown으로 변환할 수 있습니다. .docx나 .doc 파일을 마우스 오른쪽 단추로 클릭하면 제목, 표, 수식, 각주, 그림이 Markdown으로 바뀝니다. 그림은 옆에 있는 폴더에 저장됩니다.
@@ -20,23 +48,26 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
-- 파일 탐색기 우클릭 메뉴 네이티브 통합, 파일과 폴더 전체를 바로 처리
-- Word, Excel, PowerPoint 원클릭 PDF 변환
-- 로컬 Microsoft Office 및 LibreOffice 엔진 지원
-- 효율적인 로컬 PDF 압축
-- PDF 암호 해제 및 암호화 파일 보호
-- 페이지 썸네일 미리보기를 지원하는 시각적 PDF 분할
-- 여러 PDF 파일 원클릭 병합
-- 수식 보존 PDF 논문 번역
-- Markdown을 PDF와 Word로, Word를 Markdown으로 변환
-- 중국어 간체와 번체 상호 변환: Word, 텍스트, Markdown, 자막
-- PDF를 편집 가능한 PPTX로 변환, 스캔 페이지 텍스트 인식 지원
+- 파일 탐색기 우클릭 메뉴에서 바로 변환
+- Word, Excel, PPT를 PDF로 변환
+- PDF를 편집할 수 있는 PPT로 변환
+- 스캔한 PDF의 글자 인식
+- 원하는 순서로 PDF 합치기
+- 페이지를 보면서 PDF 나누기
+- PDF 압축
+- 암호를 아는 PDF의 암호 해제
+- PDF를 PNG, JPG, WebP로 변환
+- 이미지를 PDF로 변환
 - 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
-- 세로 이미지 연결 및 이미지 PDF 묶기
-- 파일 및 폴더 일괄 이름 바꾸기 (일련번호, 찾기/바꾸기 및 정규식 지원)
-- 핵심 작업 로컬 오프라인 처리로 개인정보 보호
-- NativeAOT 컴파일로 빠른 시작, 상주 서비스 없음
-- 한국어, 영어, 번체, 간체, 일본어 5개 언어 완전 지원
+- 이미지 압축, 긴 이미지 한 장으로 잇기
+- Markdown을 Word와 PDF로, Word를 Markdown으로 변환
+- 중국어 간체와 번체 상호 변환
+- 레이아웃을 유지하는 PDF 논문 번역
+- 폴더 전체를 한 번에 변환
+- 파일과 폴더 이름을 한꺼번에 바꾸기
+- 업로드 없이 내 PC에서 변환
+- 밝은 테마와 어두운 테마
+- 한국어, 영어, 중국어 번체, 중국어 간체, 일본어 지원
 
 ## Short title
 Clickra
@@ -45,17 +76,25 @@ Clickra
 Clickra
 
 ## Short description
-Clickra는 Office to PDF, PDF 압축/병합/분할/해제, 이미지, Markdown 처리를 지원하는 Windows 우클릭 도구로, 핵심 작업은 로컬 오프라인 처리됩니다.
+파일을 우클릭하면 바로 변환됩니다. Word, Excel, PPT를 PDF로, PDF를 PPT로. PDF 합치기, 나누기, 압축, 이미지와 Markdown 변환까지. 내 PC에서 처리하므로 업로드가 필요 없습니다. 무료 오픈 소스입니다.
 
 ## Keywords
 *(최대 7개)*
-- 우클릭
-- PDF병합
-- PDF암호
-- PDF압축
-- Word to PDF
-- PPT to PDF
-- 이미지 to PDF
+- Word PDF 변환
+- PDF 합치기
+- PDF 압축
+- 우클릭 변환
+- PDF PPT 변환
+- PDF 암호 해제
+- 이미지 PDF 변환
+
+## Screenshots
+*(최대 10장, 여기 적힌 순서대로 표시. 형식은 "파일 이름: 설명", 설명은 200자까지)*
+- ko2.png: 파일을 창으로 끌어다 놓고 변환할 형식을 선택
+- ko1.png: 내 PC에서 쓸 수 있는 변환 기능 확인
+
+## Developed by
+Youchen Jiang
 
 ## Copyright and trademark info
 © 2026 Youchen Jiang. All rights reserved.
