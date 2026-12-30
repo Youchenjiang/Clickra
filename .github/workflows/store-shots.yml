@@ -37,6 +37,18 @@ jobs:
         shell: pwsh
         run: ./scripts/store_shots.ps1 -Configuration Release
 
+      - name: Build the test suites (warnings as errors)
+        shell: pwsh
+        run: |
+          foreach ($project in 'src/Clickra.Desktop/Clickra.Desktop.csproj', 'tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj', 'tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj') {
+            dotnet build $project -c Release -p:TreatWarningsAsErrors=true
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run the core tests
+        shell: pwsh
+        run: dotnet run --no-build --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+
       - name: Run the desktop tests
         shell: pwsh
         run: dotnet run --no-build --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
@@ -47,6 +59,38 @@ jobs:
           path: tmp/store-shots
           if-no-files-found: error
           retention-days: 7
+
+  menu:
+    name: Ask the built right-click menu for its titles
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Generate icon assets
+        shell: pwsh
+        run: dotnet run --project scripts/tools/IconGen/IconGen.csproj
+
+      - name: Publish the menu and the launcher
+        shell: pwsh
+        run: |
+          . ./scripts/build_common.ps1
+          Add-VsInstallerToPath
+          dotnet publish src/ClickraShell/ClickraShell.csproj -c Release -r win-x64 --self-contained true -o publish/ci/shell -warnaserror
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src/ClickraLauncher/ClickraLauncher.csproj -c Release -r win-x64 --self-contained true -o publish/ci/launcher -warnaserror
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Ask for the titles
+        shell: pwsh
+        run: ./.github/probe/menu_titles.ps1 -Dll publish/ci/shell/ClickraShell.dll
 
   save:
     name: Save them on store-shots-output
