@@ -9,7 +9,7 @@ using Clickra.Desktop.L10n;
 
 namespace Clickra.Desktop.ViewModels;
 
-/// <summary>One line of the rename preview: 「原檔名 → 新檔名」, or why it cannot be renamed.</summary>
+/// <summary>One line of the rename preview: 「原本的名稱 → 新的名稱」, or why it cannot be renamed.</summary>
 public sealed class RenamePreviewRow(RenameItem item)
 {
     public string OldName { get; } = item.OriginalName;
@@ -44,9 +44,12 @@ public sealed class RenameWorkspaceViewModel : ViewModelBase
 
     public ObservableCollection<RenamePreviewRow> Preview { get; } = [];
 
+    /// <summary>The files and folders to rename. A folder is renamed itself, not the files in it.</summary>
     public void SetFiles(IEnumerable<string> files)
     {
-        _files = BatchRenameUseCase.ResolveTargetFiles(files);
+        _files = BatchRenameUseCase.ResolveTargets(files);
+        HasExtensions = !_files.All(Directory.Exists);
+        OnPropertyChanged(nameof(HasExtensions));
         Update();
     }
 
@@ -58,7 +61,7 @@ public sealed class RenameWorkspaceViewModel : ViewModelBase
     public bool UseNumbering { get => _useNumbering; set => Set(value, ref _useNumbering); }
     /// <summary>The digit count follows how the start is written: 「01」 gives two digits.</summary>
     public string StartNumber { get => _startNumber; set => Set(value ?? "", ref _startNumber); }
-    /// <summary>0 = 檔名前面, 1 = 檔名後面.</summary>
+    /// <summary>0 = 名稱前面, 1 = 名稱後面.</summary>
     public int NumberPosition { get => _numberPosition; set => Set(value, ref _numberPosition); }
 
     public bool UseDate { get => _useDate; set => Set(value, ref _useDate); }
@@ -74,7 +77,9 @@ public sealed class RenameWorkspaceViewModel : ViewModelBase
     public int CaseIndex { get => _caseIndex; set => Set(value, ref _caseIndex); }
     /// <summary>0 = 保持原樣, 1 = 小寫, 2 = 大寫, 3 = 改成….</summary>
     public int ExtensionIndex { get => _extensionIndex; set { Set(value, ref _extensionIndex); OnPropertyChanged(nameof(IsCustomExtension)); } }
-    public bool IsCustomExtension => _extensionIndex == 3;
+    /// <summary>Folders have no extension, so the choice is hidden when nothing else is selected.</summary>
+    public bool HasExtensions { get; private set; } = true;
+    public bool IsCustomExtension => HasExtensions && _extensionIndex == 3;
     public string CustomExtension { get => _customExtension; set => Set(value ?? "", ref _customExtension); }
     public bool UseRegex { get => _useRegex; set => Set(value, ref _useRegex); }
     public bool MatchCase { get => _matchCase; set => Set(value, ref _matchCase); }
@@ -97,7 +102,13 @@ public sealed class RenameWorkspaceViewModel : ViewModelBase
         }
     }
 
-    public string RenameButtonText => ChangeCount > 0 ? Strings.Count("ui_rename_button", ChangeCount) : Strings.T("ui_catalog_rename");
+    public string RenameButtonText => ChangeCount > 0 ? RenameWording.Button(_files, ChangeCount) : Strings.T("ui_catalog_rename");
+
+    /// <summary>The name of the only item, else how many files or folders there are.</summary>
+    public string SelectionText => _files.Count == 1 ? Path.GetFileName(_files[0]) : RenameWording.Selected(_files);
+
+    /// <summary>What the compact window says once the previewed changes are made. Read it before they are.</summary>
+    public string CompactDoneText => RenameWording.CompactDone(_files, ChangeCount);
 
     /// <summary>Options and the exact plan for Core, so the run matches the preview.</summary>
     public Dictionary<string, object> BuildExecutionOptions()

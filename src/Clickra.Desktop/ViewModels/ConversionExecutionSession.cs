@@ -513,7 +513,7 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
         }
         int count = ResultItems.Count(r => r.Succeeded);
         ResultSummary = ok
-            ? Strings.Count("ui_result_renamed_count", count)
+            ? RenameWording.Done(result.Outputs, count)
             : Strings.F("ui_result_renamed_some", ("done", count), ("unchanged", renamed.Count - count));
     }
 

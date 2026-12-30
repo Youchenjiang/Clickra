@@ -33,7 +33,9 @@ public sealed class FileItemViewModel(string path) : ViewModelBase
 {
     public string Path { get; } = path;
     public string Name { get; } = System.IO.Path.GetFileName(path);
-    public string Extension { get; } = System.IO.Path.GetExtension(path).ToLowerInvariant();
+    /// <summary>True only for renaming, which works on folders themselves.</summary>
+    public bool IsFolder { get; } = System.IO.Directory.Exists(path);
+    public string Extension => IsFolder ? "" : System.IO.Path.GetExtension(Path).ToLowerInvariant();
 
     // ----- while running (spec 4.1: 能當場補救的問題不算失敗) -----
     private string _status = "";
@@ -583,6 +585,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     {
         int count = SelectedFiles.Count;
         if (count == 0) return "";
+        if (SelectedFiles.Any(f => f.IsFolder)) return RenameWording.Selected(SelectedFiles.Select(f => f.Path).ToList());
         string? key = PrimaryDomain switch
         {
             "pdf" => "ui_files_count_pdf",
@@ -1516,6 +1519,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private string GetOnlyRenameText()
     {
         if (!OnlyRename) return "";
+        if (SelectedFiles.All(f => f.IsFolder)) return Strings.T("ui_notice_folders_only_rename");
         List<string> unknown = SelectedFiles.Select(f => f.Extension).Where(e => DomainOf(e) == "file").Distinct().ToList();
         if (unknown.Count == 0)
             return Strings.T("ui_notice_these_files_are_different_types");

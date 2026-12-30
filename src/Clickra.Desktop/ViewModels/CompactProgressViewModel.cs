@@ -62,6 +62,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private SplitWorkspaceViewModel? _split;
     private PrintPreviewViewModel? _printPreview;
     private int _splitPartCount;
+    private string _renameDoneText = "";
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -234,8 +235,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase) && Files.Count > 0)
-                return Strings.Count("ui_compact_renamed_count", Files.Count);
+            if (IsRename && _renameDoneText.Length > 0)
+                return _renameDoneText;
             if (string.Equals(Command, "split-pdf", StringComparison.OrdinalIgnoreCase) && _splitPartCount > 0)
                 return Strings.Count("ui_compact_split_done_count", _splitPartCount);
             return ResultSummary;
@@ -654,19 +655,17 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             }
         };
         Rename = rename;
-        string fileHeader = Files.Count == 1
-            ? Path.GetFileName(Files[0])
-            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
             720,
             520,
-            fileHeader,
+            rename.SelectionText,
             Strings.T("ui_rename_files_are_renamed_in_place"),
             rename.RenameButtonText,
             rename.CanRename,
             () =>
             {
                 Dictionary<string, object> options = rename.BuildExecutionOptions();
+                _renameDoneText = rename.CompactDoneText;
                 Rename = null;
                 return options;
             });
