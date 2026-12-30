@@ -93,6 +93,8 @@
   "core_progress_reading_pdf": "Reading the PDF…",
   "core_progress_saving": "Saving…",
   "core_progress_saving_file": "Saving “{name}”…",
+  "core_rename_failed": "“{name}” can’t be renamed. It may be in use, or you may not have permission. All names were kept as they were.",
+  "core_rename_not_restored": "“{name}” couldn’t be changed back. It is now called “{current}”",
   "core_split_done": "Split complete",
   "core_split_progress_page": "Splitting page {current} of {total}…",
   "core_split_progress_pages": "Extracting the selected pages ({count})…",

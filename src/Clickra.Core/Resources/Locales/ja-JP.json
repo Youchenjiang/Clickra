@@ -93,6 +93,8 @@
   "core_progress_reading_pdf": "PDF を読み込んでいます…",
   "core_progress_saving": "保存しています…",
   "core_progress_saving_file": "「{name}」を保存しています…",
+  "core_rename_failed": "「{name}」の名前を変更できません。使用中か、アクセス権がない可能性があります。すべて元の名前のままです",
+  "core_rename_not_restored": "「{name}」を元の名前に戻せませんでした。今の名前は「{current}」です",
   "core_split_done": "分割しました",
   "core_split_progress_page": "{current}/{total} ページ目を分割しています…",
   "core_split_progress_pages": "選んだ {count} ページを取り出しています…",

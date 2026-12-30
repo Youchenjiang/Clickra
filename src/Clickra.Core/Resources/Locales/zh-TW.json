@@ -93,6 +93,8 @@
   "core_progress_reading_pdf": "正在讀取 PDF…",
   "core_progress_saving": "正在儲存…",
   "core_progress_saving_file": "正在儲存「{name}」…",
+  "core_rename_failed": "「{name}」無法改名，可能正在使用中或沒有權限，所以全部保留原本的名稱",
+  "core_rename_not_restored": "「{name}」改不回原本的名稱，現在叫「{current}」",
   "core_split_done": "分割完成",
   "core_split_progress_page": "正在分割第 {current}/{total} 頁…",
   "core_split_progress_pages": "正在取出選好的 {count} 頁…",

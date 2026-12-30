@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.File.BatchRename.Domain;
 using Clickra.Core.Modules.File.BatchRename.Processing;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.File.BatchRename.Application;
@@ -16,6 +17,10 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
 {
     public const string CommandName = "batch-rename";
     private static readonly BatchRenameOptions DefaultBatchRenameOptions = new();
+    private readonly IConversionSettings _settings;
+
+    public BatchRenameUseCase(IConversionSettings? settings = null) =>
+        _settings = settings ?? SavedConversionSettings.Instance;
 
     public override string Command => CommandName;
     public override IReadOnlySet<ConversionCapability> Capabilities =>
@@ -60,7 +65,8 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
         var normalizedOptions = new Dictionary<string, object>
         {
             ["options"] = options,
-            ["plan"] = renamePlan
+            ["plan"] = renamePlan,
+            [ExecutionLocalizationOptions.LanguageKey] = _settings.Language
         };
 
         return new ConversionPlan(
@@ -110,7 +116,8 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
                 progress.Report(new ConversionProgress(p.CompletedCount * 100, p.TotalCount * 100, p.CurrentFile));
             });
 
-            var result = await BatchRenameExecutor.ExecuteAsync(renamePlan, renameProgress, cancellationToken);
+            var result = await BatchRenameExecutor.ExecuteAsync(
+                renamePlan, renameProgress, cancellationToken, ExecutionLocalizationOptions.ReadLanguage(plan.NormalizedOptions));
             stopwatch.Stop();
 
             var outputFiles = result.RenamedFiles.Select(r => r.NewPath).ToList();
