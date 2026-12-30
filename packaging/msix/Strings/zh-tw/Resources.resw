@@ -19,7 +19,7 @@
     <value>Clickra</value>
   </data>
   <data name="AppDescription" xml:space="preserve">
-    <value>【系統需求】「簡報轉PDF」與「文件轉PDF」功能需於本機裝置安裝Microsoft Office (PowerPoint/Word)。此舉可確保轉換過程維持最高還原度。其餘所有功能（PDF合併、圖片轉換等）皆可原生執行，無需額外外部依賴。</value>
+    <value>在檔案上按右鍵就能轉檔，合併、分割和壓縮 PDF，也能轉換圖片。Office 檔案轉 PDF 需要電腦上有 Microsoft Office 或 LibreOffice。</value>
   </data>
   <data name="Menu_Ppt2Pdf" xml:space="preserve">
     <value>轉為 PDF</value>
