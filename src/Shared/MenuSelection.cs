@@ -40,7 +40,7 @@ public sealed record MenuSelection(
         if (Folders.Count == 0) return Files.Count >= needed;
         if (InFolders is null) return true;
 
-        int found = allowed.Sum(extension => InFolders.GetValueOrDefault(extension));
+        int found = allowed.Sum(InFolders.GetValueOrDefault);
         return found > 0 && Files.Count + found >= needed;
     }
 }
@@ -69,20 +69,24 @@ public static class FolderMenuScan
     internal static IReadOnlyDictionary<string, int>? CountByExtension(
         IReadOnlyList<string> folders, TimeSpan patience, Func<string, IEnumerable<string>> listFolder)
     {
+        Scan scan = FindOrStart(folders, listFolder);
+
+        // The wait counts from the first question, so the answers for all commands together stay within it.
+        double left = Math.Max(0, (patience - scan.Age.Elapsed).TotalMilliseconds);
+        return scan.Counts.Wait(TimeSpan.FromMilliseconds(left)) ? scan.Counts.Result : null;
+    }
+
+    private static Scan FindOrStart(IReadOnlyList<string> folders, Func<string, IEnumerable<string>> listFolder)
+    {
         string key = string.Join('|', folders);
-        Scan scan;
         lock (LatestLock)
         {
             if (_latest is null || _latest.Folders != key || _latest.Age.Elapsed > Reuse)
             {
                 _latest = new Scan(key, Stopwatch.StartNew(), Task.Run(() => Count(folders, listFolder)));
             }
-            scan = _latest;
+            return _latest;
         }
-
-        // The wait counts from the first question, so the answers for all commands together stay within it.
-        TimeSpan left = patience - scan.Age.Elapsed;
-        return scan.Counts.Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero) ? scan.Counts.Result : null;
     }
 
     private static IReadOnlyDictionary<string, int> Count(
@@ -99,9 +103,13 @@ public static class FolderMenuScan
                     counts[extension] = counts.GetValueOrDefault(extension) + 1;
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (IOException)
             {
                 // A folder that cannot be read has nothing to convert.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // The same goes for a folder this person may not open.
             }
         }
         return counts;
