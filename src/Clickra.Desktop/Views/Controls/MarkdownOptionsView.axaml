@@ -79,8 +79,11 @@
                                 <Border Classes="tplPage" Height="84">
                                     <Panel>
                                         <Border Classes="tplPaper" IsVisible="{Binding ShowPaper}" />
-                                        <Image Source="{Binding Preview}" Stretch="UniformToFill" VerticalAlignment="Top"
-                                               IsVisible="{Binding HasPreview}" />
+                                        <!-- The panel gives the page its full height, so the card shows its top; an Image cut to 84 shows its middle. -->
+                                        <StackPanel>
+                                            <Image Source="{Binding Preview}" Stretch="UniformToFill"
+                                                   IsVisible="{Binding HasPreview}" />
+                                        </StackPanel>
                                         <controls:PageSketch Lines="{Binding Sketch}" Padding="{Binding SketchPadding}"
                                                              IsVisible="{Binding ShowSketch}" />
                                         <!-- Word 範本 before a file is chosen: 「＋ .docx」 in a dashed box. -->
