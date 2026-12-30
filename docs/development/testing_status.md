@@ -58,8 +58,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 密碼與金鑰欄位（2026-12-30，`fix/password-box`）：`TestSuite.SecretTextBox` 檢查輸入法只在游標停在欄位時關閉、眼睛用滑鼠與鍵盤都能切換、Enter 只送出一次，選字時的 Enter 不送出；`TestSuite.PasswordPrompts` 只用鍵盤，在精簡視窗、檔案列與「解密 PDF」卡片解開真的有密碼的 PDF。另有守衛：畫面上隱藏的欄位都要用 `SecretTextBox`。
 - PDF → PPTX（2026-12-30，`feat/pdf-to-pptx`）：`TestSuite.PdfToPptx` 用程式寫出的 PDF 檢查文字、圖案、線條、圖片、裁切、旋轉頁、頁面範圍與檔案結構；`TestSuite.PdfToPptxScan` 用已知文字代替模型，檢查擦字、色塊、照片、看不見的文字與沒有辨識時的提醒，用極小的 ONNX 模型檢查辨識引擎真的能載入與執行，並檢查模型的下載與核對。
   - 沒有自動測試：真正的模型（太大，沒有放進版本庫）認字的正確率；2026-12-30 以自製樣本人工比對，包含歪斜、雜訊、傳真與照片背景。
-- 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
   - 還沒有人試過：用真正的 PowerPoint 開啟結果，以及在 Windows 與 Mac 實機執行。
+- 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
