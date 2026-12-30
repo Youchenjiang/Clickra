@@ -148,7 +148,8 @@ public abstract class HistoryRowHostBase : ViewModelBase, IHistoryRowHost
         IReadOnlyList<string> files = row.InputPaths;
         if (command.Length == 0 || files.Count == 0) return;
 
-        List<string> missing = files.Where(f => !File.Exists(f)).ToList();
+        // Renaming also works on folders.
+        List<string> missing = files.Where(f => !Path.Exists(f)).ToList();
         if (missing.Count == 0)
         {
             RerunRequested?.Invoke(this, new RerunRequestEventArgs(command, files));
@@ -179,7 +180,7 @@ public abstract class HistoryRowHostBase : ViewModelBase, IHistoryRowHost
             return;
         }
 
-        List<string> present = files.Where(File.Exists).ToList();
+        List<string> present = files.Where(Path.Exists).ToList();
         string names = Strings.ShortList(missing.Select(f => Path.GetFileName(f)).ToList());
         Show(row, NoticeSource.Rerun,
             Strings.F("ui_history_missing_some", ("total", files.Count), (CountParam, missing.Count), ("names", names)),

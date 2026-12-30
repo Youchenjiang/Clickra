@@ -721,7 +721,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public void AddFiles(IEnumerable<string> paths)
     {
         var nonEmpty = paths.Where(p => !string.IsNullOrWhiteSpace(p));
-        var validPaths = ExpandFolders(nonEmpty).ToList();
+        AddItems(ExpandFolders(nonEmpty).ToList());
+    }
+
+    /// <summary>Adds paths as they are. Only renaming takes a folder; it then stands for itself.</summary>
+    private void AddItems(IReadOnlyList<string> validPaths)
+    {
         if (validPaths.Count == 0) return;
 
         if (State is ConvertWorkflowState.Executing or ConvertWorkflowState.Completed)
@@ -1243,7 +1248,10 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public bool PrepareRerun(string command, IReadOnlyList<string> files)
     {
         ClearInputWorkspace();
-        AddFiles(files);
+        if (string.Equals(command, ConvertWorkspaceController.BatchRenameCommand, StringComparison.OrdinalIgnoreCase))
+            AddItems(files.Where(Path.Exists).ToList());
+        else
+            AddFiles(files);
         if (SelectedFiles.Count == 0) return false;
         ActionItemViewModel? action = FindAction(command);
         if (action is null) return true; // the catalog is shown instead
