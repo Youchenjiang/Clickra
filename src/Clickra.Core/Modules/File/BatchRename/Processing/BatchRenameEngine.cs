@@ -57,7 +57,7 @@ public static class BatchRenameEngine
         if (!System.IO.File.Exists(rename.Source))
             return (RenameItemStatus.MissingSourceFile, "Source file does not exist.");
 
-        if (string.Equals(rename.Source, rename.NewPath, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(rename.Source, rename.NewPath, StringComparison.Ordinal))
             return (RenameItemStatus.Unchanged, "Filename is unchanged.");
 
         string? validationError = RenameSafetyGuard.ValidateFilename(rename.NewName);
