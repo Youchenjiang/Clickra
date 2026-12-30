@@ -54,7 +54,7 @@ public static class PostProcessor
         if (targetLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) &&
             !targetLang.Equals("zh-CN", StringComparison.OrdinalIgnoreCase))
         {
-            translatedText = ChineseTextConverter.SimplifiedToTraditional(translatedText);
+            translatedText = ChineseTextConverter.For(ChineseScript.Traditional, withWording: false).Convert(translatedText);
         }
 
         if (targetLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
