@@ -37,6 +37,10 @@ jobs:
         shell: pwsh
         run: ./scripts/store_shots.ps1 -Configuration Release
 
+      - name: Run the desktop tests
+        shell: pwsh
+        run: dotnet run --no-build --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: store-screenshots
