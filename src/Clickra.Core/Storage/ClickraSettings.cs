@@ -18,7 +18,7 @@ public sealed record ClickraSetting(string Key, string Default, string Descripti
 public static class ClickraSettings
 {
     // ─── 介面與輸出 ────────────────────────────────────────────────────────
-    public const string Language = "Language";
+    public const string Language = Clickra.Shared.ContextMenuVisibility.LanguageKey;
     public const string OutputDir = "OutputDir";
     public const string QuietMode = "QuietMode";
     public const string Notification = "Notification";

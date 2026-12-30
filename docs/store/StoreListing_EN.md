@@ -90,8 +90,11 @@ Right-click a file to convert it. Word, Excel, and PowerPoint to PDF, PDF to Pow
 
 ## Screenshots
 *(Max 10, in the order shown. "File name: caption", captions up to 200 characters)*
-- en2.png: Drop files into the window and pick what to convert them to
-- en1.png: See what is ready to use on your PC
+- en-actions.png: Drop a file into the window and pick what to do with it
+- en-main.png: Or right-click a file in File Explorer and choose Clickra
+- en-merge.png: Merge PDF files in the order you want
+- en-split.png: Split a PDF by clicking between its pages
+- en-markdown.png: Turn Markdown into a PDF, with a two-column academic template
 
 ## Developed by
 Youchen Jiang

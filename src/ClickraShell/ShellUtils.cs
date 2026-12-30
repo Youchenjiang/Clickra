@@ -4,6 +4,7 @@ using System.Linq;
 using System.Globalization;
 using System.Xml.Linq;
 using System.Runtime.InteropServices;
+using Clickra.Shared;
 
 namespace ClickraShell;
 
@@ -23,19 +24,8 @@ namespace ClickraShell;
             try
             {
                 string dir = GetModuleDir();
-                string culture = CultureInfo.CurrentUICulture.Name;
-
-                string subFolder = "zh-tw"; // Default fallback
-                if (culture.StartsWith("en", StringComparison.OrdinalIgnoreCase))
-                    subFolder = "en-us";
-                else if (culture.Equals("zh-CN", StringComparison.OrdinalIgnoreCase))
-                    subFolder = "zh-cn";
-                else if (culture.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
-                    subFolder = "ja-jp";
-                else if (culture.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
-                    subFolder = "ko-kr";
-                else if (culture.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
-                    subFolder = "zh-tw";
+                string subFolder = ContextMenuVisibility.Read(GetPackageFamilyName())
+                    .TextFolder(CultureInfo.CurrentUICulture.Name);
 
                 string resPath = Path.Combine(dir, "Strings", subFolder, "Resources.resw");
                 if (!File.Exists(resPath))

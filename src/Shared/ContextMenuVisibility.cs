@@ -6,7 +6,7 @@ using System.Linq;
 namespace Clickra.Shared;
 
 /// <summary>
-/// Which Clickra entries the Explorer context menu shows (spec 4.4: 設定 › 檔案總管右鍵選單).
+/// Which Clickra entries the Explorer context menu shows (spec 4.4: 設定 › 檔案總管右鍵選單), and in which language.
 /// Dependency-free so the NativeAOT shell extension (ClickraShell.dll, loaded by Explorer) can read the
 /// same settings.conf the app writes without referencing Core. The keys are registered in
 /// ClickraSettings, which aliases the constants below.
@@ -18,6 +18,9 @@ public static class ContextMenuVisibility
 
     /// <summary>Commands hidden from the menu, comma-separated (empty = all shown).</summary>
     public const string HiddenKey = "ContextMenuHidden";
+
+    /// <summary>Interface language chosen in Settings (empty = follow Windows).</summary>
+    public const string LanguageKey = "Language";
 
     private const char Separator = ',';
     private const string SettingsFileName = "settings.conf";
@@ -38,9 +41,24 @@ public static class ContextMenuVisibility
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The state read from settings.conf.</summary>
-    public sealed record State(bool Enabled, HashSet<string> Hidden)
+    public sealed record State(bool Enabled, HashSet<string> Hidden, string Language = "")
     {
         public static readonly State Default = new(true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// Folder under Strings\ that holds the menu's text. It follows the language chosen in Settings, so the
+        /// menu and the window call everything by the same name; without a choice both follow Windows.
+        /// The mapping is the one Localization.NormalizeLanguageCode uses for the window.
+        /// </summary>
+        public string TextFolder(string windowsLanguage)
+        {
+            string language = string.IsNullOrEmpty(Language) ? windowsLanguage : Language;
+            if (language.StartsWith("en", StringComparison.OrdinalIgnoreCase)) return "en-us";
+            if (language.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)) return "zh-cn";
+            if (language.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) return "ja-jp";
+            if (language.StartsWith("ko", StringComparison.OrdinalIgnoreCase)) return "ko-kr";
+            return "zh-tw";
+        }
 
         public bool IsShown(string command) => Enabled && !Hidden.Contains(command);
     }
@@ -88,6 +106,7 @@ public static class ContextMenuVisibility
     {
         bool enabled = true;
         string hidden = string.Empty;
+        string language = string.Empty;
         foreach (string line in lines)
         {
             int index = line.IndexOf('=');
@@ -98,8 +117,10 @@ public static class ContextMenuVisibility
                 enabled = !value.Equals("false", StringComparison.OrdinalIgnoreCase);
             else if (key.Equals(HiddenKey, StringComparison.OrdinalIgnoreCase))
                 hidden = value;
+            else if (key.Equals(LanguageKey, StringComparison.OrdinalIgnoreCase))
+                language = value;
         }
-        return new State(enabled, ParseHidden(hidden));
+        return new State(enabled, ParseHidden(hidden), language);
     }
 
     private static string? FindSettingsFile(string? packageFamilyName)

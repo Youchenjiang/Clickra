@@ -34,7 +34,7 @@ Microsoft Ingestion API 操作高度非同步。不要信任暫態 HTTP 回應�
 ### B. 提交前的預防檢查清單
 1. 關鍵字上限：每個 listing 物件最多 7 個關鍵字。遞迴清理整個 JSON payload 中的 Keywords 和 keywords。
 2. 螢幕截圖完整性：每個活躍 listing 容器至少包含 1 張螢幕截圖。0 張截圖會導致 submission 停留在未完成。
-3. 繁體中文映射：zh-tw listing 必須正確映射 tw1.png/tw2.png。
+3. 繁體中文映射：zh-tw listing 必須使用 `docs/store/StoreListing_ZH.md` 列出的 `tw-*.png`。
 
 ### C. 處理 API Gateway 逾時（HTTP 502/504）
 * Microsoft Dev Center Ingestion API 在大型 metadata 更新時容易發生 gateway 逾時。

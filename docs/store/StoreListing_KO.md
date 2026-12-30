@@ -90,8 +90,11 @@ Clickra
 
 ## Screenshots
 *(최대 10장, 여기 적힌 순서대로 표시. 형식은 "파일 이름: 설명", 설명은 200자까지)*
-- ko2.png: 파일을 창으로 끌어다 놓고 변환할 형식을 선택
-- ko1.png: 내 PC에서 쓸 수 있는 변환 기능 확인
+- ko-actions.png: 파일을 창에 끌어다 놓고 할 작업을 선택
+- ko-main.png: 파일 탐색기에서 파일을 우클릭하고 Clickra를 선택해도 됩니다
+- ko-merge.png: 원하는 순서로 PDF 합치기
+- ko-split.png: 페이지 사이를 클릭해 PDF 나누기
+- ko-markdown.png: Markdown을 PDF로 변환, 2단 학술 논문 템플릿 포함
 
 ## Developed by
 Youchen Jiang

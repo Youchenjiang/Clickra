@@ -133,8 +133,8 @@ internal static class Program
         {
             return lang switch
             {
-                "zh-TW" => "Clickra 還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
-                LangZhCn => "Clickra 尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
+                "zh-TW" => "「搞定啦」還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
+                LangZhCn => "“搞定啦”尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
                 "ja-JP" => "Clickra の準備がまだできていません。更新直後の可能性があります。1 分ほど待ってからもう一度お試しください。",
                 "ko-KR" => "Clickra가 아직 준비되지 않았습니다. 업데이트가 막 끝났을 수 있습니다. 1분 정도 기다린 후 다시 시도해 주세요.",
                 _ => "Clickra isn't ready yet—it may have just finished updating. Please wait a minute and try again.",
@@ -143,13 +143,17 @@ internal static class Program
 
         return lang switch
         {
-            "zh-TW" => "無法開啟 Clickra。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝 Clickra。",
-            LangZhCn => "无法打开 Clickra。请重启电脑后再试一次；如果仍然不行，请重新安装 Clickra。",
+            "zh-TW" => "無法開啟「搞定啦」。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝「搞定啦」。",
+            LangZhCn => "无法打开“搞定啦”。请重启电脑后再试一次；如果仍然不行，请重新安装“搞定啦”。",
             "ja-JP" => "Clickra を開けません。パソコンを再起動してからもう一度お試しください。それでも解決しない場合は、Clickra を再インストールしてください。",
             "ko-KR" => "Clickra를 열 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도해 주세요. 그래도 되지 않으면 Clickra를 다시 설치해 주세요.",
             _ => "Could not open Clickra. Please restart your computer and try again; if it still doesn't work, reinstall Clickra.",
         };
     }
+
+    /// <summary>The app's name in that language; the same names as ui_app_name in the locale files.</summary>
+    internal static string GetAppName(string language) =>
+        NormalizeLanguage(language) is "zh-TW" or LangZhCn ? "搞定啦" : "Clickra";
 
     private static string NormalizeLanguage(string? raw)
     {
@@ -315,7 +319,7 @@ internal static class Program
         if (!OperatingSystem.IsWindows()) return;
         try
         {
-            _ = MessageBoxW(IntPtr.Zero, message, "Clickra", MbOk | iconFlag);
+            _ = MessageBoxW(IntPtr.Zero, message, GetAppName(ReadPreferredLanguage()), MbOk | iconFlag);
         }
         catch
         {

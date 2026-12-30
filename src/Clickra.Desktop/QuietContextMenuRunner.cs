@@ -19,7 +19,7 @@ namespace Clickra.Desktop;
 /// </summary>
 public static class QuietContextMenuRunner
 {
-    private const string AppName = "Clickra";
+    private static string AppName => Strings.T("ui_app_name");
 
     public static bool ShouldRunHeadless(StartupArguments startup, bool quietSetting) =>
         startup.IsContextMenuMode &&

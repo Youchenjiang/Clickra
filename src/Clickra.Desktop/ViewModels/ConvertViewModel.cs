@@ -1604,7 +1604,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows;
 
     public static string MenuIntroEntryText =>
-        IsWindowsContextMenu ? "Clickra" : Strings.T("ui_context_menu_entry");
+        IsWindowsContextMenu ? Strings.T("ui_app_name") : Strings.T("ui_context_menu_entry");
 
     public static string MenuIntroLinkText =>
         Clickra.Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform() switch
