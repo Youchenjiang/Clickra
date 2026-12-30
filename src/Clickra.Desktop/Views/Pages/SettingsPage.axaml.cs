@@ -132,10 +132,12 @@ public partial class SettingsPage : UserControl
 
     private static readonly string[] ImageFormats = [.. Clickra.Shared.ContextMenuVisibility.ImageFormatCommands];
 
+    private static readonly string[] Chinese = [.. Clickra.Shared.ContextMenuVisibility.ChineseCommands];
+
     private static readonly (string Group, (string Label, string[] Commands)[] Items)[] MenuItems =
     [
         (Strings.T("ui_settings_menu_documents"), [("Word → PDF", ["word2pdf"]), ("Excel → PDF", ["excel2pdf"]), ("PPT → PDF", ["ppt2pdf"]),
-                  ("MD → PDF", ["md2pdf"]), ("MD → Word", ["md2word"])]),
+                  ("MD → PDF", ["md2pdf"]), ("MD → Word", ["md2word"]), (Strings.T("ui_feature_convert_chinese"), Chinese)]),
         ("PDF", [(Strings.T("ui_feature_merge_pdf"), ["merge-pdf"]), (Strings.T("ui_feature_split_pdf"), ["split-pdf"]), (Strings.T("ui_feature_compress_pdf"), ["compress-pdf"]),
                  (Strings.T("ui_feature_pdf_to_images"), ["pdf2img"]), ("PDF → PPTX", ["pdf2pptx"]), (Strings.T("ui_feature_translate_pdf"), ["translate-pdf"]), (Strings.T("ui_feature_decrypt_pdf"), ["decrypt-pdf"]),
                  (Strings.T("ui_feature_print_pdf"), ["print-pdf"])]),
