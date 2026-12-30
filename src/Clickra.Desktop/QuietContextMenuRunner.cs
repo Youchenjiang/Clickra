@@ -30,7 +30,18 @@ public static class QuietContextMenuRunner
 
     public static int Run(StartupArguments startup)
     {
-        if (startup.Command is not { } command || startup.Files.Count == 0)
+        if (startup.Command is not { } command)
+        {
+            return 0;
+        }
+        if (startup.FromFolders && startup.Files.Count < ConvertCommandRegistry.GetMinFiles(command))
+        {
+            // No window is shown, so without a word it would look as if the menu did nothing.
+            (string summary, string detail) = CompactProgressViewModel.DescribeTooFewFilesInFolders(command, startup.Files.Count);
+            if (SettingsController.NotificationsEnabled) ShowToast(summary, detail);
+            return 0;
+        }
+        if (startup.Files.Count == 0)
         {
             return 0;
         }

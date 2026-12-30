@@ -83,7 +83,8 @@ public partial class App : Application
         }
 
         var compactVm = new CompactProgressViewModel(command, startup.Files);
-        if (useCompactOptions)
+        bool nothingToDo = startup.FromFolders && startup.PreviewState is null && compactVm.ShowTooFewFilesInFolders();
+        if (useCompactOptions && !nothingToDo)
         {
             if (isRename) compactVm.PrepareBatchRenameOptions();
             else if (isMarkdown) compactVm.PrepareMarkdownOptions();
@@ -98,7 +99,7 @@ public partial class App : Application
         {
             compactVm.ApplyPreviewState(preview);
         }
-        else if (!compactVm.IsOptions)
+        else if (!compactVm.IsOptions && !nothingToDo)
         {
             compactWindow.Opened += (_, _) => _ = compactVm.StartAsync();
         }
@@ -140,6 +141,13 @@ public partial class App : Application
 
     private static MainWindowViewModel CreateFullViewModelFromCompact(CompactProgressViewModel compactVm, string command)
     {
+        if (compactVm.HasTooFewFilesInFolders)
+        {
+            var vm = new MainWindowViewModel();
+            vm.Convert.PrepareRerun(command, compactVm.Files);
+            return vm;
+        }
+
         if (compactVm.State == CompactWindowState.MissingOfficeTool)
         {
             var vm = new MainWindowViewModel();

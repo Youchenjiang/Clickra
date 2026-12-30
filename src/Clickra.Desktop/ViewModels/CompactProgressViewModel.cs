@@ -980,6 +980,46 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         State = CompactWindowState.HasFailed;
     }
 
+    /// <summary>Ends on the ✕ screen with one sentence that is not about a single file.</summary>
+    private void ShowReason(string summary, string detail)
+    {
+        _started = true;
+        HighlightFileName = "";
+        HighlightReason = "";
+        Execution.ResultSummary = summary;
+        Execution.ResultDetail = detail;
+        OnPropertyChanged(nameof(ShowStoppedDetail));
+        State = CompactWindowState.HasFailed;
+    }
+
+    /// <summary>
+    /// Folders were selected but hold too few files for the action. The menu normally hides the action then; it
+    /// is shown when the files could not be counted in time or changed since.
+    /// </summary>
+    public bool HasTooFewFilesInFolders { get; private set; }
+
+    /// <summary>Shows that instead of starting, when it is so.</summary>
+    public bool ShowTooFewFilesInFolders()
+    {
+        if (IsRename) return false;
+        int needed = ConvertCommandRegistry.GetMinFiles(Command);
+        if (Files.Count >= needed) return false;
+
+        (string summary, string detail) = DescribeTooFewFilesInFolders(Command, Files.Count);
+        HasTooFewFilesInFolders = true;
+        ShowReason(summary, detail);
+        return true;
+    }
+
+    internal static (string Summary, string Detail) DescribeTooFewFilesInFolders(string command, int count)
+    {
+        (string, object?) action = (ActionParamKey, Strings.T(ConvertCommandRegistry.GetLabelKey(command)));
+        return count == 0
+            ? (Strings.T("ui_compact_folder_no_files"), Strings.F("ui_compact_folder_no_files_detail", action))
+            : (Strings.T("ui_compact_folder_too_few_files"), Strings.F("ui_compact_folder_too_few_files_detail",
+                action, ("min", ConvertCommandRegistry.GetMinFiles(command)), (CountParam, count)));
+    }
+
     private static bool IsOfficeCommand(string command) =>
         command.Equals("word2pdf", StringComparison.OrdinalIgnoreCase) ||
         command.Equals("excel2pdf", StringComparison.OrdinalIgnoreCase) ||
