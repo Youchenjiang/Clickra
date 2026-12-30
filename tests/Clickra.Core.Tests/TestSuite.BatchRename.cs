@@ -159,6 +159,24 @@ static partial class TestSuite
                 Assert.True(File.Exists(Path.Combine(tempDir, "NEW_doc_b_02.txt")), "New file 2 must exist.");
             }));
 
+        runner.Run("BatchRename: Changing only upper or lower case renames the file", () =>
+            RunInTempDir("clickra_test_rename_case", tempDir =>
+            {
+                string file = Path.Combine(tempDir, "Report.TXT");
+                File.WriteAllText(file, "case");
+
+                var opts = new BatchRenameOptions(
+                    CaseTransform: CaseTransformMode.LowerCase,
+                    ExtensionMode: ExtensionTransformMode.LowerCase);
+                var plan = BatchRenameEngine.GeneratePlan(new[] { file }, opts);
+                Assert.True(plan.Items[0].Status == RenameItemStatus.Valid, "A change of case is a change.");
+                Assert.False(plan.RequiresTwoPhaseSwap, "A file does not swap names with itself.");
+
+                var result = BatchRenameExecutor.ExecuteAsync(plan).GetAwaiter().GetResult();
+                Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+                Assert.Equal("report.txt", Path.GetFileName(Directory.GetFiles(tempDir).Single()));
+            }));
+
         runner.Run("BatchRename: Executor safely resolves two-phase cyclic swaps without data loss", () =>
             RunInTempDir("clickra_test_rename_swap", tempDir =>
             {
