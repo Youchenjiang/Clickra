@@ -26,7 +26,7 @@ internal static class PictureEncoder
                 return new EncodedPicture(png, false);
             return Compose(picture, inverted);
         }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException)) // skipcq: CS-R1008
         {
             // A damaged picture is reported to the user as skipped.
             return null;

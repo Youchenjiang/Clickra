@@ -7,9 +7,9 @@ namespace Clickra.Core.Modules.Pdf.ToPptx.Processing.Slides;
 /// <summary>Small pieces of slide XML that shapes, text and pictures share.</summary>
 internal static class SlideXml
 {
-    public static readonly XNamespace A = "http://schemas.openxmlformats.org/drawingml/2006/main";
-    public static readonly XNamespace P = "http://schemas.openxmlformats.org/presentationml/2006/main";
-    public static readonly XNamespace R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    public static readonly XNamespace A = "http://schemas.openxmlformats.org/drawingml/2006/main"; // skipcq: CS-P1003 — XNamespace cannot be const.
+    public static readonly XNamespace P = "http://schemas.openxmlformats.org/presentationml/2006/main"; // skipcq: CS-P1003 — XNamespace cannot be const.
+    public static readonly XNamespace R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"; // skipcq: CS-P1003 — XNamespace cannot be const.
 
     private const double FullAngle = 360 * 60000.0;
 

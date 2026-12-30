@@ -11,8 +11,8 @@ internal sealed class PresentationPackage : IDisposable
     private const string PartTypes = "application/vnd.openxmlformats-officedocument.presentationml.";
     private const string RelationTypes = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 
-    private static readonly XNamespace ContentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
-    private static readonly XNamespace Relations = "http://schemas.openxmlformats.org/package/2006/relationships";
+    private static readonly XNamespace ContentTypes = "http://schemas.openxmlformats.org/package/2006/content-types"; // skipcq: CS-P1003 — XNamespace cannot be const.
+    private static readonly XNamespace Relations = "http://schemas.openxmlformats.org/package/2006/relationships"; // skipcq: CS-P1003 — XNamespace cannot be const.
 
     private readonly ZipArchive _archive;
     private int _slideCount;
@@ -62,9 +62,9 @@ internal sealed class PresentationPackage : IDisposable
 
     private void WriteContentTypes()
     {
-        XElement Default(string extension, string type) => new(
+        static XElement Default(string extension, string type) => new(
             ContentTypes + "Default", new XAttribute("Extension", extension), new XAttribute("ContentType", type));
-        XElement Part(string name, string type) => new(
+        static XElement Part(string name, string type) => new(
             ContentTypes + "Override", new XAttribute("PartName", name), new XAttribute("ContentType", type));
 
         Write("[Content_Types].xml", new XDocument(new XElement(
@@ -90,7 +90,7 @@ internal sealed class PresentationPackage : IDisposable
             new XAttribute(XNamespace.Xmlns + "p", p),
             new XElement(
                 p + "sldMasterIdLst",
-                new XElement(p + "sldMasterId", new XAttribute("id", 2147483648), new XAttribute(SlideXml.R + "id", "rId1"))),
+                new XElement(p + "sldMasterId", new XAttribute("id", 2_147_483_648), new XAttribute(SlideXml.R + "id", "rId1"))),
             new XElement(
                 p + "sldIdLst",
                 Enumerable.Range(1, _slideCount).Select(number => new XElement(

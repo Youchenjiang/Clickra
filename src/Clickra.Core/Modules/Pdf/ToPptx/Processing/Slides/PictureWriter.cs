@@ -23,7 +23,7 @@ internal static class PictureWriter
             picture.Origin, picture.XAxis.Unit(), picture.YAxis.Unit(), picture.XAxis.Length, picture.YAxis.Length);
         if (placement.Width < 0.1 || placement.Height < 0.1)
             return true;
-        if (!TryCrop(picture.Clip, placement, out RectD visible, out XElement? geometry, slide.Frame))
+        if (!TryCrop(picture.Clip, placement, slide.Frame, out RectD visible, out XElement? geometry))
             return true;
         if (PictureEncoder.Encode(picture) is not { } encoded)
             return false;
@@ -42,7 +42,7 @@ internal static class PictureWriter
 
     /// <summary>Finds the visible part of the picture; false when the clip hides all of it.</summary>
     private static bool TryCrop(
-        ClipArea? clip, Placement placement, out RectD visible, out XElement? geometry, SlideFrame frame)
+        ClipArea? clip, Placement placement, SlideFrame frame, out RectD visible, out XElement? geometry)
     {
         visible = new RectD(0, 0, placement.Width, placement.Height);
         geometry = null;

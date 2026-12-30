@@ -85,12 +85,13 @@ internal static class XmlSafe
     public static string Clean(string text)
     {
         var kept = new System.Text.StringBuilder(text.Length);
-        for (int i = 0; i < text.Length; i++)
+        int at = 0;
+        while (at < text.Length)
         {
-            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-                kept.Append(text[i]).Append(text[++i]);
-            else if (System.Xml.XmlConvert.IsXmlChar(text[i]))
-                kept.Append(text[i]);
+            int length = char.IsSurrogatePair(text, at) ? 2 : 1;
+            if (length == 2 || System.Xml.XmlConvert.IsXmlChar(text[at]))
+                kept.Append(text, at, length);
+            at += length;
         }
         return kept.ToString();
     }
