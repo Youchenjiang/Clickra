@@ -7,7 +7,7 @@ using Clickra.Core.Modules.Doc.Shared.Application;
 namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 /// <summary>
-/// The steps that turn one document into a PDF with Word, Excel or PowerPoint. Runs on a thread of its own;
+/// The steps that turn one document into a PDF with Word, Excel or PowerPoint, or into a .docx with Word. Runs on a thread of its own;
 /// the thread that waits for it may ask it to stop.
 /// </summary>
 internal sealed class OfficeDocumentExport
@@ -20,6 +20,7 @@ internal sealed class OfficeDocumentExport
     private const string LogArea = "OfficeInterop";
     private const int WordAlertsNone = 0;
     private const int WordPdfFormat = 17;
+    private const int WordDocumentFormat = 12;
     private const int ExcelPdfFormat = 0;
     private const int PowerPointAlertsNone = 1;
     private const int PowerPointAlertsAll = 2;
@@ -76,19 +77,33 @@ internal sealed class OfficeDocumentExport
     }
 
     /// <summary>ConfirmConversions is off: opening an older format must not ask how to convert it.</summary>
-    private void ExportWithWord() =>
-        ExportWithOwnApplication("Documents", WordAlertsNone, false, _request.OutputPdfPath, WordPdfFormat);
+    private void ExportWithWord()
+    {
+        bool isDocument = Path.GetExtension(_request.OutputPath).Equals(".docx", StringComparison.OrdinalIgnoreCase);
+        ExportWithOwnApplication("Documents", WordAlertsNone, false, isDocument ? SaveWordDocument : ExportWordPdf);
+    }
+
+    private void ExportWordPdf(IOfficeObject document) =>
+        document.Call("ExportAsFixedFormat", _request.OutputPath, WordPdfFormat);
+
+    private void SaveWordDocument(IOfficeObject document)
+    {
+        if (_request.Chinese is { } chinese)
+            WordChineseRewriter.Rewrite(document, chinese, ThrowIfStopRequested);
+        document.Call("SaveAs2", _request.OutputPath, WordDocumentFormat);
+    }
 
     /// <summary>UpdateLinks is left to Excel, which does not ask while its messages are off.</summary>
     private void ExportWithExcel() =>
-        ExportWithOwnApplication("Workbooks", false, Type.Missing, ExcelPdfFormat, _request.OutputPdfPath);
+        ExportWithOwnApplication("Workbooks", false, Type.Missing, workbook =>
+            workbook.Call("ExportAsFixedFormat", ExcelPdfFormat, _request.OutputPath));
 
     /// <summary>Word and Excel take the same steps and differ only in a few values.</summary>
     private void ExportWithOwnApplication(
         string documentList,
         object alertsOff,
         object secondOpenArgument,
-        params object[] exportArguments)
+        Action<IOfficeObject> export)
     {
         EnterStep(StartingStep);
         using IOfficeObject application = StartOwnApplication();
@@ -104,7 +119,7 @@ internal sealed class OfficeDocumentExport
             try
             {
                 EnterStep(ExportingStep);
-                document.Call("ExportAsFixedFormat", exportArguments);
+                export(document);
             }
             finally
             {
@@ -141,7 +156,7 @@ internal sealed class OfficeDocumentExport
         try
         {
             powerPoint.Set("DisplayAlerts", PowerPointAlertsNone);
-            ExportPresentation(presentations, _request.FullPath, _request.OutputPdfPath);
+            ExportPresentation(presentations, _request.FullPath, _request.OutputPath);
         }
         finally
         {
@@ -163,7 +178,7 @@ internal sealed class OfficeDocumentExport
             System.IO.File.Copy(_request.FullPath, inputCopy, overwrite: true);
             ExportPresentation(presentations, inputCopy, temporaryPdf);
             ThrowIfStopRequested();
-            System.IO.File.Move(temporaryPdf, _request.OutputPdfPath, overwrite: true);
+            System.IO.File.Move(temporaryPdf, _request.OutputPath, overwrite: true);
         }
         finally
         {

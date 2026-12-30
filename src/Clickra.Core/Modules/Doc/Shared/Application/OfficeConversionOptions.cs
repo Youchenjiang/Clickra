@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Clickra.Core.Modules.Sys.Settings.Application;
 
 namespace Clickra.Core.Modules.Doc.Shared.Application;
 
@@ -9,12 +10,20 @@ internal readonly record struct OfficeConversionSettings(
     string LibreOfficePath,
     bool LibreOfficeRemovalPendingRestart);
 
+/// <param name="OutputPath">A .pdf file or, from Word documents only, a .docx file.</param>
 internal readonly record struct OfficeConversionRequest(
     string AppType,
     string FullPath,
-    string OutputPdfPath,
+    string OutputPath,
     int FileIndex,
-    int TotalFiles);
+    int TotalFiles)
+{
+    /// <summary>Set to have Word convert the text to the other Chinese script before saving.</summary>
+    public ChineseRewrite? Chinese { get; init; }
+}
+
+/// <param name="WithWording">Whether words that differ between Taiwan and mainland China change too.</param>
+internal sealed record ChineseRewrite(ChineseScript Target, bool WithWording);
 
 internal static class OfficeConversionOptions
 {
@@ -30,6 +39,27 @@ internal static class OfficeConversionOptions
         string libreOfficePath = ReadString(options, LibreOfficePathKey, ClickraSettings.DefaultEmpty);
         bool removalPending = ReadBool(options, LibreOfficeRemovalPendingRestartKey);
         return new OfficeConversionSettings(engine, language, libreOfficePath, removalPending);
+    }
+
+    /// <summary>The options of a request, with the saved engine settings where it leaves them out.</summary>
+    public static Dictionary<string, object> WithSavedSettings(
+        IReadOnlyDictionary<string, object>? requestOptions,
+        IConversionSettings settings)
+    {
+        var options = requestOptions is null
+            ? new Dictionary<string, object>(StringComparer.Ordinal)
+            : new Dictionary<string, object>(requestOptions, StringComparer.Ordinal);
+
+        if (!options.ContainsKey(EngineKey))
+            options[EngineKey] = settings.OfficeEngineValue;
+        if (!options.ContainsKey(LanguageKey) || options[LanguageKey] is null)
+            options[LanguageKey] = settings.Language;
+        // Security: only allow the trusted application-configured LibreOffice path; do not accept caller path overrides.
+        options[LibreOfficePathKey] = settings.LibreOfficePath;
+        if (!options.ContainsKey(LibreOfficeRemovalPendingRestartKey))
+            options[LibreOfficeRemovalPendingRestartKey] = settings.LibreOfficeRemovalPendingRestart;
+
+        return options;
     }
 
     private static string ReadString(

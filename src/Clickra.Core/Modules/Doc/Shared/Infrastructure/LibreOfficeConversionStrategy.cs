@@ -6,7 +6,7 @@ using Clickra.Core.Processors;
 namespace Clickra.Core.Modules.Doc.Shared.Infrastructure;
 
 /// <summary>
-/// Headless LibreOffice CLI conversion strategy supporting cross-platform PDF export.
+/// Headless LibreOffice CLI conversion strategy for every platform.
 /// </summary>
 internal sealed class LibreOfficeConversionStrategy : IOfficeConversionStrategy
 {
@@ -19,7 +19,7 @@ internal sealed class LibreOfficeConversionStrategy : IOfficeConversionStrategy
             settings.LibreOfficeRemovalPendingRestart,
             settings.LibreOfficePath));
 
-    public void ConvertToPdf(
+    public void Convert(
         OfficeConversionRequest request,
         OfficeConversionSettings settings,
         Action<int, int, string>? onProgress,
@@ -31,7 +31,7 @@ internal sealed class LibreOfficeConversionStrategy : IOfficeConversionStrategy
             onProgress,
             cancellationToken))
         {
-            LibreOfficeHelper.ExportToPdf(request, settings, onProgress, cancellationToken);
+            LibreOfficeHelper.Convert(request, settings, onProgress, cancellationToken);
         }
     }
 }

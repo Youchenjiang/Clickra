@@ -149,7 +149,7 @@ public static class LibreOfficeHelper
         }
     }
 
-    internal static void ExportToPdf(
+    internal static void Convert(
         OfficeConversionRequest request,
         OfficeConversionSettings settings,
         Action<int, int, string>? onProgress,
@@ -161,7 +161,7 @@ public static class LibreOfficeHelper
         string profileDir = Path.Combine(Path.GetTempPath(), "ClickraLibreOfficeProfile", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         Directory.CreateDirectory(profileDir);
-        var paths = new ConversionPaths(request.FullPath, request.OutputPdfPath, tempDir, profileDir);
+        var paths = new ConversionPaths(request.FullPath, request.OutputPath, tempDir, profileDir);
         var progress = new ConversionProgress(request.FileIndex, request.TotalFiles, onProgress);
 
         try
@@ -280,7 +280,7 @@ public static class LibreOfficeHelper
         startInfo.ArgumentList.Add("--nofirststartwizard");
         startInfo.ArgumentList.Add("-env:UserInstallation=" + new Uri(paths.ProfileDirectory).AbsoluteUri);
         startInfo.ArgumentList.Add("--convert-to");
-        startInfo.ArgumentList.Add("pdf");
+        startInfo.ArgumentList.Add(Path.GetExtension(paths.Output).TrimStart('.'));
         startInfo.ArgumentList.Add("--outdir");
         startInfo.ArgumentList.Add(paths.TemporaryDirectory);
         startInfo.ArgumentList.Add(paths.Input);
@@ -316,11 +316,11 @@ public static class LibreOfficeHelper
                 Localization.T("error_libreoffice_exit_code", language),
                 new InvalidOperationException($"LibreOffice exit code {exitCode} ({FormatLibreOfficeExitCode(exitCode)}): {details}"));
 
-        string convertedPath = Path.Combine(paths.TemporaryDirectory, Path.GetFileNameWithoutExtension(paths.Input) + ".pdf");
+        string convertedPath = Path.Combine(paths.TemporaryDirectory, Path.GetFileNameWithoutExtension(paths.Input) + Path.GetExtension(paths.Output));
         if (!System.IO.File.Exists(convertedPath))
             throw new InvalidOperationException(
                 Localization.T("error_libreoffice_output_missing", language),
-                new InvalidOperationException($"LibreOffice produced no PDF: {details}"));
+                new InvalidOperationException($"LibreOffice produced no file: {details}"));
 
         string? outputDir = Path.GetDirectoryName(paths.Output);
         if (!string.IsNullOrEmpty(outputDir))
