@@ -57,6 +57,7 @@ TestSuite.RegisterTranslationTests(runner);
 TestSuite.RegisterLibreOfficeEngineTests(runner);
 TestSuite.RegisterFileBackupTests(runner);
 TestSuite.RegisterOfficeEngineReliabilityTests(runner);
+TestSuite.RegisterChineseTextTests(runner);
 TestSuite.RegisterOfficeEngineStateTests(runner);
 TestSuite.RegisterAutomationObjectTests(runner);
 TestSuite.RegisterOfficeExportTests(runner);
