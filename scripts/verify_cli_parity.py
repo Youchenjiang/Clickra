@@ -11,6 +11,8 @@ import zipfile
 import zlib
 from pathlib import Path
 
+WORD_TEXT_PART = "word/document.xml"
+
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -210,7 +212,7 @@ def verify_chinese(cli: Path, work: Path, env: dict[str, str]) -> None:
     require(run_cli(cli, ["md2word", str(folder / "report.md")], env).returncode == 0, "md2word for the report failed")
     require(run_cli(cli, ["to-traditional", str(folder / "report.docx")], env).returncode == 0, "to-traditional of the report failed")
     with zipfile.ZipFile(folder / "report_繁體.docx") as archive:
-        body = archive.read("word/document.xml").decode("utf-8")
+        body = archive.read(WORD_TEXT_PART).decode("utf-8")
     text = " ".join("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", paragraph)) for paragraph in body.split("</w:p>"))
     require("報告" in text and "頭髮很乾淨" in text, f"Wrong text in the Word document: {text!r}")
     print("Chinese: GBK and Big5 text and a Word document are converted")
@@ -256,11 +258,11 @@ def main() -> int:
     docx = work / "doc.docx"
     with zipfile.ZipFile(docx) as z:
         names = z.namelist()
-        require("word/document.xml" in names, "Missing word/document.xml")
+        require(WORD_TEXT_PART in names, f"Missing {WORD_TEXT_PART}")
         require(any(n.startswith("word/media/") for n in names), "Missing word/media/*")
-        doc_xml = z.read("word/document.xml")
+        doc_xml = z.read(WORD_TEXT_PART)
         match = re.search(rb'wp:extent[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"', doc_xml)
-        require(match is not None, "Missing wp:extent in word/document.xml")
+        require(match is not None, f"Missing wp:extent in {WORD_TEXT_PART}")
         cx = int(match.group(1))
         cy = int(match.group(2))
         require(cx > 0 and cy > 0, "wp:extent dimensions must be positive")
