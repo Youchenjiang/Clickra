@@ -934,7 +934,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         string dir = IsRename
             ? RenamedInFolder
-            : ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
+            : ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.FirstOrDefault());
         if (Directory.Exists(dir))
         {
             _services.External.Open(dir);

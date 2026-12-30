@@ -67,12 +67,8 @@ public partial class App : Application
         string command)
     {
         ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
-        bool isRename = string.Equals(command, "batch-rename", StringComparison.OrdinalIgnoreCase);
-        bool isMarkdown = command.ToLowerInvariant() is "md2pdf" or "md2word" or "md-to-pdf" or "md-to-docx";
-        bool isSplit = string.Equals(command, "split-pdf", StringComparison.OrdinalIgnoreCase);
-        bool isPrint = string.Equals(command, "print-pdf", StringComparison.OrdinalIgnoreCase);
-        bool isPdfToImage = string.Equals(command, "pdf2img", StringComparison.OrdinalIgnoreCase);
-        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && (isRename || isMarkdown || isSplit || isPrint || isPdfToImage);
+        Action<CompactProgressViewModel>? prepareOptions = FindCompactOptions(command);
+        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && prepareOptions is not null;
 
         if (startup.PreviewState is null &&
             !useCompactOptions &&
@@ -84,14 +80,7 @@ public partial class App : Application
 
         var compactVm = new CompactProgressViewModel(command, startup.Files);
         bool nothingToDo = startup.FromFolders && startup.PreviewState is null && compactVm.ShowTooFewFilesInFolders();
-        if (useCompactOptions && !nothingToDo)
-        {
-            if (isRename) compactVm.PrepareBatchRenameOptions();
-            else if (isMarkdown) compactVm.PrepareMarkdownOptions();
-            else if (isSplit) compactVm.PrepareSplitOptions();
-            else if (isPrint) compactVm.PreparePrintOptions();
-            else if (isPdfToImage) compactVm.PreparePdfToImageOptions();
-        }
+        if (useCompactOptions && !nothingToDo) prepareOptions?.Invoke(compactVm);
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);
 
@@ -106,6 +95,17 @@ public partial class App : Application
 
         desktop.MainWindow = compactWindow;
     }
+
+    /// <summary>What opens the options of an action in the small window; null for an action that starts at once.</summary>
+    private static Action<CompactProgressViewModel>? FindCompactOptions(string command) => command.ToLowerInvariant() switch
+    {
+        "batch-rename" => vm => vm.PrepareBatchRenameOptions(),
+        "md2pdf" or "md2word" or "md-to-pdf" or "md-to-docx" => vm => vm.PrepareMarkdownOptions(),
+        "split-pdf" => vm => vm.PrepareSplitOptions(),
+        "print-pdf" => vm => vm.PreparePrintOptions(),
+        "pdf2img" => vm => vm.PreparePdfToImageOptions(),
+        _ => null
+    };
 
     private static void OpenActionPageWindow(
         IClassicDesktopStyleApplicationLifetime desktop,
