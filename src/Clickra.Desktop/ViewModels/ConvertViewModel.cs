@@ -1479,8 +1479,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     }
 
     /// <summary>
-    /// A dropped folder adds the files directly inside it (not its subfolders), sorted by name; hidden and
-    /// system files are left out (spec 4.1, decision 2026-11-17). Converting a whole folder as one item comes later.
+    /// A dropped folder adds the files directly inside it (not its subfolders), sorted by name (spec 4.1). The
+    /// right-click menu takes the same files from a folder.
     /// </summary>
     public static IEnumerable<string> ExpandFolders(IEnumerable<string> paths)
     {
@@ -1492,23 +1492,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             }
             else if (Directory.Exists(path))
             {
-                foreach (string file in SafeEnumerateFiles(path)) yield return file;
+                foreach (string file in ConvertCommandRegistry.ListFolder(path)) yield return file;
             }
-        }
-    }
-
-    private static IEnumerable<string> SafeEnumerateFiles(string dir)
-    {
-        try
-        {
-            return Directory.GetFiles(dir, "*", SearchOption.TopDirectoryOnly)
-                .Where(f => (File.GetAttributes(f) & (FileAttributes.Hidden | FileAttributes.System)) == 0)
-                .OrderBy(f => Path.GetFileName(f), StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-        }
-        catch (Exception) // skipcq: CS-R1008
-        {
-            return Array.Empty<string>();
         }
     }
 
