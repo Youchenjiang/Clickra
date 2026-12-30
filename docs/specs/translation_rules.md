@@ -229,7 +229,7 @@
     *   獨立的 "ABSTRACT" $\rightarrow$ 翻譯為 "摘要"。
 3.  **公式殘留符號清除**：
     *   清除公式提取器誤讀導致的 dangling 符號（如結尾或開頭殘留的 `):(Equation (1))` 或 `):`）。
-4.  **簡繁轉換**：目標語言為 `zh-TW` / `zh-HK`（非 `zh-CN`）時，於 `PostProcessTranslation` 最後呼叫 `ChineseTextConverter.SimplifiedToTraditional`，將 API 回傳的簡體字統一轉為繁體。
+4.  **簡繁轉換**：目標語言為 `zh-TW` / `zh-HK`（非 `zh-CN`）時，於 `PostProcessor` 最後以 `ChineseTextConverter` 將 API 回傳的簡體字統一轉為繁體。依整個詞選字（「头发」是「頭髮」、「发现」是「發現」），只換字、不換用詞；詞庫見 [chinese_conversion_plan.md](chinese_conversion_plan.md)。
 
 ---
 

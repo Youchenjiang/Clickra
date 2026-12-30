@@ -210,6 +210,24 @@ flowchart TB
 
 
 
+    subgraph ChineseTextModule["Modules/Doc/ChineseText"]
+
+        ChineseTextApplication["Application\nChineseConversionUseCase / ChineseConversionOptions"]
+
+        ChineseTextProcessing["Processing\nWord documents / text files / encodings"]
+
+        ChineseTextInfrastructure["Infrastructure\nBig5 and GB18030 decoding"]
+
+        ChineseTextApplication --> ChineseTextProcessing
+
+        ChineseTextProcessing --> ChineseTextInfrastructure
+
+        ChineseTextProcessing --> OfficeInfrastructure
+
+    end
+
+
+
     subgraph Settings["Modules/Settings"]
 
         SettingsPresentation["Presentation\nSettingsPresentationController + descriptors"]
@@ -830,6 +848,28 @@ Settings may depend on Office infrastructure for LibreOffice management and read
 
 
 Shared conversion contracts, generic processor execution/localization helpers, `Fonts`, and Settings remain outside the module because they have real non-Markdown consumers. The move changes ownership and namespace boundaries only; PDF/DOCX output semantics, NativeAOT behavior, and interactive option flow remain unchanged.
+
+
+
+#### Chinese text module
+
+
+
+`Modules/Doc/ChineseText` converts documents and text files between Simplified and Traditional Chinese:
+
+
+
+- `Application/ChineseConversionUseCase` — both commands, `to-traditional` and `to-simplified`, with planning, saved engine settings, and execution;
+
+- `Processing/WordDocumentConverter` — uses the converter of Word through the Office module, or `WordDocumentText`, which changes the text inside a `.docx` and nothing else;
+
+- `Processing/TextFileConverter` and `TextFileEncoding` — plain text, Markdown, and subtitles in UTF-8, UTF-16, Big5, or GB18030;
+
+- `Infrastructure/CodePageDecoder` — decodes Big5 and GB18030 with Windows, and with .NET elsewhere.
+
+
+
+The words are in `Localization/ChineseTextConverter`, which PDF translation uses as well. See [chinese_conversion_plan.md](../../specs/chinese_conversion_plan.md).
 
 
 
