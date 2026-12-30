@@ -20,6 +20,7 @@ static partial class TestSuite
             MenuSelection folder = SelectFolders(new() { [".docx"] = 2, [".PDF"] = 1, [".txt"] = 5 });
 
             Assert.True(folder.Fits("word2pdf") && folder.Fits(CompressPdfCommand), "Word files and a PDF can be converted.");
+            Assert.True(folder.Fits("to-traditional"), "Word and text files can change their Chinese.");
             Assert.False(folder.Fits(MergePdfCommand), "One PDF cannot be merged.");
             Assert.False(folder.Fits("img2pdf") || folder.Fits("ppt2pdf"), "There are no pictures or slides.");
             Assert.False(folder.Fits("batch-rename"), "Windows already renames a single folder.");
@@ -74,14 +75,14 @@ static partial class TestSuite
             string[] folders = ["slow-" + Guid.NewGuid().ToString("N")];
             var patience = TimeSpan.FromMilliseconds(50);
             var watch = Stopwatch.StartNew();
-            for (int command = 0; command < 23; command++)
+            for (int command = 0; command < 25; command++)
             {
                 var counts = FolderMenuScan.CountByExtension(folders, patience, slowFolder);
                 Assert.True(counts is null, "The folder is not counted yet.");
                 Assert.True(new MenuSelection([], folders, counts).Fits("word2pdf"), "A command is not hidden before the count is known.");
             }
             release.Set();
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"All 23 commands share one wait, took {watch.ElapsedMilliseconds} ms.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"All 25 commands share one wait, took {watch.ElapsedMilliseconds} ms.");
             SpinWait.SpinUntil(() => Volatile.Read(ref listings) > 0, TimeSpan.FromSeconds(10));
             Assert.Equal(1, listings);
         });
