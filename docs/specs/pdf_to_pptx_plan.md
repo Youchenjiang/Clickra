@@ -82,4 +82,6 @@
 
 ## 7. 體積
 
-`onnxruntime.dll` 壓縮後約 5.4 MB，加上它需要的三個 Visual C++ 檔案（`msvcp140.dll`、`msvcp140_1.dll`、`vcruntime140_1.dll`）。商店版預估由約 40 MB 變成約 46 MB，上限是 50 MB，實際數字以 CI 的報告為準。
+`onnxruntime.dll` 壓縮後約 5.4 MB，加上它需要的三個 Visual C++ 檔案（`msvcp140.dll`、`msvcp140_1.dll`、`vcruntime140_1.dll`）。商店版的上限是 50 MB（52,428,800 位元組），超過時發布會停下來。
+
+程式碼也要留意：.NET 8 的原生編譯會替 LINQ 的 `Select` 把每一對數值型別各編一份，這個功能的座標、顏色和矩形一度讓執行檔多出約 10 MB，商店版會超過上限。所以 `ToPptx/Projection.cs` 用自己的 `Select` 取代，`ToPptx` 底下的程式會自動用到它。改用 .NET 10 編譯後可以拿掉。
