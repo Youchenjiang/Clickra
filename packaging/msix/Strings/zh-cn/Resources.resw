@@ -78,6 +78,9 @@
   <data name="Menu_Md2Word" xml:space="preserve">
     <value>转为 Word</value>
   </data>
+  <data name="Menu_Word2Md" xml:space="preserve">
+    <value>转为 Markdown</value>
+  </data>
   <data name="Menu_ToTraditional" xml:space="preserve">
     <value>转为繁体中文</value>
   </data>
