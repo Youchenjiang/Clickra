@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.6.0.0] - 2026-12-30
+
+- **TODO**: Add changelog entry here
+
 ## [v4.5.0.0] - 2026-12-30
 
 - **簡體和繁體中文可以互相轉換**：Word 檔（`.docx`、`.doc`）、純文字、Markdown 與字幕（SRT、VTT、ASS、SSA）都能轉，兩個方向都有。主視窗的卡片叫「簡繁轉換」，右鍵選單有「轉為繁體中文」與「轉為簡體中文」，命令列是 `to-traditional` 與 `to-simplified`。Windows、macOS 與 Linux 都能用，不需要網路。結果另存成新檔，檔名後面加上「_繁體」或「_简体」。
