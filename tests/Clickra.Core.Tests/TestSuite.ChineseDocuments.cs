@@ -11,6 +11,7 @@ static partial class TestSuite
         "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
         "xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"";
     private const string ChineseBodyPart = "word/document.xml";
+    private const string EmptyChineseParagraph = "<w:p/>";
 
     public static void RegisterChineseDocumentTests(TestRunner runner)
     {
@@ -52,8 +53,8 @@ static partial class TestSuite
 
     private static void TestChineseTextEncodings() => RunWithTempDirectory(directory =>
     {
-        const string simplified = "头发很干净。\r\n一起看　软件 2\r\n";
-        const string traditional = "頭髮很乾淨。\r\n一起看　軟體 2\r\n";
+        const string simplified = "头发很干净。\r\n一起看\u3000软件 2\r\n";
+        const string traditional = "頭髮很乾淨。\r\n一起看\u3000軟體 2\r\n";
         Encoding gbk = CodePagesEncodingProvider.Instance.GetEncoding(936)!;
         Encoding big5 = CodePagesEncodingProvider.Instance.GetEncoding(950)!;
         string file = Path.Combine(directory, "字幕.txt");
@@ -216,7 +217,7 @@ static partial class TestSuite
 
     private static void TestChineseWordSteps() => RunWithTempDirectory(directory =>
     {
-        (FakeOffice office, MicrosoftOfficeConversionStrategy word) = CreateChineseWord("<w:p/>");
+        (FakeOffice office, MicrosoftOfficeConversionStrategy word) = CreateChineseWord(EmptyChineseParagraph);
         office.Numbers["Document.TrackRevisions"] = -1;
         office.OptionalObjects["StoryRange.NextStoryRange"] = 1;
         office.Handlers["StoryRanges.Item"] = arguments =>
@@ -224,7 +225,7 @@ static partial class TestSuite
             if (arguments[0] is > 2) throw new ComCallException("Item", unchecked((int)0x800A1735), "The text does not exist.");
         };
 
-        ConvertChineseFile(WriteChineseWordFile(directory, "<w:p/>"), word: word);
+        ConvertChineseFile(WriteChineseWordFile(directory, EmptyChineseParagraph), word: word);
 
         string[] calls = [.. office.GetCalls().Where(call => call.StartsWith("Document.", StringComparison.Ordinal) || call.StartsWith("Story", StringComparison.Ordinal))];
         Assert.Equal(
@@ -243,8 +244,8 @@ static partial class TestSuite
         Assert.Equal("Document.Close(False)", calls[^1]);
         Assert.Equal(0, office.OpenObjects);
 
-        (office, word) = CreateChineseWord("<w:p/>");
-        ConvertChineseFile(WriteChineseWordFile(directory, "<w:p/>"), ChineseScript.Simplified, word);
+        (office, word) = CreateChineseWord(EmptyChineseParagraph);
+        ConvertChineseFile(WriteChineseWordFile(directory, EmptyChineseParagraph), ChineseScript.Simplified, word);
         Assert.True(office.GetCalls().Contains("StoryRange.TCSCConverter(1, True, False)"), "Traditional to Simplified takes no character forms.");
     });
 
@@ -254,7 +255,7 @@ static partial class TestSuite
         (_, MicrosoftOfficeConversionStrategy word) = CreateChineseWord(
             "<w:p><w:r><w:t>軟件支持滑鼠</w:t></w:r></w:p><w:p><w:r><w:t>文本框里的头发</w:t></w:r></w:p>");
 
-        string body = ReadChineseWordPart(ConvertChineseFile(WriteChineseWordFile(directory, "<w:p/>"), word: word));
+        string body = ReadChineseWordPart(ConvertChineseFile(WriteChineseWordFile(directory, EmptyChineseParagraph), word: word));
 
         AssertHolds("<w:t>軟件支持滑鼠</w:t>", body);
         AssertHolds("裡的頭髮</w:t>", body);
@@ -296,12 +297,12 @@ static partial class TestSuite
         var options = new Dictionary<string, object> { [ChineseConversionOptions.WordingKey] = false };
         ConversionResult result = RunChineseUseCase(useCase, text, options);
         Assert.Equal("頭髮和軟件", File.ReadAllText(result.Outputs[0]));
-        Assert.Equal(0, result.FileNotices?.Count ?? 0);
+        Assert.Equal(0, result.FileNotices.Count);
 
         result = RunChineseUseCase(new ChineseConversionUseCase(ChineseConversionUseCase.SimplifiedCommand, settings), text);
         Assert.Equal("说明_简体.txt", Path.GetFileName(result.Outputs[0]));
         Assert.Equal("头发和软件", File.ReadAllText(result.Outputs[0]));
-        Assert.Equal(Localization.T("core_chinese_notice_already_simplified", OfficeTestLanguage), result.FileNotices!.Single().Message);
+        Assert.Equal(Localization.T("core_chinese_notice_already_simplified", OfficeTestLanguage), result.FileNotices.Single().Message);
     });
 
     private static ConversionResult RunChineseUseCase(
