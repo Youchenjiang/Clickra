@@ -13,11 +13,7 @@ internal delegate void ReportStep(int percent, string messageKey, params (string
 /// </summary>
 internal sealed class WordDocumentConverter(OfficeConversionSettings settings, OfficeConversionStrategyResolver? engines = null)
 {
-    public const string Extension = ".docx";
-    public const string OldExtension = ".doc";
-
     private const string LogArea = "ChineseText";
-    private const string WordApp = "Word";
     private const int EngineProgress = 20;
     private const int TextProgress = 80;
 
@@ -30,7 +26,7 @@ internal sealed class WordDocumentConverter(OfficeConversionSettings settings, O
         request.WriteOutput(unfinished =>
         {
             // Word and LibreOffice go by the extension of the file they write.
-            string document = unfinished + Extension;
+            string document = unfinished + WordDocumentFormat.Extension;
             try
             {
                 bool convertedByWord = TryConvertWithWord(request, document, report, cancellationToken);
@@ -61,18 +57,8 @@ internal sealed class WordDocumentConverter(OfficeConversionSettings settings, O
         }
         catch (InvalidDataException ex)
         {
-            string messageKey = IsEncrypted(document) ? "core_chinese_document_password" : "core_chinese_document_unreadable";
-            throw new InvalidOperationException(ExecutionLocalizationOptions.Text(request.Language, messageKey), ex);
+            throw WordDocumentFormat.CreateReadError(document, request.Language, ex);
         }
-    }
-
-    /// <summary>A document with a password is not a ZIP file but the container of the older Office formats.</summary>
-    private static bool IsEncrypted(string document)
-    {
-        using FileStream file = System.IO.File.OpenRead(document);
-        Span<byte> start = stackalloc byte[4];
-        return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length &&
-               start.SequenceEqual<byte>([0xD0, 0xCF, 0x11, 0xE0]);
     }
 
     /// <summary>Returns false when Word is not there or could not do it, so that Clickra's own words are used.</summary>
@@ -83,7 +69,7 @@ internal sealed class WordDocumentConverter(OfficeConversionSettings settings, O
         CancellationToken cancellationToken)
     {
         if (settings.Engine.Equals(ClickraSettings.OfficeEngineLibreOffice, StringComparison.OrdinalIgnoreCase) ||
-            !_engines.MicrosoftStrategy.IsReady(WordApp, settings))
+            !_engines.MicrosoftStrategy.IsReady(WordDocumentFormat.WordApp, settings))
         {
             return false;
         }
@@ -112,7 +98,7 @@ internal sealed class WordDocumentConverter(OfficeConversionSettings settings, O
         ReportStep report,
         CancellationToken cancellationToken)
     {
-        if (!Path.GetExtension(request.InputPath).Equals(OldExtension, StringComparison.OrdinalIgnoreCase))
+        if (!WordDocumentFormat.IsOld(request.InputPath))
         {
             System.IO.File.Copy(request.InputPath, output);
             // A copy of a write-protected file is write-protected too.
@@ -120,19 +106,10 @@ internal sealed class WordDocumentConverter(OfficeConversionSettings settings, O
             return;
         }
 
-        if (!OfficeEngineDetector.IsSelectedEngineReady(
-                settings.Engine,
-                _engines.MicrosoftStrategy.IsReady(WordApp, settings),
-                _engines.LibreOfficeStrategy.IsReady(WordApp, settings)))
-        {
-            throw new InvalidOperationException(
-                ExecutionLocalizationOptions.Text(request.Language, OfficeEngineDetector.GetUnavailableErrorKey(settings.Engine)));
-        }
-
-        report(EngineProgress, "core_chinese_progress_opening_old_format");
-        _engines.ExecuteConversion(CreateOfficeRequest(request, output), settings, null, cancellationToken);
+        report(EngineProgress, "core_word_progress_opening_old_format");
+        WordDocumentFormat.SaveAsCurrent(request.InputPath, output, request.Language, settings, _engines, cancellationToken);
     }
 
     private static OfficeConversionRequest CreateOfficeRequest(ChineseConversionRequest request, string output) =>
-        new(WordApp, request.InputPath, output, 0, 1);
+        new(WordDocumentFormat.WordApp, request.InputPath, output, 0, 1);
 }

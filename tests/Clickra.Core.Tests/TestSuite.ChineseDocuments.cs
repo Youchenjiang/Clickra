@@ -37,7 +37,7 @@ static partial class TestSuite
     {
         string output = Path.Combine(Path.GetDirectoryName(input)!, "converted" + Path.GetExtension(input));
         var request = new ChineseConversionRequest(input, output, target, true, OfficeTestLanguage);
-        if (!Path.GetExtension(input).StartsWith(WordDocumentConverter.OldExtension, StringComparison.Ordinal))
+        if (!Path.GetExtension(input).StartsWith(WordDocumentFormat.OldExtension, StringComparison.Ordinal))
         {
             TextFileConverter.Convert(request, CancellationToken.None);
             return output;
@@ -196,9 +196,9 @@ static partial class TestSuite
             Assert.Equal(1, Directory.GetFiles(directory).Length);
         }
 
-        AssertFails([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1], "core_chinese_document_password");
-        AssertFails("not a document"u8.ToArray(), "core_chinese_document_unreadable");
-        AssertFails([], "core_chinese_document_unreadable");
+        AssertFails([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1], "core_word_document_password");
+        AssertFails("not a document"u8.ToArray(), "core_word_document_unreadable");
+        AssertFails([], "core_word_document_unreadable");
     });
 
     /// <summary>A Word that saves <paramref name="body"/> as the document it converted.</summary>

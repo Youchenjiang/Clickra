@@ -1,5 +1,12 @@
 # Changelog
 
+## [v4.6.0.0] - 2026-12-30
+
+- **Word 檔可以轉成 Markdown**：標題、清單、表格、註腳、公式、程式碼、連結與圖片都會轉，圖片放在旁邊的資料夾。主視窗的卡片叫「轉成 Markdown」，右鍵選單是「轉為 Markdown」，命令列是 `word2md`。Windows、macOS 與 Linux 都能用，不需要網路。`.docx` 不需要 Word；舊的 `.doc` 需要 Word 或 LibreOffice。圖表與 SmartArt 不會轉，完成後會說明。
+- **Markdown 轉成 Word 後可以再轉回來**：程式碼的語言、圖片檔名這類資訊會留在 Word 檔裡，外觀不變。HTML 區塊與註解不會轉回來。
+- **Markdown 轉 PDF 與 Word 不再漏字**：以前大括號裡的字、`&lt;` 這類符號、不認得的標籤、公式與註腳可能不見或顯示不對，現在都會出現。
+- **Markdown 轉出的 Word 檔更完整**：註腳是真正的 Word 註腳，待辦清單有核取方塊，連到檔案、電子郵件與標題的連結可以點。
+
 ## [v4.5.0.0] - 2026-12-30
 
 - **簡體和繁體中文可以互相轉換**：Word 檔（`.docx`、`.doc`）、純文字、Markdown 與字幕（SRT、VTT、ASS、SSA）都能轉，兩個方向都有。主視窗的卡片叫「簡繁轉換」，右鍵選單有「轉為繁體中文」與「轉為簡體中文」，命令列是 `to-traditional` 與 `to-simplified`。Windows、macOS 與 Linux 都能用，不需要網路。結果另存成新檔，檔名後面加上「_繁體」或「_简体」。

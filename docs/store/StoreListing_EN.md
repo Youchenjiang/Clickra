@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.5.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.6.0.0.
 
 ---
 
@@ -15,8 +15,8 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Convert between Simplified and Traditional Chinese: right-click Word documents, text files, Markdown, or subtitles. The result is saved as a new file.
-- Characters are chosen by the whole word, and wording changes to what people say locally. Word documents keep their layout, and older Big5 and GBK text files can be read.
+- Turn Word documents into Markdown: right-click a .docx or .doc file to convert its headings, tables, formulas, footnotes, and pictures. Pictures go into a folder next to the file.
+- Markdown that became a Word document can be turned back into Markdown. PDF and Word output no longer lose text in braces, symbols, or footnotes.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
@@ -28,7 +28,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 - Visual PDF splitter with page thumbnail previews
 - One-click multi-PDF file merging
 - Academic PDF translation with formula protection and AI
-- Markdown to PDF and Word conversion
+- Markdown to PDF and Word conversion, and Word back to Markdown
 - Simplified and Traditional Chinese conversion for Word, text, Markdown, and subtitles
 - PDF to editable PPTX conversion with text recognition for scanned pages
 - Multi-format image conversion: JPG, PNG, WebP, GIF, HEIC

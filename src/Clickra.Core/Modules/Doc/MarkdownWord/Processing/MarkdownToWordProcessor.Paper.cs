@@ -20,6 +20,8 @@ public sealed partial class MarkdownToWordProcessor
     {
         private const string TitleStyleName = "Title";
         private const string CaptionStyleName = "Caption";
+        /// <summary>The text inside the brackets of a picture, which is not a paragraph of its own in the source.</summary>
+        private const string PictureCaptionStyleName = "PictureCaption";
         private const string FigureStyleName = "Figure";
         private const string RuledTableStyleName = "ThreeLineTable";
         private const string DenseStyleSuffix = "Dense";
@@ -48,6 +50,7 @@ public sealed partial class MarkdownToWordProcessor
             bool acrossPage = false;
             bool isFirstSection = true;
             int sectionStart = 0;
+            int rules = 0;
             foreach (MarkdownFlowItem item in items)
             {
                 _token.ThrowIfCancellationRequested();
@@ -59,9 +62,30 @@ public sealed partial class MarkdownToWordProcessor
                 }
                 acrossPage = item.AcrossPage;
                 UseWidth(acrossPage ? pageWidth : columnWidth);
+                int start = body.Elements().Count();
                 AppendPaperItem(item, body);
+                int rulesBefore = CountRulesBefore(document, item.Block);
+                if (rulesBefore > rules) MarkRule(body.Elements().ElementAtOrDefault(start), atEnd: false);
+                rules = rulesBefore;
             }
+            if (document.LastChild is ThematicBreakBlock) MarkRule(body.Elements().LastOrDefault(), atEnd: true);
             body.Add(CreateSectionProperties(acrossPage ? null : columns, isFirstSection));
+        }
+
+        private static int CountRulesBefore(MarkdownDocument document, Block block) =>
+            document.TakeWhile(other => !ReferenceEquals(other, block)).Count(other => other is ThematicBreakBlock);
+
+        /// <summary>
+        /// A paper shows no line between its parts. A hidden bookmark keeps the place, so the document can become the
+        /// same Markdown again.
+        /// </summary>
+        private void MarkRule(XElement? paragraph, bool atEnd)
+        {
+            if (paragraph is null || paragraph.Name != W + "p") return;
+            object[] bookmark = CreateBookmark((atEnd ? WordMarks.RuleAfter : WordMarks.RuleBefore) + _nextBookmarkId);
+            if (atEnd) paragraph.Add(bookmark);
+            else if (paragraph.Element(W + "pPr") is { } properties) properties.AddAfterSelf(bookmark);
+            else paragraph.AddFirst(bookmark);
         }
 
         /// <summary>A section ends in its last paragraph; after a table it needs a paragraph of its own.</summary>
@@ -81,11 +105,11 @@ public sealed partial class MarkdownToWordProcessor
             switch (item.Kind)
             {
                 case MarkdownFlowKind.Title:
-                    body.Add(CreateInlineParagraph(((HeadingBlock)item.Block).Inline, TitleStyleName));
+                    body.Add(CreateHeading((HeadingBlock)item.Block, TitleStyleName));
                     break;
                 case MarkdownFlowKind.Table:
                     if (item.Caption is null) body.Add(CreateGapParagraph(_layout.SurroundingGapPoints));
-                    else body.Add(CreateCaption(item.Caption, isAboveItem: true));
+                    else body.Add(CreateCaption(item.Caption, isAboveItem: true, CaptionStyleName));
                     RenderBlock(item.Block, body, 0);
                     body.Add(CreateGapParagraph(_layout.SurroundingGapPoints));
                     break;
@@ -108,14 +132,15 @@ public sealed partial class MarkdownToWordProcessor
             var properties = new XElement(W + "pPr", StyleReference(FigureStyleName));
             if (item.Caption is not null) properties.Add(new XElement(W + "keepNext"));
             var picture = new XElement(W + "p", properties);
-            TryAddImage(picture, item.PictureUrl);
+            AppendInlines(picture, ((ParagraphBlock)item.Block).Inline);
             body.Add(picture);
-            if (item.Caption is not null) body.Add(CreateCaption(item.Caption, isAboveItem: false));
+            if (item.Caption is not null)
+                body.Add(CreateCaption(item.Caption, isAboveItem: false, item.Caption is LinkInline ? PictureCaptionStyleName : CaptionStyleName));
         }
 
-        private XElement CreateCaption(ContainerInline caption, bool isAboveItem)
+        private XElement CreateCaption(ContainerInline caption, bool isAboveItem, string style)
         {
-            var properties = new XElement(W + "pPr", StyleReference(CaptionStyleName));
+            var properties = new XElement(W + "pPr", StyleReference(style));
             if (isAboveItem)
             {
                 properties.Add(
@@ -123,7 +148,7 @@ public sealed partial class MarkdownToWordProcessor
                     CreateExactSpacing(_layout.SurroundingGapPoints, CaptionGapPoints, _layout.TableLineHeightPoints));
             }
             var paragraph = new XElement(W + "p", properties);
-            AppendInlines(paragraph, caption, false, false, null);
+            AppendInlines(paragraph, caption);
             return paragraph;
         }
 
@@ -225,6 +250,7 @@ public sealed partial class MarkdownToWordProcessor
                     afterPoints: _template.Layout.Blocks?.TitleAfterPoints * _scale),
                 CreateCenteredStyle(CaptionStyleName, _layout.TableFontSizePoints, bold: true,
                     CreateExactSpacing(0, _layout.SurroundingGapPoints, lineHeight)),
+                CreateDerivedStyle(PictureCaptionStyleName, WordMarks.PictureCaptionStyle, CaptionStyleName),
                 CreateCenteredStyle(FigureStyleName, _layout.BodySizePoints, bold: false,
                     new XElement(W + SpacingElementName,
                         new XAttribute(W + "before", PointsToTwips(_layout.SurroundingGapPoints)),

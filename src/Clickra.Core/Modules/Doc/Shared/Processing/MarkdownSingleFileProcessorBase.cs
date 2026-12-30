@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
-using Markdig;
-using Markdig.Extensions.ListExtras;
 using Markdig.Syntax;
 using Clickra.Core.Processors;
 
@@ -12,8 +10,6 @@ namespace Clickra.Core.Modules.Doc.Shared.Processing;
 /// <summary>Common validation and output state for one-input Markdown conversions.</summary>
 public abstract class MarkdownSingleFileProcessorBase : MultiFileProcessorBase
 {
-    private static readonly MarkdownPipeline Pipeline = CreatePipeline();
-
     /// <summary>The validated output path for the current conversion.</summary>
     protected string OutputPath { get; private set; } = "";
 
@@ -41,17 +37,6 @@ public abstract class MarkdownSingleFileProcessorBase : MultiFileProcessorBase
         base.Process(files, outputPath, options, onProgress, cancellationToken);
     }
 
-    /// <summary>
-    /// Leaves out lettered lists ("a.", "A."), which common Markdown does not have: they would drop the initial
-    /// from a reference such as "1. A. Author".
-    /// </summary>
-    private static MarkdownPipeline CreatePipeline()
-    {
-        MarkdownPipelineBuilder builder = new MarkdownPipelineBuilder().UseAdvancedExtensions();
-        builder.Extensions.RemoveAll(extension => extension is ListExtraExtension);
-        return builder.Build();
-    }
-
     /// <summary>Validates and parses the single Markdown input using the shared Markdig pipeline.</summary>
     protected static MarkdownDocument ParseMarkdownFile(
         string filePath,
@@ -64,7 +49,7 @@ public abstract class MarkdownSingleFileProcessorBase : MultiFileProcessorBase
         if (!System.IO.File.Exists(filePath)) throw new FileNotFoundException("Markdown file not found", filePath);
 
         onProgress?.Invoke(15, 100, ExecutionLocalizationOptions.Text(language, progressKey, ("name", Path.GetFileName(filePath))));
-        MarkdownDocument document = Markdig.Markdown.Parse(System.IO.File.ReadAllText(filePath), Pipeline);
+        MarkdownDocument document = MarkdownSyntax.Parse(System.IO.File.ReadAllText(filePath));
         cancellationToken.ThrowIfCancellationRequested();
         return document;
     }

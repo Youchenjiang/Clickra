@@ -8,6 +8,7 @@ using Clickra.Core.Modules.Img.ToPdf.Application;
 using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.MarkdownPdf.Application;
 using Clickra.Core.Modules.Doc.MarkdownWord.Application;
+using Clickra.Core.Modules.Doc.WordMarkdown.Application;
 using Clickra.Core.Modules.Doc.Excel.Application;
 using Clickra.Core.Modules.Doc.Ppt.Application;
 using Clickra.Core.Modules.Doc.Word.Application;
@@ -56,6 +57,7 @@ public static class ConversionUseCases
             new PdfToImageUseCase(Settings),
             new PdfToPptxUseCase(),
             new TranslatePdfUseCase(Settings),
+            new WordToMarkdownUseCase(Settings),
             new WordToPdfUseCase(Settings)
         });
 

@@ -448,6 +448,24 @@
         </DrawingGroup>
     </DrawingImage>
 
+    <DrawingImage x:Key="Feature.word2md">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#185ABD" Geometry="M52,24 H140 A28,28 0 0 1 168,52 V148 A28,28 0 0 1 140,176 H52 A28,28 0 0 1 24,148 V52 A28,28 0 0 1 52,24 Z" />
+            <GeometryDrawing Geometry="M 52,62 L 68,136 L 96,82 L 124,136 L 140,62">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="16" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#6048A4" Geometry="M132,104 H204 A28,28 0 0 1 232,132 V204 A28,28 0 0 1 204,232 H132 A28,28 0 0 1 104,204 V132 A28,28 0 0 1 132,104 Z" />
+            <GeometryDrawing Geometry="M 144,192 L 192,144 M 160,144 L 192,144 L 192,176">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
     <DrawingImage x:Key="Feature.word2pdf">
         <DrawingGroup>
             <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />

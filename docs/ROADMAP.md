@@ -55,6 +55,7 @@
 - 密碼欄在中文輸入法下直接打出英文，離開後恢復（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 在資料夾按右鍵轉換與批次重新命名（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 用真正的 Word 轉換簡繁（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 用真正的 Word 打開 Markdown 轉成的新 Word 檔，並把真正的 Word 檔轉成 Markdown（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -302,7 +303,7 @@
 
     - **模式二：可編輯優先 (Mode 2: Text Reconstruction)**：解析 PDF 文字框、圖片與版面結構重建為 PPTX 各元素，支援 OCR 與字型自訂（參考 `pdf2slides`）。在此模式下，引入 `opendataloader` 的空間網格定位，精確記錄文字大小、色彩與位置以還原排版。
 
-        - 進度（2026-12-30，`feat/pdf-to-pptx`）：已實作，待發布。文字、圖形、線條與圖片都還原成 PowerPoint 物件，掃描頁先辨識文字。沒有採用 `opendataloader`，也還不能指定字型。做法與限制見 [pdf_to_pptx_plan.md](specs/pdf_to_pptx_plan.md)。模式一、模式三未做。
+        - 進度（2026-12-30，`feat/pdf-to-pptx`）：已實作，在 v4.3.0.0 發布。文字、圖形、線條與圖片都還原成 PowerPoint 物件，掃描頁先辨識文字。沒有採用 `opendataloader`，也還不能指定字型。做法與限制見 [pdf_to_pptx_plan.md](specs/pdf_to_pptx_plan.md)。模式一、模式三未做。
 
     - **模式三：AI 簡報修復 (Mode 3: AI Slide Repair)**：利用 Gemini AI 抹除頁面中的文字並修補背景，再藉由原始文字座標疊加可編輯文字層，使背景與文字完全分離（參考 `NBLM2PPTX`，即 *NotebookLM to PPTX* 的內部原型／概念驗證工具）。
 
@@ -400,6 +401,8 @@
 
     - 同步提供 Markdown → Word（DOCX），PDF / DOCX 共用文件樣式模型與 DOCX 範本匯入，避免兩種輸出各自維護排版規格。
 
+    - 反方向 Word → Markdown（`feat/word-to-markdown`，2026-12-30，待發布）：`.docx` 與 `.doc` 轉成 `.md`，三個系統都能用。Clickra 做出的 Word 檔可以轉回原本的 Markdown，論文範例在四種範本都一字不差；一起修正 Markdown 轉 PDF 與 Word 時會不見的文字、連結與註腳。做法與限制見 [word_to_markdown_plan.md](specs/word_to_markdown_plan.md)。
+
     - 學術範本改成 IEEE 雙欄論文版面（`feat/academic-columns`，2026-12-30）：PDF 與 Word 都是雙欄、標題與寬的圖表跨欄、表格為三線表、頁尾有頁碼，尺寸依使用者自己的 `md-to-ieee-docx` 工具；同時修正 Word 輸出的圖片被切掉、第二個編號清單接續前一個的號碼、「1. A. 作者」的「A.」不見，以及標楷體的名稱與粗體。
 
     - 紙張、文字縮放、程式碼主題與範本採單次轉換 preflight；NativeAOT Dashboard 的主要轉換動作固定於 viewport 底部，新增功能只擴充可捲動卡片區，不增加視窗高度或要求使用者捲到底才能執行。
@@ -410,7 +413,7 @@
 
 - [ ] **[F2-23] Batch Create Empty Folders**：批量建立空資料夾。支援依指定命名規則與結構要求，一次建立多個指定結構的空資料夾。
 
-- [x] **[F2-24] Text Encoding & Traditional/Simplified Conversion**：文字編碼與簡繁轉換（`feat/chinese-conversion`，2026-12-30，待發布）。Word 檔、純文字、Markdown 與字幕可以轉成繁體或簡體，依整個詞判斷用字，也可以一併換成當地的用詞。
+- [x] **[F2-24] Text Encoding & Traditional/Simplified Conversion**：文字編碼與簡繁轉換（`feat/chinese-conversion`，2026-12-30，在 v4.5.0.0 發布）。Word 檔、純文字、Markdown 與字幕可以轉成繁體或簡體，依整個詞判斷用字，也可以一併換成當地的用詞。
 
     - 有裝 Word 時用 Word 內建的簡繁轉換，其他時候（包含 macOS 與 Linux）用以 OpenCC 為底的詞庫直接改檔案；沒有採用原本寫的 `LCMapStringEx`，因為它逐字替換，「头发」會變成「頭發」。
 
@@ -780,7 +783,7 @@ flowchart TD
 
 | **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已支援 (v4.3.0.0) | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
 
-| **簡繁轉換** | Word、TXT、Markdown、字幕 | ✅ 已實作（待發布） | `[F2-24]` | Word 內建轉換，或以 OpenCC 為底的詞庫；讀得懂 Big5 與 GBK |
+| **簡繁轉換** | Word、TXT、Markdown、字幕 | ✅ 已支援（v4.5.0.0） | `[F2-24]` | Word 內建轉換，或以 OpenCC 為底的詞庫；讀得懂 Big5 與 GBK |
 
 | **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | MyMemory / OpenAI 相容介面 / DeepL API 安全遷移 |
 
@@ -796,7 +799,7 @@ flowchart TD
 
 | **輕量多媒體** | 影片抽音訊 (MP3/WAV)、影片轉動態 GIF | ❌ 尚未具備 | `[F2-36]` | Windows Media Foundation COM 或本機調度 |
 
-| **電子書與排版** | Markdown 轉 PDF/DOCX，EPUB 互轉 | ⚠️ Markdown 轉 PDF/DOCX 已支援 | `[F2-37]` EPUB | 純 C# 解析 XHTML/CSS，產出標準 EPUB/PDF |
+| **電子書與排版** | Markdown 轉 PDF/DOCX，DOCX 轉 Markdown，EPUB 互轉 | ⚠️ Markdown 轉 PDF/DOCX 已支援；DOCX 轉 Markdown 待發布 | `[F2-37]` EPUB | 純 C# 解析 XHTML/CSS，產出標準 EPUB/PDF |
 
 
 

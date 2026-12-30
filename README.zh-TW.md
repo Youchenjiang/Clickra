@@ -31,6 +31,7 @@
 
 ### Markdown 文件
 - **Markdown 轉 PDF / Word**：將 `.md` 與 `.markdown` 轉成 PDF 或 DOCX，保留標題、段落、清單、引用、程式碼區塊、表格、連結與本機相對圖片。
+- **Word 轉 Markdown**：將 Word 文件（`.docx`、`.doc`）轉成 Markdown，保留標題、清單、表格、註腳、公式與圖片。由 Clickra 從 Markdown 做出的 Word 檔，可以轉回原本的 Markdown。
 - **文件範本與選項**：可選內建 Default、Minimal、Academic 樣式或匯入 Word `.docx` 範本，並於單次處理前調整紙張大小、文字縮放與程式碼主題。
 
 ### 簡繁轉換

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using Markdig.Extensions.Tables;
+using Markdig.Extensions.Yaml;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -88,7 +88,7 @@ internal static class MarkdownPaperFlow
         double columnWidth,
         Func<string, MarkdownPictureSize?> measurePicture)
     {
-        List<Block> blocks = document.Where(block => block is not ThematicBreakBlock).ToList();
+        List<Block> blocks = document.Where(block => block is not (ThematicBreakBlock or YamlFrontMatterBlock)).ToList();
         var items = new List<MarkdownFlowItem>(blocks.Count);
         bool titleFound = false;
         int next = 0;
@@ -172,7 +172,7 @@ internal static class MarkdownPaperFlow
         usesNext = next is ParagraphBlock paragraph && IsCaption(paragraph);
         if (usesNext) return ((ParagraphBlock)next!).Inline;
 
-        string text = ReadText(picture).Trim();
+        string text = MarkdownInlineReader.ReadText(picture).Trim();
         string fileName = Uri.UnescapeDataString(picture.Url ?? "").Replace('\\', '/').Split('/')[^1];
         bool names = text.Equals(fileName, StringComparison.OrdinalIgnoreCase)
             || text.Equals(Path.GetFileNameWithoutExtension(fileName), StringComparison.OrdinalIgnoreCase)
@@ -186,37 +186,11 @@ internal static class MarkdownPaperFlow
     /// </summary>
     private static bool IsCaption(ParagraphBlock paragraph)
     {
-        string text = ReadText(paragraph.Inline).Trim();
+        string text = MarkdownInlineReader.ReadText(paragraph.Inline).Trim();
         if (text.Length == 0 || text.Length > MaxCaptionLength) return false;
         Match match = CaptionStart.Match(text);
         if (!match.Success) return false;
         return match.Groups["mark"].Success || text[^1] is not ('。' or '.' or '：' or ':' or '；' or '，');
     }
 
-    private static string ReadText(ContainerInline? container)
-    {
-        var builder = new StringBuilder();
-        foreach (Inline inline in container ?? Enumerable.Empty<Inline>())
-        {
-            switch (inline)
-            {
-                case LiteralInline literal:
-                    builder.Append(literal.Content.ToString());
-                    break;
-                case CodeInline code:
-                    builder.Append(code.Content);
-                    break;
-                case LineBreakInline:
-                    builder.Append(' ');
-                    break;
-                case ContainerInline nested:
-                    builder.Append(ReadText(nested));
-                    break;
-                default:
-                    // Other inline nodes hold no caption text.
-                    break;
-            }
-        }
-        return builder.ToString();
-    }
 }

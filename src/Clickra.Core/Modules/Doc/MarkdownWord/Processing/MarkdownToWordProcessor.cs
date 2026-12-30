@@ -8,8 +8,10 @@ using System.Text;
 using System.Threading;
 using System.Xml;
 using System.Xml.Linq;
-using Markdig;
+using Markdig.Extensions.Alerts;
+using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
+using Markdig.Extensions.Yaml;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Clickra.Core.Processors;
@@ -95,6 +97,8 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         private int _nextNumberingId = 1;
         private double _flowWidthPoints;
         private double _inlineCodeSizePoints;
+        private MarkdownHeadingAnchors _anchors = new();
+        private string? _frontMatter;
 
         /// <summary>Initializes a DOCX writer from the resolved Markdown template and presentation options.</summary>
         public DocxWriter(
@@ -117,6 +121,9 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         /// <summary>Writes the parsed Markdown document and related package parts to a DOCX file.</summary>
         public void Save(MarkdownDocument document, string outputPath)
         {
+            _anchors = MarkdownHeadingAnchors.Create(document);
+            _frontMatter = WordFrontMatter.Read(document);
+            FindRepeatedNotes(document);
             var body = new XElement(W + "body");
             if (_template.Layout.Columns is { } columns)
             {
@@ -139,7 +146,9 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 new XAttribute(XNamespace.Xmlns + "a", A),
                 new XAttribute(XNamespace.Xmlns + "pic", PIC),
                 body);
+            KeepNeighborsApart(root);
             WordPropertyOrder.Apply(root);
+            XElement? notes = CreateNotes(document);
 
             string tempPath = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
             using FileBackupScope backupScope = FileBackupScope.Create(outputPath);
@@ -151,10 +160,12 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 {
                     WriteXml(archive, "[Content_Types].xml", CreateContentTypes());
                     WriteXml(archive, "_rels/.rels", CreateRootRelationships());
+                    if (_frontMatter is not null) WriteXml(archive, WordFrontMatter.PartName, WordFrontMatter.CreatePart(_frontMatter));
                     WriteXml(archive, "word/document.xml", new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), root));
                     WriteXml(archive, "word/styles.xml", CreateStyles());
                     if (_numberingInstances.Count > 0) WriteXml(archive, "word/numbering.xml", CreateNumbering());
                     if (_template.Layout.PageNumbers) WriteXml(archive, "word/" + FooterFileName, CreateFooter());
+                    if (notes is not null) WriteNotes(archive, notes);
                     WriteXml(archive, "word/_rels/document.xml.rels", CreateDocumentRelationships());
                     foreach (ImagePart image in _images)
                     {
@@ -185,10 +196,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
             switch (block)
             {
                 case HeadingBlock heading:
-                    parent.Add(CreateInlineParagraph(
-                        heading.Inline,
-                        $"Heading{Math.Clamp(heading.Level, 1, 6)}",
-                        indentTwips: blockIndentTwips));
+                    parent.Add(CreateHeading(heading, $"Heading{Math.Clamp(heading.Level, 1, 6)}", blockIndentTwips));
                     break;
                 case ParagraphBlock paragraph:
                     parent.Add(CreateInlineParagraph(
@@ -203,11 +211,11 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 case ListBlock list:
                     RenderList(list, parent, listDepth, blockIndentTwips, containerWidthTwips);
                     break;
-                case FencedCodeBlock fenced:
-                    parent.Add(CreateCodeParagraph(fenced.Lines.ToString(), blockIndentTwips));
+                case YamlFrontMatterBlock:
+                    // Settings, not text: they become a property of the document.
                     break;
                 case CodeBlock code:
-                    parent.Add(CreateCodeParagraph(code.Lines.ToString(), blockIndentTwips));
+                    AppendCode(code, parent, blockIndentTwips);
                     break;
                 case Table table:
                     parent.Add(CreateTable(table, blockIndentTwips, containerWidthTwips));
@@ -216,9 +224,12 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                     parent.Add(CreateRuleParagraph(blockIndentTwips));
                     break;
                 case HtmlBlock html:
-                    string text = StripHtml(html.Lines.ToString());
+                    string text = MarkdownHtmlTags.ReadText(html.Lines.ToString());
                     if (!string.IsNullOrWhiteSpace(text))
                         parent.Add(CreateTextParagraph(text, NormalStyleName, blockIndentTwips, bodyParagraph: blockIndentTwips == 0));
+                    break;
+                case FootnoteGroup:
+                    // Notes stand in a part of their own; Word shows them at the foot of the page.
                     break;
                 case ContainerBlock container:
                     foreach (Block child in container)
@@ -326,7 +337,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 if (JustifiesLists) pPr.Add(new XElement(W + "jc", new XAttribute(W + "val", "both")));
             }
             var p = new XElement(W + "p", pPr);
-            AppendInlines(p, inline, false, false, null);
+            AppendInlines(p, inline);
             if (p.Descendants(W + "drawing").Any()) LetLinesGrow(pPr);
             return p;
         }
@@ -345,13 +356,13 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         }
 
         private XElement CreateTextParagraph(string text, string style, int indentTwips = 0, bool bodyParagraph = false) =>
-            new(W + "p", ParagraphProperties(style, indentTwips, bodyParagraph), CreateRun(text, false, false, false, null));
+            new(W + "p", ParagraphProperties(style, indentTwips, bodyParagraph), CreateRun(text, MarkdownTextFormats.None));
 
-        private XElement CreateCodeParagraph(string code, int indentTwips)
+        private XElement CreateCodeParagraph(string code, string style, int indentTwips)
         {
             string background = _lightCode ? "F1F5F9" : "0F172A";
             string foreground = _lightCode ? _template.Palette.Strong.Hex : "F1F5F9";
-            var pPr = ParagraphProperties("CodeBlock", indentTwips);
+            var pPr = ParagraphProperties(style, indentTwips);
             if (_template.Layout.Blocks is not null) KeepCodeInsideColumn(pPr, indentTwips);
             pPr.Add(new XElement(W + "shd", new XAttribute(W + "val", ClearShadingValue), new XAttribute(W + "fill", background)));
             pPr.Add(new XElement(W + "pBdr",
@@ -364,7 +375,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
             for (int i = 0; i < lines.Length; i++)
             {
                 if (i > 0) p.Add(new XElement(W + "r", new XElement(W + "br")));
-                p.Add(CreateRun(lines[i], false, false, true, foreground, shadeCode: false));
+                p.Add(CreateCodeLine(lines[i], foreground));
             }
             return p;
         }
@@ -405,6 +416,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                     _template.Id == MarkdownPdfOptions.ThemeDefault
                         ? new XElement(W + "shd", new XAttribute(W + "val", ClearShadingValue), new XAttribute(W + "fill", _resolvedPalette.Surface.Hex))
                         : null));
+            if (quote is AlertBlock alert) cell.Add(CreateAlertTitle(alert, quoteIndent));
             foreach (Block child in quote)
             {
                 if (child is ParagraphBlock quoteParagraph)
@@ -473,6 +485,8 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 if (child is ParagraphBlock paragraph)
                 {
                     XElement p = CreateInlineParagraph(paragraph.Inline, style);
+                    if (AlignmentOf(row, cell) is { } alignment)
+                        p.Element(W + "pPr")!.Add(new XElement(W + "jc", new XAttribute(W + "val", alignment)));
                     if (row.IsHeader) MakeRunsBold(p);
                     tc.Add(p);
                     added = true;
@@ -487,6 +501,21 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
             if (!added) tc.Add(CreateTextParagraph("", style));
             _inlineCodeSizePoints = _layout.InlineCodeFontSizePoints;
             return tc;
+        }
+
+        private static string? AlignmentOf(TableRow row, TableCell cell)
+        {
+            int column = row.IndexOf(cell);
+            var columns = ((Table)row.Parent!).ColumnDefinitions;
+            return column < columns.Count
+                ? columns[column].Alignment switch
+                {
+                    TableColumnAlign.Left => "left",
+                    TableColumnAlign.Center => "center",
+                    TableColumnAlign.Right => RightSideName,
+                    _ => null
+                }
+                : null;
         }
 
         private XElement CreateTableCellProperties(TableRow row, int columnWidth, bool isLastRow)
@@ -516,96 +545,6 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                             new XAttribute(W + SpaceAttributeName, "1"),
                             new XAttribute(W + ColorAttributeName, _template.Palette.Border.Hex)))));
 
-        private void AppendInlines(XElement paragraph, ContainerInline? inline, bool bold, bool italic, string? url)
-        {
-            if (inline is null) return;
-            for (Inline? current = inline.FirstChild; current is not null; current = current.NextSibling)
-                AppendInline(paragraph, current, bold, italic, url);
-        }
-
-        private void AppendInline(XElement paragraph, Inline inline, bool bold, bool italic, string? url)
-        {
-            switch (inline)
-            {
-                case LiteralInline literal:
-                    AddRunOrHyperlink(paragraph, literal.Content.ToString(), bold, italic, false, url);
-                    break;
-                case CodeInline code:
-                    AddRunOrHyperlink(paragraph, code.Content, bold, italic, true, url);
-                    break;
-                case EmphasisInline emphasis:
-                    bool nextBold = bold || emphasis.DelimiterCount >= 2;
-                    bool nextItalic = italic || emphasis.DelimiterCount == 1;
-                    foreach (Inline child in emphasis) AppendInline(paragraph, child, nextBold, nextItalic, url);
-                    break;
-                case LinkInline link when link.IsImage:
-                    if (!TryAddImage(paragraph, link.Url))
-                        AddRunOrHyperlink(paragraph, link.Title ?? link.Url ?? "image", bold, italic, false, null);
-                    break;
-                case LinkInline link:
-                    string? target = IsWebUrl(link.Url) ? link.Url : null;
-                    foreach (Inline child in link) AppendInline(paragraph, child, bold, italic, target);
-                    break;
-                case LineBreakInline:
-                    paragraph.Add(new XElement(W + "r", new XElement(W + "br")));
-                    break;
-                case ContainerInline container:
-                    foreach (Inline child in container) AppendInline(paragraph, child, bold, italic, url);
-                    break;
-                default:
-                    // Ignore unsupported inline nodes without inventing Word content.
-                    break;
-            }
-        }
-
-        private void AddRunOrHyperlink(XElement paragraph, string text, bool bold, bool italic, bool code, string? url)
-        {
-            string normalized = NormalizeDisplayGlyphs(text);
-            XElement run = CreateRun(normalized, bold, italic, code, url is not null ? _template.Palette.Accent.Hex : null);
-            if (url is null)
-            {
-                paragraph.Add(run);
-                return;
-            }
-
-            string id = AddRelationship(
-                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
-                url,
-                external: true);
-            paragraph.Add(new XElement(W + "hyperlink", new XAttribute(R + "id", id), new XAttribute(W + "history", "1"), run));
-        }
-
-        private XElement CreateRun(
-            string text,
-            bool bold,
-            bool italic,
-            bool code,
-            string? colorHex,
-            bool shadeCode = true)
-        {
-            string latin = code ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
-            string eastAsia = WordFontName(_template.Typography.CjkFont);
-            var rPr = new XElement(W + "rPr",
-                new XElement(W + "rFonts",
-                    new XAttribute(W + "ascii", latin),
-                    new XAttribute(W + "hAnsi", latin),
-                    new XAttribute(W + "eastAsia", eastAsia)));
-            if (code)
-            {
-                double codeSize = shadeCode ? _inlineCodeSizePoints : _layout.CodeFontSizePoints;
-                rPr.Add(
-                    new XElement(W + "sz", new XAttribute(W + "val", HalfPoints(codeSize))),
-                    new XElement(W + "szCs", new XAttribute(W + "val", HalfPoints(codeSize))));
-            }
-            if (bold) rPr.Add(new XElement(W + "b"));
-            if (italic) rPr.Add(new XElement(W + "i"));
-            if (code && shadeCode)
-                rPr.Add(new XElement(W + "shd", new XAttribute(W + "val", ClearShadingValue), new XAttribute(W + "fill", "F1F5F9")));
-            if (!string.IsNullOrEmpty(colorHex)) rPr.Add(new XElement(W + ColorAttributeName, new XAttribute(W + "val", colorHex)));
-            return new XElement(W + "r", rPr,
-                new XElement(W + "t", new XAttribute(XNamespace.Xml + SpaceAttributeName, "preserve"), text));
-        }
-
         private static string GetImageContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".png" => "image/png",
@@ -615,46 +554,6 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
             ".tif" or ".tiff" => "image/tiff",
             _ => ""
         };
-
-        private bool TryAddImage(XElement paragraph, string? url)
-        {
-            if (!TryResolveLocalImagePath(url, out string path)) return false;
-            string extension = Path.GetExtension(path).ToLowerInvariant();
-            string contentType = GetImageContentType(path);
-            if (contentType.Length == 0) return false;
-
-            string fileName = $"image{_images.Count + 1}{extension}";
-            string id = AddRelationship(
-                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-                "media/" + fileName,
-                external: false);
-            _images.Add(new ImagePart(path, fileName, contentType));
-
-            (long cx, long cy) = GetImageExtent(path);
-            long docPrId = _images.Count;
-            var picture = new XElement(PIC + "pic",
-                new XElement(PIC + "nvPicPr",
-                    new XElement(PIC + "cNvPr", new XAttribute("id", 0), new XAttribute("name", fileName)),
-                    new XElement(PIC + "cNvPicPr")),
-                new XElement(PIC + "blipFill",
-                    new XElement(A + "blip", new XAttribute(R + "embed", id)),
-                    new XElement(A + "stretch", new XElement(A + "fillRect"))),
-                new XElement(PIC + "spPr",
-                    new XElement(A + "xfrm",
-                        new XElement(A + "off", new XAttribute("x", 0), new XAttribute("y", 0)),
-                        new XElement(A + "ext", new XAttribute("cx", cx), new XAttribute("cy", cy))),
-                    new XElement(A + "prstGeom", new XAttribute("prst", "rect"), new XElement(A + "avLst"))));
-            var drawing = new XElement(W + "drawing",
-                new XElement(WP + "inline",
-                    new XElement(WP + "extent", new XAttribute("cx", cx), new XAttribute("cy", cy)),
-                    new XElement(WP + "docPr", new XAttribute("id", docPrId), new XAttribute("name", fileName)),
-                    new XElement(A + "graphic",
-                        new XElement(A + "graphicData",
-                            new XAttribute("uri", "http://schemas.openxmlformats.org/drawingml/2006/picture"),
-                            picture))));
-            paragraph.Add(new XElement(W + "r", drawing));
-            return true;
-        }
 
         private (long Cx, long Cy) GetImageExtent(string path)
         {
@@ -698,7 +597,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 new XAttribute(XNamespace.Xmlns + "w", W),
                 CreateParagraphStyle(NormalStyleName, NormalStyleName, _layout.BodySizePoints, _template.Palette.Body.Hex, false),
                 CreateParagraphStyle(QuoteStyleName, QuoteStyleName, _layout.BodySizePoints, _template.Palette.Body.Hex, false),
-                CreateParagraphStyle("CodeBlock", "Code Block", _layout.CodeFontSizePoints, _template.Palette.Strong.Hex, false,
+                CreateParagraphStyle(CodeStyleName, "Code Block", _layout.CodeFontSizePoints, _template.Palette.Strong.Hex, false,
                     lineHeightPoints: _layout.CodeLineHeightPoints, afterPoints: _layout.CodeAfterPoints(_template),
                     beforePoints: _layout.SurroundingGapPoints),
                 CreateParagraphStyle("TableText", "Table Text", _layout.TableFontSizePoints, _template.Palette.Body.Hex, false,
@@ -726,6 +625,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                     new XElement(W + "tblBorders",
                         TableBorder("top"), TableBorder("left"), TableBorder(BottomSideName), TableBorder(RightSideName),
                         TableBorder("insideH"), TableBorder("insideV")))));
+            AddTextStyles(styles);
             WordPropertyOrder.Apply(styles);
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), styles);
         }
@@ -758,7 +658,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                         new XAttribute(W + ColorAttributeName, _template.Palette.Accent.Hex))));
             }
 
-            string latinFont = id == "CodeBlock" ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
+            string latinFont = id == CodeStyleName ? _template.Typography.MonospaceFont : _template.Typography.LatinFont;
             string cjkFont = WordFontName(_template.Typography.CjkFont);
 
             var rPr = new XElement(W + "rPr",
@@ -857,6 +757,10 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                 types.Add(PartType("/word/numbering.xml", "numbering+xml"));
             if (_template.Layout.PageNumbers)
                 types.Add(PartType("/word/" + FooterFileName, "footer+xml"));
+            if (_hasNotes)
+                types.Add(PartType("/word/" + NotesFileName, "footnotes+xml"));
+            if (_frontMatter is not null)
+                types.Add(WordFrontMatter.CreateContentType());
             foreach (ImagePart image in _images.GroupBy(i => Path.GetExtension(i.FileName), StringComparer.OrdinalIgnoreCase).Select(g => g.First()))
                 types.Add(new XElement(ct + "Default", new XAttribute("Extension", Path.GetExtension(image.FileName).TrimStart('.')), new XAttribute(ContentTypeAttributeName, image.ContentType)));
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), types);
@@ -914,7 +818,7 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
             return abstractNum;
         }
 
-        private static XDocument CreateRootRelationships()
+        private XDocument CreateRootRelationships()
         {
             XNamespace rel = "http://schemas.openxmlformats.org/package/2006/relationships";
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"),
@@ -922,7 +826,8 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                     new XElement(rel + RelationshipElementName,
                         new XAttribute("Id", "rId1"),
                         new XAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"),
-                        new XAttribute(TargetAttributeName, "word/document.xml"))));
+                        new XAttribute(TargetAttributeName, "word/document.xml")),
+                    _frontMatter is null ? null : WordFrontMatter.CreateRelationship()));
         }
 
         private XDocument CreateDocumentRelationships()
@@ -943,22 +848,29 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
                     new XAttribute("Id", FooterRelationshipId),
                     new XAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer"),
                     new XAttribute(TargetAttributeName, FooterFileName)));
-            foreach (Relationship relationship in _relationships)
-            {
-                var element = new XElement(rel + RelationshipElementName,
-                    new XAttribute("Id", relationship.Id),
-                    new XAttribute("Type", relationship.Type),
-                    new XAttribute(TargetAttributeName, relationship.Target));
-                if (relationship.External) element.Add(new XAttribute("TargetMode", "External"));
-                root.Add(element);
-            }
+            if (_hasNotes)
+                root.Add(new XElement(rel + RelationshipElementName,
+                    new XAttribute("Id", "rIdNotes"),
+                    new XAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes"),
+                    new XAttribute(TargetAttributeName, NotesFileName)));
+            root.Add(_relationships.Select(CreateRelationship));
             return new XDocument(new XDeclaration("1.0", XmlEncodingName, "yes"), root);
+        }
+
+        private static XElement CreateRelationship(Relationship relationship)
+        {
+            XNamespace rel = "http://schemas.openxmlformats.org/package/2006/relationships";
+            return new XElement(rel + RelationshipElementName,
+                new XAttribute("Id", relationship.Id),
+                new XAttribute("Type", relationship.Type),
+                new XAttribute(TargetAttributeName, relationship.Target),
+                relationship.External ? new XAttribute("TargetMode", "External") : null);
         }
 
         private string AddRelationship(string type, string target, bool external)
         {
             string id = "rId" + _nextRelationshipId++;
-            _relationships.Add(new Relationship(id, type, target, external));
+            (_writesNotes ? _noteRelationships : _relationships).Add(new Relationship(id, type, target, external));
             return id;
         }
 
@@ -988,23 +900,8 @@ public sealed partial class MarkdownToWordProcessor : MarkdownSingleFileProcesso
         private static bool IsWebUrl(string? value) =>
             Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-        private static string NormalizeDisplayGlyphs(string text) => text;
-
         private static string NormalizeNewlines(string value) =>
             value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
-
-        private static string StripHtml(string value)
-        {
-            var builder = new StringBuilder(value.Length);
-            bool inside = false;
-            foreach (char ch in value)
-            {
-                if (ch == '<') { inside = true; continue; }
-                if (ch == '>') { inside = false; continue; }
-                if (!inside) builder.Append(ch);
-            }
-            return builder.ToString().Trim();
-        }
 
         /// <summary>
         /// Templates name the Kai font after its file; Word knows it only by its family name and would show another font.

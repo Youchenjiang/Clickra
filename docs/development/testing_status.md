@@ -61,6 +61,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 還沒有人試過：用真正的 PowerPoint 開啟結果，以及在 Windows 與 Mac 實機執行。
 - 簡繁轉換（2026-12-30，`feat/chinese-conversion`）：`TestSuite.ChineseText` 以句子檢查兩個方向的用字與用詞、日文維持原樣、被切成幾段的詞，以及 PDF 翻譯的輸出；`TestSuite.ChineseDocuments` 檢查各種編碼、Markdown 與字幕不該動的部分、Word 檔的每個地方與格式、有密碼或壞掉的檔案，並用假的 Word 檢查呼叫的步驟、Word 沒轉到的地方與失敗後的備援。`verify_cli_parity.py` 在三個系統用打包好的命令列實際轉換 GBK、Big5 與 Word 檔。
   - 沒有自動測試：真正的 Word，以及用 LibreOffice 開啟舊的 `.doc`（開發時在 Linux 手動試過）。
+- Word 轉 Markdown（2026-12-30，`feat/word-to-markdown`）：`TestSuite.WordToMarkdown` 把包含 Markdown 每一種內容的檔案以四種範本轉成 Word 再轉回來，逐行比對；另外檢查清單、編號、標題、表格、公式、程式碼、欄位、註腳、圖片與看起來像 Markdown 的文字，以及 `.doc`、有密碼與壞掉的檔案。`TestSuite.MarkdownInlineText` 檢查轉 PDF 與 Word 時不會少字。`verify_cli_parity.py` 在三個系統用打包好的命令列轉過去再轉回來。
+  - 沒有自動測試：真正的 Word 存出的檔案，以及用 LibreOffice 開啟舊的 `.doc`（開發時在 Linux 手動試過）。
 - 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
@@ -111,6 +113,10 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 一份有頁首、頁尾、文字方塊、註腳與表格的 `.docx`，兩個方向各轉一次，每個地方都轉到，版面不變。
   - 一份舊的 `.doc`，存成 `.docx` 後能正常開啟。
   - 開著修訂記錄的文件，轉換後沒有多出一堆修訂。
+- **Word 與 Markdown 來回轉換**（[word_to_markdown_plan.md](../specs/word_to_markdown_plan.md)）：開發時只用 LibreOffice、pandoc 與 python-docx 做的檔案。要在裝有 Word 的 Windows 試：
+  - Markdown 轉成的 Word 檔（含註腳、連結與核取方塊）用 Word 開啟時沒有要求修復。
+  - 用 Word 改幾個字存檔，再轉回 Markdown，程式碼語言、圖片與分隔線還在。
+  - 幾份自己平常寫的 `.docx` 與一份 `.doc`，轉出的標題、清單與表格合理。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。

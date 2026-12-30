@@ -62,6 +62,7 @@ public static class ConvertCommandMetadata
         ["excel2pdf"] = new("excel", ExcelExtensions, 1, "cmd_excel_to_pdf"),
         ["md2pdf"] = new("markdown", MarkdownExtensions, 1, "cmd_md_to_pdf", OpensOptionsBeforeContextMenu: true),
         ["md2word"] = new("markdown", MarkdownExtensions, 1, "cmd_md_to_word", OpensOptionsBeforeContextMenu: true),
+        ["word2md"] = new("word", WordExtensions, 1, "cmd_word_to_md"),
         [CmdMergePdf] = new("pdf", PdfExtensions, 2, "cmd_merge_pdf"),
         [CmdCompressPdf] = new("pdf", PdfExtensions, 1, "cmd_compress_pdf"),
         ["translate-pdf"] = new("pdf", PdfExtensions, 1, "cmd_translate_pdf"),

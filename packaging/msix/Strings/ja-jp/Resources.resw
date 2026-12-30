@@ -78,6 +78,9 @@
   <data name="Menu_Md2Word" xml:space="preserve">
     <value>Word に変換</value>
   </data>
+  <data name="Menu_Word2Md" xml:space="preserve">
+    <value>Markdown に変換</value>
+  </data>
   <data name="Menu_ToTraditional" xml:space="preserve">
     <value>繁体字中国語に変換</value>
   </data>

@@ -31,6 +31,7 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 
 ### Markdown Documents
 - **Markdown to PDF / Word**: Convert `.md` and `.markdown` files while preserving headings, paragraphs, lists, quotes, code blocks, tables, links, and local relative images.
+- **Word to Markdown**: Turn Word documents (`.docx`, `.doc`) into Markdown with their headings, lists, tables, footnotes, formulas, and pictures. A document that Clickra made from Markdown becomes the same Markdown again.
 - **Document Templates & Options**: Choose built-in Default, Minimal, or Academic styles, or import a Word `.docx` template, with per-conversion paper size, text scaling, and code theme options.
 
 ### Simplified and Traditional Chinese
@@ -90,7 +91,7 @@ Download the file for your computer from [GitHub Releases](https://github.com/Yo
   3. If nothing opens, install FUSE (`sudo apt install fuse3` on Ubuntu and Debian), which Linux needs to open AppImage files.
   4. After you move the file, open Clickra once so the right-click menu finds it again. To remove Clickra, turn off the right-click menu in **Settings** and delete the file.
 - **Preview feature availability**:
-  - **Available**: Compress PDF, Merge PDF, Split PDF (with page thumbnails and zoom preview), PDF → Images (PNG/JPG/WebP with missing-glyph detection), PDF → PPTX, Print PDF (CUPS printers, paper/duplex capabilities, multi-up preview, and vector output), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Simplified ↔ Traditional Chinese, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP/GIF outputs; macOS also reads TIFF and HEIC/HEIF and saves HEIC where the system supports it), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
+  - **Available**: Compress PDF, Merge PDF, Split PDF (with page thumbnails and zoom preview), PDF → Images (PNG/JPG/WebP with missing-glyph detection), PDF → PPTX, Print PDF (CUPS printers, paper/duplex capabilities, multi-up preview, and vector output), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Word → Markdown, Simplified ↔ Traditional Chinese, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP/GIF outputs; macOS also reads TIFF and HEIC/HEIF and saves HEIC where the system supports it), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
   - **Not available on Linux**: HEIC output and TIFF/HEIC/HEIF image inputs.
 
 ### Standalone CLI Binaries (NativeAOT)

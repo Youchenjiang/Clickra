@@ -18,7 +18,9 @@ internal static class WordPropertyOrder
             "pStyle", "keepNext", "keepLines", "pageBreakBefore", "widowControl", "numPr", "pBdr", "shd", "tabs",
             "spacing", "ind", "jc", "outlineLvl", "rPr", "sectPr"
         ],
-        ["rPr"] = ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "color", "sz", "szCs", "u", "shd"],
+        ["rPr"] = [
+            "rStyle", "rFonts", "b", "bCs", "i", "iCs", "strike", "color", "sz", "szCs", "highlight", "u", "shd", "vertAlign"
+        ],
         ["tblPr"] = ["tblStyle", "tblW", "jc", "tblInd", "tblBorders", "shd", "tblLayout", "tblCellMar"],
         ["tblBorders"] = ["top", "left", "bottom", "right", "insideH", "insideV"],
         ["tcPr"] = ["tcW", "tcBorders", "shd", "tcMar", "vAlign"]
