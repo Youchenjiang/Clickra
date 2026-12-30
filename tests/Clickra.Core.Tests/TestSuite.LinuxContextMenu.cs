@@ -114,6 +114,30 @@ static partial class TestSuite
             }
         });
 
+        runner.Run("Linux context menu shows on folders in Dolphin, also after an update", () =>
+        {
+            string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
+            try
+            {
+                const string exe = "/opt/clickra/Clickra.Desktop";
+                LinuxContextMenuService.Install(exe, DefaultLinuxMenuTitle, tempHome);
+                string kdePath = Path.Combine(tempHome, "kio", "servicemenus", "clickra.desktop");
+                string installed = File.ReadAllText(kdePath);
+                Assert.True(installed.Contains("inode/directory;", StringComparison.Ordinal), "Dolphin needs the folder type listed.");
+
+                // The entry an earlier version wrote, for files only.
+                File.WriteAllText(kdePath, installed.Replace("inode/directory;", "", StringComparison.Ordinal));
+                Assert.True(LinuxContextMenuService.RefreshExecutablePathIfInstalled(exe, DefaultLinuxMenuTitle, tempHome),
+                    "An entry without folders is written again.");
+                Assert.Equal(installed, File.ReadAllText(kdePath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempHome))
+                    Directory.Delete(tempHome, recursive: true);
+            }
+        });
+
         runner.Run("Relaunch path is the AppImage file only when Clickra itself runs from the mounted folder", TestRelaunchPath);
 
         runner.RunGuard("Relaunch path: the desktop app never keeps the path of the running process",
