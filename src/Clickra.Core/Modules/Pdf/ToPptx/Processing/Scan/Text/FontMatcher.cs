@@ -63,13 +63,15 @@ internal sealed class FontMatcher
     {
         if (samples.Count == 0)
             return null;
-        FontMatch[] matches = (eastAsian ? _eastAsian : _latin)
-            .Where(entry => entry.IsBold == bold)
-            .AsParallel()
-            .Select(entry => new FontMatch(entry.Family, entry.IsHeavy, Score(entry, samples, eastAsian), entry.Painter))
-            .ToArray();
-        if (matches.Length == 0)
+        Entry[] entries = (eastAsian ? _eastAsian : _latin).Where(entry => entry.IsBold == bold).ToArray();
+        if (entries.Length == 0)
             return null;
+        var matches = new FontMatch[entries.Length];
+        Parallel.For(0, entries.Length, index =>
+        {
+            Entry entry = entries[index];
+            matches[index] = new FontMatch(entry.Family, entry.IsHeavy, Score(entry, samples, eastAsian), entry.Painter);
+        });
         FontMatch best = matches.MaxBy(match => match.Score);
         return best.Score < LowestScore ? null : best;
     }
