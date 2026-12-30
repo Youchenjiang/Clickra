@@ -206,6 +206,35 @@ static partial class TestSuite
                 Assert.Equal("Beta Content", File.ReadAllText(fA));
             }));
 
+        runner.Run("BatchRename: A swap that fails halfway puts every name back", () =>
+            RunInTempDir("clickra_test_rename_undo", tempDir =>
+            {
+                string first = Path.Combine(tempDir, "first.txt");
+                string second = Path.Combine(tempDir, "second.txt");
+                string third = Path.Combine(tempDir, "third.txt");
+                File.WriteAllText(first, "1");
+                File.WriteAllText(second, "2");
+                File.WriteAllText(third, "3");
+
+                // The third name points into a folder that does not exist, so the last step cannot succeed.
+                var plan = new BatchRenamePlan(
+                [
+                    new(first, "first.txt", "second.txt", second, RenameItemStatus.Valid),
+                    new(second, "second.txt", "first.txt", first, RenameItemStatus.Valid),
+                    new(third, "third.txt", "lost.txt", Path.Combine(tempDir, "missing", "lost.txt"), RenameItemStatus.Valid)
+                ]);
+                var result = BatchRenameExecutor.ExecuteAsync(plan, language: "en-US").GetAwaiter().GetResult();
+
+                Assert.False(result.Succeeded, "The run must report the failure.");
+                Assert.Equal(0, result.RenamedFiles.Count);
+                Assert.True(result.Errors.Single().Contains("“third.txt”", StringComparison.Ordinal),
+                    $"The error must name the file that failed, got '{result.Errors[0]}'.");
+                Assert.Equal("1", File.ReadAllText(first));
+                Assert.Equal("2", File.ReadAllText(second));
+                Assert.Equal("3", File.ReadAllText(third));
+                Assert.Equal(3, Directory.GetFileSystemEntries(tempDir).Length);
+            }));
+
         runner.Run("BatchRename: BatchRenameUseCase resolves directory inputs", () =>
             RunInTempDir("clickra_test_rename_dir", tempDir =>
             {
