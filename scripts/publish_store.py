@@ -231,15 +231,10 @@ def save_section(parsed, section, content_lines):
 
 
 def parse_listing_items(content, item_limit=None):
-    items = [line.strip() for line in content.split('\n') if not is_ignored_listing_line(line)]
-    items = [line[1:].strip() if line.startswith('-') else line for line in items]
+    """Only bullets are items, so hints such as "*(Max 7)*" stay out of the listing."""
+    lines = [line.strip() for line in content.split('\n')]
+    items = [line[2:].strip() for line in lines if line.startswith('- ')]
     return items[:item_limit] if item_limit else items
-
-
-def is_ignored_listing_line(line):
-    return (not line.strip() or line.strip().startswith('*')
-            or ('(' in line and ')' in line)
-            or ('（' in line and '）' in line))
 
 def add_missing_zh_cn(listings):
     existing_langs = [l.lower() for l in listings.keys()]

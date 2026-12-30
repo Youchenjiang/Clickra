@@ -60,5 +60,25 @@ class VerifyCommitStatusTests(unittest.TestCase):
         self.assertIsNone(result)
 
 
+class ParseListingTests(unittest.TestCase):
+    def test_bullets_keep_parentheses_and_hints_are_left_out(self):
+        parsed = publish_store.parse_listing_lines([
+            "## Product Features\n",
+            "*(Max 20, displayed as bullet points)*\n",
+            "- Rename many files (numbering, find and replace)\n",
+            "- 一括変更（連番、検索と置換）\n",
+            "\n",
+            "## Keywords\n",
+            "*(Max 7)*\n",
+            "- merge pdf\n",
+        ])
+
+        self.assertEqual(parsed["features"], [
+            "Rename many files (numbering, find and replace)",
+            "一括変更（連番、検索と置換）",
+        ])
+        self.assertEqual(parsed["keywords"], ["merge pdf"])
+
+
 if __name__ == "__main__":
     unittest.main()
