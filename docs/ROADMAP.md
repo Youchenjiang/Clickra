@@ -770,7 +770,7 @@ flowchart TD
 
 | **PDF 導出轉檔** | PDF → Image (PNG/JPG/WEBP/長圖) | 🟡 階段一頁面匯出已支援 | `[F2-10]` | 原生 Direct2D/WIC，免重型依賴 (v3.17.0 頁面批次匯出) |
 
-| **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已實作，待發布 | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
+| **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已支援 (v4.3.0.0) | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
 
 | **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | MyMemory / OpenAI 相容介面 / DeepL API 安全遷移 |
 
