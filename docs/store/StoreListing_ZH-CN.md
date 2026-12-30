@@ -8,7 +8,7 @@
 搞定啦：右键转换文件
 
 ## Description
-右键单击文件，直接转换格式。搞定啦（安装后的名称是 Clickra）可以把 Word、Excel、PPT 转成 PDF，合并、拆分、压缩 PDF，也可以转换图片格式，不用另外打开程序。
+右键单击文件，直接转换格式。搞定啦（英文名称是 Clickra）可以把 Word、Excel、PPT 转成 PDF，合并、拆分、压缩 PDF，也可以转换图片格式，不用另外打开程序。
 
 文件留在你的电脑里。无需上传、无需注册、没有水印。
 
@@ -91,7 +91,7 @@ Clickra
 ## Screenshots
 *(最多 10 张，按这里的顺序显示。格式是“文件名: 说明”，说明最多 200 字)*
 - cn-actions.png: 把文件拖进窗口，选择要做什么
-- cn-main.png: 也可以在资源管理器中右键单击文件，选择 Clickra
+- cn-main.png: 也可以在资源管理器中右键单击文件，选择“搞定啦”
 - cn-merge.png: PDF 合并，顺序自己排
 - cn-split.png: PDF 拆分，在页面之间点一下就切开
 - cn-markdown.png: Markdown 转 PDF，有双栏的学术论文模板
