@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Clickra.Core.Application;
 using Clickra.Core.Modules.File.BatchRename.Application;
 using Clickra.Core.Modules.File.BatchRename.Domain;
 using Clickra.Core.Modules.File.BatchRename.Processing;
@@ -295,5 +296,164 @@ static partial class TestSuite
             Assert.True(transformed.EndsWith("_invoice.pdf"), "Transformed name should end with '_invoice.pdf'.");
             Assert.Equal(8 + 1 + "invoice.pdf".Length, transformed.Length);
         });
+
+        RegisterFolderRenameTests(runner);
+    }
+
+    private static void RegisterFolderRenameTests(TestRunner runner)
+    {
+        runner.Run("BatchRename: Selected folders are renamed themselves, not the files in them", () =>
+            RunInTempDir("clickra_test_rename_folders", tempDir =>
+            {
+                string[] folders = ["第 10 週", "第 2 週", "v1.2"];
+                foreach (string name in folders)
+                {
+                    Directory.CreateDirectory(Path.Combine(tempDir, name));
+                    File.WriteAllText(Path.Combine(tempDir, name, "note.txt"), name);
+                }
+
+                var targets = BatchRenameUseCase.ResolveTargets(
+                    folders.Select(name => Path.Combine(tempDir, name) + Path.DirectorySeparatorChar));
+                Assert.Equal("v1.2|第 2 週|第 10 週", string.Join('|', targets.Select(Path.GetFileName)));
+
+                var opts = new BatchRenameOptions(
+                    Numbering: new NumberingOptions(Position: InsertPosition.Prefix),
+                    ExtensionMode: ExtensionTransformMode.Custom,
+                    CustomExtension: "pdf");
+                var plan = BatchRenameEngine.GeneratePlan(targets, opts);
+                Assert.True(plan.Items.All(item => item.IsFolder), "Every item is a folder.");
+                var result = BatchRenameExecutor.ExecuteAsync(plan).GetAwaiter().GetResult();
+
+                Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+                Assert.Equal("v1.2", File.ReadAllText(Path.Combine(tempDir, "01_v1.2", "note.txt")));
+                Assert.Equal("第 2 週", File.ReadAllText(Path.Combine(tempDir, "02_第 2 週", "note.txt")));
+                Assert.Equal("第 10 週", File.ReadAllText(Path.Combine(tempDir, "03_第 10 週", "note.txt")));
+                Assert.Equal(3, Directory.GetFileSystemEntries(tempDir).Length);
+            }));
+
+        runner.Run("BatchRename: Folders and files see each other's names as taken", () =>
+            RunInTempDir("clickra_test_rename_folder_conflict", tempDir =>
+            {
+                string folder = Path.Combine(tempDir, "draft");
+                Directory.CreateDirectory(folder);
+                Directory.CreateDirectory(Path.Combine(tempDir, "final"));
+                File.WriteAllText(Path.Combine(tempDir, "draft.txt"), "file");
+
+                var toExisting = BatchRenameEngine.GeneratePlan(
+                    [folder], new BatchRenameOptions(Replace: new ReplaceOptions("draft", "final")));
+                Assert.True(toExisting.Items[0].Status == RenameItemStatus.ConflictExistingFile, "A folder with that name exists.");
+
+                var toFile = BatchRenameEngine.GeneratePlan([folder], new BatchRenameOptions(Suffix: ".txt"));
+                Assert.True(toFile.Items[0].Status == RenameItemStatus.ConflictExistingFile, "A file with that name exists.");
+
+                var missing = BatchRenameEngine.GeneratePlan([Path.Combine(tempDir, "gone")], new BatchRenameOptions(Prefix: "x"));
+                Assert.True(missing.Items[0].Status == RenameItemStatus.MissingSourceFile, "A missing folder is reported.");
+            }));
+
+        runner.Run("BatchRename: Folders can trade names, and change only their case", () =>
+            RunInTempDir("clickra_test_rename_folder_swap", tempDir =>
+            {
+                string alpha = Path.Combine(tempDir, "alpha");
+                string beta = Path.Combine(tempDir, "beta");
+                Directory.CreateDirectory(alpha);
+                Directory.CreateDirectory(beta);
+                File.WriteAllText(Path.Combine(alpha, "in.txt"), "alpha");
+                File.WriteAllText(Path.Combine(beta, "in.txt"), "beta");
+
+                var swap = new BatchRenamePlan(
+                [
+                    new(alpha, "alpha", "beta", beta, RenameItemStatus.Valid, IsFolder: true),
+                    new(beta, "beta", "alpha", alpha, RenameItemStatus.Valid, IsFolder: true)
+                ]);
+                var result = BatchRenameExecutor.ExecuteAsync(swap).GetAwaiter().GetResult();
+                Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+                Assert.Equal("beta", File.ReadAllText(Path.Combine(alpha, "in.txt")));
+                Assert.Equal("alpha", File.ReadAllText(Path.Combine(beta, "in.txt")));
+
+                var upper = BatchRenameEngine.GeneratePlan([alpha], new BatchRenameOptions(CaseTransform: CaseTransformMode.UpperCase));
+                var upperResult = BatchRenameExecutor.ExecuteAsync(upper).GetAwaiter().GetResult();
+                Assert.True(upperResult.Succeeded, string.Join("; ", upperResult.Errors));
+                Assert.True(Directory.GetDirectories(tempDir).Select(Path.GetFileName).Contains("ALPHA"), "The folder is now in upper case.");
+            }));
+
+        runner.Run("BatchRename: A folder is renamed together with a folder and a file inside it", () =>
+            RunInTempDir("clickra_test_rename_nested", tempDir =>
+            {
+                string outer = Path.Combine(tempDir, "outer");
+                string inner = Path.Combine(outer, "inner");
+                string file = Path.Combine(inner, "file.txt");
+                Directory.CreateDirectory(inner);
+                File.WriteAllText(file, "deep");
+
+                var targets = BatchRenameUseCase.ResolveTargets([outer, inner, file]);
+                var plan = BatchRenameEngine.GeneratePlan(targets, new BatchRenameOptions(Prefix: "new_"));
+                var result = BatchRenameExecutor.ExecuteAsync(plan).GetAwaiter().GetResult();
+
+                Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+                string moved = Path.Combine(tempDir, "new_outer", "new_inner", "new_file.txt");
+                Assert.Equal("deep", File.ReadAllText(moved));
+                Assert.True(result.RenamedFiles.Any(r => r.OldPath == file && r.NewPath == moved),
+                    "The result must say where the file is after its folders were renamed.");
+            }));
+
+        runner.Run("BatchRename: Folders go back to their names when a later one fails or the run is cancelled", () =>
+            RunInTempDir("clickra_test_rename_folder_undo", tempDir =>
+            {
+                string outer = Path.Combine(tempDir, "outer");
+                string inner = Path.Combine(outer, "inner");
+                string blocked = Path.Combine(tempDir, "blocked");
+                Directory.CreateDirectory(inner);
+                Directory.CreateDirectory(blocked);
+                var plan = new BatchRenamePlan(
+                [
+                    new(inner, "inner", "inner2", Path.Combine(outer, "inner2"), RenameItemStatus.Valid, IsFolder: true),
+                    new(outer, "outer", "outer2", Path.Combine(tempDir, "outer2"), RenameItemStatus.Valid, IsFolder: true),
+                    new(blocked, "blocked", "x", Path.Combine(tempDir, "missing", "x"), RenameItemStatus.Valid, IsFolder: true)
+                ]);
+
+                var failed = BatchRenameExecutor.ExecuteAsync(plan).GetAwaiter().GetResult();
+                Assert.False(failed.Succeeded, "The last folder has nowhere to go.");
+                Assert.True(Directory.Exists(inner) && Directory.Exists(blocked), "Every folder is back under its own name.");
+
+                using var cancellation = new CancellationTokenSource();
+                var cancelAfterFirst = new CallbackProgress<BatchRenameProgress>(_ => cancellation.Cancel());
+                bool cancelled = false;
+                try
+                {
+                    BatchRenameExecutor.ExecuteAsync(plan, cancelAfterFirst, cancellation.Token).GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                }
+                Assert.True(cancelled, "Cancelling between two folders stops the run.");
+                Assert.True(Directory.Exists(inner) && Directory.Exists(outer), "Cancelling puts the first folder back too.");
+            }));
+
+        runner.Run("BatchRename: The use case renames folders and the command line keeps renaming the files in them", () =>
+            RunInTempDir("clickra_test_rename_usecase_folder", tempDir =>
+            {
+                string folder = Path.Combine(tempDir, "photos");
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "a.jpg"), "a");
+
+                Assert.Equal("a.jpg", Path.GetFileName(BatchRenameUseCase.ResolveTargetFiles([folder]).Single()));
+
+                var useCase = new BatchRenameUseCase();
+                ConversionPlan plan = useCase.Plan(new ConversionRequest(
+                    BatchRenameUseCase.CommandName,
+                    [folder],
+                    new Dictionary<string, object> { ["options"] = new BatchRenameOptions(Prefix: "2026_") }));
+                ConversionResult result = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
+
+                Assert.True(result.Status == ConversionResultStatus.Succeeded, result.Error ?? "The folder must be renamed.");
+                Assert.True(File.Exists(Path.Combine(tempDir, "2026_photos", "a.jpg")), "The file moves along with its folder, under its own name.");
+            }));
+    }
+
+    /// <summary>Reports at once on the calling thread, unlike Progress, so a test can act between two steps.</summary>
+    private sealed class CallbackProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }
