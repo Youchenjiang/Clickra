@@ -112,10 +112,10 @@ public static class BatchRenameExecutor
             return new BatchRenameResult(true, renamed.Count, renamed, []);
         }
 
-        private static void Move(string from, string to)
+        private static void Move(string source, string target)
         {
-            if (Directory.Exists(from)) Directory.Move(from, to);
-            else System.IO.File.Move(from, to);
+            if (Directory.Exists(source)) Directory.Move(source, target);
+            else System.IO.File.Move(source, target);
         }
 
         /// <summary>Notes where the items are now, and follows the ones inside a folder that has just been renamed.</summary>
