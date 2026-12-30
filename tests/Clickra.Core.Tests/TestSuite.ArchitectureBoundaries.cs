@@ -459,6 +459,7 @@ static partial class TestSuite
             Path.Combine("Doc", "Ppt"),
             Path.Combine("Doc", "MarkdownPdf"),
             Path.Combine("Doc", "MarkdownWord"),
+            Path.Combine("Doc", "WordMarkdown"),
             Path.Combine("File", "BatchRename"),
             Path.Combine("Img", ArchitectureCompressionSubmodule),
             Path.Combine("Img", "FormatConvert"),
@@ -628,7 +629,8 @@ static partial class TestSuite
                 ["MarkdownWord"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["Ppt"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 [ArchitectureSharedDirectory] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, ArchitectureInfrastructureDirectory },
-                ["Word"] = new(appAndProc, StringComparer.OrdinalIgnoreCase)
+                ["Word"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
+                ["WordMarkdown"] = new(appAndProc, StringComparer.OrdinalIgnoreCase)
             },
             ["File"] = new(StringComparer.OrdinalIgnoreCase)
             {
