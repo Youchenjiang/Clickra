@@ -155,7 +155,7 @@ static partial class TestSuite
 
         string[] directRun = [
             CompressPdfCommand, "merge-pdf", "decrypt-pdf", "translate-pdf",
-            "ppt2pdf", "word2pdf", "excel2pdf",
+            "ppt2pdf", "word2pdf", "excel2pdf", "to-traditional", "to-simplified",
             "img2pdf", "img-merge", "img-stitch", "img-compress",
             "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic"
         ];

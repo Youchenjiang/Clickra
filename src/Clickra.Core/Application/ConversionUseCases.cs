@@ -5,6 +5,7 @@ using Clickra.Core.Modules.Img.FormatConvert.Application;
 using Clickra.Core.Modules.Img.Merge.Application;
 using Clickra.Core.Modules.Img.Stitch.Application;
 using Clickra.Core.Modules.Img.ToPdf.Application;
+using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.MarkdownPdf.Application;
 using Clickra.Core.Modules.Doc.MarkdownWord.Application;
 using Clickra.Core.Modules.Doc.Excel.Application;
@@ -32,6 +33,8 @@ public static class ConversionUseCases
         new IConversionUseCase[]
         {
             new BatchRenameUseCase(Settings),
+            new ChineseConversionUseCase(ChineseConversionUseCase.TraditionalCommand, Settings),
+            new ChineseConversionUseCase(ChineseConversionUseCase.SimplifiedCommand, Settings),
             new CompressPdfUseCase(Settings),
             new DecryptPdfUseCase(Settings),
             new ExcelToPdfUseCase(Settings),

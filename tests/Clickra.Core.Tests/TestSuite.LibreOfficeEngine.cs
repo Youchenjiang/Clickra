@@ -217,7 +217,7 @@ static partial class TestSuite
             Assert.True(!LibreOfficeHelper.CanConvert("Pdf"), "Expected PDF to be unsupported.");
 
             Assert.Throws<NotSupportedException>(() =>
-                LibreOfficeHelper.ExportToPdf(
+                LibreOfficeHelper.Convert(
                     new OfficeConversionRequest("Pdf", "input.pdf", "output.pdf", 0, 1),
                     new OfficeConversionSettings(
                         ClickraSettings.DefaultOfficeEngineAuto,

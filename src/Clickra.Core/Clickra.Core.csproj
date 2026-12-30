@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\Locales\*.json" />
+    <EmbeddedResource Include="Resources\Chinese\*.txt" />
   </ItemGroup>
 
   <ItemGroup>

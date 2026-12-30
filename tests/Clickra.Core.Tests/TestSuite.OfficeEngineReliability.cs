@@ -422,7 +422,7 @@ static partial class TestSuite
             return IsReadyResult;
         }
 
-        public void ConvertToPdf(
+        public void Convert(
             OfficeConversionRequest request,
             OfficeConversionSettings settings,
             Action<int, int, string>? onProgress,

@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.4.0.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.5.0.0。
 
 ---
 
@@ -15,8 +15,8 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 在文件夹上点击右键，就能直接转换里面的文件，不必先打开文件夹全选。子文件夹不会一起转换。
-- 选取多个文件夹可以批量重命名，也可以和文件一起改；有一个改不了时，全部恢复原来的名称。
+- 新增简繁转换：Word 文件、文本文件、Markdown 与字幕，点击右键就能转成简体或繁体中文，结果另存为新文件。
+- 根据整个词选字，用词也会换成当地的说法，例如「軟體」变成「软件」。Word 文件的排版不变，也能读取旧的 Big5 与 GBK 文本文件。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
@@ -29,6 +29,7 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 - 多个 PDF 文件快速合并
 - PDF 论文翻译，支持公式保护与自定义 AI 引擎
 - Markdown 转 PDF 与 Word
+- 简体与繁体中文互转：Word、文本文件、Markdown、字幕
 - PDF 转成可编辑的 PPTX，扫描页自动识别文字
 - 图片格式互转：JPG、PNG、WebP、GIF、HEIC
 - 图片垂直长图拼接与封装 PDF

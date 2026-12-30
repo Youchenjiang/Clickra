@@ -33,6 +33,10 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 - **Markdown to PDF / Word**: Convert `.md` and `.markdown` files while preserving headings, paragraphs, lists, quotes, code blocks, tables, links, and local relative images.
 - **Document Templates & Options**: Choose built-in Default, Minimal, or Academic styles, or import a Word `.docx` template, with per-conversion paper size, text scaling, and code theme options.
 
+### Simplified and Traditional Chinese
+- **Convert either way**: Convert Word documents (`.docx`, `.doc`), plain text, Markdown, and subtitles (SRT, VTT, ASS). Characters are chosen by the whole word, and wording can change to what people say locally (软件 becomes 軟體).
+- **Layout stays the same**: Uses the converter of Microsoft Word when it is installed, and otherwise a built-in dictionary directly on the document. Reads older Big5 and GBK text files and saves UTF-8.
+
 ### PDF Tools
 - **Compress**: Shrink PDF file size with a 4-stop quality slider.
 - **Merge**: Combine multiple PDFs into one document in custom order.
@@ -54,7 +58,7 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 - Rename files and folders with sequential numbering, prefix/suffix, search & replace (plain text or regex), timestamps, case transforms, extension edits, and cyclic swap safety (`A ⇄ B`).
 
 ### Local-First & Privacy
-- **100% Local Processing for Core Operations**: PDF merging, splitting, compression, decryption, PPTX conversion (including text recognition), Office-to-PDF conversion, image conversion, compression, and stitching are performed 100% locally on your device.
+- **100% Local Processing for Core Operations**: PDF merging, splitting, compression, decryption, PPTX conversion (including text recognition), Office-to-PDF conversion, Chinese script conversion, image conversion, compression, and stitching are performed 100% locally on your device.
 - **Zero Collection or Telemetry**: Clickra does not collect or transmit any personal information, telemetry, analytics data, or usage logs to external servers. Conversion history (`history.log`) and diagnostic logs (`logs/`) are stored strictly locally on your device.
 - **Explicit Network Operations**: Only optional **PDF Translation** (`translate-pdf`), the optional **On-Demand LibreOffice Download** in Settings, and the one-time download of a **text recognition model** (about 27 MB; your documents are not uploaded) when a scanned PDF is first converted to PPTX connect to external services. See [PRIVACY.md](PRIVACY.md) for details.
 
@@ -86,7 +90,7 @@ Download the file for your computer from [GitHub Releases](https://github.com/Yo
   3. If nothing opens, install FUSE (`sudo apt install fuse3` on Ubuntu and Debian), which Linux needs to open AppImage files.
   4. After you move the file, open Clickra once so the right-click menu finds it again. To remove Clickra, turn off the right-click menu in **Settings** and delete the file.
 - **Preview feature availability**:
-  - **Available**: Compress PDF, Merge PDF, Split PDF (with page thumbnails and zoom preview), PDF → Images (PNG/JPG/WebP with missing-glyph detection), PDF → PPTX, Print PDF (CUPS printers, paper/duplex capabilities, multi-up preview, and vector output), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP/GIF outputs; macOS also reads TIFF and HEIC/HEIF and saves HEIC where the system supports it), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
+  - **Available**: Compress PDF, Merge PDF, Split PDF (with page thumbnails and zoom preview), PDF → Images (PNG/JPG/WebP with missing-glyph detection), PDF → PPTX, Print PDF (CUPS printers, paper/duplex capabilities, multi-up preview, and vector output), Unlock PDF, Translate PDF, Markdown → PDF, Markdown → Word, Simplified ↔ Traditional Chinese, Image → PDF, Merge Images, Stitch Images, Compress Images, Convert Image Format (JPEG/PNG/WebP/GIF/BMP inputs → PNG/JPG/WebP/GIF outputs; macOS also reads TIFF and HEIC/HEIF and saves HEIC where the system supports it), Batch Rename, Word / Excel / PPT → PDF when LibreOffice is installed, and right-click integration preview (macOS Finder **Services → Process with Clickra**; Linux file manager toggle in **Settings** for GNOME Files/Nautilus, Nemo, KDE Dolphin, and Thunar).
   - **Not available on Linux**: HEIC output and TIFF/HEIC/HEIF image inputs.
 
 ### Standalone CLI Binaries (NativeAOT)

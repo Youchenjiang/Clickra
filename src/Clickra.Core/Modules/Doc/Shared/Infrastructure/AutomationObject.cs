@@ -61,6 +61,19 @@ internal sealed class AutomationObject : IOfficeObject
         return ReadObject(name, value);
     }
 
+    public IOfficeObject? GetOptionalObject(string name)
+    {
+        using DispatchVariant value = Invoke(name, PropertyGetFlag, Array.Empty<object>());
+        return value.ObjectPointer == 0 ? null : ReadObject(name, value);
+    }
+
+    public IOfficeObject GetItem(int index)
+    {
+        // Office declares Item as a method in some lists and as a property in others, so both are allowed.
+        using DispatchVariant value = Invoke("Item", MethodFlag | PropertyGetFlag, [index]);
+        return ReadObject("Item", value);
+    }
+
     public int GetInt32(string name)
     {
         using DispatchVariant value = Invoke(name, PropertyGetFlag, Array.Empty<object>());

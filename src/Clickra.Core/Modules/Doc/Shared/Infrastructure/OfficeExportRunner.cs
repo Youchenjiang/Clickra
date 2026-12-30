@@ -47,7 +47,7 @@ internal sealed class OfficeExportRunner
             throw new NotSupportedException(Localization.Format("error_office_unsupported", language, ("app", request.AppType)));
 
         cancellationToken.ThrowIfCancellationRequested();
-        bool outputExisted = System.IO.File.Exists(request.OutputPdfPath);
+        bool outputExisted = System.IO.File.Exists(request.OutputPath);
         var export = new OfficeDocumentExport(
             request,
             _processes,
@@ -60,11 +60,11 @@ internal sealed class OfficeExportRunner
         catch
         {
             if (!outputExisted)
-                DeleteUnfinishedOutput(request.OutputPdfPath);
+                DeleteUnfinishedOutput(request.OutputPath);
             throw;
         }
 
-        if (!System.IO.File.Exists(request.OutputPdfPath))
+        if (!System.IO.File.Exists(request.OutputPath))
             throw new InvalidOperationException(Localization.Format("error_office_output_missing", language, ("app", request.AppType)));
     }
 

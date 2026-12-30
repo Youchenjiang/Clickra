@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.File.BatchRename.Application;
 using Clickra.Core.Modules.File.BatchRename.Domain;
@@ -31,6 +32,8 @@ static partial class TestSuite
     {
         runner.Run("Batch 2 options: ActionOptionsViewModel builds compression and pdf2img options", TestActionOptionsCompressionAndPdfToImage);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds pdf2pptx options without settings defaults", TestActionOptionsPdfToPptx);
+        runner.Run("Batch 2 options: ActionOptionsViewModel picks the direction and the wording for Chinese", TestActionOptionsChinese);
+        runner.Run("Batch 2 workspaces: the Chinese card opens for text files and in the direction of a repeated task", TestChineseCard);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds translate and decrypt options", TestActionOptionsTranslateAndDecrypt);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds image format and markdown options", TestActionOptionsImageFormatsAndMarkdown);
         runner.Run("Batch 2 options: ActionOptionsViewModel print preserves printer selection after discovery", TestActionOptionsPrintDiscoveryAndOptions);
@@ -112,6 +115,51 @@ static partial class TestSuite
         Assert.Equal("", options.SlidePages);
     }
 
+    private static void TestActionOptionsChinese()
+    {
+        const string card = ChineseConversionUseCase.TraditionalCommand;
+        var options = new ActionOptionsViewModel();
+        options.Reset(card);
+        Assert.True(options.IsChinese && options.IsReady && !options.HasDefaults, "The action needs no choice and has no default to save.");
+        Assert.True(options.Build()[ChineseConversionOptions.WordingKey] is true, "The words change too unless the user says otherwise.");
+
+        options.ChineseTargetIndex = 0;
+        Assert.Equal(ChineseConversionUseCase.TraditionalCommand, options.ResolveCommand(card));
+        string traditionalHint = options.LocalWordsHint;
+        options.ChineseTargetIndex = 1;
+        options.UseLocalWords = false;
+        Assert.Equal(ChineseConversionUseCase.SimplifiedCommand, options.ResolveCommand(card));
+        Assert.True(options.LocalWordsHint != traditionalHint, "The example follows the direction.");
+        Assert.True(options.Build()[ChineseConversionOptions.WordingKey] is false, "The choice is passed on.");
+        options.SetTargetFromCommand(ChineseConversionUseCase.TraditionalCommand);
+        Assert.Equal(0, options.ChineseTargetIndex);
+    }
+
+    private static void TestChineseCard()
+    {
+        string directory = Directory.CreateTempSubdirectory("clickra-chinese-card").FullName;
+        try
+        {
+            string subtitles = Path.Combine(directory, "movie.srt");
+            string document = Path.Combine(directory, "report.docx");
+            File.WriteAllText(subtitles, "1");
+            File.WriteAllText(document, "stub");
+            RunOnUiThread(_ =>
+            {
+                var convert = new MainWindowViewModel().Convert;
+                Assert.True(convert.PrepareRerun(ChineseConversionUseCase.SimplifiedCommand, [subtitles, document]), "Both files can be converted.");
+                Assert.Equal(ChineseConversionUseCase.TraditionalCommand, convert.SelectedAction?.Command);
+                Assert.Equal(1, convert.Options.ChineseTargetIndex);
+                Assert.True(convert.CanStart, "Nothing else has to be chosen.");
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static void TestActionOptionsTranslateAndDecrypt()
     {
         string prevEngine = SettingsController.TranslateEngine;
@@ -174,11 +222,11 @@ static partial class TestSuite
             Assert.True(!options.ImageFormatAllowed[0] && options.ImageFormatAllowed[1] && options.ImageFormatAllowed[2] &&
                         !options.ImageFormatAllowed[3] && !options.ImageFormatAllowed[4],
                 "Incompatible image formats (PNG, GIF, HEIC) must be marked disallowed while JPG and WebP remain allowed.");
-            options.SetImageFormatFromCommand("img-to-webp");
+            options.SetTargetFromCommand("img-to-webp");
             Assert.Equal("img-to-webp", options.ResolveCommand("img-to-png"));
 
             // Platform capability override for Linux image format restrictions (GIF allowed, HEIC disabled)
-            options.SetImageFormatFromCommand("img-to-heic");
+            options.SetTargetFromCommand("img-to-heic");
             options.SetAllowedImageFormats(_ => true, DesktopPlatform.Linux);
             Assert.True(options.HasPlatformDisabledImageFormats && options.ImageFormatIndex == -1
                         && options.ImageFormatAllowed[3] && !options.ImageFormatAllowed[4]

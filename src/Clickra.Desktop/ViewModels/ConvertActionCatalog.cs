@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Shared;
 using Clickra.Desktop.L10n;
@@ -16,7 +17,18 @@ public static class ConvertActionCatalog
     private const string TranslateGeometry = "M4,6 H14 M9,4 V6 M6,6 C6,10 9,14 13,16 M9,11 C7,13 5,14 3,15 M15,10 L19,20 M17,16 H21";
     private const string DecryptGeometry = "M7,11 V7 A5,5 0 0 1 17,7 V11 M5,11 H19 V21 H5 Z";
     private const string PrintGeometry = "M6,9 V3 H18 V9 M6,18 H18 V21 H6 Z M4,9 H20 V17 H4 Z";
+    private const string ChineseGeometry = "M4,5 H14 M9,5 V9 M5,9 H13 V14 H5 Z M9,14 V20 M16,11 H21 M18,8 L21,11 L18,14 M21,18 H16 M19,15 L16,18 L19,21";
     private const string RenameGeometry = "M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 Z";
+
+    /// <summary>
+    /// The card a command belongs to. The five image formats share one card, and so do the two directions between
+    /// Simplified and Traditional Chinese.
+    /// </summary>
+    public static string GetCardCommand(string command)
+    {
+        IReadOnlyList<string>[] cards = [ContextMenuVisibility.ImageFormatCommands, ContextMenuVisibility.ChineseCommands];
+        return cards.FirstOrDefault(card => card.Contains(command, StringComparer.OrdinalIgnoreCase))?[0] ?? command;
+    }
 
     private static string ToPdfTitle => Strings.T("ui_catalog_convert_to_pdf");
 
@@ -46,6 +58,7 @@ public static class ConvertActionCatalog
             Build("ppt2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_presentations_into_pdfs"), "PPT → PDF", DocGeometry),
             Build("md2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_markdown_into_pdf"), "MD → PDF", DocGeometry),
             Build("md2word", Strings.T("ui_catalog_convert_to_word"), Strings.T("ui_catalog_turn_markdown_into_word"), "MD → Word", DocGeometry),
+            Build("to-traditional", Strings.T("ui_feature_convert_chinese"), Strings.T("ui_catalog_convert_to_the_other_chinese"), Strings.T("ui_feature_convert_chinese"), ChineseGeometry),
             Build("img2pdf", Strings.T("ui_catalog_convert_each_to_pdf"), Strings.T("ui_catalog_turn_each_image_into_its"), Strings.T("ui_feature_images_to_pdf"), DocGeometry),
             Build("img-merge", Strings.T("ui_catalog_combine_into_one_pdf"), Strings.T("ui_catalog_put_these_images_into_one"), Strings.T("ui_feature_merge_images"), MergeGeometry),
             Build("img-stitch", Strings.T("ui_catalog_stitch_into_a_long_image"), Strings.T("ui_catalog_join_images_top_to_bottom"), Strings.T("ui_feature_stitch_images"), ImgGeometry),

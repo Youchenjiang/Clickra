@@ -453,6 +453,7 @@ static partial class TestSuite
     {
         string[] conversionModules =
         {
+            Path.Combine("Doc", "ChineseText"),
             Path.Combine("Doc", "Word"),
             Path.Combine("Doc", "Excel"),
             Path.Combine("Doc", "Ppt"),
@@ -621,6 +622,7 @@ static partial class TestSuite
         {
             ["Doc"] = new(StringComparer.OrdinalIgnoreCase)
             {
+                ["ChineseText"] = new(appAndProc, StringComparer.OrdinalIgnoreCase) { ArchitectureInfrastructureDirectory },
                 ["Excel"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["MarkdownPdf"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["MarkdownWord"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
@@ -2241,7 +2243,7 @@ static partial class TestSuite
 
     private static void TestProductUseCaseCatalogOwnsMigratedCommands()
     {
-        string[] productCommands = new[] { "pdf", "word", "excel", "ppt", "markdown", "image" }
+        string[] productCommands = new[] { "pdf", "word", "excel", "ppt", "markdown", "image", "text" }
             .SelectMany(ConvertCommandMetadata.GetCommandsForType)
             .Append(Clickra.Core.Modules.File.BatchRename.Application.BatchRenameUseCase.CommandName)
             .Distinct(StringComparer.OrdinalIgnoreCase)

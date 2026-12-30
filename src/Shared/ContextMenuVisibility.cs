@@ -27,6 +27,9 @@ public static class ContextMenuVisibility
     public static readonly IReadOnlyList<string> ImageFormatCommands =
         ["img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic"];
 
+    /// <summary>The two directions between Simplified and Traditional Chinese share one switch (簡繁轉換).</summary>
+    public static readonly IReadOnlyList<string> ChineseCommands = ["to-traditional", "to-simplified"];
+
     public static string JoinHidden(IEnumerable<string> commands) =>
         string.Join(Separator, commands.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase));
 

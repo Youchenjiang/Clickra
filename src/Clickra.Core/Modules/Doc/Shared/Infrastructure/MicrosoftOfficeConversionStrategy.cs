@@ -37,7 +37,7 @@ internal sealed class MicrosoftOfficeConversionStrategy : IOfficeConversionStrat
     public bool IsReady(string appType, OfficeConversionSettings settings) =>
         _isSupportedPlatform && _isInstalled(appType);
 
-    public void ConvertToPdf(
+    public void Convert(
         OfficeConversionRequest request,
         OfficeConversionSettings settings,
         Action<int, int, string>? onProgress,

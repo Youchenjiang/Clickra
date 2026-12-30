@@ -39,8 +39,9 @@ static partial class TestSuite
     private const string TypePpt = "ppt";
     private const string TypeMarkdown = "markdown";
     private const string TypeImage = "image";
+    private const string TypeText = "text";
     private static readonly string[] GovernedSourceFileTypes =
-        [TypePdf, TypeWord, TypeExcel, TypePpt, TypeMarkdown, TypeImage];
+        [TypePdf, TypeWord, TypeExcel, TypePpt, TypeMarkdown, TypeImage, TypeText];
     /// <summary>UI 語言的程式碼（zh-TW）與 resw 資料夾名稱（zh-tw）互轉。</summary>
     private static string CultureFolder(string languageCode) => languageCode.ToLowerInvariant();
 
@@ -454,7 +455,8 @@ static partial class TestSuite
             TypePpt,
             TypeMarkdown,
             TypeImage,
-            TypePdf
+            TypePdf,
+            TypeText
         };
 
         string[] allCommands = GovernedSourceFileTypes
@@ -462,7 +464,7 @@ static partial class TestSuite
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(22, allCommands.Length);
+        Assert.Equal(24, allCommands.Length);
 
         foreach (string command in allCommands)
         {
@@ -480,7 +482,7 @@ static partial class TestSuite
             .OrderBy(command => command, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(22, allCommands.Length);
+        Assert.Equal(24, allCommands.Length);
 
         // Every single registered command MUST exist in ConversionUseCases
         foreach (string command in allCommands)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Img.Compression.Application;
 using Clickra.Core.Modules.Pdf.Compression.Application;
@@ -11,6 +12,7 @@ using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Desktop.L10n;
+using Clickra.Shared;
 
 namespace Clickra.Desktop.ViewModels;
 
@@ -40,6 +42,9 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     private int _imageFormat = -1;
     // Markdown.
     private int _markdownTheme, _markdownPaper, _markdownTextSize = 1, _markdownCode;
+    // Simplified and Traditional Chinese.
+    private int _chineseTarget;
+    private bool _useLocalWords = true;
 
     public static readonly string[] PdfLevelNames = [Strings.T("ui_pdf_compress_small_file"), Strings.T("ui_pdf_compress_balanced"), Strings.T("ui_pdf_compress_high_quality")];
     public static readonly string[] PdfLevelHints = [Strings.T("ui_pdf_compress_smallest_file_images_lose_quality"), Strings.T("ui_pdf_compress_good_for_sharing"), Strings.T("ui_pdf_compress_images_look_almost_the_same")];
@@ -105,13 +110,18 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         _markdownPaper = Math.Max(0, Array.IndexOf(MarkdownPapers, SettingsController.MarkdownPaper));
         _markdownTextSize = Math.Max(0, Array.IndexOf(MarkdownTextSizes, SettingsController.MarkdownTextSize));
         _markdownCode = SettingsController.MarkdownCodeTheme == MarkdownPdfOptions.CodeLight ? 1 : 0;
+        // The Chinese of the interface is the one its user reads.
+        _chineseTarget = Strings.Language == "zh-CN" ? 1 : 0;
+        _useLocalWords = true;
         if (command == "print-pdf") LoadPrinters();
         OnPropertyChanged(string.Empty); // every property may have changed
     }
 
-    /// <summary>Selects the image target format from a command such as img-to-jpg (再轉一次, 繼續).</summary>
-    public void SetImageFormatFromCommand(string command)
+    /// <summary>Selects what to convert to from a command such as img-to-jpg or to-simplified (再轉一次, 繼續).</summary>
+    public void SetTargetFromCommand(string command)
     {
+        int chinese = ContextMenuVisibility.ChineseCommands.ToList().IndexOf(command);
+        if (chinese >= 0) ChineseTargetIndex = chinese;
         if (!command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase)) return;
         string format = command[ImageFormatPrefix.Length..];
         ImageFormatIndex = Array.FindIndex(ImageFormats, f => f.Equals(format, StringComparison.OrdinalIgnoreCase));
@@ -125,6 +135,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public bool IsDecrypt => _command == "decrypt-pdf";
     public bool IsImageCompress => _command == "img-compress";
     public bool IsImageFormat => _command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase);
+    public bool IsChinese => ContextMenuVisibility.ChineseCommands.Contains(_command);
     public bool IsMarkdown => _command is "md2pdf" or "md2word";
     public bool IsMarkdownPdf => _command == "md2pdf";
     public bool IsPrint => _command == "print-pdf";
@@ -468,6 +479,24 @@ public sealed class ActionOptionsViewModel : ViewModelBase
             Changed(nameof(ImageFormatIndex), nameof(IsReady), nameof(BlockingText));
         }
     }
+
+    // ----- Simplified and Traditional Chinese -----
+    /// <summary>0 converts to Traditional, 1 to Simplified, like the commands in <see cref="ContextMenuVisibility.ChineseCommands"/>.</summary>
+    public int ChineseTargetIndex
+    {
+        get => _chineseTarget;
+        set
+        {
+            _chineseTarget = Math.Clamp(value, 0, ContextMenuVisibility.ChineseCommands.Count - 1);
+            Changed(nameof(ChineseTargetIndex), nameof(LocalWordsHint));
+        }
+    }
+
+    public bool UseLocalWords { get => _useLocalWords; set { _useLocalWords = value; OnPropertyChanged(); } }
+
+    public string LocalWordsHint => Strings.T(_chineseTarget == 0
+        ? "ui_chinese_use_local_words_traditional"
+        : "ui_chinese_use_local_words_simplified");
 
     // ----- Markdown -----
     public const int WordTemplateIndex = 3;
@@ -992,9 +1021,12 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         return "";
     }
 
-    /// <summary>The command to run: the image format card picks one of the img-to-* commands.</summary>
-    public string ResolveCommand(string command) =>
-        IsImageFormat && _imageFormat >= 0 ? ImageFormatPrefix + ImageFormats[_imageFormat].ToLowerInvariant() : command;
+    /// <summary>The command to run: the cards for image formats and for Chinese stand for several commands.</summary>
+    public string ResolveCommand(string command)
+    {
+        if (IsChinese) return ContextMenuVisibility.ChineseCommands[_chineseTarget];
+        return IsImageFormat && _imageFormat >= 0 ? ImageFormatPrefix + ImageFormats[_imageFormat].ToLowerInvariant() : command;
+    }
 
     /// <summary>Options for Core, matching each use case's option keys.</summary>
     public Dictionary<string, object> Build()
@@ -1031,6 +1063,10 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         else if (IsMarkdown)
         {
             BuildMarkdownOptions(options);
+        }
+        else if (IsChinese)
+        {
+            options[ChineseConversionOptions.WordingKey] = _useLocalWords;
         }
         return options;
     }

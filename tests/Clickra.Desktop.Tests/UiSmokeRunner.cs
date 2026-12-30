@@ -147,7 +147,7 @@ internal static class UiSmokeRunner
             string[] actionIds =
             [
                 "compress-pdf", "merge-pdf", "split-pdf", "pdf2img", "pdf2pptx", "translate-pdf", "decrypt-pdf", "print-pdf",
-                "word2pdf", "excel2pdf", "ppt2pdf", "md2pdf", "md2word",
+                "word2pdf", "excel2pdf", "ppt2pdf", "md2pdf", "md2word", "to-traditional",
                 "img2pdf", "img-merge", "img-stitch", "img-compress", "img-to-png", "batch-rename"
             ];
 
@@ -170,7 +170,7 @@ internal static class UiSmokeRunner
     {
         "merge-pdf" => [fixtures.Pdf, fixtures.Pdf2],
         "decrypt-pdf" => [fixtures.EncryptedPdf],
-        "word2pdf" => [fixtures.Docx],
+        "word2pdf" or "to-traditional" => [fixtures.Docx],
         "excel2pdf" => [fixtures.Xlsx],
         "ppt2pdf" => [fixtures.Pptx],
         "md2pdf" or "md2word" => [fixtures.Markdown],

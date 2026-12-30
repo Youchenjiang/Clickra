@@ -58,7 +58,7 @@ static partial class TestSuite
 
     private static void AssertOfficeExported(FakeOffice office, OfficeConversionRequest request)
     {
-        Assert.Equal(FakeOffice.ExportedText, File.ReadAllText(request.OutputPdfPath));
+        Assert.Equal(FakeOffice.ExportedText, File.ReadAllText(request.OutputPath));
         Assert.Equal(0, office.OpenObjects);
         Assert.Equal(0, office.TerminatedIds.Count);
         if (OperatingSystem.IsWindows())
@@ -221,7 +221,7 @@ static partial class TestSuite
                 Assert.True(failure.InnerException is ComCallException, "The original error must stay available for the log.");
                 Assert.Equal($"{closed}|{quit}", string.Join("|", office.GetCalls().TakeLast(2)));
                 Assert.Equal(0, office.OpenObjects);
-                Assert.False(File.Exists(request.OutputPdfPath), "A failed export must not leave part of a PDF.");
+                Assert.False(File.Exists(request.OutputPath), "A failed export must not leave part of a PDF.");
             });
         }
 
@@ -230,13 +230,13 @@ static partial class TestSuite
             var office = new FakeOffice();
             office.Handlers[OfficeOpenDocumentMember] = _ => throw new ComCallException(OfficeOpenDocumentMember, unchecked((int)0x800A1401), "Damaged.");
             OfficeConversionRequest request = CreateOfficeRequest(directory, "Word", "broken.docx");
-            File.WriteAllText(request.OutputPdfPath, "earlier");
+            File.WriteAllText(request.OutputPath, "earlier");
 
             InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() => RunOfficeExport(office, request));
 
             Assert.Equal(Localization.Format("error_office_file_unreadable", OfficeTestLanguage, ("app", "Word")), failure.Message);
             Assert.Equal(OfficeQuitWord, office.GetCalls()[^1]);
-            Assert.Equal("earlier", File.ReadAllText(request.OutputPdfPath));
+            Assert.Equal("earlier", File.ReadAllText(request.OutputPath));
         });
     }
 
@@ -249,7 +249,7 @@ static partial class TestSuite
 
         RunOfficeExport(office, request);
 
-        Assert.Equal(FakeOffice.ExportedText, File.ReadAllText(request.OutputPdfPath));
+        Assert.Equal(FakeOffice.ExportedText, File.ReadAllText(request.OutputPath));
         Assert.Equal(FakeOffice.OwnProcessId, office.TerminatedIds.Single());
     });
 
@@ -297,7 +297,7 @@ static partial class TestSuite
 
         cancel.Wait(OfficeLongTime);
         Assert.Equal(FakeOffice.OwnProcessId, office.TerminatedIds.Single());
-        Assert.False(File.Exists(request.OutputPdfPath), "A cancelled export must not leave part of a PDF.");
+        Assert.False(File.Exists(request.OutputPath), "A cancelled export must not leave part of a PDF.");
         Assert.Equal(0, office.OpenObjects);
 
         var notStarted = new FakeOffice();
@@ -316,7 +316,7 @@ static partial class TestSuite
 
         Assert.Equal(Localization.Format("error_office_timeout", OfficeTestLanguage, ("app", "Word")), timeout.Message);
         Assert.Equal(FakeOffice.OwnProcessId, office.TerminatedIds.Single());
-        Assert.False(File.Exists(request.OutputPdfPath), "An export that timed out must not leave part of a PDF.");
+        Assert.False(File.Exists(request.OutputPath), "An export that timed out must not leave part of a PDF.");
 
         // Two new processes: one may be the user's, so neither is ended.
         var ambiguous = new FakeOffice();
@@ -350,7 +350,7 @@ static partial class TestSuite
 
         Assert.Equal(0, office.TerminatedIds.Count);
         Assert.Equal("Presentation.Close()", office.GetCalls()[^1]);
-        Assert.False(File.Exists(request.OutputPdfPath), "An export that was given up must not write its PDF later.");
+        Assert.False(File.Exists(request.OutputPath), "An export that was given up must not write its PDF later.");
     });
 
     private static void TestOfficeCancellationWhileStarting() => RunWithTempDirectory(directory =>
@@ -485,7 +485,7 @@ static partial class TestSuite
         new OfficeExportRunner(new FakeOffice(), word.Connect, OfficeLongTime, OfficeLongTime)
             .Run(request, OfficeTestLanguage, null, CancellationToken.None);
 
-        Assert.Equal(FakeOffice.ExportedText, File.ReadAllText(request.OutputPdfPath));
+        Assert.Equal(FakeOffice.ExportedText, File.ReadAllText(request.OutputPath));
         Assert.Equal(request.FullPath, documents.Calls.Single().Arguments[0].Text ?? "");
         Assert.Equal("Visible,DisplayAlerts,Documents,Quit", string.Join(',', word.Calls.Select(call => call.Member)));
         Assert.Equal("ExportAsFixedFormat,Close", string.Join(',', document.Calls.Select(call => call.Member)));
@@ -551,7 +551,7 @@ static partial class TestSuite
             Assert.Equal(0, office.GetCalls().Count);
         }
 
-        Assert.False(File.Exists(request.OutputPdfPath), "Nothing may be written without an engine.");
+        Assert.False(File.Exists(request.OutputPath), "Nothing may be written without an engine.");
     });
 
     private static FakeOffice CreateFailingOffice(Exception failure)

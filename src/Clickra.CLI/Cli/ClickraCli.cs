@@ -12,6 +12,7 @@ using Clickra.Core.Modules.Img.Compression.Application;
 using Clickra.Core.Modules.Img.Merge.Application;
 using Clickra.Core.Modules.Img.Stitch.Application;
 using Clickra.Core.Modules.Img.ToPdf.Application;
+using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
@@ -45,7 +46,8 @@ partial class ClickraCli
             bool DarkenOption = false,
             string? DuplexOption = null,
             string? PaperSizeOption = null,
-            string? OrientationOption = null);
+            string? OrientationOption = null,
+            bool KeepWordsOption = false);
 
         static void ShowWarning(string msg, string title) =>
             Console.WriteLine($"[Warning] {title}: {msg}");
@@ -164,6 +166,7 @@ partial class ClickraCli
         {
             if (DispatchOfficeCommand(command, files, options.Quiet)) return;
             if (DispatchMarkdownCommand(command, files, options.Quiet, options.OutputDir, options.OutputDirOverride)) return;
+            if (DispatchChineseCommand(command, files, options)) return;
             if (DispatchPdfCommand(command, files, options)) return;
             if (DispatchImageCommand(command, files, options.Quiet, options.OutputDir, options.OutputDirOverride)) return;
 
@@ -192,6 +195,21 @@ partial class ClickraCli
                 files,
                 MarkdownPdfOptions.Create(),
                 string.IsNullOrWhiteSpace(outputDirOverride) ? null : outputDir);
+
+        /// <summary>Handles the conversion between Simplified and Traditional Chinese.</summary>
+        private static bool DispatchChineseCommand(string command, List<string> files, DispatchOptions options)
+        {
+            if (command is not (ChineseConversionUseCase.TraditionalCommand or ChineseConversionUseCase.SimplifiedCommand)) return false;
+
+            ValidateExtensions(files, command, options.Quiet, ConvertCommandRegistry.GetAllowedExtensions(command));
+            RequireMinFiles(files, command, ConvertCommandRegistry.GetMinFiles(command), options.Quiet);
+            RunQuietUseCase(
+                command,
+                files,
+                new Dictionary<string, object> { [ChineseConversionOptions.WordingKey] = !options.KeepWordsOption },
+                options.OutputDir);
+            return true;
+        }
 
         /// <summary>Handles office-conversion commands (ppt2pdf, word2pdf, excel2pdf).</summary>
         private static bool DispatchOfficeCommand(string command, List<string> files, bool quiet)

@@ -42,7 +42,7 @@ internal sealed class OfficeConversionStrategyResolver
 
         if (engine.Equals("libreoffice", StringComparison.OrdinalIgnoreCase))
         {
-            _libreOfficeStrategy.ConvertToPdf(request, settings, onProgress, cancellationToken);
+            _libreOfficeStrategy.Convert(request, settings, onProgress, cancellationToken);
             return;
         }
 
@@ -55,13 +55,13 @@ internal sealed class OfficeConversionStrategyResolver
                 throw new InvalidOperationException(Localization.T("error_libreoffice_not_ready", settings.Language));
             }
 
-            _libreOfficeStrategy.ConvertToPdf(request, settings, onProgress, cancellationToken);
+            _libreOfficeStrategy.Convert(request, settings, onProgress, cancellationToken);
             return;
         }
 
         try
         {
-            _microsoftStrategy.ConvertToPdf(request, settings, onProgress, cancellationToken);
+            _microsoftStrategy.Convert(request, settings, onProgress, cancellationToken);
         }
         catch (Exception ex) when (
             IsRecoverableMicrosoftOfficeFailure(ex) &&
@@ -106,7 +106,7 @@ internal sealed class OfficeConversionStrategyResolver
                 ("app", request.AppType),
                 ("name", Path.GetFileName(request.FullPath))));
         cancellationToken.ThrowIfCancellationRequested();
-        _libreOfficeStrategy.ConvertToPdf(request, settings, onProgress, cancellationToken);
+        _libreOfficeStrategy.Convert(request, settings, onProgress, cancellationToken);
     }
 
     public static bool ShouldFallBackToLibreOffice(

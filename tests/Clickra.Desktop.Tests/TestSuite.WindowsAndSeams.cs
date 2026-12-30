@@ -166,7 +166,7 @@ static partial class TestSuite
                 var vm = new ConvertViewModel();
                 vm.AddFiles([pngPath]);
                 SelectCommand(vm, "img-to-png");
-                vm.Options.SetImageFormatFromCommand(ImgToJpgCommand);
+                vm.Options.SetTargetFromCommand(ImgToJpgCommand);
                 await vm.StartConversionAsync();
 
                 await WaitUntilAsync(() => vm.State == ConvertWorkflowState.Completed && !vm.HasActiveQueueJobs, ct);
@@ -179,7 +179,7 @@ static partial class TestSuite
                 var heicVm = new ConvertViewModel();
                 heicVm.AddFiles([pngPath]);
                 SelectCommand(heicVm, "img-to-png");
-                heicVm.Options.SetImageFormatFromCommand(ImgToHeicCommand);
+                heicVm.Options.SetTargetFromCommand(ImgToHeicCommand);
                 await heicVm.StartConversionAsync();
 
                 await WaitUntilAsync(() => heicVm.State == ConvertWorkflowState.Completed && !heicVm.HasActiveQueueJobs, ct);

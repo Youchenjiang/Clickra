@@ -784,6 +784,21 @@
                                         <TextBlock Classes="secondary" FontSize="12" IsVisible="{Binding Options.HasPlatformDisabledImageFormats}" Text="{Binding Options.PlatformDisabledImageFormatsText}" />
                                     </StackPanel>
 
+                                    <!-- 簡繁轉換 -->
+                                    <StackPanel Classes="optGap" Spacing="14" IsVisible="{Binding Options.IsChinese}">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Classes="optLabel" Text="{l:T ui_img_format_convert_to}" />
+                                            <ListBox Classes="segmented" HorizontalAlignment="Left" SelectedIndex="{Binding Options.ChineseTargetIndex, Mode=TwoWay}">
+                                                <ListBoxItem Content="{l:T ui_lang_zh_tw}" />
+                                                <ListBoxItem Content="{l:T ui_lang_zh_cn}" />
+                                            </ListBox>
+                                        </StackPanel>
+                                        <StackPanel Spacing="6">
+                                            <CheckBox Content="{l:T ui_chinese_use_local_words}" IsChecked="{Binding Options.UseLocalWords}" />
+                                            <TextBlock Text="{Binding Options.LocalWordsHint}" Classes="secondary" FontSize="13" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+
                                     <!-- Markdown 轉成 PDF／Word (canvas MarkdownB / MarkdownWordB / MarkdownWordFailB, D2) -->
                                     <rows:MarkdownOptionsView DataContext="{Binding Options}" IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).Options.IsMarkdown}" />
 

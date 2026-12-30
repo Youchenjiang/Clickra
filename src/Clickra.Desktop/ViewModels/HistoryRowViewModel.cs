@@ -332,11 +332,9 @@ public static class HistoryFeatures
 {
     public static (string Name, string Color, string Geometry) Describe(string command)
     {
-        command = command.Replace('_', '-');
+        command = ConvertActionCatalog.GetCardCommand(command.Replace('_', '-'));
         ActionItemViewModel? action = ConvertActionCatalog.GetActions()
             .FirstOrDefault(a => string.Equals(a.Command, command, StringComparison.OrdinalIgnoreCase));
-        if (action is null && command.StartsWith("img-to-", StringComparison.OrdinalIgnoreCase))
-            action = ConvertActionCatalog.GetActions().FirstOrDefault(a => a.Command == "img-to-png");
         return action is null
             ? (command, "#5C5C5C", "M6,2 H14 L18,6 V22 H6 Z M14,2 V6 H18")
             : (action.FullFeatureName, action.ColorHex, action.IconGeometry);
