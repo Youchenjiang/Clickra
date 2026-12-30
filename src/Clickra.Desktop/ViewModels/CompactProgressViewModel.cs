@@ -973,6 +973,12 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         OnPropertyChanged(nameof(IsFailedOutcome));
 
         ExecutionResultItemViewModel? firstFailed = Execution.ResultItems.FirstOrDefault(r => !r.Succeeded && !r.IsSkipped);
+        if (outcome == ConversionExecutionOutcome.Failed && IsRename)
+        {
+            // A rename changes every name or none, and the reason already says which one failed.
+            ShowReason(Strings.T("ui_result_not_renamed"), firstFailed?.DetailText ?? "");
+            return;
+        }
         HighlightFileName = firstFailed?.FileName ?? "";
         HighlightReason = firstFailed?.DetailText ?? "";
         OnPropertyChanged(nameof(HasHighlightFile));
