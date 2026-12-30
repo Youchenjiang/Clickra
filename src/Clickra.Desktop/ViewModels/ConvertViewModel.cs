@@ -1129,7 +1129,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             return (
                 initialCommand,
                 Rename.BuildExecutionOptions(),
-                Rename.Preview.Where(r => r.IsChanged).ToDictionary(r => r.NewName, r => r.OldName, StringComparer.OrdinalIgnoreCase)
+                Rename.Preview.Where(r => r.IsChanged).ToDictionary(r => r.NewPath, r => r.OldName, StringComparer.OrdinalIgnoreCase)
             );
         }
         if (IsOrderAction)

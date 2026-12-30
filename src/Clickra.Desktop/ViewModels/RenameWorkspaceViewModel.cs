@@ -14,6 +14,7 @@ public sealed class RenamePreviewRow(RenameItem item)
 {
     public string OldName { get; } = item.OriginalName;
     public string NewName { get; } = item.NewName;
+    public string NewPath { get; } = item.NewPath;
     public bool IsChanged => item.Status == RenameItemStatus.Valid;
     public bool IsUnchanged => item.Status == RenameItemStatus.Unchanged;
     public bool IsProblem => !IsChanged && !IsUnchanged;

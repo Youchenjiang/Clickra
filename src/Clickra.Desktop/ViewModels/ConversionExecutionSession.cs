@@ -503,13 +503,13 @@ public sealed class ConversionExecutionSession : ViewModelBase, IConversionSessi
     private void ApplyRenameResults(ConversionExecutionPresentationResult result, Dictionary<string, string> renamed, string error)
     {
         bool ok = result.Status == ConversionExecutionPresentationStatus.Succeeded;
-        var done = result.Outputs.Select(Path.GetFileName).Where(n => n is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var (newName, oldName) in renamed)
+        // A rename changes every name or none.
+        string failure = error.Length > 0 ? error : Strings.T("ui_result_not_renamed");
+        foreach (var (newPath, oldName) in renamed)
         {
-            bool fileOk = done.Contains(newName);
-            string fallback = error.Length > 0 ? error : Strings.T("ui_result_not_renamed");
-            string detail = fileOk ? Strings.F("ui_result_was_name", ("name", oldName)) : fallback;
-            ResultItems.Add(new ExecutionResultItemViewModel(newName, fileOk, detail));
+            ResultItems.Add(ok
+                ? new ExecutionResultItemViewModel(newPath, true, Strings.F("ui_result_was_name", ("name", oldName)))
+                : new ExecutionResultItemViewModel(Path.Combine(Path.GetDirectoryName(newPath) ?? "", oldName), false, failure));
         }
         int count = ResultItems.Count(r => r.Succeeded);
         ResultSummary = ok
