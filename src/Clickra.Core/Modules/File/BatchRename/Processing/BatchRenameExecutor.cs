@@ -26,7 +26,8 @@ public sealed record BatchRenameResult(
 
 /// <summary>
 /// Runs a rename plan as a whole: every name changes, or every name is put back. Names that trade places go
-/// through a temporary name first.
+/// through a temporary name first. What lies deepest is renamed first, so a folder can be renamed together with
+/// something inside it.
 /// </summary>
 public static class BatchRenameExecutor
 {
@@ -51,33 +52,43 @@ public static class BatchRenameExecutor
             .Where(i => i.Status == RenameItemStatus.Valid)
             .ToList();
 
-        return await Task.Run(
-            () => new RenameRun(validItems, plan.RequiresTwoPhaseSwap, progress, language).Execute(cancellationToken),
-            cancellationToken);
+        return await Task.Run(() => new RenameRun(validItems, progress, language).Execute(cancellationToken), cancellationToken);
     }
 
     /// <summary>One run of a plan. Every move is written down, so all of them can be undone in reverse order.</summary>
     private sealed class RenameRun(
         List<RenameItem> items,
-        bool swapsNames,
         IProgress<BatchRenameProgress>? progress,
         string language)
     {
+        /// <summary>The items by the depth of the folder they are in; only items in one folder can trade names.</summary>
+        private readonly List<BatchRenamePlan> _levels = items
+            .GroupBy(item => item.OriginalPath.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar))
+            .OrderByDescending(level => level.Key)
+            .Select(level => new BatchRenamePlan(level.ToList()))
+            .ToList();
+
         private readonly List<(string From, string To)> _moves = [];
-        private readonly int _totalSteps = swapsNames ? items.Count * 2 : items.Count;
+        private readonly Dictionary<string, string> _finalPaths = new(StringComparer.Ordinal);
+        private int _totalSteps;
 
         public BatchRenameResult Execute(CancellationToken cancellationToken)
         {
             RenameItem? current = null;
             try
             {
-                foreach (var (item, from, to) in swapsNames ? PlanSwap() : PlanDirect())
+                _totalSteps = _levels.Sum(level => level.RequiresTwoPhaseSwap ? level.TotalCount * 2 : level.TotalCount);
+                foreach (BatchRenamePlan level in _levels)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    current = item;
-                    System.IO.File.Move(from, to);
-                    _moves.Add((from, to));
-                    ReportStep(item);
+                    foreach (var (item, from, to) in level.RequiresTwoPhaseSwap ? PlanSwap(level.Items) : PlanDirect(level.Items))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        current = item;
+                        Move(from, to);
+                        _moves.Add((from, to));
+                        ReportStep(item);
+                    }
+                    RecordFinalPaths(level.Items);
                 }
             }
             catch (OperationCanceledException)
@@ -97,17 +108,36 @@ public static class BatchRenameExecutor
                 return new BatchRenameResult(false, 0, [], errors);
             }
 
-            var renamed = items.ConvertAll(item => (item.OriginalPath, item.NewPath));
+            var renamed = items.ConvertAll(item => (item.OriginalPath, _finalPaths[item.OriginalPath]));
             return new BatchRenameResult(true, renamed.Count, renamed, []);
         }
 
-        private IEnumerable<(RenameItem Item, string From, string To)> PlanDirect() =>
+        private static void Move(string from, string to)
+        {
+            if (Directory.Exists(from)) Directory.Move(from, to);
+            else System.IO.File.Move(from, to);
+        }
+
+        /// <summary>Notes where the items are now, and follows the ones inside a folder that has just been renamed.</summary>
+        private void RecordFinalPaths(IReadOnlyList<RenameItem> level)
+        {
+            foreach (string original in _finalPaths.Keys.ToList())
+            {
+                string path = _finalPaths[original];
+                RenameItem? folder = level.FirstOrDefault(item => item.IsFolder &&
+                    path.StartsWith(item.OriginalPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                if (folder is not null) _finalPaths[original] = folder.NewPath + path[folder.OriginalPath.Length..];
+            }
+            foreach (RenameItem item in level) _finalPaths[item.OriginalPath] = item.NewPath;
+        }
+
+        private static IEnumerable<(RenameItem Item, string From, string To)> PlanDirect(IReadOnlyList<RenameItem> items) =>
             items.Select(item => (item, item.OriginalPath, item.NewPath));
 
-        private IEnumerable<(RenameItem Item, string From, string To)> PlanSwap()
+        private static IEnumerable<(RenameItem Item, string From, string To)> PlanSwap(IReadOnlyList<RenameItem> items)
         {
-            var staged = items.ConvertAll(item => (Item: item, Temporary: Path.Combine(
-                Path.GetDirectoryName(item.OriginalPath) ?? "", $".clickra_tmp_{Guid.NewGuid():N}.tmp")));
+            var staged = items.Select(item => (Item: item, Temporary: Path.Combine(
+                Path.GetDirectoryName(item.OriginalPath) ?? "", $".clickra_tmp_{Guid.NewGuid():N}.tmp"))).ToList();
             return staged.Select(entry => (entry.Item, entry.Item.OriginalPath, entry.Temporary))
                 .Concat(staged.Select(entry => (entry.Item, entry.Temporary, entry.Item.NewPath)));
         }
@@ -127,7 +157,7 @@ public static class BatchRenameExecutor
                 var (from, to) = _moves[i];
                 try
                 {
-                    System.IO.File.Move(to, from);
+                    Move(to, from);
                 }
                 catch (Exception ex)
                 {
