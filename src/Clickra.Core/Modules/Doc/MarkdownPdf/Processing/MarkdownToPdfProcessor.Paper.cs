@@ -235,7 +235,7 @@ public sealed partial class MarkdownToPdfProcessor
                 case MarkdownFlowKind.Figure:
                     RenderFigure(item);
                     break;
-                case MarkdownFlowKind.Block when item.Block is HtmlBlock html && StripHtml(html.Lines.ToString()).Length == 0:
+                case MarkdownFlowKind.Block when item.Block is HtmlBlock html && MarkdownHtmlTags.ReadText(html.Lines.ToString()).Length == 0:
                     break;
                 case MarkdownFlowKind.Block when item.Block is QuoteBlock:
                     AddGap();
@@ -273,7 +273,7 @@ public sealed partial class MarkdownToPdfProcessor
         private List<TextLine> LayOutCentered(ContainerInline? inline, double size)
         {
             var segments = new List<InlineSegment>();
-            CollectInlineSegments(inline, true, false, null, false, segments);
+            CollectInlineSegments(inline, true, false, segments);
             return BreakLines(BuildJustifiedPieces(segments, size, new XSolidBrush(_strongTextColor), _width), _width, _width);
         }
 

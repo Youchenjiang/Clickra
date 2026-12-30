@@ -7,7 +7,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Markdig;
+using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
+using Markdig.Extensions.Yaml;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using PdfSharp.Drawing;
@@ -146,6 +148,7 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
         /// <summary>Renders every block in a parsed Markdown document into the target PDF.</summary>
         public void Render(MarkdownDocument document)
         {
+            NumberNotes(document);
             if (_template.Layout.Columns is { } columns)
             {
                 RenderPaper(document, columns);
@@ -165,6 +168,16 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
                 RenderBlock(block, 0);
             }
             DrawPendingQuoteSurfaces();
+        }
+
+        /// <summary>Puts the number of its mark in the text before every note at the end of the document.</summary>
+        private static void NumberNotes(MarkdownDocument document)
+        {
+            foreach (Footnote note in document.Descendants<Footnote>())
+            {
+                if (note.FirstOrDefault() is ParagraphBlock { Inline.FirstChild: { } start })
+                    start.InsertBefore(new LiteralInline(FormatNoteNumber(note.Order) + " "));
+            }
         }
 
         /// <summary>Releases the active PDF graphics context.</summary>
@@ -189,8 +202,8 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
                 case Table table:
                     RenderTable(table, indent);
                     break;
-                case FencedCodeBlock fenced:
-                    RenderCodeBlock(fenced.Lines.ToString(), indent);
+                case YamlFrontMatterBlock:
+                    // Settings of other programs, not text.
                     break;
                 case CodeBlock code:
                     RenderCodeBlock(code.Lines.ToString(), indent);
@@ -202,7 +215,7 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
                     _y += ruleHeight;
                     break;
                 case HtmlBlock html:
-                    RenderPlainText(StripHtml(html.Lines.ToString()), _bodySize, XFontStyleEx.Regular, new XSolidBrush(_textColor), indent, _bodyLineHeight);
+                    RenderPlainText(MarkdownHtmlTags.ReadText(html.Lines.ToString()), _bodySize, XFontStyleEx.Regular, new XSolidBrush(_textColor), indent, _bodyLineHeight);
                     _y += _blockGap;
                     break;
                 case ContainerBlock container:
@@ -352,7 +365,7 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
             HeadingBlock heading => _layout.HeadingBeforePoints(_template, heading.Level)
                 + _layout.HeadingLineHeightPoints(_template, heading.Level),
             ThematicBreakBlock => _layout.RuleBlockHeightPoints(_template),
-            HtmlBlock html => EstimatePlainTextVisualHeight(StripHtml(html.Lines.ToString()), indent),
+            HtmlBlock html => EstimatePlainTextVisualHeight(MarkdownHtmlTags.ReadText(html.Lines.ToString()), indent),
             ContainerBlock container => container.Sum(child => EstimateBlockAdvance(child, indent)),
             LeafBlock leaf when leaf.Inline is not null => EstimateInlineHeight(leaf.Inline, _bodySize, indent, _bodyLineHeight),
             _ => _bodyLineHeight
@@ -426,7 +439,7 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
         private double EstimateInlineHeight(ContainerInline? inline, double size, double indent, double lineHeight)
         {
             var segments = new List<InlineSegment>();
-            CollectInlineSegments(inline, false, false, null, false, segments);
+            CollectInlineSegments(inline, false, false, segments);
             return EstimateSegmentsHeight(segments, size, indent, lineHeight);
         }
 
@@ -719,7 +732,7 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
             if (child is LeafBlock leaf && leaf.Inline is not null)
             {
                 AddTableCellSeparator(segments, isHeader);
-                CollectInlineSegments(leaf.Inline, isHeader, false, null, false, segments);
+                CollectInlineSegments(leaf.Inline, isHeader, false, segments);
                 return;
             }
 
@@ -834,7 +847,7 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
         private void RenderInline(ContainerInline? inline, double size, XFontStyleEx baseStyle, XBrush baseBrush, double indent, double lineHeight, double firstLineIndent = 0, bool centerSingleLine = false, bool justify = false)
         {
             var segments = new List<InlineSegment>();
-            CollectInlineSegments(inline, baseStyle.HasFlag(XFontStyleEx.Bold), baseStyle.HasFlag(XFontStyleEx.Italic), null, false, segments);
+            CollectInlineSegments(inline, baseStyle.HasFlag(XFontStyleEx.Bold), baseStyle.HasFlag(XFontStyleEx.Italic), segments);
             RenderSegments(segments, size, baseBrush, indent, lineHeight, firstLineIndent, centerSingleLine, justify);
         }
 
@@ -1294,50 +1307,32 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
         private static bool IsWebUrl(string url) =>
             Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Scheme is "http" or "https" or "mailto";
 
-        private static void CollectInlineSegments(
-            ContainerInline? container,
-            bool bold,
-            bool italic,
-            string? url,
-            bool code,
-            List<InlineSegment> output)
+        private static void CollectInlineSegments(ContainerInline? container, bool bold, bool italic, List<InlineSegment> output)
         {
-            if (container is null) return;
-            for (Inline? inline = container.FirstChild; inline is not null; inline = inline.NextSibling)
+            foreach (MarkdownInlinePiece piece in MarkdownInlineReader.Read(container))
             {
-                switch (inline)
-                {
-                    case LiteralInline literal:
-                        output.Add(new InlineSegment(literal.Content.ToString(), bold, italic, code, url));
-                        break;
-                    case CodeInline codeInline:
-                        output.Add(new InlineSegment(codeInline.Content, bold, italic, true, url));
-                        break;
-                    case LineBreakInline:
-                        output.Add(new InlineSegment("\n", bold, italic, code, url));
-                        break;
-                    case EmphasisInline emphasis:
-                        CollectInlineSegments(emphasis, bold || emphasis.DelimiterCount >= 2, italic || emphasis.DelimiterCount == 1, url, code, output);
-                        break;
-                    case LinkInline link when link.IsImage:
-                        output.Add(new InlineSegment(ExtractInlineText(link), bold, italic, code, null, link.Url));
-                        break;
-                    case LinkInline link:
-                        CollectInlineSegments(link, bold, italic, link.Url, code, output);
-                        break;
-                    case HtmlInline html:
-                        string stripped = StripHtml(html.Tag);
-                        if (!string.IsNullOrWhiteSpace(stripped)) output.Add(new InlineSegment(stripped, bold, italic, code, url));
-                        break;
-                    case ContainerInline nested:
-                        CollectInlineSegments(nested, bold, italic, url, code, output);
-                        break;
-                    default:
-                        // Ignore unsupported inline nodes while preserving surrounding content.
-                        break;
-                }
+                output.Add(new InlineSegment(
+                    ReadPieceText(piece),
+                    bold || piece.Format.HasFlag(MarkdownTextFormat.Bold),
+                    italic || piece.Format.HasFlag(MarkdownTextFormat.Italic),
+                    piece.Format.HasFlag(MarkdownTextFormat.Code),
+                    piece is MarkdownPicturePiece ? null : piece.Link?.Url,
+                    (piece as MarkdownPicturePiece)?.Url));
             }
         }
+
+        private static string ReadPieceText(MarkdownInlinePiece piece) => piece switch
+        {
+            MarkdownTextPiece text => text.Text,
+            MarkdownBreakPiece => "\n",
+            MarkdownPicturePiece picture => picture.AlternativeText,
+            MarkdownMathPiece math => math.Latex,
+            MarkdownNotePiece note => FormatNoteNumber(note.Number),
+            MarkdownCheckBoxPiece box => box.IsChecked ? "[x]" : "[ ]",
+            _ => ""
+        };
+
+        private static string FormatNoteNumber(int number) => $"[{number}]";
 
         [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S3776", Justification = "Recursive Markdig block traversal is intentionally explicit for supported leaf and nested container nodes.")]
         private static string ExtractBlockText(ContainerBlock block)
@@ -1366,12 +1361,9 @@ public sealed partial class MarkdownToPdfProcessor : MarkdownSingleFileProcessor
         private static string ExtractInlineText(ContainerInline container)
         {
             var segments = new List<InlineSegment>();
-            CollectInlineSegments(container, false, false, null, false, segments);
+            CollectInlineSegments(container, false, false, segments);
             return string.Concat(segments.Select(segment => segment.Text));
         }
-
-        private static string StripHtml(string value) =>
-            Regex.Replace(value, "<[^>]+>", "", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)).Trim();
 
         private static string NormalizeNewlines(string value) =>
             value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
