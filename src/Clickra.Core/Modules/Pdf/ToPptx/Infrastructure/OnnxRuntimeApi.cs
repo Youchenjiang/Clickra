@@ -10,6 +10,8 @@ internal delegate T ModelOutputReader<out T>(ReadOnlySpan<float> values, long[] 
 /// The few calls of the ONNX Runtime C interface that text recognition needs. The interface is a table of functions
 /// whose order never changes between versions, so they are called by their place in the table.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S6640", Justification = "The library has a C interface only, which needs pointers and unmanaged function pointers.")]
+[System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S6640", Justification = "The library has a C interface only, which needs pointers and unmanaged function pointers.")]
 internal static unsafe partial class OnnxRuntimeApi
 {
     /// <summary>The oldest version of the table that holds every function used here.</summary>
@@ -68,7 +70,7 @@ internal static unsafe partial class OnnxRuntimeApi
 
     private static nint CreateEnvironment()
     {
-        nint environment;
+        nint environment = 0;
         fixed (byte* name = "Clickra\0"u8)
             Check(((delegate* unmanaged<int, byte*, nint*, nint>)Function(Entry.CreateEnv))(WarningLevel, name, &environment));
         return environment;
@@ -79,7 +81,7 @@ internal static unsafe partial class OnnxRuntimeApi
 
     public static nint OpenSession(byte[] model, int threads)
     {
-        nint options, session;
+        nint options = 0, session = 0;
         Check(((delegate* unmanaged<nint*, nint>)Function(Entry.CreateSessionOptions))(&options));
         try
         {
@@ -107,11 +109,11 @@ internal static unsafe partial class OnnxRuntimeApi
     /// <summary>Reads a text stored inside the model file, or null when there is none under this key.</summary>
     public static string? ReadMetadata(nint session, string key)
     {
-        nint metadata;
+        nint metadata = 0;
         Check(((delegate* unmanaged<nint, nint*, nint>)Function(Entry.SessionGetModelMetadata))(session, &metadata));
         try
         {
-            byte* value;
+            byte* value = null;
             fixed (byte* name = Encoding.UTF8.GetBytes(key + '\0'))
             {
                 Check(((delegate* unmanaged<nint, nint, byte*, byte**, nint>)Function(Entry.ModelMetadataLookupCustomMetadataMap))(
@@ -132,7 +134,7 @@ internal static unsafe partial class OnnxRuntimeApi
     public static T Run<T>(
         nint session, string inputName, string outputName, float[] input, long[] shape, ModelOutputReader<T> read)
     {
-        nint memory, inputValue = 0, outputValue = 0;
+        nint memory = 0, inputValue = 0, outputValue = 0;
         Check(((delegate* unmanaged<int, int, nint*, nint>)Function(Entry.CreateCpuMemoryInfo))(DeviceAllocator, DefaultMemory, &memory));
         try
         {
@@ -158,37 +160,42 @@ internal static unsafe partial class OnnxRuntimeApi
 
     private static T ReadValues<T>(nint value, ModelOutputReader<T> read)
     {
-        nint info;
-        Check(((delegate* unmanaged<nint, nint*, nint>)Function(Entry.GetTensorTypeAndShape))(value, &info));
-        long[] shape;
-        try
-        {
-            nuint count;
-            Check(((delegate* unmanaged<nint, nuint*, nint>)Function(Entry.GetDimensionsCount))(info, &count));
-            shape = new long[(int)count];
-            fixed (long* dimensions = shape)
-                Check(((delegate* unmanaged<nint, long*, nuint, nint>)Function(Entry.GetDimensions))(info, dimensions, count));
-        }
-        finally
-        {
-            Release(Entry.ReleaseTensorTypeAndShapeInfo, info);
-        }
-        float* data;
+        long[] shape = ReadShape(value);
+        float* data = null;
         Check(((delegate* unmanaged<nint, float**, nint>)Function(Entry.GetTensorMutableData))(value, &data));
         int length = checked((int)shape.Aggregate(1L, (total, side) => total * side));
         return read(new ReadOnlySpan<float>(data, length), shape);
     }
 
+    private static long[] ReadShape(nint value)
+    {
+        nint info = 0;
+        Check(((delegate* unmanaged<nint, nint*, nint>)Function(Entry.GetTensorTypeAndShape))(value, &info));
+        try
+        {
+            nuint count = 0;
+            Check(((delegate* unmanaged<nint, nuint*, nint>)Function(Entry.GetDimensionsCount))(info, &count));
+            var shape = new long[(int)count];
+            fixed (long* dimensions = shape)
+                Check(((delegate* unmanaged<nint, long*, nuint, nint>)Function(Entry.GetDimensions))(info, dimensions, count));
+            return shape;
+        }
+        finally
+        {
+            Release(Entry.ReleaseTensorTypeAndShapeInfo, info);
+        }
+    }
+
     private static string ReadName(Entry entry, nint session)
     {
-        byte* name;
+        byte* name = null;
         Check(((delegate* unmanaged<nint, nuint, nint, byte**, nint>)Function(entry))(session, 0, Allocator(), &name));
         return TakeText(name);
     }
 
     private static nint Allocator()
     {
-        nint allocator;
+        nint allocator = 0;
         Check(((delegate* unmanaged<nint*, nint>)Function(Entry.GetAllocatorWithDefaultOptions))(&allocator));
         return allocator;
     }
