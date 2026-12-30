@@ -34,18 +34,6 @@ LOCALE_MAP = {
 
 IMAGE_DIR_NAME = 'packaging/store_assets/screenshots'
 APP_PACKAGES_KEY = 'App' + 'lication' + 'Packages'
-IMAGE_FILE_MAP = {
-    'tw1.png': ('zh-tw', 'Screenshot'),
-    'tw2.png': ('zh-tw', 'Screenshot'),
-    'en1.png': ('en',    'Screenshot'),
-    'en2.png': ('en',    'Screenshot'),
-    'ja1.png': ('ja-jp', 'Screenshot'),
-    'ja2.png': ('ja-jp', 'Screenshot'),
-    'ko1.png': ('ko-kr', 'Screenshot'),
-    'ko2.png': ('ko-kr', 'Screenshot'),
-    'cn1.png': ('zh-cn', 'Screenshot'),
-    'cn2.png': ('zh-cn', 'Screenshot'),
-}
 
 def open_https(request, timeout):
     target = request.full_url if isinstance(request, urllib.request.Request) else request
@@ -167,6 +155,7 @@ def api_request(url, token, method='GET', body_dict=None, headers=None, retries=
 EXACT_SECTION_NAMES = {
     'product name': 'title',
     'developed by': 'devStudio',
+    'screenshots': 'screenshots',
 }
 
 
@@ -204,7 +193,8 @@ def parse_listing_lines(lines):
         'releaseNotes': '',
         'features': [],
         'shortDescription': '',
-        'keywords': []
+        'keywords': [],
+        'screenshots': []
     }
 
     for section, content in collect_listing_sections(lines).items():
@@ -237,7 +227,17 @@ def collect_listing_sections(lines):
 def save_section(parsed, section, content_lines):
     content = re.sub(r'\n-+\n', '\n', "".join(content_lines).strip())
     item_limit = 7 if section == 'keywords' else None
-    parsed[section] = parse_listing_items(content, item_limit) if section in ['features', 'keywords'] else content
+    if section in ['features', 'keywords', 'screenshots']:
+        content = parse_listing_items(content, item_limit)
+    if section == 'screenshots':
+        content = [parse_screenshot(item) for item in content]
+    parsed[section] = content
+
+
+def parse_screenshot(item):
+    """Read "tw1.png: caption" as a picture and the caption shown under it."""
+    file_name, _, caption = item.partition(':')
+    return {'fileName': file_name.strip(), 'description': caption.strip()}
 
 
 def parse_listing_items(content, item_limit=None):
@@ -413,26 +413,26 @@ def create_new_submission(token, p_id):
     print(f"✅ Submission draft created: {result.get('id')}")
     return result
 
-def build_and_upload_archive(file_upload_url, msix_path, repo_root):
+def build_and_upload_archive(file_upload_url, msix_path, repo_root, parsed_listings):
     print("\nPreparing package ZIP archive (MSIX + screenshots) for upload...")
     if is_dry_run():
         return
 
     image_dir = os.path.join(repo_root, IMAGE_DIR_NAME)
-    screenshot_files = find_screenshot_files(image_dir)
+    screenshot_files = find_screenshot_files(image_dir, parsed_listings)
     zip_data = create_package_archive(msix_path, image_dir, screenshot_files)
     print(f"Total ZIP Archive Size: {len(zip_data)} bytes")
     upload_package_archive(file_upload_url, zip_data)
 
 
-def find_screenshot_files(image_dir):
-    if not os.path.isdir(image_dir):
-        return {}
-    return {
-        filename: metadata
-        for filename, metadata in IMAGE_FILE_MAP.items()
-        if os.path.exists(os.path.join(image_dir, filename))
-    }
+def find_screenshot_files(image_dir, parsed_listings):
+    """Every picture the listings name, once each."""
+    names = [shot['fileName'] for listing in parsed_listings.values() for shot in listing['screenshots']]
+    missing = [name for name in names if not os.path.isfile(os.path.join(image_dir, name))]
+    if missing:
+        print(f"Error: Screenshots named in a listing do not exist: {', '.join(missing)}")
+        sys.exit(1)
+    return list(dict.fromkeys(names))
 
 
 def create_package_archive(msix_path, image_dir, screenshot_files):
@@ -476,26 +476,8 @@ def update_package_refs(metadata, msix_name):
     package_key = APP_PACKAGES_KEY if APP_PACKAGES_KEY in metadata else 'applicationPackages'
     metadata[package_key] = new_packages
 
-def collect_image_uploads(repo_root):
-    image_dir = os.path.join(repo_root, IMAGE_DIR_NAME)
-    if not os.path.isdir(image_dir):
-        return {}
-
-    uploads = {}
-    for filename, (lang, img_type) in IMAGE_FILE_MAP.items():
-        if os.path.exists(os.path.join(image_dir, filename)):
-            target_lang = 'zh-tw' if lang == 'tw' else lang
-            uploads.setdefault(target_lang, []).append({
-                'fileName': filename,
-                'fileStatus': 'PendingUpload',
-                'imageType': img_type
-            })
-    return uploads
-
-MAX_SCREENSHOTS_PER_LISTING = 10  # Microsoft Store per-language screenshot cap
-
 # Microsoft lists these imageType values as "Screenshot images" in the
-# submission API documentation; they all count against the cap above.
+# submission API documentation.
 SCREENSHOT_IMAGE_TYPES = frozenset({
     'Screenshot',
     'MobileScreenshot',
@@ -511,70 +493,34 @@ def is_screenshot_image(image):
     }
 
 
-def mark_replaced_screenshots(existing_images, new_file_names):
-    """Mark screenshots that are being re-uploaded as PendingDelete."""
-    for image in existing_images:
-        if is_screenshot_image(image) and image.get('fileName') in new_file_names:
-            image['fileStatus'] = 'PendingDelete'
-
-
-def trim_screenshots_to_cap(existing_images, new_screenshots, lang):
-    """Trim the oldest live screenshots when a listing would exceed the cap."""
-    live = [image for image in existing_images
-            if not (is_screenshot_image(image)
-                    and image.get('fileStatus') == 'PendingDelete')]
-    live_screenshots = [image for image in live if is_screenshot_image(image)]
-    excess = len(live_screenshots) + len(new_screenshots) - MAX_SCREENSHOTS_PER_LISTING
-    if excess <= 0:
-        return
-    print(f"  [{lang}] trimming {excess} screenshot(s) to stay within the "
-          f"{MAX_SCREENSHOTS_PER_LISTING}-image listing limit")
-    for image in live_screenshots[:excess]:
-        image['fileStatus'] = 'PendingDelete'
-
-
-def update_listing_image_refs(metadata, image_uploads):
-    """Merge the repo screenshots into each listing without exceeding the cap.
+def update_listing_image_refs(metadata, parsed_listings):
+    """Make each listing show exactly the screenshots its file names, in that order.
 
     A new submission is a copy of the last published one, so screenshots from
-    previous releases already exist as 'Uploaded' entries. Re-adding the same
-    files every release would grow each listing past Microsoft's 10-screenshot
-    limit. Mark stale copies for deletion (PendingDelete) before adding the
-    fresh PendingUpload screenshots, and trim the oldest screenshots if the
-    listing would otherwise exceed the cap.
+    previous releases already exist as 'Uploaded' entries. They all go
+    (PendingDelete) when the listing file names its own, because a leftover
+    one would come first and push the new ones down. Logos stay.
     """
     listings = metadata.get('listings') or metadata.get('Listings') or {}
     for lang, listing_container in listings.items():
         base = listing_container.get('baseListing') or listing_container.get('BaseListing') or {}
-        existing_images = base.get('images') or base.get('Images') or []
-        search_lang = 'en' if lang.lower() == 'en-us' else lang
-        new_screenshots = image_uploads.get(search_lang, [])
-        if not new_screenshots:
-            print(f"  [{lang}] no repo screenshots; kept {len(existing_images)} existing image(s)")
-            continue
+        images = base.pop('images', None) or base.pop('Images', None) or []
+        matched_lang = match_parsed_lang(lang, parsed_listings)
+        screenshots = parsed_listings[matched_lang]['screenshots'] if matched_lang else []
+        if screenshots:
+            for image in filter(is_screenshot_image, images):
+                image['fileStatus'] = 'PendingDelete'
+        base['images'] = images + [
+            {**shot, 'fileStatus': 'PendingUpload', 'imageType': 'Screenshot'} for shot in screenshots
+        ]
+        removed = sum(1 for image in images if image.get('fileStatus') == 'PendingDelete')
+        print(f"  [{lang}] kept {len(images) - removed} existing image(s), "
+              f"removed {removed} old screenshot(s), added {len(screenshots)} screenshot(s)")
 
-        new_file_names = {img.get('fileName') for img in new_screenshots}
-
-        # Screenshots whose file we are (re)uploading replace their published
-        # copy instead of stacking a duplicate on top of it.
-        mark_replaced_screenshots(existing_images, new_file_names)
-
-        # Trim the oldest live screenshots when the listing is still over the
-        # cap after adding the fresh uploads (e.g. legacy listings that
-        # accumulated screenshots before this guard existed).
-        trim_screenshots_to_cap(existing_images, new_screenshots, lang)
-
-        replaced = sum(1 for image in existing_images
-                       if image.get('fileStatus') == 'PendingDelete')
-        base['images'] = existing_images + list(new_screenshots)
-        print(f"  [{lang}] kept {len(existing_images) - replaced} existing image(s), "
-              f"removed {replaced} stale screenshot(s), "
-              f"added {len(new_screenshots)} new screenshot(s)")
-
-def update_submission_manifest_refs(metadata, msix_path, repo_root):
+def update_submission_manifest_refs(metadata, msix_path, parsed_listings):
     print("Updating file references in submission JSON...")
     update_package_refs(metadata, os.path.basename(msix_path))
-    update_listing_image_refs(metadata, collect_image_uploads(repo_root))
+    update_listing_image_refs(metadata, parsed_listings)
 
 
 def sanitize_keywords_recursive(obj):
@@ -668,9 +614,9 @@ def commit_submission_via_api(token, p_id, submission_id):
     print("✅ Submission successfully committed for certification!")
     return True
 
-def update_submission_metadata(submission, token, p_id, submission_id, repo_root, msix_path):
-    update_metadata(submission, parse_all_listings(repo_root))
-    update_submission_manifest_refs(submission, msix_path, repo_root)
+def update_submission_metadata(submission, token, p_id, submission_id, parsed_listings, msix_path):
+    update_metadata(submission, parsed_listings)
+    update_submission_manifest_refs(submission, msix_path, parsed_listings)
     sanitize_keywords_recursive(submission)
     sub_url = f'https://manage.devcenter.microsoft.com/v1.0/my/applications/{p_id}/submissions/{submission_id}'
     print("\nUploading final merged metadata to Microsoft Store...")
@@ -742,11 +688,13 @@ def verify_commit_status(token, p_id, submission_id):
     return None
 
 def run_submission_flow(repo_root, token, p_id, msix_path):
+    parsed_listings = parse_all_listings(repo_root)
+    find_screenshot_files(os.path.join(repo_root, IMAGE_DIR_NAME), parsed_listings)
     ensure_no_pending_submission(token, p_id)
     submission = create_new_submission(token, p_id)
     submission_id = submission['id']
-    build_and_upload_archive(submission['fileUploadUrl'], msix_path, repo_root)
-    update_submission_metadata(submission, token, p_id, submission_id, repo_root, msix_path)
+    build_and_upload_archive(submission['fileUploadUrl'], msix_path, repo_root, parsed_listings)
+    update_submission_metadata(submission, token, p_id, submission_id, parsed_listings, msix_path)
     if not wait_for_preprocessing(token, p_id, submission_id):
         print("\n❌ Package processing validation failed. Deleting failed submission draft...")
         delete_submission_via_api(token, p_id, submission_id)

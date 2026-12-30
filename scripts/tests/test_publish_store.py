@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import tempfile
 import unittest
 from unittest import mock
 
@@ -95,6 +96,43 @@ class ParseListingTests(unittest.TestCase):
             "devStudio": "Youchen Jiang",
             "description": "Kept",
         })
+
+
+class ScreenshotTests(unittest.TestCase):
+    def setUp(self):
+        self.listings = {"en-us": publish_store.parse_listing_lines([
+            "## Screenshots\n",
+            "*(Max 10, in the order shown)*\n",
+            "- en2.png: Merge PDF files: pick the order\n",
+            "- en1.png: Right-click a file\n",
+        ]), "ja-jp": publish_store.parse_listing_lines(["## Keywords\n", "- pdf\n"])}
+
+    def test_named_screenshots_replace_the_live_ones_in_order(self):
+        live = {"fileName": "old.png", "fileStatus": "Uploaded", "id": "1", "imageType": "Screenshot"}
+        logo = {"fileName": "logo.png", "fileStatus": "Uploaded", "id": "2", "imageType": "Icon"}
+        metadata = {"listings": {"en": {"baseListing": {"images": [dict(live), dict(logo)]}},
+                                 "ja-jp": {"baseListing": {"Images": [dict(live)]}}}}
+
+        publish_store.update_listing_image_refs(metadata, self.listings)
+
+        self.assertEqual(metadata["listings"]["en"]["baseListing"]["images"], [
+            {**live, "fileStatus": "PendingDelete"},
+            logo,
+            {"fileName": "en2.png", "description": "Merge PDF files: pick the order",
+             "fileStatus": "PendingUpload", "imageType": "Screenshot"},
+            {"fileName": "en1.png", "description": "Right-click a file",
+             "fileStatus": "PendingUpload", "imageType": "Screenshot"},
+        ])
+        self.assertEqual(metadata["listings"]["ja-jp"]["baseListing"], {"images": [live]})
+
+    def test_missing_screenshot_stops_before_a_submission_is_created(self):
+        with tempfile.TemporaryDirectory() as image_dir:
+            (pathlib.Path(image_dir) / "en1.png").touch()
+            with self.assertRaises(SystemExit):
+                publish_store.find_screenshot_files(image_dir, self.listings)
+
+            (pathlib.Path(image_dir) / "en2.png").touch()
+            self.assertEqual(publish_store.find_screenshot_files(image_dir, self.listings), ["en2.png", "en1.png"])
 
 
 if __name__ == "__main__":
