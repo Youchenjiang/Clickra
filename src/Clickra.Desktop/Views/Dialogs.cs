@@ -160,7 +160,7 @@ public static class Dialogs
     {
         var dialog = new Window
         {
-            Title = "Clickra",
+            Title = Strings.T("ui_app_name"),
             Width = width,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
