@@ -53,6 +53,7 @@
 - 用過右鍵選單後關閉 Clickra，沒有留下背景程序（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 輸出檔名相同時的自動編號（4.2.1.0）。
 - 密碼欄在中文輸入法下直接打出英文，離開後恢復（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 在資料夾按右鍵轉換與批次重新命名（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -402,7 +403,7 @@
 
     - 紙張、文字縮放、程式碼主題與範本採單次轉換 preflight；NativeAOT Dashboard 的主要轉換動作固定於 viewport 底部，新增功能只擴充可捲動卡片區，不增加視窗高度或要求使用者捲到底才能執行。
 
-- [x] **[F2-21] Folder & File Batch Renaming**：資料夾與檔案批次命名（v3.18.0）。支援自訂流水號與位數補零、前後綴、字串與正則表達式尋找替換、大小寫轉換、副檔名修改、建立/修改時間戳插入、衝突檢測與兩階段循環安全交換更名（`A ⇄ B`）。支援 CLI 命令 `Clickra batch-rename`。
+- [x] **[F2-21] Folder & File Batch Renaming**：資料夾與檔案批次命名（v3.18.0）。支援自訂流水號與位數補零、前後綴、字串與正則表達式尋找替換、大小寫轉換、副檔名修改、建立/修改時間戳插入、衝突檢測與兩階段循環安全交換更名（`A ⇄ B`）。支援 CLI 命令 `Clickra batch-rename`。2026-12-30（`feat/folder-right-click`）：修正選取資料夾時清單是空的，現在改的是資料夾本身；修正只改大小寫時沒有作用，以及中途失敗時留下暫時的名稱。
 
 - [ ] **[F2-22] Batch File Categorization**：批次檔案分類。支援依副檔名、日期區間或檔名關鍵字，將檔案自動分類並移入對應的資料夾。
 
@@ -410,7 +411,7 @@
 
 - [ ] **[F2-24] Text Encoding & Traditional/Simplified Conversion**：文字編碼與簡繁轉換。支援 Big5/GBK/UTF-8 互轉與原生 `LCMapStringEx` 簡繁字元互轉。
 
-- [ ] **[F2-25] Folder Right-click Direct Conversion**：資料夾右鍵直接轉換。支援直接在資料夾右鍵選單操作，一鍵將資料夾底下的所有支援檔案進行轉換（如 Word 批次轉 PDF、圖片轉 PDF 等），無須進入資料夾手動選取。
+- [x] **[F2-25] Folder Right-click Direct Conversion**：資料夾右鍵直接轉換（`feat/folder-right-click`，2026-12-30）。在一個或多個資料夾按右鍵，選單列出適合裡面檔案的動作，直接轉換這一層的檔案（如 Word 批次轉 PDF、圖片轉 PDF 等），不必進入資料夾手動選取；不含子資料夾。規則見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 4.1 節。
 
 - [ ] **[F2-26] Offline Mode / Network Control**：離線模式與網路控制。
 

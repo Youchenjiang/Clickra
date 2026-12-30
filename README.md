@@ -17,6 +17,7 @@
 
 ### Right-Click Context Menu & Compact Window
 - **Explorer Integration**: All enabled actions live in the `Clickra` right-click submenu with localized titles and per-command icons.
+- **Whole Folders**: Right-click one or more folders to convert the files directly inside them. The menu shows the actions that fit those files.
 - **Compact Progress Window**: Launching an action from the right-click menu opens a lightweight progress window that supports multiple concurrent batches, Office engine queue notices, and per-file password unlock, skip, or stop controls.
 - **Per-Action Options & Quiet Mode**: Print, Batch Rename, Markdown, and Split open their dedicated option screens before starting. You can also enable quiet mode in Settings to run right-click tasks in the background with completion notifications.
 
