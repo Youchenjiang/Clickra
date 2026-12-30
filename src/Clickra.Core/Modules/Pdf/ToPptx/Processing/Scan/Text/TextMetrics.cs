@@ -19,7 +19,7 @@ internal static class TextMetrics
             double size = Math.Max(height, text.Length == 1 ? inkWidth : 0) / 0.90;
             return (size, (inkTop + inkBottom) / 2 + 0.37 * size);
         }
-        if (!text.Any(char.IsLetterOrDigit))
+        if (text.All(c => !char.IsLetterOrDigit(c)))
             return null;
         double above = text.Any(c => char.IsUpper(c) || char.IsDigit(c) || TallLetters.Contains(c)) ? 0.72 : 0.53;
         double below = text.Any(LowLetters.Contains) ? 0.21 : 0;

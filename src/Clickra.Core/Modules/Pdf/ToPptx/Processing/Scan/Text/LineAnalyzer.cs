@@ -83,13 +83,13 @@ internal sealed class LineAnalyzer(ColorImage image, Mask eraser, int dpi)
                 continue;
             }
             int end = i + 1;
-            string text = characters[i].Text;
-            if (IsLatin(text))
+            if (IsLatin(characters[i].Text))
             {
                 while (end < characters.Count && IsLatin(characters[end].Text) && !string.IsNullOrWhiteSpace(characters[end].Text))
-                    text += characters[end++].Text;
+                    end++;
             }
-            bool spaceBefore = tokens.Count > 0 && i > 0 && string.IsNullOrWhiteSpace(characters[i - 1].Text);
+            string text = string.Concat(characters.Take(i..end).Select(character => character.Text));
+            bool spaceBefore = tokens.Count > 0 && string.IsNullOrWhiteSpace(characters[i - 1].Text);
             tokens.Add(new ScannedToken(CharacterFixer.Fix(text), borders[i], borders[end], spaceBefore));
             i = end;
         }

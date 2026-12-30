@@ -89,9 +89,10 @@ internal sealed class FontMatcher
     {
         if (entry.Painter is not { } painter)
             return -1;
-        double[] scores = samples.Select(sample => painter.Paint(sample.Text) is { } drawn
-            ? eastAsian ? CompareGlyphs(drawn, sample.Ink) : CompareWords(drawn, sample.Ink)
-            : -1).Order().ToArray();
+        Func<Mask, Mask, double> compare = eastAsian ? CompareGlyphs : CompareWords;
+        double[] scores = samples
+            .Select(sample => painter.Paint(sample.Text) is { } drawn ? compare(drawn, sample.Ink) : -1)
+            .Order().ToArray();
         // A few badly cut characters must not decide.
         double score = eastAsian ? scores[scores.Length / 2] : scores[0];
         return entry.IsHeavy ? score - HeavyPenalty : score;

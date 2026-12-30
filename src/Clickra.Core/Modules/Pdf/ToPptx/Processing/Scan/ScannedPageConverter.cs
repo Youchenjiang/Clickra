@@ -76,9 +76,9 @@ internal sealed class ScannedPageConverter(ITextReader reader, InstalledFonts in
     private static bool IsDrawing(RecognizedLine line, IReadOnlyList<RecognizedLine> all)
     {
         string text = line.Text.Trim();
-        return text.Length == 1 && DrawnLetters.Contains(text[0]) && !all.Any(other =>
-            other.Turn == line.Turn && other.Text.Trim().Length > 1 &&
-            Math.Abs(other.Region.Height - line.Region.Height) < 0.25 * line.Region.Height);
+        return text.Length == 1 && DrawnLetters.Contains(text[0]) && all.All(other =>
+            other.Turn != line.Turn || other.Text.Trim().Length <= 1 ||
+            Math.Abs(other.Region.Height - line.Region.Height) >= 0.25 * line.Region.Height);
     }
 
     private static List<ScannedLine> Analyze(IEnumerable<RecognizedLine> group, ColorImage view, Mask eraser, ColorImage page)

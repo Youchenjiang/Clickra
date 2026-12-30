@@ -31,7 +31,7 @@ internal sealed class GlyphPainter
             data.Seek(font.Offset);
             return new GlyphPainter(TrueTypeFontParser.Parse(data));
         }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException)) // skipcq: CS-R1008
         {
             // Fonts come in many variants; one that cannot be read is simply not offered.
             return null;
@@ -99,6 +99,9 @@ internal sealed class GlyphPainter
                     break;
                 case PdfSubpath.BezierCurve curve:
                     points.AddRange(curve.ToLines(LinesPerCurve).Select(line => Map(line.To.X, line.To.Y)));
+                    break;
+                default:
+                    // Closing the outline adds no point.
                     break;
             }
         }

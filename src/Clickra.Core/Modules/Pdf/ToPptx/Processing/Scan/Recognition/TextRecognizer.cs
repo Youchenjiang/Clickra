@@ -66,12 +66,15 @@ internal sealed class TextRecognizer
 
     private static ColorImage CutLine(ColorImage image, TextRegion region, TextTurn turn)
     {
-        TextRegion turned = turn switch
+        // The corners go around clockwise; the text starts at another one when it is turned.
+        PointD[] corners = [region.TopLeft, region.TopRight, region.BottomRight, region.BottomLeft];
+        int first = turn switch
         {
-            TextTurn.ReadsUp => new TextRegion(region.BottomLeft, region.TopLeft, region.TopRight, region.BottomRight),
-            TextTurn.ReadsDown => new TextRegion(region.TopRight, region.BottomRight, region.BottomLeft, region.TopLeft),
-            _ => region,
+            TextTurn.ReadsUp => 3,
+            TextTurn.ReadsDown => 1,
+            _ => 0,
         };
+        var turned = new TextRegion(corners[first], corners[(first + 1) % 4], corners[(first + 2) % 4], corners[(first + 3) % 4]);
         var line = new ColorImage(Math.Max((int)turned.Width, 1), Math.Max((int)turned.Height, 1));
         for (int y = 0; y < line.Height; y++)
         {
@@ -87,7 +90,7 @@ internal sealed class TextRecognizer
         double x = Math.Clamp(at.X - 0.5, 0, image.Width - 1), y = Math.Clamp(at.Y - 0.5, 0, image.Height - 1);
         int left = (int)x, top = (int)y, right = Math.Min(left + 1, image.Width - 1), bottom = Math.Min(top + 1, image.Height - 1);
         float across = (float)(x - left), down = (float)(y - top);
-        PixelColor Mix(PixelColor a, PixelColor b, float share) =>
+        static PixelColor Mix(PixelColor a, PixelColor b, float share) =>
             new(a.R + (b.R - a.R) * share, a.G + (b.G - a.G) * share, a.B + (b.B - a.B) * share);
         return Mix(
             Mix(image[left, top], image[right, top], across), Mix(image[left, bottom], image[right, bottom], across), down);

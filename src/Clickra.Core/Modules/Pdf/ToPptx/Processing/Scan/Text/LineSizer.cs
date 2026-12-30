@@ -10,6 +10,7 @@ internal static class LineSizer
 {
     private const double LargestCorrection = 0.2;
     private const double ReliableScore = 0.8;
+    private const double SameSize = 1e-6;
 
     /// <summary>A line that is even wider for its height has spaced out letters rather than larger ones.</summary>
     private const double LargestGrowth = 1.35;
@@ -28,7 +29,7 @@ internal static class LineSizer
     {
         if (font is not { Score: >= ReliableScore, Painter: { } painter })
             yield break;
-        foreach (ScannedToken token in line.Tokens.Where(token => token.IsLatinWord && token.Size == line.Size))
+        foreach (ScannedToken token in line.Tokens.Where(token => token.IsLatinWord && Math.Abs(token.Size - line.Size) < SameSize))
         {
             if (painter.MeasureWidth(token.Text) is { } width)
                 yield return (token.X1 - token.X0) / width;

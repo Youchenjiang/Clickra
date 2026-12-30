@@ -11,7 +11,7 @@ internal static class StrokeMeter
     /// </summary>
     public static double? Measure(ScannedToken token, Mask ink)
     {
-        if (!token.Text.Any(char.IsLetterOrDigit))
+        if (token.Text.All(c => !char.IsLetterOrDigit(c)))
             return null;
         // A border of empty pixels, so that strokes at the edge are measured too.
         var padded = new Mask(ink.Width + 2, ink.Height + 2);
@@ -27,7 +27,9 @@ internal static class StrokeMeter
                     middle.Add(here);
             }
         }
-        return middle.Count == 0 ? null : 2 * Statistics.Percentile(middle, token.IsEastAsian ? 50 : 75) - 1;
+        if (middle.Count == 0)
+            return null;
+        return 2 * Statistics.Percentile(middle, token.IsEastAsian ? 50 : 75) - 1;
     }
 
     private static bool IsHighest(float[] depth, int width, int x, int y, float here)

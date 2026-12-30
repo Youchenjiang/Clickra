@@ -52,12 +52,12 @@ internal sealed class ScannedTextAssembler(double pointsPerPixel)
         TextCharacter[] all = block.Lines.SelectMany(line => line.Characters).ToArray();
         double size = Statistics.Median(all.Select(character => character.Size));
         InkColor color = all.GroupBy(character => character.Color).MaxBy(group => group.Count())!.Key;
-        foreach (TextLine line in block.Lines)
+        foreach (List<TextCharacter> characters in block.Lines.Select(line => line.Characters))
         {
-            for (int i = 0; i < line.Characters.Count; i++)
+            for (int i = 0; i < characters.Count; i++)
             {
-                TextCharacter character = line.Characters[i];
-                line.Characters[i] = character with
+                TextCharacter character = characters[i];
+                characters[i] = character with
                 {
                     Size = Math.Abs(character.Size - size) < 0.12 * size ? size : character.Size,
                     Color = LooksLike(character.Color, color) ? color : character.Color,
