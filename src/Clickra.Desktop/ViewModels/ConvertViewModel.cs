@@ -184,6 +184,7 @@ public sealed class ShowTaskEventArgs(string taskId) : EventArgs
 public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, IPrintOptionsHost
 {
     private const string ImageDomain = "image";
+    private const string TextDomain = "text";
     private const string ImageFormatPrefix = "img-to-";
 
     private readonly ConvertWorkspaceController _workspace = new();
@@ -594,6 +595,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             "ppt" => "ui_files_count_ppt",
             "markdown" => "ui_files_count_markdown",
             ImageDomain => "ui_files_count_images",
+            TextDomain => "ui_files_count_text",
             _ => null
         };
         if (key is not null) return Strings.Count(key, count);
@@ -652,6 +654,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             Clickra.Core.Modules.Sys.Settings.Application.DesktopPlatform.Windows
                 ? ImageDomain
                 : "file",
+        _ when ConvertCommandMetadata.GetAllowedExtensionsByType(TextDomain).Contains(ext) => TextDomain,
         _ => "file",
     };
 
@@ -1259,7 +1262,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         ActionItemViewModel? action = FindAction(command);
         if (action is null) return true; // the catalog is shown instead
         SelectAction(action);
-        Options.SetImageFormatFromCommand(command); // after SelectAction, which loads the defaults
+        Options.SetTargetFromCommand(command); // after SelectAction, which loads the defaults
         return true;
     }
 
@@ -1291,16 +1294,14 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             return;
         }
         SelectAction(action);
-        Options.SetImageFormatFromCommand(task.Command); // after SelectAction, which loads the defaults
+        Options.SetTargetFromCommand(task.Command); // after SelectAction, which loads the defaults
         await StartConversionAsync(task.TaskId, task.StartIndex);
     }
 
     private ActionItemViewModel? FindAction(string command)
     {
-        ActionItemViewModel? action = AvailableActions.FirstOrDefault(a => string.Equals(a.Command, command, StringComparison.OrdinalIgnoreCase));
-        if (action is null && command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase))
-            action = AvailableActions.FirstOrDefault(a => a.Command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase));
-        return action;
+        command = ConvertActionCatalog.GetCardCommand(command);
+        return AvailableActions.FirstOrDefault(a => string.Equals(a.Command, command, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>A 最近處理 row was pressed: show it expanded on the History page.</summary>
