@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.6.1.0] - 2026-12-30
+
+- **TODO**: Add changelog entry here
+
 ## [v4.6.0.0] - 2026-12-30
 
 - **Word 檔可以轉成 Markdown**：標題、清單、表格、註腳、公式、程式碼、連結與圖片都會轉，圖片放在旁邊的資料夾。主視窗的卡片叫「轉成 Markdown」，右鍵選單是「轉為 Markdown」，命令列是 `word2md`。Windows、macOS 與 Linux 都能用，不需要網路。`.docx` 不需要 Word；舊的 `.doc` 需要 Word 或 LibreOffice。圖表與 SmartArt 不會轉，完成後會說明。
