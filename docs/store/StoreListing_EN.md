@@ -5,7 +5,7 @@ Below is the complete information for you to copy and paste directly into the Mi
 ---
 
 ## Product Name
-Clickra
+Clickra: Right-Click File Converter
 
 ## Description
 Right-click a file in File Explorer and convert it on the spot. Clickra turns Word, Excel, and PowerPoint files into PDF, merges, splits, and compresses PDFs, converts images, and does much more, without opening another program.

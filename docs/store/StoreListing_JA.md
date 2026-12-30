@@ -5,7 +5,7 @@
 ---
 
 ## Product Name
-Clickra
+Clickra: 右クリックでファイル変換
 
 ## Description
 エクスプローラーでファイルを右クリックすれば、その場で変換できます。Word・Excel・PowerPoint を PDF に変換し、PDF の結合・分割・圧縮や画像の形式変換もできます。別のソフトを開く必要はありません。

@@ -16,7 +16,7 @@
     <value>Clickra</value>
   </data>
   <data name="StoreName" xml:space="preserve">
-    <value>Clickra</value>
+    <value>Clickra: 右クリックでファイル変換</value>
   </data>
   <data name="AppDescription" xml:space="preserve">
     <value>ファイルを右クリックして変換できます。PDF の結合・分割・圧縮、画像の変換にも対応。Office ファイルを PDF にするには、Microsoft Office か LibreOffice が必要です。</value>

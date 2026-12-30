@@ -16,7 +16,7 @@
     <value>Clickra</value>
   </data>
   <data name="StoreName" xml:space="preserve">
-    <value>Clickra</value>
+    <value>Clickra: 우클릭 파일 변환</value>
   </data>
   <data name="AppDescription" xml:space="preserve">
     <value>파일을 우클릭하면 바로 변환됩니다. PDF 합치기, 나누기, 압축과 이미지 변환도 할 수 있습니다. Office 파일을 PDF로 바꾸려면 PC에 Microsoft Office나 LibreOffice가 있어야 합니다.</value>

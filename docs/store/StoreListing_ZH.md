@@ -5,10 +5,10 @@
 ---
 
 ## Product Name
-Clickra
+搞定啦：右鍵就能轉檔
 
 ## Description
-在檔案上按右鍵，直接轉檔。能把 Word、Excel、PPT 轉成 PDF，合併、分割、壓縮 PDF，也能轉換圖片格式，不用另外打開程式。
+在檔案上按右鍵，直接轉檔。搞定啦（安裝後的名稱是 Clickra）能把 Word、Excel、PPT 轉成 PDF，合併、分割、壓縮 PDF，也能轉換圖片格式，不用另外打開程式。
 
 檔案留在你的電腦裡。免上傳、免註冊、沒有浮水印。
 

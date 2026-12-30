@@ -5,7 +5,7 @@
 ---
 
 ## Product Name
-Clickra
+Clickra: 우클릭 파일 변환
 
 ## Description
 파일 탐색기에서 파일을 우클릭하면 그 자리에서 변환됩니다. Clickra는 Word, Excel, PPT를 PDF로 바꾸고, PDF를 합치고 나누고 압축하며, 이미지 형식도 변환합니다. 다른 프로그램을 열 필요가 없습니다.
