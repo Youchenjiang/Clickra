@@ -208,8 +208,9 @@ def verify_chinese(cli: Path, work: Path, env: dict[str, str]) -> None:
     text = (folder / "big5_简体.txt").read_bytes().decode("utf-8-sig")
     require(text == "这个软体很干净\n", f"Wrong Simplified Chinese: {text!r}")
 
-    (folder / "report.md").write_text("# 报告\n\n头**发很干**净\n", encoding="utf-8")
-    require(run_cli(cli, ["md2word", str(folder / "report.md")], env).returncode == 0, "md2word for the report failed")
+    report = folder / "report.md"
+    report.write_text("# 报告\n\n头**发很干**净\n", encoding="utf-8")
+    require(run_cli(cli, ["md2word", str(report)], env).returncode == 0, "md2word for the report failed")
     require(run_cli(cli, ["to-traditional", str(folder / "report.docx")], env).returncode == 0, "to-traditional of the report failed")
     with zipfile.ZipFile(folder / "report_繁體.docx") as archive:
         body = archive.read(WORD_TEXT_PART).decode("utf-8")
@@ -226,11 +227,12 @@ def verify_word_to_markdown(cli: Path, work: Path, env: dict[str, str]) -> None:
         "# 報告 Report\n\n第一段有 **粗體** 和 [連結](https://example.com)。[^1]\n\n- 項目\n  1. 編號\n\n"
         "```python\nprint(1)\n```\n\n| 名稱 | 數量 |\n| :--- | ---: |\n| 蘋果 | 3 |\n\n[^1]: 註腳\n"
     )
-    (folder / "report.md").write_bytes(source.encode("utf-8"))
-    require(run_cli(cli, ["md2word", str(folder / "report.md")], env).returncode == 0, "md2word for word2md failed")
+    original = folder / "report.md"
+    original.write_bytes(source.encode("utf-8"))
+    require(run_cli(cli, ["md2word", str(original)], env).returncode == 0, "md2word for word2md failed")
     output = folder / "output"
     require(run_cli(cli, ["word2md", str(folder / "report.docx"), "-o", str(output)], env).returncode == 0, "word2md failed")
-    text = (output / "report.md").read_bytes().decode("utf-8")
+    text = (output / original.name).read_bytes().decode("utf-8")
     require(text == source, f"The Markdown changed on its way through Word: {text!r}")
     print("word2md: Markdown comes back from a Word document unchanged")
 
