@@ -65,22 +65,29 @@ internal static class TextFileEncoding
     private static (double Big5, double Gb) MeasureEverydayShare(byte[] bytes)
     {
         int total = 0, big5 = 0, gb = 0;
-        for (int i = 0; i + 1 < bytes.Length && total < SampleLimit; i++)
+        int position = 0;
+        while (position + 1 < bytes.Length && total < SampleLimit)
         {
-            byte lead = bytes[i];
+            byte lead = bytes[position++];
             if (lead < 0x80) continue;
-            byte trail = bytes[++i];
+            byte trail = bytes[position++];
             total++;
-            bool isTrailLow = trail is >= 0x40 and <= 0x7E;
-            bool isTrailHigh = trail is >= 0xA1 and <= 0xFE;
-            if ((isTrailLow || isTrailHigh) && (lead is >= 0xA4 and <= 0xC6 || (lead == 0xA1 && isTrailLow)))
-                big5++;
-            if (isTrailHigh && (lead is >= 0xB0 and <= 0xD7 || lead is 0xA1 or 0xA3))
-                gb++;
+            if (IsEverydayBig5(lead, trail)) big5++;
+            if (IsEverydayGb(lead, trail)) gb++;
         }
 
         return total == 0 ? (0, 0) : ((double)big5 / total, (double)gb / total);
     }
+
+    private static bool IsEverydayBig5(byte lead, byte trail) => trail switch
+    {
+        >= 0x40 and <= 0x7E => lead is 0xA1 or (>= 0xA4 and <= 0xC6),
+        >= 0xA1 and <= 0xFE => lead is >= 0xA4 and <= 0xC6,
+        _ => false
+    };
+
+    private static bool IsEverydayGb(byte lead, byte trail) =>
+        trail is >= 0xA1 and <= 0xFE && lead is (0xA1 or 0xA3 or (>= 0xB0 and <= 0xD7));
 
     /// <summary>
     /// Text saved as UTF-16 without a mark still has a zero byte in every line break and space. Other characters
