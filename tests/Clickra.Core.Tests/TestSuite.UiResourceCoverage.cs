@@ -162,10 +162,24 @@ static partial class TestSuite
 
         Assert.True(keys.Contains("AppName", StringComparer.Ordinal),
             "AppxManifest.xml must reference ms-resource:AppName.");
+        Assert.True(manifestContent.Contains("<DisplayName>ms-resource:StoreName</DisplayName>", StringComparison.Ordinal),
+            "The package DisplayName must be StoreName, the name reserved in Partner Center.");
         Assert.True(keys.Contains("AppDescription", StringComparer.Ordinal),
             "AppxManifest.xml must reference ms-resource:AppDescription.");
 
         return keys.ToArray();
+    }
+
+    /// <summary>
+    /// 套件在該語言顯示的商店名稱。Partner Center 只接受保留過的名稱，
+    /// 所以換名稱時，這裡與商店清單的 Product Name 要一起換。
+    /// </summary>
+    private static string ReadPackageStoreName(string repoRoot, string languageCode)
+    {
+        string path = Path.Combine(repoRoot, "packaging", "msix", "Strings", CultureFolder(languageCode), "Resources.resw");
+        return XDocument.Load(path).Root?.Elements("data")
+            .FirstOrDefault(e => string.Equals(e.Attribute("name")?.Value, "StoreName", StringComparison.Ordinal))
+            ?.Element("value")?.Value ?? "";
     }
 
     private static (string[] SubArgs, string[] MenuKeys, string[] IconFiles) GetShellCommandDefinitions(string repoRoot)
@@ -420,8 +434,9 @@ static partial class TestSuite
                     fileName + " has empty content for required section '## " + requiredSection + "'.");
             }
 
-            Assert.True(string.Equals(sections["Product Name"].Trim(), "Clickra", StringComparison.Ordinal),
-                fileName + " Product Name must be 'Clickra', found '" + sections["Product Name"] + "'.");
+            string storeName = ReadPackageStoreName(root, lang);
+            Assert.True(string.Equals(sections["Product Name"].Trim(), storeName, StringComparison.Ordinal),
+                fileName + " Product Name must be the package's StoreName '" + storeName + "', found '" + sections["Product Name"].Trim() + "'.");
             Assert.True(string.Equals(sections["Short title"].Trim(), "Clickra", StringComparison.Ordinal),
                 fileName + " Short title must be 'Clickra'.");
             Assert.True(string.Equals(sections["Voice title"].Trim(), "Clickra", StringComparison.Ordinal),
