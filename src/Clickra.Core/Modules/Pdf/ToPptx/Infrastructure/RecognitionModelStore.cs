@@ -22,6 +22,10 @@ internal sealed class RecognitionModelStore(string folder, ModelPackage package,
     private const string FolderName = "PP-OCRv6-small";
     private const int BlockSize = 1 << 16;
 
+    /// <summary>PyPI never changes a published file, so this address always gives the same models.</summary>
+    private const string DefaultAddress =
+        "https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl";
+
     /// <summary>A connection that sends nothing for this long counts as broken.</summary>
     private static readonly TimeSpan LongestSilence = TimeSpan.FromSeconds(60);
 
@@ -29,7 +33,7 @@ internal sealed class RecognitionModelStore(string folder, ModelPackage package,
 
     /// <summary>PP-OCRv6 small by PaddlePaddle (Apache-2.0), in ONNX form from the RapidOCR 3.10.1 package.</summary>
     public static readonly ModelPackage DefaultPackage = new(
-        new Uri("https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl"),
+        new Uri(DefaultAddress),
         "2ee479ab844a802aaffb22b8dd3ae05b5a5f73094578cfdd533c16bf8431a31d",
         new ModelFile(
             "detection.onnx",
@@ -85,7 +89,7 @@ internal sealed class RecognitionModelStore(string folder, ModelPackage package,
             byte[] content = System.IO.File.ReadAllBytes(path);
             return Matches(content, file.Sha256) ? content : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // skipcq: CS-R1008
         {
             ClickraLog.Warn("TextRecognition", "Could not read a saved model.", ex);
             return null;
@@ -105,14 +109,18 @@ internal sealed class RecognitionModelStore(string folder, ModelPackage package,
             await using Stream source = await response.Content.ReadAsStreamAsync(silence.Token).ConfigureAwait(false);
             using var content = new MemoryStream((int)Math.Clamp(expected, 0, 1 << 26));
             var block = new byte[BlockSize];
-            int read, percent = -1;
-            while ((read = await source.ReadAsync(block, silence.Token).ConfigureAwait(false)) > 0)
+            int percent = -1;
+            for (int read = await source.ReadAsync(block, silence.Token).ConfigureAwait(false);
+                 read > 0;
+                 read = await source.ReadAsync(block, silence.Token).ConfigureAwait(false))
             {
                 silence.CancelAfter(LongestSilence);
-                content.Write(block, 0, read);
+                await content.WriteAsync(block.AsMemory(0, read), silence.Token).ConfigureAwait(false);
                 int next = expected > 0 ? (int)Math.Min(100, 100 * content.Length / expected) : 0;
-                if (next != percent)
-                    onPercent(percent = next);
+                if (next == percent)
+                    continue;
+                percent = next;
+                onPercent(percent);
             }
             return content.ToArray();
         }
@@ -152,7 +160,7 @@ internal sealed class RecognitionModelStore(string folder, ModelPackage package,
             Save(package.Detection, models.Detection);
             Save(package.Recognition, models.Recognition);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) // skipcq: CS-R1008
         {
             ClickraLog.Warn("TextRecognition", "Could not save the downloaded models.", ex);
         }
