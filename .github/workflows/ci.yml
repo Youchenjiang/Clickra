@@ -240,7 +240,7 @@ jobs:
             ls -la tmp/unix-cli-extracted
           } > tmp/unix-cli-probe/cli-probe.log
           python3 scripts/verify_cli_parity.py --cli tmp/unix-cli-extracted/Clickra --workdir tmp/unix-cli-probe 2>&1 | tee -a tmp/unix-cli-probe/cli-probe.log
-          grep -q "^ALL 7 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
+          grep -q "^ALL 8 PARITY CHECKS PASSED$" tmp/unix-cli-probe/cli-probe.log
 
       - name: Verify macOS ImageIO decode under compacting GC
         if: matrix.kind == 'publish' && startsWith(matrix.rid, 'osx-')
