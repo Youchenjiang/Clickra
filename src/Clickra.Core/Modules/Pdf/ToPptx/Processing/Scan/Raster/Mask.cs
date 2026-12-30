@@ -143,23 +143,23 @@ internal sealed class Mask(int width, int height)
     {
         byte wanted = grow ? (byte)1 : (byte)0;
         var counts = new int[Width];
-        void Count(int row, int change)
-        {
-            if (row < 0 || row >= Height)
-                return;
-            ReadOnlySpan<byte> line = source.AsSpan(row * Width, Width);
-            for (int x = 0; x < line.Length; x++)
-                counts[x] += line[x] == wanted ? change : 0;
-        }
-        for (int y = 0; y < reach; y++)
-            Count(y, 1);
+        for (int y = 0; y < Math.Min(reach, Height); y++)
+            CountRow(source.AsSpan(y * Width, Width), wanted, 1, counts);
         for (int y = 0; y < Height; y++)
         {
-            Count(y + reach, 1);
-            Count(y - reach - 1, -1);
+            if (y + reach < Height)
+                CountRow(source.AsSpan((y + reach) * Width, Width), wanted, 1, counts);
+            if (y - reach - 1 >= 0)
+                CountRow(source.AsSpan((y - reach - 1) * Width, Width), wanted, -1, counts);
             Span<byte> line = target.AsSpan(y * Width, Width);
             for (int x = 0; x < line.Length; x++)
                 line[x] = counts[x] > 0 ? wanted : (byte)(1 - wanted);
         }
+    }
+
+    private static void CountRow(ReadOnlySpan<byte> row, byte wanted, int change, int[] counts)
+    {
+        for (int x = 0; x < row.Length; x++)
+            counts[x] += row[x] == wanted ? change : 0;
     }
 }

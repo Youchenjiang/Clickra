@@ -22,6 +22,14 @@ internal static class Turning
         return turned;
     }
 
+    /// <summary>Where a rectangle of the page lies after turning.</summary>
+    public static RectD Turn(RectD area, TextTurn turn, int width, int height) => turn switch
+    {
+        TextTurn.ReadsUp => new RectD(height - area.Y1, area.X0, height - area.Y0, area.X1),
+        TextTurn.ReadsDown => new RectD(area.Y0, width - area.X1, area.Y1, width - area.X0),
+        _ => area,
+    };
+
     /// <summary>Turns a mask of the turned page back; the size given is that of the original page.</summary>
     public static Mask TurnBack(Mask mask, TextTurn turn, int width, int height)
     {
@@ -40,14 +48,6 @@ internal static class Turning
         }
         return original;
     }
-
-    /// <summary>Where a rectangle of the page lies after turning.</summary>
-    public static RectD Turn(RectD area, TextTurn turn, int width, int height) => turn switch
-    {
-        TextTurn.ReadsUp => new RectD(height - area.Y1, area.X0, height - area.Y0, area.X1),
-        TextTurn.ReadsDown => new RectD(area.Y0, width - area.X1, area.Y1, width - area.X0),
-        _ => area,
-    };
 
     /// <summary>The direction of the text on the original page.</summary>
     public static PointD Direction(TextTurn turn) => turn switch

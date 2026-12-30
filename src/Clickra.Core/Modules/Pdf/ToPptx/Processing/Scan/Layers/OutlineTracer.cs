@@ -10,7 +10,7 @@ namespace Clickra.Core.Modules.Pdf.ToPptx.Processing.Scan.Layers;
 internal sealed class TracedOutline(PointD[] raw)
 {
     /// <summary>The outline as walked along the pixels.</summary>
-    public PointD[] Raw { get; } = raw;
+    public PointD[] Raw { get; } = raw; // skipcq: CS-W1096 — shared on purpose; an outline has thousands of points.
 
     /// <summary>The outline is a rectangle, ellipse or rounded rectangle.</summary>
     public BasicShape? Simple { get; init; }
@@ -20,7 +20,7 @@ internal sealed class TracedOutline(PointD[] raw)
     public List<OutlinePrimitive> Primitives { get; init; } = [];
 
     /// <summary>The points the primitives refer to, about one per pixel.</summary>
-    public PointD[] Samples { get; init; } = [];
+    public PointD[] Samples { get; init; } = []; // skipcq: CS-W1096 — shared on purpose; an outline has thousands of points.
 }
 
 /// <summary>Splits a traced outline into straight lines and parts of circles.</summary>
@@ -119,13 +119,13 @@ internal static class OutlineTracer
         while (start < count - 1)
         {
             OutlinePrimitive best = OutlinePrimitive.FitLine(samples.AsSpan(start, Math.Min(Step, count - start)), start, Math.Min(start + Step, count));
-            for (int end = Math.Min(start + Step, count); ; end = Math.Min(end + Step, count))
+            int end = Math.Min(start + Step, count);
+            bool canGrow = true;
+            while (canGrow && FitEither(samples, start, end) is { } longer)
             {
-                if (FitEither(samples, start, end) is not { } longer)
-                    break;
                 best = longer;
-                if (end == count)
-                    break;
+                canGrow = end < count;
+                end = Math.Min(end + Step, count);
             }
             best = CutOverrun(best, samples);
             primitives.Add(best);

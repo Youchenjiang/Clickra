@@ -49,7 +49,7 @@ internal sealed class ColorImage(int width, int height, byte[] data)
 
     public int Width { get; } = width;
     public int Height { get; } = height;
-    public byte[] Data { get; } = data;
+    public byte[] Data { get; } = data; // skipcq: CS-W1096 — the pixels themselves; a copy for every reader would be slow.
 
     public PixelColor this[int x, int y]
     {

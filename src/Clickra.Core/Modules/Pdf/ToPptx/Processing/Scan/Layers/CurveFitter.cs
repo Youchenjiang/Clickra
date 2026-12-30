@@ -67,7 +67,7 @@ internal static class CurveFitter
         }
         double determinant = ss * ee - se * se, chord = start.DistanceTo(end);
         double first = (sr * ee - er * se) / determinant, second = (er * ss - sr * se) / determinant;
-        if (Math.Abs(determinant) < 1e-12 || !(first > 1e-3 * chord) || !(second > 1e-3 * chord))
+        if (Math.Abs(determinant) < 1e-12 || first <= 1e-3 * chord || second <= 1e-3 * chord)
             first = second = chord / 3;
         return new OutlineStep(end, start + startDirection * first, end + endDirection * second);
     }

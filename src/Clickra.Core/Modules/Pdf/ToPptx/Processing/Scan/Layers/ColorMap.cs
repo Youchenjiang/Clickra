@@ -16,13 +16,13 @@ internal sealed class ColorMap
 
     public int Width { get; }
     public int Height { get; }
-    public PixelColor[] Colors { get; }
+    public IReadOnlyList<PixelColor> Colors { get; }
 
     /// <summary>The index of the main colour of every pixel, or -1 when it has none of them.</summary>
-    public int[] Nearest { get; private set; }
+    public int[] Nearest { get; private set; } // skipcq: CS-W1096 — one entry per pixel; a copy for every reader would be slow.
 
     /// <summary>True for pixels whose neighbourhood has a single even colour.</summary>
-    public bool[] Flat { get; }
+    public bool[] Flat { get; } // skipcq: CS-W1096 — one entry per pixel; a copy for every reader would be slow.
 
     /// <summary>The index of the colour that fills most of the page border.</summary>
     public int Background { get; }
@@ -161,24 +161,26 @@ internal sealed class ColorMap
     /// </summary>
     private void MergeDecorations()
     {
-        int[] parents = Enumerable.Range(0, Colors.Length).Select(FindSurrounding).ToArray();
-        int[] sizes = new int[Colors.Length];
+        int[] parents = Enumerable.Range(0, Colors.Count).Select(FindSurrounding).ToArray();
+        int[] sizes = new int[Colors.Count];
         foreach (int color in Nearest.Where(color => color >= 0))
             sizes[color]++;
         for (int color = 0; color < parents.Length; color++)
         {
+            // Two colours that surround each other join the larger one.
             int parent = parents[color];
-            if (parent != color && parents[parent] == color)
-                parents[sizes[color] >= sizes[parent] ? color : parent] = sizes[color] >= sizes[parent] ? color : parent;
+            int larger = sizes[color] >= sizes[parent] ? color : parent;
+            if (parents[parent] == color)
+                parents[larger] = larger;
         }
+        Nearest = Array.ConvertAll(Nearest, color => color < 0 ? -1 : FindRoot(parents, color));
+    }
 
-        int Root(int color)
-        {
-            for (int step = 0; step < parents.Length && parents[color] != color; step++)
-                color = parents[color];
-            return color;
-        }
-        Nearest = Array.ConvertAll(Nearest, color => color < 0 ? -1 : Root(color));
+    private static int FindRoot(int[] parents, int color)
+    {
+        for (int step = 0; step < parents.Length && parents[color] != color; step++)
+            color = parents[color];
+        return color;
     }
 
     private int FindSurrounding(int color)
@@ -187,7 +189,7 @@ internal sealed class ColorMap
             return color;
         Mask own = MaskOf(color);
         Mask ring = own.Dilate(7).Minus(own);
-        var counts = new int[Colors.Length];
+        var counts = new int[Colors.Count];
         for (int i = 0; i < Nearest.Length; i++)
         {
             if (ring.Bits[i] != 0 && Nearest[i] >= 0)

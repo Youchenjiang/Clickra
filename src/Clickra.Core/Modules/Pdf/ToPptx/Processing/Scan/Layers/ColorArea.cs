@@ -7,7 +7,7 @@ namespace Clickra.Core.Modules.Pdf.ToPptx.Processing.Scan.Layers;
 internal sealed record ColorArea(IReadOnlyList<OutlinePath> Outlines, BasicShape? Basic, PixelColor Color)
 {
     /// <summary>The outlines as points, for painting the area.</summary>
-    public PointD[][] Rings { get; } = Outlines.Select(outline => outline.Flatten((_, _) => 16).ToArray()).ToArray();
+    public IReadOnlyList<PointD[]> Rings { get; } = Outlines.Select(outline => outline.Flatten((_, _) => 16).ToArray()).ToArray();
 
     public double Size => Math.Abs(PolygonRegion.SignedArea(Rings[0])) - Rings.Skip(1).Sum(ring => Math.Abs(PolygonRegion.SignedArea(ring)));
 }
@@ -31,7 +31,7 @@ internal sealed class ColorAreaFinder(ColorMap map)
         Mask busy = SpreadRestless(restless);
         int[] major = FindMajor(restless, busy);
         var drafts = new List<Draft>();
-        for (int color = 0; color < map.Colors.Length; color++)
+        for (int color = 0; color < map.Colors.Count; color++)
         {
             if (color != map.Background)
                 drafts.AddRange(TraceColor(color, major));
@@ -56,7 +56,7 @@ internal sealed class ColorAreaFinder(ColorMap map)
     {
         float[] unknown = Blur.Box(Array.ConvertAll(map.Nearest, color => color < 0 ? 1f : 0f), map.Width, map.Height, 15);
         Mask restless = Mask.From(map.Width, map.Height, i => unknown[i] > 0.35f);
-        for (int color = 0; color < map.Colors.Length; color++)
+        for (int color = 0; color < map.Colors.Count; color++)
         {
             if (color == map.Background)
                 continue;
@@ -89,7 +89,7 @@ internal sealed class ColorAreaFinder(ColorMap map)
     private int[] FindMajor(Mask restless, Mask busy)
     {
         int[] major = Array.ConvertAll(map.Nearest, color => color == map.Background ? color : -1);
-        for (int color = 0; color < map.Colors.Length; color++)
+        for (int color = 0; color < map.Colors.Count; color++)
         {
             if (color == map.Background)
                 continue;
