@@ -33,6 +33,7 @@ static partial class TestSuite
     private const string ShellCommandMessagePrefix = "Shell command '";
     private const string ShellProjectDirectory = "ClickraShell";
     private const string UiCoverageCliProjectDirectory = "Clickra.CLI";
+    private const string ProductName = "Clickra";
     private const string TypePdf = "pdf";
     private const string TypeWord = "word";
     private const string TypeExcel = "excel";
@@ -174,11 +175,14 @@ static partial class TestSuite
     /// 套件在該語言顯示的商店名稱。Partner Center 只接受保留過的名稱，
     /// 所以換名稱時，這裡與商店清單的 Product Name 要一起換。
     /// </summary>
-    private static string ReadPackageStoreName(string repoRoot, string languageCode)
+    private static string ReadPackageStoreName(string repoRoot, string languageCode) =>
+        ReadPackageString(repoRoot, languageCode, "StoreName");
+
+    private static string ReadPackageString(string repoRoot, string languageCode, string name)
     {
         string path = Path.Combine(repoRoot, "packaging", "msix", "Strings", CultureFolder(languageCode), "Resources.resw");
         return XDocument.Load(path).Root?.Elements("data")
-            .FirstOrDefault(e => string.Equals(e.Attribute("name")?.Value, "StoreName", StringComparison.Ordinal))
+            .FirstOrDefault(e => string.Equals(e.Attribute("name")?.Value, name, StringComparison.Ordinal))
             ?.Element("value")?.Value ?? "";
     }
 
@@ -210,6 +214,7 @@ static partial class TestSuite
     {
         runner.RunGuard("Package resources: resw keys and the keys consumed by shell menu and manifest are bidirectionally equal", TestShellResourceCoverage);
         runner.RunGuard("Shell menu: the text follows the language chosen in Settings, like the window", TestShellMenuLanguage);
+        runner.RunGuard("App name: menu, Start menu and window use one name in each language", TestAppNameIsTheSameEverywhere);
         runner.RunGuard("Convert registry: every command label key is declared and translated in all 5 languages", TestConvertRegistryLabelCoverage);
         runner.RunGuard("Shell menu: commands reconcile with ConvertCommandRegistry metadata", TestShellCommandRegistryCoverage);
         runner.RunGuard("Store listing: docs/store/StoreListing_*.md covers all supported languages with complete fields", TestStoreListingCoverage);
@@ -288,6 +293,29 @@ static partial class TestSuite
         Assert.True(shellUtils.Contains("ContextMenuVisibility.Read(GetPackageFamilyName())", StringComparison.Ordinal)
                     && shellUtils.Contains(".TextFolder(CultureInfo.CurrentUICulture.Name)", StringComparison.Ordinal),
             "The shell menu must pick its text folder from the saved language, not from Windows alone.");
+    }
+
+    /// <summary>
+    /// 中文叫「搞定啦」，其他語言叫 Clickra。右鍵選單與開始功能表讀 resw 的 AppName，視窗讀 ui_app_name，
+    /// 兩份要一樣；中文語系檔裡也不能留下舊名稱。
+    /// </summary>
+    private static void TestAppNameIsTheSameEverywhere()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
+
+        foreach (string lang in Localization.SupportedLanguages)
+        {
+            string name = Localization.T("ui_app_name", lang);
+            Assert.Equal(name, ReadPackageString(root, lang, "AppName"));
+            if (name == ProductName) continue;
+
+            string[] formerName = Localization.GetAllKeys()
+                .Where(key => Localization.T(key, lang).Contains(ProductName, StringComparison.Ordinal))
+                .ToArray();
+            Assert.True(formerName.Length == 0,
+                lang + " calls the app '" + name + "', but these texts still say " + ProductName + ": " + string.Join(", ", formerName));
+        }
     }
 
     private static void TestConvertRegistryLabelCoverage()

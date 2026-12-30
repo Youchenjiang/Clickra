@@ -7,7 +7,8 @@ namespace Clickra.Core.Tests;
 static partial class TestSuite
 {
     private const string DefaultLinuxMenuTitle = "Process with Clickra";
-    private const string ZhTwLinuxMenuTitle = "用 Clickra 處理";
+    private const string FormerZhTwLinuxMenuTitle = "用 Clickra 處理";
+    private const string ZhTwLinuxMenuTitle = "用搞定啦處理";
 
     public static void RegisterLinuxContextMenuTests(TestRunner runner)
     {
@@ -36,7 +37,7 @@ static partial class TestSuite
                         $"Missing executable path in {target}");
                     if (!target.Contains("nautilus", StringComparison.Ordinal))
                     {
-                        Assert.True(content.Contains("Name[zh_TW]=用 Clickra 處理", StringComparison.Ordinal)
+                        Assert.True(content.Contains("Name[zh_TW]=用搞定啦處理", StringComparison.Ordinal)
                             && content.Contains("Name[en]=Process with Clickra", StringComparison.Ordinal)
                             && content.Contains("Name[ja]=Clickra で処理", StringComparison.Ordinal)
                             && content.Contains("Name[ko]=Clickra로 처리", StringComparison.Ordinal),
@@ -114,12 +115,36 @@ static partial class TestSuite
             }
         });
 
+        runner.Run("Linux context menu takes the new Chinese name after an update", TestLinuxMenuTakesNewName);
+
         runner.Run("Linux context menu shows on folders in Dolphin, also after an update", TestDolphinMenuOnFolders);
 
         runner.Run("Relaunch path is the AppImage file only when Clickra itself runs from the mounted folder", TestRelaunchPath);
 
         runner.RunGuard("Relaunch path: the desktop app never keeps the path of the running process",
             TestDesktopUsesRelaunchPath);
+    }
+
+    /// <summary>An entry written before the Chinese name changed is replaced, not left beside the new one.</summary>
+    private static void TestLinuxMenuTakesNewName()
+    {
+        string tempHome = Path.Combine(GetTestDataRoot(), $"clickra-linux-cm-{Guid.NewGuid():N}");
+        try
+        {
+            const string exe = "/opt/clickra/Clickra.Desktop";
+            LinuxContextMenuService.Install(exe, FormerZhTwLinuxMenuTitle, tempHome);
+
+            Assert.True(LinuxContextMenuService.RefreshExecutablePathIfInstalled(exe, ZhTwLinuxMenuTitle, tempHome),
+                "Expected the entry to be rewritten under the new name.");
+            string[] scripts = Directory.GetFiles(Path.Combine(tempHome, "nautilus", "scripts"));
+            Assert.Equal(1, scripts.Length);
+            Assert.Equal(ZhTwLinuxMenuTitle, Path.GetFileName(scripts[0]));
+        }
+        finally
+        {
+            if (Directory.Exists(tempHome))
+                Directory.Delete(tempHome, recursive: true);
+        }
     }
 
     private static void TestDolphinMenuOnFolders()

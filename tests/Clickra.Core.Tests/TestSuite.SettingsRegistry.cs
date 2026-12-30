@@ -498,10 +498,10 @@ static partial class TestSuite
         Assert.True(enBody.Contains("[System Information]"), "Expected English section header.");
 
         var (twSubject, twBody) = Localization.BuildDiagnosticsEmail("1.2.0", "2026-09-15 12:00:00", LanguageZhTw);
-        Assert.Equal("Clickra 診斷回報", twSubject);
-        Assert.True(twBody.Contains("感謝您提交 Clickra 診斷回報！"),
+        Assert.Equal("搞定啦診斷回報", twSubject);
+        Assert.True(twBody.Contains("感謝您提交「搞定啦」診斷回報！"),
             "Expected Traditional Chinese thanks text.");
-        Assert.True(twBody.Contains("Clickra 版本: 1.2.0"), "Expected formatted Traditional Chinese version.");
+        Assert.True(twBody.Contains("搞定啦版本: 1.2.0"), "Expected formatted Traditional Chinese version.");
         Assert.True(twBody.Contains("[系統資訊]"), "Expected Traditional Chinese section header.");
 
         var (jaSubject, jaBody) = Localization.BuildDiagnosticsEmail("1.2.0", "2026-09-15 12:00:00", LanguageJaJp);

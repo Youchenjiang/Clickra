@@ -300,7 +300,7 @@ static partial class TestSuite
             ExpectedAttempts: 5,
             ExpectedSleepCount: 4,
             ExpectedSleepTotalMs: 3000,
-            ExpectedDialogSubstring: "Clickra 還沒準備好",
+            ExpectedDialogSubstring: "「搞定啦」還沒準備好",
             ExpectedForbiddenSubstring: "Access is denied",
             ExpectedLogErrorCode: "NativeErrorCode=5"));
 
@@ -315,6 +315,16 @@ static partial class TestSuite
             ExpectedDialogSubstring: "Could not open Clickra",
             ExpectedForbiddenSubstring: "cannot find",
             ExpectedLogErrorCode: "NativeErrorCode=2"));
+
+        // 4. The dialog's title is the app's name in that language, the same as in the window.
+        var nameMethod = programType.GetMethod(
+            "GetAppName",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.True(nameMethod is not null, "GetAppName method must exist.");
+        foreach (string language in Localization.SupportedLanguages)
+        {
+            Assert.Equal(Localization.T("ui_app_name", language), (string?)nameMethod!.Invoke(null, [language]) ?? "");
+        }
     }
 
     private sealed record LauncherFailureSpec(
