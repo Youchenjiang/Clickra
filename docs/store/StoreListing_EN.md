@@ -15,12 +15,12 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- New: convert a PDF to an editable PPTX. Text, shapes, lines and pictures can all be changed in PowerPoint.
-- Scanned PDFs work too: their text is recognized on your PC. The first time, a recognition model of about 27 MB is downloaded. Without a connection those pages stay pictures. Clickra lists the pages to proofread.
+- Right-click a folder to convert the files in it, without opening it and selecting them first.
+- Select several folders to rename them together. If one cannot be renamed, all of them keep their names.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
-- Native Windows File Explorer context menu integration
+- Native Windows File Explorer context menu for files and whole folders
 - Word, Excel, and PowerPoint to PDF conversion
 - Dual-engine Office support with Microsoft Office and LibreOffice fallback
 - High-efficiency local PDF compression

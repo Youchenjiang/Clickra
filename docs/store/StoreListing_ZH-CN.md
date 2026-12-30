@@ -15,12 +15,12 @@ Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具
 源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新功能：把 PDF 转成可以编辑的 PPTX，文字、图形、线条与图片都能在 PowerPoint 里修改。
-- 扫描的 PDF 也可以转，会先在你的电脑上识别文字；第一次使用会下载约 27 MB 的识别模型。没有网络时，这些页面保留成图片。完成后会列出需要校对的页面。
+- 在文件夹上点击右键，就能直接转换里面的文件，不必先打开文件夹全选。
+- 选取多个文件夹可以批量重命名；有一个改不了时，全部恢复原来的名称。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
-- 资源管理器右键原生集成，即点即用
+- 资源管理器右键原生集成，文件或整个文件夹都能直接处理
 - Word、Excel、PowerPoint 转 PDF
 - 支持本机 Microsoft Office 与 LibreOffice 双引擎
 - 本地 PDF 智能压缩与体积精简

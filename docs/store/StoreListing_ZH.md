@@ -15,12 +15,12 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新功能：把 PDF 轉成可以編輯的 PPTX，文字、圖形、線條與圖片都能在 PowerPoint 裡修改。
-- 掃描的 PDF 也可以轉，會先在你的電腦上辨識文字；第一次使用會下載約 27 MB 的辨識模型。沒有網路時，這些頁面保留成圖片。完成後會列出要校對的頁面。
+- 在資料夾上按右鍵，就能直接轉換裡面的檔案，不必先打開資料夾全選。
+- 選取多個資料夾可以批次重新命名；有一個改不了時，全部恢復原本的名稱。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
-- 檔案總管右鍵原生整合，隨點即用
+- 檔案總管右鍵原生整合，檔案或整個資料夾都能直接處理
 - Word、Excel、PowerPoint 轉 PDF
 - 支援本機 Microsoft Office 與 LibreOffice 雙引擎
 - 本地 PDF 智慧壓縮與體積精簡
