@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $languages = @("zh-TW", "en-US", "ja-JP", "ko-KR", "zh-CN")
-$shotsPerLanguage = 4
+$shotsPerLanguage = 5
 $project = "tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Push-Location $repoRoot
