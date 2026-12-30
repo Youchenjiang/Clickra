@@ -15,8 +15,11 @@
   <data name="AppName" xml:space="preserve">
     <value>Clickra</value>
   </data>
+  <data name="StoreName" xml:space="preserve">
+    <value>Clickra: 右クリックでファイル変換</value>
+  </data>
   <data name="AppDescription" xml:space="preserve">
-    <value>[システム要件]「PPT → PDF」および「Word → PDF」機能を使用するには、ローカルデバイスに Microsoft Office (PowerPoint/Word) がインストールされている必要があります。これにより、変換プロセスの再現性を最大限に高めることができます。その他のすべての機能（PDF結合、画像変換など）はネイティブで動作し、外部の依存関係は不要です。</value>
+    <value>ファイルを右クリックして変換できます。PDF の結合・分割・圧縮、画像の変換にも対応。Office ファイルを PDF にするには、Microsoft Office か LibreOffice が必要です。</value>
   </data>
   <data name="Menu_Ppt2Pdf" xml:space="preserve">
     <value>PDF に変換</value>

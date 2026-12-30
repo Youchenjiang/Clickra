@@ -13,6 +13,12 @@ if (uiSmokeIdx >= 0)
     return UiSmokeRunner.HandleCliAndCleanup(args, uiSmokeIdx, suiteTempRoot);
 }
 
+int storeShotsIdx = Array.FindIndex(args, a => a.Equals("--store-shots", StringComparison.OrdinalIgnoreCase));
+if (storeShotsIdx >= 0)
+{
+    return StoreShotRunner.HandleCliAndCleanup(args, storeShotsIdx, suiteTempRoot);
+}
+
 bool requireFixtures = args.Contains("--require-fixtures", StringComparer.Ordinal);
 bool guardsOnly = args.Contains("--guards", StringComparer.OrdinalIgnoreCase) ||
                   args.Contains("--guards-only", StringComparer.OrdinalIgnoreCase);

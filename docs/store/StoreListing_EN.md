@@ -1,43 +1,73 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.6.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.6.1.0.
 
 ---
 
 ## Product Name
-Clickra
+Clickra: Right-Click File Converter
 
 ## Description
-Clickra is a native Windows File Explorer context menu extension for fast document conversion and PDF processing. Right-click any file to convert Office documents to PDF, compress, split, merge, or decrypt PDFs, convert and stitch images, and format Markdown.
+Right-click a file in File Explorer and convert it on the spot. Clickra turns Word, Excel, and PowerPoint files into PDF, merges, splits, and compresses PDFs, converts images, and does much more, without opening another program.
 
-Core document operations run completely offline on your local PC to keep your data private, with an optional online PDF paper translation feature that preserves original layouts and formulas. Free, open source, natively compiled, and free of persistent background services.
+Your files stay on your PC. No uploads, no account, no watermarks.
 
-Source Code: https://github.com/Youchenjiang/Clickra
+CONVERT
+• Word to PDF, Excel to PDF, PowerPoint to PDF
+• PDF to PowerPoint, with text you can edit, even from scanned pages
+• PDF to PNG, JPG, or WebP images
+• JPG, PNG, and WebP images to PDF
+• Images between JPG, PNG, WebP, GIF, and HEIC
+• Markdown to Word or PDF, with a two-column academic paper template
+• Word back to Markdown, with tables, formulas, footnotes, and pictures
+• Simplified Chinese to Traditional Chinese and back, in Word, text, Markdown, and subtitle files
+
+WORK WITH PDF
+• Merge PDF files in the order you want
+• Split a PDF by looking at its pages
+• Compress a PDF to make it smaller
+• Remove the password from a PDF when you know it
+• Print several pages on one sheet, with a preview
+• Translate a PDF paper and keep its layout and formulas
+
+DO MORE AT ONCE
+• Select many files, or right-click a whole folder
+• Rename many files and folders in one go
+• Compress images, or join them into one long picture
+
+GOOD TO KNOW
+• Turning Office files into PDF needs Microsoft Office or LibreOffice on your PC. You can download LibreOffice from Clickra's settings.
+• HEIC may need Microsoft's HEIF extension.
+• Clickra goes online only to translate a PDF, to download LibreOffice when you ask for it, and to download the text recognition model once for scanned pages. Translation sends the text to the translation service you choose. Everything else works offline.
+
+Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Turn Word documents into Markdown: right-click a .docx or .doc file to convert its headings, tables, formulas, footnotes, and pictures. Pictures go into a folder next to the file.
-- Markdown that became a Word document can be turned back into Markdown. PDF and Word output no longer lose text in braces, symbols, or footnotes.
+- The Store name now says what the app does. After you install it, look for "Clickra" in the Start menu.
+- The app description is easier to read. It says that LibreOffice works too when you turn Office files into PDF.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
-- Native Windows File Explorer context menu for files and whole folders
-- Word, Excel, and PowerPoint to PDF conversion
-- Dual-engine Office support with Microsoft Office and LibreOffice fallback
-- High-efficiency local PDF compression
-- PDF password removal and encrypted file protection
-- Visual PDF splitter with page thumbnail previews
-- One-click multi-PDF file merging
-- Academic PDF translation with formula protection and AI
-- Markdown to PDF and Word conversion, and Word back to Markdown
-- Simplified and Traditional Chinese conversion for Word, text, Markdown, and subtitles
-- PDF to editable PPTX conversion with text recognition for scanned pages
-- Multi-format image conversion: JPG, PNG, WebP, GIF, HEIC
-- Long image stitching and image-to-PDF packaging
-- Batch file and folder renaming with sequential numbering and regex search/replace
-- Local-first offline processing for core file operations
-- NativeAOT compilation with no persistent background services
-- Responsive dark-themed Dashboard with High-DPI support
-- Full 5-language localization: EN, ZH-TW, ZH-CN, JA, KO
+- Convert files from the right-click menu in File Explorer
+- Word to PDF, Excel to PDF, and PowerPoint to PDF
+- PDF to PowerPoint slides you can edit
+- Text recognition for scanned PDF pages
+- Merge PDF files in any order
+- Split PDF with page previews
+- Compress PDF files
+- Remove a PDF password you know
+- PDF to PNG, JPG, and WebP
+- Images to PDF
+- Convert images between JPG, PNG, WebP, GIF, and HEIC
+- Compress images and join them into one long picture
+- Markdown to Word and PDF, and Word back to Markdown
+- Convert between Simplified and Traditional Chinese
+- Translate PDF papers and keep the layout
+- Convert a whole folder at once
+- Rename many files and folders at once
+- Files are converted on your PC, not uploaded
+- Light and dark themes
+- English, Traditional Chinese, Simplified Chinese, Japanese, and Korean
 
 ## Short title
 Clickra
@@ -46,17 +76,25 @@ Clickra
 Clickra
 
 ## Short description
-Clickra is a lightweight Windows File Explorer context menu utility for Office-to-PDF, PDF compression, merging, splitting, decrypting, and local image workflows. Local-first and open source.
+Right-click a file to convert it. Word, Excel, and PowerPoint to PDF, PDF to PowerPoint, merge, split, and compress PDF, images, and Markdown. Works on your PC with no uploads. Free and open source.
 
 ## Keywords
 *(Max 7)*
-- Context Menu
-- PDF Merge
-- PDF Password
-- PDF Compress
-- Word to PDF
-- PPT to PDF
-- Image to PDF
+- word to pdf converter
+- merge pdf
+- compress pdf
+- right click convert
+- pdf to ppt
+- unlock pdf
+- markdown to word
+
+## Screenshots
+*(Max 10, in the order shown. "File name: caption", captions up to 200 characters)*
+- en2.png: Drop files into the window and pick what to convert them to
+- en1.png: See what is ready to use on your PC
+
+## Developed by
+Youchen Jiang
 
 ## Copyright and trademark info
 © 2026 Youchen Jiang. All rights reserved.

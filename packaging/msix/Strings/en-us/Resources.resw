@@ -15,8 +15,11 @@
   <data name="AppName" xml:space="preserve">
     <value>Clickra</value>
   </data>
+  <data name="StoreName" xml:space="preserve">
+    <value>Clickra: Right-Click File Converter</value>
+  </data>
   <data name="AppDescription" xml:space="preserve">
-    <value>[System Requirements] The "PPT to PDF" and "Word to PDF" features require Microsoft Office (PowerPoint/Word) to be installed on the local device. This ensures the highest conversion fidelity. All other features (PDF merging, image conversion, etc.) run natively without external dependencies.</value>
+    <value>Right-click a file to convert it, merge, split, and compress PDFs, and convert images. Turning Office files into PDF needs Microsoft Office or LibreOffice on your PC.</value>
   </data>
   <data name="Menu_Ppt2Pdf" xml:space="preserve">
     <value>Convert to PDF</value>

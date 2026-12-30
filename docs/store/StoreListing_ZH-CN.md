@@ -1,42 +1,73 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.6.0.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.6.1.0。
 
 ---
 
 ## Product Name
-Clickra
+搞定啦：右键转换文件
 
 ## Description
-Clickra 是一款专为 Windows 资源管理器打造的原生右键扩展工具。只需在文件上右键单击，即可快速完成文档转 PDF、PDF 压缩与分割合并、密码解密、图片格式互转及长图拼接，以及 Markdown 文档转换。
+右键单击文件，直接转换格式。搞定啦（安装后的名称是 Clickra）可以把 Word、Excel、PPT 转成 PDF，合并、拆分、压缩 PDF，也可以转换图片格式，不用另外打开程序。
 
-核心文档处理全程在本地电脑离线运行，保障数据隐私；亦提供可选的 PDF 论文翻译功能，可完整保留原始排版与公式。免费开源、原生启动极速，且无开机后台常驻服务。
+文件留在你的电脑里。无需上传、无需注册、没有水印。
 
-源代码：https://github.com/Youchenjiang/Clickra
+格式转换
+• Word 转 PDF、Excel 转 PDF、PPT 转 PDF
+• PDF 转 PPT，文字可以编辑，扫描的页面也会识别文字
+• PDF 转图片：PNG、JPG、WebP
+• 图片转 PDF：JPG、PNG、WebP
+• 图片格式转换：JPG、PNG、WebP、GIF、HEIC 互转
+• Markdown 转 Word、Markdown 转 PDF，有双栏的学术论文模板
+• Word 转 Markdown，表格、公式、脚注和图片都会保留
+• 简体转繁体、繁体转简体：Word、文本文件、Markdown、字幕
+
+PDF 工具
+• PDF 合并，顺序自己排
+• PDF 拆分，看着页面选
+• PDF 压缩，让文件变小
+• 移除 PDF 密码（需要先知道密码）
+• 打印 PDF，可以把多页打印在一张纸上，打印前先预览
+• 翻译 PDF 论文，保留排版和公式
+
+一次处理很多文件
+• 选择多个文件，或右键单击整个文件夹
+• 文件和文件夹批量重命名
+• 压缩图片，或把多张图拼成一张长图
+
+使用前请了解
+• Office 文件转 PDF 需要电脑上有 Microsoft Office 或 LibreOffice。LibreOffice 可以在设置里下载。
+• HEIC 可能需要安装微软的 HEIF 扩展。
+• 只有这三件事会联网：翻译 PDF、你要求下载 LibreOffice、第一次处理扫描页时下载文字识别模型。翻译时，文字会发送到你选择的翻译服务。其他功能都可以离线使用。
+
+免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新增 Word 转 Markdown：在 .docx 或 .doc 上点击右键，标题、表格、公式、脚注与图片都会转成 Markdown，图片放在旁边的文件夹。
-- Markdown 转成 Word 后可以再转回来。转成 PDF 与 Word 时，也不再漏掉大括号、符号与脚注里的文字。
+- 商店名称改为“搞定啦：右键转换文件”，一看就知道用途。安装后在“开始”菜单里找“Clickra”就能打开。
+- 应用说明改得更好懂，并写明 Office 文件转 PDF 用 LibreOffice 也可以。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
-- 资源管理器右键原生集成，文件或整个文件夹都能直接处理
-- Word、Excel、PowerPoint 转 PDF
-- 支持本机 Microsoft Office 与 LibreOffice 双引擎
-- 本地 PDF 智能压缩与体积精简
-- PDF 密码安全解密与防护
-- 可视化 PDF 分割与多页预览
-- 多个 PDF 文件快速合并
-- PDF 论文翻译，支持公式保护与自定义 AI 引擎
-- Markdown 转 PDF 与 Word，Word 也能转回 Markdown
-- 简体与繁体中文互转：Word、文本文件、Markdown、字幕
-- PDF 转成可编辑的 PPTX，扫描页自动识别文字
-- 图片格式互转：JPG、PNG、WebP、GIF、HEIC
-- 图片垂直长图拼接与封装 PDF
-- 文件与文件夹批量重命名，支持流水号、查找替换与正则表达式
-- 核心操作本地端离线处理，捍卫文件隐私
-- 原生 AOT 编译，极速启动且无常驻服务
-- 完整繁中、简中、英、日、韩五国语言界面
+- 在资源管理器中右键单击就能转换文件
+- Word 转 PDF、Excel 转 PDF、PPT 转 PDF
+- PDF 转 PPT，转好的幻灯片可以编辑
+- 扫描的 PDF 会识别文字
+- PDF 合并，顺序自己排
+- PDF 拆分，看着页面选
+- PDF 压缩
+- 知道密码就能移除 PDF 密码
+- PDF 转图片：PNG、JPG、WebP
+- 图片转 PDF
+- 图片格式转换：JPG、PNG、WebP、GIF、HEIC
+- 压缩图片，或拼成一张长图
+- Markdown 转 Word 和 PDF，Word 也能转回 Markdown
+- 简体繁体互转，用词也会换成当地的说法
+- 翻译 PDF 论文，保留排版
+- 整个文件夹一次转换
+- 文件和文件夹批量重命名
+- 在自己的电脑上转换，无需上传
+- 浅色和深色界面
+- 简体中文、繁体中文、英文、日文、韩文界面
 
 ## Short title
 Clickra
@@ -45,17 +76,25 @@ Clickra
 Clickra
 
 ## Short description
-Clickra 是一款 Windows 资源管理器的右键转档与 PDF 工具，支持 Office 转 PDF、PDF 压缩/分割/合并/解密、图片与 Markdown 处理，核心操作本地离线、免费开源。
+右键单击文件就能转换格式。Word、Excel、PPT 转 PDF，PDF 转 PPT，PDF 合并、拆分、压缩，图片与 Markdown 转换。在你的电脑上完成，无需上传，免费开源。
 
 ## Keywords
 *(最多 7 个)*
-- 右键菜单
-- PDF合并
-- PDF密码
-- PDF压缩
 - Word转PDF
-- PPT转PDF
-- 图片转PDF
+- PDF合并
+- PDF压缩
+- 右键转换
+- PDF转PPT
+- 简繁转换
+- PDF解密
+
+## Screenshots
+*(最多 10 张，按这里的顺序显示。格式是“文件名: 说明”，说明最多 200 字)*
+- cn2.png: 把文件拖进窗口，选择要转换成什么
+- cn1.png: 看看电脑上有哪些转换功能可以使用
+
+## Developed by
+Youchen Jiang
 
 ## Copyright and trademark info
 © 2026 Youchen Jiang. All rights reserved.

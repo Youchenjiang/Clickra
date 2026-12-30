@@ -26,6 +26,7 @@ The automated release pipeline ships one unified production MSIX:
 - `scripts/reinstall_msix.ps1 -Launch` — reinstall the locally built MSIX and launch Clickra for manual verification.
 - `scripts/measure_coverage.ps1 -Configuration Release -CheckThresholds` — collect coverage across `Clickra.Core.Tests` + `Clickra.Desktop.Tests` and enforce the CI gate (`Core >= 76.72% / 56.44%`, `Desktop >= 30.93% / 32.15%`).
 - `scripts/ui_smoke.ps1` — local-only headless UI smoke screenshot check (64 light/dark captures under `tmp\ui-smoke\run-<timestamp>\`).
+- `scripts/store_shots.ps1` — draw the main window for the Store listing in five languages. Put the chosen pictures in `packaging/store_assets/screenshots/` and name them under `## Screenshots` in each `docs/store/StoreListing_*.md`.
 
 ### Launcher Routing
 `ClickraLauncher.exe` (NativeAOT, zero dependency) is the MSIX entry point:

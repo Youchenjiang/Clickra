@@ -1237,6 +1237,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content tmp/win-bench/baseline_report.txt
 
+      # The pictures are reviewed by hand before they go to
+      # packaging/store_assets/screenshots.
+      - name: Draw the Store screenshots
+        shell: pwsh
+        run: ./scripts/store_shots.ps1 -Configuration Release -NoBuild
+
+      - name: Upload the Store screenshots
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: store-screenshots
+          path: tmp/store-shots
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
