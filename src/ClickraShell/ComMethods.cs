@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using System.IO;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -339,11 +338,8 @@ namespace ClickraShell;
             if (idx == -1) return 0;
             if (psi == IntPtr.Zero) psi = obj->ShellItems;
 
-            StringBuilder sb = new();
-            sb.Append(SubArgs[idx]);
-            foreach (var (path, _) in GetItems(psi)) sb.Append(" \"").Append(path).Append("\"");
-
-            string arguments = sb.ToString();
+            // As a list, so that a drive such as D:\ keeps its last backslash from swallowing the closing quote.
+            string[] arguments = [SubArgs[idx], .. GetItems(psi).Select(item => item.Path)];
 
             // Single MSIX: hand the verb + file list to ClickraLauncher.exe,
             // which picks the UI for this machine (Fluent when .NET 8+ and
