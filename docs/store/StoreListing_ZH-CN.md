@@ -90,8 +90,11 @@ Clickra
 
 ## Screenshots
 *(最多 10 张，按这里的顺序显示。格式是“文件名: 说明”，说明最多 200 字)*
-- cn2.png: 把文件拖进窗口，选择要转换成什么
-- cn1.png: 看看电脑上有哪些转换功能可以使用
+- cn-actions.png: 把文件拖进窗口，选择要做什么
+- cn-main.png: 也可以在资源管理器中右键单击文件，选择 Clickra
+- cn-merge.png: PDF 合并，顺序自己排
+- cn-split.png: PDF 拆分，在页面之间点一下就切开
+- cn-markdown.png: Markdown 转 PDF，有双栏的学术论文模板
 
 ## Developed by
 Youchen Jiang

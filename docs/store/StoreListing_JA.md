@@ -90,8 +90,11 @@ Clickra
 
 ## Screenshots
 *(最大 10 枚、この順番で表示。形式は「ファイル名: 説明」、説明は 200 文字まで)*
-- ja2.png: ファイルをウィンドウにドラッグして、変換先を選択
-- ja1.png: パソコンで使える変換機能を確認
+- ja-actions.png: ファイルをウィンドウにドロップして、したいことを選択
+- ja-main.png: エクスプローラーでファイルを右クリックして Clickra を選んでも使えます
+- ja-merge.png: PDF を好きな順番で結合
+- ja-split.png: ページの間をクリックして PDF を分割
+- ja-markdown.png: Markdown を PDF に変換。2 段組みの学術論文テンプレート付き
 
 ## Developed by
 Youchen Jiang
