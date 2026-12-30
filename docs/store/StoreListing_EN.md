@@ -16,7 +16,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
 - New: convert a PDF to an editable PPTX. Text, shapes, lines and pictures can all be changed in PowerPoint.
-- Scanned PDFs work too: their text is recognized on your PC. The first time, a recognition model of about 27 MB is downloaded. Without a connection those pages stay pictures.
+- Scanned PDFs work too: their text is recognized on your PC. The first time, a recognition model of about 27 MB is downloaded. Without a connection those pages stay pictures. Clickra lists the pages to proofread.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
