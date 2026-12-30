@@ -64,7 +64,7 @@ internal sealed class PresentationConverter(PdfPageReader reader, string path, O
         {
             return reader.Read(number);
         }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException)) // skipcq: CS-R1008
         {
             ClickraLog.Warn("PdfToPptx", $"Could not read the objects of page {number}.", ex);
             return null;
@@ -147,9 +147,9 @@ internal sealed class PresentationConverter(PdfPageReader reader, string path, O
         if (page is not null)
             dpi = (int)Math.Max(PointsPerInch / 2, Math.Min(dpi, LongestSide * PointsPerInch / Math.Max(page.Width, page.Height)));
         using IBitmapImage? bitmap = PdfPageRendererProvider.Current.RenderPageAtDpi(path, number, dpi);
-        return bitmap is not null
-            ? new Rendering(ColorImage.From(bitmap), page is null ? PointsPerInch / dpi : page.Width / bitmap.Width)
-            : throw new PageUnreadableException(number);
+        if (bitmap is null)
+            throw new PageUnreadableException(number);
+        return new Rendering(ColorImage.From(bitmap), page is null ? PointsPerInch / dpi : page.Width / bitmap.Width);
     }
 
     /// <summary>The exact size of the page where it is known; a drawing is rounded to whole pixels.</summary>
@@ -159,7 +159,7 @@ internal sealed class PresentationConverter(PdfPageReader reader, string path, O
 }
 
 /// <summary>Neither reader can open this page.</summary>
-internal sealed class PageUnreadableException(int page) : Exception($"Page {page} cannot be read.")
+public sealed class PageUnreadableException(int page) : Exception($"Page {page} cannot be read.")
 {
     public int Page { get; } = page;
 }

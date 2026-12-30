@@ -7,7 +7,7 @@ using Clickra.Core.Modules.Pdf.ToPptx.Processing.Scan.Recognition;
 namespace Clickra.Core.Modules.Pdf.ToPptx.Processing.Scan;
 
 /// <summary>Why this computer cannot recognize text at the moment.</summary>
-internal enum RecognitionProblem
+public enum RecognitionProblem
 {
     /// <summary>The models could not be downloaded; trying again later can help.</summary>
     Download,
@@ -16,7 +16,8 @@ internal enum RecognitionProblem
     Engine,
 }
 
-internal sealed class RecognitionUnavailableException(RecognitionProblem problem, Exception inner)
+/// <summary>Text recognition cannot run on this computer at the moment.</summary>
+public sealed class RecognitionUnavailableException(RecognitionProblem problem, Exception inner)
     : Exception($"Text recognition is unavailable: {problem}.", inner)
 {
     public RecognitionProblem Problem { get; } = problem;
@@ -87,7 +88,7 @@ internal sealed class TextRecognition : ITextReader
         {
             return step();
         }
-        catch (Exception ex) when (IsExpected(ex))
+        catch (Exception ex) when (IsExpected(ex)) // skipcq: CS-R1008
         {
             ClickraLog.Warn("TextRecognition", $"Unavailable: {problem}.", ex);
             throw new RecognitionUnavailableException(problem, ex);
