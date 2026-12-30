@@ -132,6 +132,8 @@
   "core_to_pptx_progress_recognizing": "正在辨識第 {page} 頁的文字（{current}/{total}）…",
   "core_unlock_fallback_lost_features": "完成，但書籤、表單欄位或附件無法保留",
   "core_unlock_unsupported": "Clickra 還不能移除這個 PDF 的密碼或使用限制",
+  "core_word2md_done": "已轉成 Markdown",
+  "core_word2md_notice_lost_content": "這個檔案裡的圖表或 SmartArt 沒有轉出來，因為 Markdown 無法表示",
   "core_word_document_password": "這個 Word 檔案有密碼，請先在 Word 裡移除密碼",
   "core_word_document_unreadable": "無法讀取這個 Word 檔案",
   "core_word_progress_opening_old_format": "正在讀取舊版的 Word 檔案…",

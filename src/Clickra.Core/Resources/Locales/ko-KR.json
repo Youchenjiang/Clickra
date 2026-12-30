@@ -132,6 +132,8 @@
   "core_to_pptx_progress_recognizing": "{page}페이지의 글자를 인식하는 중({current}/{total})…",
   "core_unlock_fallback_lost_features": "완료되었지만 책갈피, 양식 필드 또는 첨부 파일은 유지할 수 없었습니다",
   "core_unlock_unsupported": "Clickra는 아직 이 PDF의 암호나 사용 제한을 제거할 수 없습니다",
+  "core_word2md_done": "Markdown으로 변환했습니다",
+  "core_word2md_notice_lost_content": "Markdown으로 나타낼 수 없어 이 문서의 차트나 SmartArt는 제외되었습니다",
   "core_word_document_password": "이 Word 문서에는 암호가 있습니다. 먼저 Word에서 암호를 제거하세요.",
   "core_word_document_unreadable": "이 Word 문서를 읽을 수 없습니다",
   "core_word_progress_opening_old_format": "이전 형식의 Word 문서를 읽는 중…",

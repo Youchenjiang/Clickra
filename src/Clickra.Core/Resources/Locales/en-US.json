@@ -132,6 +132,8 @@
   "core_to_pptx_progress_recognizing": "Recognizing the text on page {page} ({current} of {total})…",
   "core_unlock_fallback_lost_features": "Done, but bookmarks, form fields, or attachments could not be kept",
   "core_unlock_unsupported": "Clickra can’t remove the password or restrictions from this PDF yet",
+  "core_word2md_done": "Converted to Markdown",
+  "core_word2md_notice_lost_content": "The charts or SmartArt in this document were left out, because Markdown can’t show them",
   "core_word_document_password": "This Word document has a password. Remove it in Word first.",
   "core_word_document_unreadable": "This Word document can’t be read",
   "core_word_progress_opening_old_format": "Reading the older Word format…",

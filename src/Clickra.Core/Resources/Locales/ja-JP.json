@@ -132,6 +132,8 @@
   "core_to_pptx_progress_recognizing": "{page} ページ目の文字を認識しています（{current}/{total}）…",
   "core_unlock_fallback_lost_features": "完了しましたが、しおり・フォームフィールド・添付ファイルは保持できませんでした",
   "core_unlock_unsupported": "Clickra はまだこの PDF のパスワードや使用制限を解除できません",
+  "core_word2md_done": "Markdown に変換しました",
+  "core_word2md_notice_lost_content": "Markdown では表せないため、この文書のグラフや SmartArt は含まれていません",
   "core_word_document_password": "この Word 文書にはパスワードがあります。先に Word でパスワードを解除してください。",
   "core_word_document_unreadable": "この Word 文書は読み取れません",
   "core_word_progress_opening_old_format": "古い形式の Word 文書を読み込んでいます…",
