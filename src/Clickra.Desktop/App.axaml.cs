@@ -67,11 +67,11 @@ public partial class App : Application
         string command)
     {
         ClickraLog.Info("ContextMenuLaunch", $"command={command} files={startup.Files.Count} quiet={startup.Quiet}");
-        Action<CompactProgressViewModel>? prepareOptions = FindCompactOptions(command);
-        bool useCompactOptions = startup.PreviewState is null && !startup.OpenFullWindow && prepareOptions is not null;
+        bool startsHere = startup.PreviewState is null && !startup.OpenFullWindow;
+        Action<CompactProgressViewModel>? prepareOptions = startsHere ? FindCompactOptions(command) : null;
 
         if (startup.PreviewState is null &&
-            !useCompactOptions &&
+            prepareOptions is null &&
             (startup.OpenFullWindow || ConvertCommandRegistry.RequiresOptionsBeforeContextMenu(command)))
         {
             OpenActionPageWindow(desktop, command, startup.Files);
@@ -80,7 +80,7 @@ public partial class App : Application
 
         var compactVm = new CompactProgressViewModel(command, startup.Files);
         bool nothingToDo = startup.FromFolders && startup.PreviewState is null && compactVm.ShowTooFewFilesInFolders();
-        if (useCompactOptions && !nothingToDo) prepareOptions?.Invoke(compactVm);
+        if (prepareOptions is not null && !nothingToDo) prepareOptions(compactVm);
         var compactWindow = new CompactProgressWindow { DataContext = compactVm };
         AttachOpenFullWindowHandler(desktop, compactVm, compactWindow, command);
 
