@@ -22,7 +22,7 @@
     Version="4.6.0.0" />
 
   <Properties>
-    <DisplayName>ms-resource:AppName</DisplayName>
+    <DisplayName>ms-resource:StoreName</DisplayName>
     <PublisherDisplayName>g1014308</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>

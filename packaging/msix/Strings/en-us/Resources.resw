@@ -15,6 +15,9 @@
   <data name="AppName" xml:space="preserve">
     <value>Clickra</value>
   </data>
+  <data name="StoreName" xml:space="preserve">
+    <value>Clickra</value>
+  </data>
   <data name="AppDescription" xml:space="preserve">
     <value>[System Requirements] The "PPT to PDF" and "Word to PDF" features require Microsoft Office (PowerPoint/Word) to be installed on the local device. This ensures the highest conversion fidelity. All other features (PDF merging, image conversion, etc.) run natively without external dependencies.</value>
   </data>
