@@ -209,6 +209,7 @@ static partial class TestSuite
     public static void RegisterUiResourceCoverageTests(TestRunner runner)
     {
         runner.RunGuard("Package resources: resw keys and the keys consumed by shell menu and manifest are bidirectionally equal", TestShellResourceCoverage);
+        runner.RunGuard("Shell menu: the text follows the language chosen in Settings, like the window", TestShellMenuLanguage);
         runner.RunGuard("Convert registry: every command label key is declared and translated in all 5 languages", TestConvertRegistryLabelCoverage);
         runner.RunGuard("Shell menu: commands reconcile with ConvertCommandRegistry metadata", TestShellCommandRegistryCoverage);
         runner.RunGuard("Store listing: docs/store/StoreListing_*.md covers all supported languages with complete fields", TestStoreListingCoverage);
@@ -261,6 +262,32 @@ static partial class TestSuite
                     culture + "/Resources.resw uses " + name + " as its own translation.");
             }
         }
+    }
+
+    /// <summary>
+    /// 右鍵選單和視窗必須用同一種語言：設定裡選了語言，兩邊都用它；沒有選，兩邊都跟著 Windows。
+    /// 選單在檔案總管裡執行，不能參照 Core，所以對應規則寫了兩份，這裡逐一比對。
+    /// </summary>
+    private static void TestShellMenuLanguage()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
+
+        string[] languages = [.. Localization.SupportedLanguages, "zh-HK", "zh-Hans", "en-GB", "ja", "ko", "fr-FR"];
+        foreach (string language in languages)
+        {
+            string window = CultureFolder(Localization.NormalizeLanguageCode(language));
+            string windows = window == "en-us" ? "ja-JP" : "en-US";
+
+            Assert.Equal(window, ContextMenuVisibility.Parse(["Language=" + language]).TextFolder(windows));
+            Assert.Equal(window, ContextMenuVisibility.Parse(["Language="]).TextFolder(language));
+            Assert.Equal(window, ContextMenuVisibility.State.Default.TextFolder(language));
+        }
+
+        string shellUtils = File.ReadAllText(Path.Combine(root, "src", ShellProjectDirectory, "ShellUtils.cs"));
+        Assert.True(shellUtils.Contains("ContextMenuVisibility.Read(GetPackageFamilyName())", StringComparison.Ordinal)
+                    && shellUtils.Contains(".TextFolder(CultureInfo.CurrentUICulture.Name)", StringComparison.Ordinal),
+            "The shell menu must pick its text folder from the saved language, not from Windows alone.");
     }
 
     private static void TestConvertRegistryLabelCoverage()

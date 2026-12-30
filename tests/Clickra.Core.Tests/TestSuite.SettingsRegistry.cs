@@ -145,7 +145,7 @@ static partial class TestSuite
         System.Collections.Generic.HashSet<string> registered)
     {
         string source = File.ReadAllText(file);
-        // ContextMenuVisibility.cs (src/Shared) holds the two context-menu keys for the shell extension, which
+        // ContextMenuVisibility.cs (src/Shared) holds the keys the shell extension reads, which
         // cannot reference Core; ClickraSettings aliases those constants, so they are still declared once.
         bool isRegistry = file.EndsWith("ClickraSettings.cs", StringComparison.Ordinal) ||
                           file.EndsWith("ContextMenuVisibility.cs", StringComparison.Ordinal);
