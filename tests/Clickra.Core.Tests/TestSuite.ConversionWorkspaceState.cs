@@ -16,6 +16,7 @@ static partial class TestSuite
         runner.Run("Conversion workspace preserves command choice when files are cleared", TestConversionWorkspaceClearPreservesCommand);
         runner.Run("Conversion workspace exposes a live read-only file view", TestConversionWorkspaceSelectedFilesView);
         runner.Run("Conversion workspace supports batch rename across heterogeneous file types", TestConversionWorkspaceBatchRenameCompatibility);
+        runner.Run("Conversion workspace only renames a folder, even one named like a file", TestConversionWorkspaceFolderNamedLikeFile);
         runner.Run("ConvertCommandRegistry flags actions requiring options before context menu execution", TestContextMenuRequiresOptionsFlag);
     }
 
@@ -44,6 +45,28 @@ static partial class TestSuite
         Assert.True(state.SelectedCommand is null,
             "Mixed file types must clear an incompatible command when the shared default is undefined.");
         Assert.False(state.CanStart, "A mixed selection with no shared default must not be startable.");
+    }
+
+    private static void TestConversionWorkspaceFolderNamedLikeFile()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"clickra-folder-{Guid.NewGuid():N}.pdf");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var state = new ConvertWorkspaceController();
+            state.AddFiles(new[] { folder });
+
+            Assert.True(state.SelectedCommand is null, "A folder has no default conversion, whatever its name ends with.");
+            Assert.False(state.TrySelectCommand("compress-pdf"), "A folder is not a PDF.");
+            Assert.True(state.TrySelectCommand("batch-rename"), "A folder can be renamed.");
+
+            state.ReplaceFiles(new[] { WorkspacePdfFile });
+            Assert.True(state.TrySelectCommand("compress-pdf"), "Files chosen after the folder can be converted again.");
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
     }
 
     private static void TestConversionWorkspaceStartEligibility()
