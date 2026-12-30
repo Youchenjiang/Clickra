@@ -79,6 +79,23 @@ class ParseListingTests(unittest.TestCase):
         ])
         self.assertEqual(parsed["keywords"], ["merge pdf"])
 
+    def test_product_name_and_developer_reach_the_listing(self):
+        parsed = publish_store.parse_listing_lines([
+            "## Product Name\n", "Clickra: File Converter\n",
+            "## Developed by\n", "Youchen Jiang\n",
+            "## Short title\n", "Clickra\n",
+            "## Voice title\n", "Clickra\n",
+        ])
+        base = {"Title": "Clickra", "description": "Kept"}
+
+        publish_store.update_single_listing(base, parsed)
+
+        self.assertEqual(base, {
+            "title": "Clickra: File Converter",
+            "devStudio": "Youchen Jiang",
+            "description": "Kept",
+        })
+
 
 if __name__ == "__main__":
     unittest.main()

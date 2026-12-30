@@ -164,8 +164,16 @@ def api_request(url, token, method='GET', body_dict=None, headers=None, retries=
         current_delay = wait_before_retry(attempt, retries, current_delay)
     return None
 
+EXACT_SECTION_NAMES = {
+    'product name': 'title',
+    'developed by': 'devStudio',
+}
+
+
 def match_section_name(header):
     header = header.lower()
+    if header in EXACT_SECTION_NAMES:
+        return EXACT_SECTION_NAMES[header]
     if 'description' in header:
         return 'shortDescription' if 'short' in header else 'description'
     if 'new' in header or 'release' in header:
@@ -190,6 +198,8 @@ def parse_markdown_listing(file_path):
 
 def parse_listing_lines(lines):
     parsed = {
+        'title': '',
+        'devStudio': '',
         'description': '',
         'releaseNotes': '',
         'features': [],
@@ -269,6 +279,8 @@ def match_parsed_lang(lang, parsed_listings):
 
 def update_single_listing(base_listing, new_data):
     key_map = {
+        'Title': 'title',
+        'DevStudio': 'devStudio',
         'Description': 'description',
         'ReleaseNotes': 'releaseNotes',
         'Features': 'features',
