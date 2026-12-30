@@ -58,6 +58,7 @@ public static class ConvertActionCatalog
             Build("ppt2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_presentations_into_pdfs"), "PPT → PDF", DocGeometry),
             Build("md2pdf", ToPdfTitle, Strings.T("ui_catalog_turn_markdown_into_pdf"), "MD → PDF", DocGeometry),
             Build("md2word", Strings.T("ui_catalog_convert_to_word"), Strings.T("ui_catalog_turn_markdown_into_word"), "MD → Word", DocGeometry),
+            Build("word2md", Strings.T("ui_catalog_convert_to_markdown"), Strings.T("ui_catalog_turn_documents_into_markdown"), "Word → MD", DocGeometry),
             Build("to-traditional", Strings.T("ui_feature_convert_chinese"), Strings.T("ui_catalog_convert_to_the_other_chinese"), Strings.T("ui_feature_convert_chinese"), ChineseGeometry),
             Build("img2pdf", Strings.T("ui_catalog_convert_each_to_pdf"), Strings.T("ui_catalog_turn_each_image_into_its"), Strings.T("ui_feature_images_to_pdf"), DocGeometry),
             Build("img-merge", Strings.T("ui_catalog_combine_into_one_pdf"), Strings.T("ui_catalog_put_these_images_into_one"), Strings.T("ui_feature_merge_images"), MergeGeometry),
