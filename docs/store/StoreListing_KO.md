@@ -43,8 +43,9 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 스토어 이름만 봐도 어떤 앱인지 알 수 있게 바꾸었습니다. 설치한 뒤에는 시작 메뉴에서 "Clickra"를 찾아 여세요.
-- 앱 설명을 읽기 쉽게 고쳤습니다. Office 파일을 PDF로 변환할 때 LibreOffice도 쓸 수 있다고 적었습니다.
+- 우클릭 메뉴가 설정에서 선택한 언어로 표시됩니다.
+- Markdown 템플릿 미리보기에 페이지 윗부분이 보여 차이를 알아보기 쉬워졌습니다.
+- 중국어 이름이 "搞定啦"로 바뀌었습니다. 한국어에서는 그대로 Clickra입니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

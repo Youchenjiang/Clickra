@@ -43,8 +43,9 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The Store name now says what the app does. After you install it, look for "Clickra" in the Start menu.
-- The app description is easier to read. It says that LibreOffice works too when you turn Office files into PDF.
+- The right-click menu now uses the language you choose in Settings.
+- The Markdown template pictures show the top of the page, so it is easier to tell the templates apart.
+- In Chinese, the app is now called 搞定啦. In English it is still Clickra.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

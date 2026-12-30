@@ -43,8 +43,9 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 商店名称改为“搞定啦：右键转换文件”，一看就知道用途。安装后在“开始”菜单里找“Clickra”就能打开。
-- 应用说明改得更好懂，并写明 Office 文件转 PDF 用 LibreOffice 也可以。
+- 应用的中文名称改为“搞定啦”。更新后，在“开始”菜单和右键菜单里找“搞定啦”就能使用，原来的设置和历史记录都会保留。
+- 右键菜单会使用你在设置里选择的语言。
+- Markdown 模板的缩略图会显示页面开头，更容易看出区别。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
