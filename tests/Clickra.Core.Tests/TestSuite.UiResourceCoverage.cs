@@ -302,6 +302,7 @@ static partial class TestSuite
 
         var (subArgs, menuKeys, iconFiles) = GetShellCommandDefinitions(root);
         string shellSource = File.ReadAllText(Path.Combine(root, "src", ShellProjectDirectory, "ComMethods.cs"));
+        string selectionSource = File.ReadAllText(Path.Combine(root, "src", "Shared", "MenuSelection.cs"));
         string shellProject = File.ReadAllText(Path.Combine(root, "src", ShellProjectDirectory, "ClickraShell.csproj"));
         string coreRegistrySource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Application", "ConvertCommandRegistry.cs"));
         string presentationSource = File.ReadAllText(Path.Combine(root, "src", "Clickra.Core", "Presentation", "Convert", "ConvertWorkspaceController.cs"));
@@ -336,10 +337,10 @@ static partial class TestSuite
             "Shell menu must expose every production ConvertCommandRegistry command exactly once. " +
             "Shell: [" + string.Join(", ", shellCommands) + "] Registry: [" + string.Join(", ", registryCommands) + "]");
         Assert.True(subArgs.Contains("batch-rename"), "Shell menu must expose the batch-rename utility command.");
-        Assert.True(shellSource.Contains("files.All(f => IsSupported(f, idx))", StringComparison.Ordinal),
-            "Explorer commands must stay hidden unless every selected file is valid for that command.");
-        Assert.True(shellSource.Contains("ConvertCommandMetadata.GetAllowedExtensions(SubArgs[idx])", StringComparison.Ordinal)
-                    && shellSource.Contains("ConvertCommandMetadata.GetMinFiles(SubArgs[idx])", StringComparison.Ordinal),
+        Assert.True(shellSource.Contains("selection.Fits(SubArgs[idx])", StringComparison.Ordinal),
+            "Explorer commands must stay hidden unless they fit the selection, by the rule tested in TestSuite.FolderMenu.");
+        Assert.True(selectionSource.Contains("ConvertCommandMetadata.GetAllowedExtensions(command)", StringComparison.Ordinal)
+                    && selectionSource.Contains("ConvertCommandMetadata.GetMinFiles(command)", StringComparison.Ordinal),
             "Explorer command validation must derive extensions and file-count rules from shared metadata.");
         Assert.True(shellProject.Contains("..\\Shared\\ConvertCommandMetadata.cs", StringComparison.Ordinal),
             "ClickraShell must compile the dependency-free shared command metadata instead of referencing Clickra.Core.");

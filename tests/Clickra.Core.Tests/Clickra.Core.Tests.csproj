@@ -16,6 +16,8 @@
     <Compile Remove="TestSuite.VisualSplitter.cs" Condition="!Exists('..\..\src\Clickra.Core\Modules\PdfSplit\Presentation\VisualSplitModel.cs')" />
     <ProjectReference Include="..\..\src\Clickra.Core\Clickra.Core.csproj" />
     <Compile Include="..\..\src\Clickra.CLI\UI\Layout\*.cs" Link="NativeLayout\%(Filename)%(Extension)" />
+    <!-- Only the shell extension uses this file, and it cannot be referenced from here. -->
+    <Compile Include="..\..\src\Shared\MenuSelection.cs" Link="Shared\MenuSelection.cs" />
     <Compile Include="..\..\src\Clickra.Core\Rendering\SkiaBitmapService.cs" Link="Rendering\SkiaBitmapService.cs" />
   </ItemGroup>
 
