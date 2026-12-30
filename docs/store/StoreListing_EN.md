@@ -43,7 +43,7 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The right-click menu now uses the language you choose in Settings.
+- The right-click menu now uses the language you choose in Settings, or the Windows language if you choose none.
 - The Markdown template pictures show the top of the page, so it is easier to tell the templates apart.
 - In Chinese, the app is now called 搞定啦. In English it is still Clickra.
 

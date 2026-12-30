@@ -43,7 +43,7 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 우클릭 메뉴가 설정에서 선택한 언어로 표시됩니다.
+- 우클릭 메뉴가 설정에서 선택한 언어로 표시됩니다. 선택하지 않으면 Windows 언어를 따릅니다.
 - Markdown 템플릿 미리보기에 페이지 윗부분이 보여 차이를 알아보기 쉬워졌습니다.
 - 중국어 이름이 "搞定啦"로 바뀌었습니다. 한국어에서는 그대로 Clickra입니다.
 
