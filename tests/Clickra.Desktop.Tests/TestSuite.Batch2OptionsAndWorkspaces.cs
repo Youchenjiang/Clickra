@@ -36,6 +36,7 @@ static partial class TestSuite
         runner.Run("Batch 2 workspaces: the Chinese card opens for text files and in the direction of a repeated task", TestChineseCard);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds translate and decrypt options", TestActionOptionsTranslateAndDecrypt);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds image format and markdown options", TestActionOptionsImageFormatsAndMarkdown);
+        runner.Run("Batch 2 options: the template cards show the top of each page", TestTemplateCardsShowTopOfPage);
         runner.Run("Batch 2 options: ActionOptionsViewModel print preserves printer selection after discovery", TestActionOptionsPrintDiscoveryAndOptions);
         runner.Run("Batch 2 workspace: RenameWorkspaceViewModel covers rules, conflicts, and options", TestRenameWorkspaceRulesAndConflicts);
         runner.Run("Batch 2 workspace: SplitWorkspaceViewModel covers modes, cuts, and ZoomPreviewViewModel", TestSplitWorkspaceModesAndZoomPreview);
@@ -267,6 +268,29 @@ static partial class TestSuite
             SettingsController.MarkdownTextSize = prevMdText;
             SettingsController.MarkdownCodeTheme = prevMdCode;
             SettingsController.MarkdownTemplatePath = prevMdTplPath;
+        }
+    }
+
+    private static void TestTemplateCardsShowTopOfPage()
+    {
+        var window = new Window { Width = 900, Height = 600, Content = new MarkdownOptionsView { DataContext = new ConvertViewModel().Options } };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            List<Image> previews = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
+                .OfType<Image>().Where(i => i.IsEffectivelyVisible && i.Source is not null).ToList();
+            Assert.Equal(3, previews.Count);
+            foreach (Image preview in previews)
+            {
+                double fullHeight = preview.Bounds.Width * preview.Source!.Size.Height / preview.Source.Size.Width;
+                Assert.Equal(0d, preview.Bounds.Y);
+                Assert.True(Math.Abs(preview.Bounds.Height - fullHeight) <= 1, $"The page is cut to {preview.Bounds.Height:F0} of {fullHeight:F0}.");
+            }
+        }
+        finally
+        {
+            window.Close();
         }
     }
 
