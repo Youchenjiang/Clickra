@@ -17,6 +17,13 @@ internal readonly record struct PointD(double X, double Y)
 
     /// <summary>The same direction with length 1; a zero vector stays as it is.</summary>
     public PointD Unit() => this * (1 / Math.Max(Length, 1e-9));
+
+    /// <summary>The same length, a quarter turn further from x towards y.</summary>
+    public PointD QuarterTurn()
+    {
+        double across = -Y, down = X;
+        return new PointD(across, down);
+    }
 }
 
 /// <summary>An axis-aligned rectangle given by its left, top, right and bottom edges.</summary>

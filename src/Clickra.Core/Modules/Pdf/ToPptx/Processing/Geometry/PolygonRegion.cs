@@ -51,8 +51,12 @@ internal sealed class PolygonRegion
         return Combine(other, OverlayOperation.Intersection);
     }
 
-    public PolygonRegion Union(PolygonRegion other) =>
-        IsEmpty ? other : other.IsEmpty ? this : Combine(other, OverlayOperation.Union);
+    public PolygonRegion Union(PolygonRegion other)
+    {
+        if (IsEmpty)
+            return other;
+        return other.IsEmpty ? this : Combine(other, OverlayOperation.Union);
+    }
 
     public PolygonRegion Subtract(PolygonRegion other) =>
         IsEmpty || other.IsEmpty || !Bounds.Overlaps(other.Bounds) ? this : Combine(other, OverlayOperation.Difference);

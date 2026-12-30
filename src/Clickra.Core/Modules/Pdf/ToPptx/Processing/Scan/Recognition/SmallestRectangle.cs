@@ -16,7 +16,7 @@ internal static class SmallestRectangle
             PointD along = (hull[(i + 1) % hull.Count] - hull[i]).Unit();
             if (along.Length < 0.5)
                 along = new PointD(1, 0);
-            PointD across = new(-along.Y, along.X);
+            PointD across = along.QuarterTurn();
             double a0 = hull.Min(point => point.Dot(along)), a1 = hull.Max(point => point.Dot(along));
             double b0 = hull.Min(point => point.Dot(across)), b1 = hull.Max(point => point.Dot(across));
             double area = (a1 - a0) * (b1 - b0);

@@ -70,7 +70,7 @@ internal static class OutlineBuilder
         {
             bool continues = primitive.Kind == PrimitiveKind.Arc && parts.Count > 0 && parts[^1].Kind != PrimitiveKind.Line;
             bool sameCircle = continues && parts[^1].Kind == PrimitiveKind.Arc && parts[^1].Anchor == primitive.Anchor &&
-                              parts[^1].Radius == primitive.Radius;
+                              Math.Abs(parts[^1].Radius - primitive.Radius) < 1e-9;
             if (continues && !sameCircle)
                 parts[^1] = new OutlinePrimitive(PrimitiveKind.Curve, parts[^1].Start, primitive.End);
             else
@@ -133,7 +133,7 @@ internal static class OutlineBuilder
             return null;
         double along = (first.Radius * first.Radius - second.Radius * second.Radius + distance * distance) / (2 * distance);
         double half = Math.Sqrt(Math.Max(first.Radius * first.Radius - along * along, 0));
-        PointD unit = between.Unit(), middle = first.Anchor + unit * along, aside = new PointD(-unit.Y, unit.X) * half;
+        PointD unit = between.Unit(), middle = first.Anchor + unit * along, aside = unit.QuarterTurn() * half;
         return Nearer(middle + aside, middle - aside, near);
     }
 

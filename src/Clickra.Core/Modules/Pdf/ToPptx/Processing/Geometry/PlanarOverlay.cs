@@ -20,7 +20,10 @@ internal static class PlanarOverlay
     private const int MaxCutPasses = 5;
 
     /// <summary>The rings of one shape and the rule that tells its inside from its outside.</summary>
-    internal readonly record struct Operand(IReadOnlyList<IReadOnlyList<PointD>> Rings, bool EvenOdd);
+    internal readonly record struct Operand(IReadOnlyList<IReadOnlyList<PointD>> Rings, bool EvenOdd)
+    {
+        public bool Covers(int winding) => EvenOdd ? (winding & 1) != 0 : winding != 0;
+    }
 
     private readonly record struct Node(long X, long Y) : IComparable<Node>
     {
@@ -40,7 +43,12 @@ internal static class PlanarOverlay
     {
         public Node Low { get; } = low;
         public Node High { get; } = high;
-        public int[] Winding { get; } = new int[2];
+
+        private readonly int[] _winding = new int[2];
+
+        public int WindingOf(int owner) => _winding[owner];
+
+        public void Wind(int owner, int turns) => _winding[owner] += turns;
     }
 
     /// <summary>
@@ -54,38 +62,33 @@ internal static class PlanarOverlay
         if (edges.Count > MaxEdges)
             return null;
 
-        for (int pass = 0; pass < MaxCutPasses; pass++)
+        for (int pass = 0; pass < MaxCutPasses && CutAtCrossings(edges); pass++)
         {
-            if (!CutAtCrossings(edges))
-                break;
             if (edges.Count > 2 * MaxEdges)
                 return null;
         }
 
         List<SharedEdge> shared = Share(edges);
-        bool Inside(int[] winding)
-        {
-            bool a = first.EvenOdd ? (winding[0] & 1) != 0 : winding[0] != 0;
-            bool b = second.EvenOdd ? (winding[1] & 1) != 0 : winding[1] != 0;
-            return operation switch
-            {
-                OverlayOperation.Union => a || b,
-                OverlayOperation.Intersection => a && b,
-                _ => a && !b
-            };
-        }
+        bool IsInside(int[] winding) => Holds(operation, first.Covers(winding[0]), second.Covers(winding[1]));
 
         var kept = new List<(Node From, Node To)>();
         int[] left = new int[2], right = new int[2];
         foreach (SharedEdge edge in shared)
         {
             ReadSides(shared, edge, left, right);
-            bool insideLeft = Inside(left), insideRight = Inside(right);
+            bool insideLeft = IsInside(left), insideRight = IsInside(right);
             if (insideLeft != insideRight)
                 kept.Add(insideLeft ? (edge.Low, edge.High) : (edge.High, edge.Low));
         }
         return JoinRings(kept);
     }
+
+    private static bool Holds(OverlayOperation operation, bool inFirst, bool inSecond) => operation switch
+    {
+        OverlayOperation.Union => inFirst || inSecond,
+        OverlayOperation.Intersection => inFirst && inSecond,
+        _ => inFirst && !inSecond,
+    };
 
     private static void AddEdges(List<Edge> edges, IReadOnlyList<IReadOnlyList<PointD>> rings, int owner)
     {
@@ -110,6 +113,20 @@ internal static class PlanarOverlay
     /// <summary>Cuts edges where they cross or touch. Returns false when nothing had to be cut.</summary>
     private static bool CutAtCrossings(List<Edge> edges)
     {
+        List<Node>?[] cuts = FindAllCuts(edges);
+        bool changed = false;
+        for (int i = 0; i < cuts.Length; i++)
+        {
+            if (cuts[i] is not { } nodes)
+                continue;
+            changed = true;
+            CutEdge(edges, i, nodes);
+        }
+        return changed;
+    }
+
+    private static List<Node>?[] FindAllCuts(List<Edge> edges)
+    {
         edges.Sort((a, b) => a.MinY.CompareTo(b.MinY));
         var cuts = new List<Node>?[edges.Count];
         for (int i = 0; i < edges.Count; i++)
@@ -121,31 +138,28 @@ internal static class PlanarOverlay
             }
         }
 
-        bool changed = false;
-        int count = edges.Count;
-        for (int i = 0; i < count; i++)
+        return cuts;
+    }
+
+    /// <summary>The first piece takes the place of the edge, the others go to the end of the list.</summary>
+    private static void CutEdge(List<Edge> edges, int index, List<Node> nodes)
+    {
+        Edge edge = edges[index];
+        nodes.Sort((a, b) => Along(edge, a).CompareTo(Along(edge, b)));
+        Node from = edge.From;
+        bool first = true;
+        foreach (Node node in nodes.Append(edge.To))
         {
-            if (cuts[i] is not { } nodes)
+            if (node == from)
                 continue;
-            changed = true;
-            Edge edge = edges[i];
-            nodes.Sort((a, b) => Along(edge, a).CompareTo(Along(edge, b)));
-            Node from = edge.From;
-            bool first = true;
-            foreach (Node node in nodes.Append(edge.To))
-            {
-                if (node == from)
-                    continue;
-                var piece = new Edge(from, node, edge.Owner);
-                if (first)
-                    edges[i] = piece;
-                else
-                    edges.Add(piece);
-                first = false;
-                from = node;
-            }
+            var piece = new Edge(from, node, edge.Owner);
+            if (first)
+                edges[index] = piece;
+            else
+                edges.Add(piece);
+            first = false;
+            from = node;
         }
-        return changed;
     }
 
     private static double Along(Edge edge, Node node) =>
@@ -195,9 +209,9 @@ internal static class PlanarOverlay
             (Node low, Node high) = forward ? (edge.From, edge.To) : (edge.To, edge.From);
             if (!byEnds.TryGetValue((low, high), out SharedEdge? shared))
                 byEnds[(low, high)] = shared = new SharedEdge(low, high);
-            shared.Winding[edge.Owner] += forward ? 1 : -1;
+            shared.Wind(edge.Owner, forward ? 1 : -1);
         }
-        return byEnds.Values.Where(edge => edge.Winding[0] != 0 || edge.Winding[1] != 0).ToList();
+        return byEnds.Values.Where(edge => edge.WindingOf(0) != 0 || edge.WindingOf(1) != 0).ToList();
     }
 
     /// <summary>
@@ -217,14 +231,14 @@ internal static class PlanarOverlay
             int crossing = horizontal
                 ? -Crossing(other.Low.Y, other.Low.X, other.High.Y, other.High.X, middleY, middleX)
                 : Crossing(other.Low.X, other.Low.Y, other.High.X, other.High.Y, middleX, middleY);
-            left[0] += crossing * other.Winding[0];
-            left[1] += crossing * other.Winding[1];
+            left[0] += crossing * other.WindingOf(0);
+            left[1] += crossing * other.WindingOf(1);
         }
 
         // The ray looks towards smaller x (or y); the edge itself separates that side from the other one.
         int own = horizontal ? -1 : Math.Sign(edge.High.Y - edge.Low.Y);
-        right[0] = left[0] + own * edge.Winding[0];
-        right[1] = left[1] + own * edge.Winding[1];
+        right[0] = left[0] + own * edge.WindingOf(0);
+        right[1] = left[1] + own * edge.WindingOf(1);
         bool nearSideIsLeft = horizontal || edge.High.Y < edge.Low.Y;
         if (nearSideIsLeft)
             return;
