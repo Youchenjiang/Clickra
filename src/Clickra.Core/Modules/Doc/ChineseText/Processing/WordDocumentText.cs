@@ -139,20 +139,13 @@ internal sealed class WordDocumentText
     {
         foreach (XElement element in root.DescendantsAndSelf())
         {
-            switch (element.Name.LocalName)
-            {
-                case "p":
-                    ConvertParagraph(element);
-                    break;
-                case "rt":
-                    // The reading above a word is not part of the sentence around it.
-                    ConvertParagraph(element);
-                    break;
-                case "v" when element.Parent?.Parent?.Name.LocalName == "strCache":
-                    // A name in a chart, as last read from its data sheet.
-                    ConvertTexts([element]);
-                    break;
-            }
+            string name = element.Name.LocalName;
+            // rt is the reading above a word, which is not part of the sentence around it.
+            if (name is "p" or "rt")
+                ConvertParagraph(element);
+            // A name in a chart, as last read from its data sheet.
+            else if (name == "v" && element.Parent?.Parent?.Name.LocalName == "strCache")
+                ConvertTexts([element]);
         }
     }
 
