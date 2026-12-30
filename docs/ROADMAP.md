@@ -54,6 +54,7 @@
 - 輸出檔名相同時的自動編號（4.2.1.0）。
 - 密碼欄在中文輸入法下直接打出英文，離開後恢復（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 在資料夾按右鍵轉換與批次重新命名（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 用真正的 Word 轉換簡繁（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -409,7 +410,13 @@
 
 - [ ] **[F2-23] Batch Create Empty Folders**：批量建立空資料夾。支援依指定命名規則與結構要求，一次建立多個指定結構的空資料夾。
 
-- [ ] **[F2-24] Text Encoding & Traditional/Simplified Conversion**：文字編碼與簡繁轉換。支援 Big5/GBK/UTF-8 互轉與原生 `LCMapStringEx` 簡繁字元互轉。
+- [x] **[F2-24] Text Encoding & Traditional/Simplified Conversion**：文字編碼與簡繁轉換（`feat/chinese-conversion`，2026-12-30，待發布）。Word 檔、純文字、Markdown 與字幕可以轉成繁體或簡體，依整個詞判斷用字，也可以一併換成當地的用詞。
+
+    - 有裝 Word 時用 Word 內建的簡繁轉換，其他時候（包含 macOS 與 Linux）用以 OpenCC 為底的詞庫直接改檔案；沒有採用原本寫的 `LCMapStringEx`，因為它逐字替換，「头发」會變成「頭發」。
+
+    - 讀得懂 Big5、GBK（GB18030）、UTF-16 與 UTF-8，結果一律存成 UTF-8；沒有提供另存成 Big5 或 GBK。
+
+    - PDF 翻譯的簡轉繁改用同一份詞庫。做法與限制見 [chinese_conversion_plan.md](specs/chinese_conversion_plan.md)。
 
 - [x] **[F2-25] Folder Right-click Direct Conversion**：資料夾右鍵直接轉換（`feat/folder-right-click`，2026-12-30）。在一個或多個資料夾按右鍵，選單列出適合裡面檔案的動作，直接轉換這一層的檔案（如 Word 批次轉 PDF、圖片轉 PDF 等），不必進入資料夾手動選取；不含子資料夾。規則見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 4.1 節。
 
@@ -772,6 +779,8 @@ flowchart TD
 | **PDF 導出轉檔** | PDF → Image (PNG/JPG/WEBP/長圖) | 🟡 階段一頁面匯出已支援 | `[F2-10]` | 原生 Direct2D/WIC，免重型依賴 (v3.17.0 頁面批次匯出) |
 
 | **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已支援 (v4.3.0.0) | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
+
+| **簡繁轉換** | Word、TXT、Markdown、字幕 | ✅ 已實作（待發布） | `[F2-24]` | Word 內建轉換，或以 OpenCC 為底的詞庫；讀得懂 Big5 與 GBK |
 
 | **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | MyMemory / OpenAI 相容介面 / DeepL API 安全遷移 |
 
