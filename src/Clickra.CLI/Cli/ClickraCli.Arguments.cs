@@ -43,27 +43,11 @@ namespace Clickra;
             }
         }
 
-        /// <summary>Expands directory arguments into the files they contain (recursively for
-        /// supported extensions).</summary>
-        internal static List<string> ExpandDirectoryArguments(string command, IEnumerable<string> inputs)
-        {
-            string[] allowed = ConvertCommandRegistry.GetAllowedExtensions(command);
-
-            var expanded = new List<string>();
-            foreach (var input in inputs)
-            {
-                if (Directory.Exists(input) && allowed.Length > 0)
-                {
-                    expanded.AddRange(Directory.EnumerateFiles(input)
-                        .Where(file => allowed.Contains(Path.GetExtension(file).ToLowerInvariant())));
-                }
-                else
-                {
-                    expanded.Add(input);
-                }
-            }
-            return expanded;
-        }
+        /// <summary>Expands directory arguments into the files directly inside them that the command converts.</summary>
+        internal static List<string> ExpandDirectoryArguments(string command, IEnumerable<string> inputs) =>
+            ConvertCommandRegistry.IsKnownCommand(command)
+                ? ConvertCommandRegistry.ExpandDirectoryArguments(command, inputs).ToList()
+                : inputs.ToList();
 
         /// <summary>Attaches to the parent console when launched from a terminal.</summary>
         internal static void AttachParentConsoleForCli(string[] args)
