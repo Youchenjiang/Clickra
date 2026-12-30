@@ -64,10 +64,12 @@ internal sealed class LayerRanges(IPdfTokenScanner scanner)
         return names;
     }
 
-    private static IToken? Follow(PdfDocument document, DictionaryToken dictionary, NameToken key) =>
-        !dictionary.TryGet(key, out IToken? value) ? null
-        : value is IndirectReferenceToken reference ? document.Structure.GetObject(reference.Data).Data
-        : value;
+    private static IToken? Follow(PdfDocument document, DictionaryToken dictionary, NameToken key)
+    {
+        if (!dictionary.TryGet(key, out IToken? value))
+            return null;
+        return value is IndirectReferenceToken reference ? document.Structure.GetObject(reference.Data).Data : value;
+    }
 }
 
 /// <summary>Reads text values of PDF dictionaries.</summary>

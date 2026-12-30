@@ -31,7 +31,7 @@ internal sealed class PageItemCollector : BaseStreamProcessor<PageContent>
     private ClipArea? _clip;
     private FillingRule? _pendingClip;
 
-    public PageItemCollector(
+    public PageItemCollector( // skipcq: CS-R1138 — the base class of PdfPig fixes the parameter order.
         int pageNumber,
         IResourceStore resourceStore,
         IPdfTokenScanner pdfScanner,
@@ -90,7 +90,7 @@ internal sealed class PageItemCollector : BaseStreamProcessor<PageContent>
         _layers.End(_items.Count);
     }
 
-    public override void RenderGlyph(
+    public override void RenderGlyph( // skipcq: CS-R1138 — the base class of PdfPig fixes the parameter order.
         IFont font,
         CurrentGraphicsState currentState,
         double fontSize,
@@ -127,7 +127,7 @@ internal sealed class PageItemCollector : BaseStreamProcessor<PageContent>
         {
             AddPicture(XObjectFactory.ReadImage(xObjectContentRecord, PdfScanner, FilterProvider, ResourceStore));
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException) // skipcq: CS-R1008
         {
             // One broken picture must not stop the page; the caller tells the user.
             _page.Issues.Add(ReadingIssue.ImageSkipped);

@@ -64,7 +64,7 @@ internal sealed class InstalledFonts
                     fonts.Add(font);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) // skipcq: CS-R1008
         {
             // An unreadable font file is the same as a font that is not installed.
         }
@@ -101,6 +101,9 @@ internal sealed class InstalledFonts
                     byte[] style = ReadAt(stream, start, 64);
                     weight = BinaryPrimitives.ReadUInt16BigEndian(style.AsSpan(4));
                     italic = (BinaryPrimitives.ReadUInt16BigEndian(style.AsSpan(62)) & 1) != 0;
+                    break;
+                default:
+                    // The other tables say nothing about the name or the style.
                     break;
             }
         }

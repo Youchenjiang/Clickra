@@ -132,7 +132,8 @@ internal sealed class GlyphReader(List<PageItem> items, Func<PdfPoint, PointD> t
                 case PdfSubpath.CubicBezierCurve curve:
                     builder.CurveTo(Map(curve.FirstControlPoint), Map(curve.SecondControlPoint), Map(curve.EndPoint));
                     break;
-                case PdfSubpath.Close:
+                default:
+                    // Only the command that closes the outline is left.
                     builder.Close();
                     break;
             }

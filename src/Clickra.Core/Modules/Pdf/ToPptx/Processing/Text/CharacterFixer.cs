@@ -46,7 +46,7 @@ internal static partial class CharacterFixer
 
     public static string Fix(string text)
     {
-        if (!text.Any(NeedsFix))
+        if (text.All(c => !NeedsFix(c)))
             return text;
         var fixedText = new StringBuilder(text.Length);
         foreach (char c in text)

@@ -46,7 +46,7 @@ internal sealed class PaintReader(
         double[] dashes = state.LineDashPattern.Array is { Count: > 0 } array && array.Any(length => length > 0)
             ? array.Select(length => length * scale).ToArray()
             : [];
-        if (dashes.Length % 2 == 1)
+        if (dashes.Length % 2 != 0)
             dashes = [.. dashes, .. dashes];
         return new StrokePaint(
             color, Math.Max(state.LineWidth * scale, HairlineWidth), dashes, state.CapStyle == LineCapStyle.Round);
@@ -66,7 +66,7 @@ internal sealed class PaintReader(
                 _ => new FillPaint(Flatten(alpha)),
             };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException) // skipcq: CS-R1008
         {
             // Colour functions of damaged files can fail in many ways; a flat colour keeps the shape.
             return new FillPaint(Flatten(alpha));
