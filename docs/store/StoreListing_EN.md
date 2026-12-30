@@ -16,7 +16,7 @@ Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
 - Right-click a folder to convert the files in it, without opening it and selecting them first. Subfolders are not included.
-- Select several folders to rename them together. If one cannot be renamed, all of them keep their names.
+- Select several folders, with or without files, to rename them together. If one cannot be renamed, all of them keep their names.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
