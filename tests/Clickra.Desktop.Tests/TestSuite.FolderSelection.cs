@@ -13,6 +13,7 @@ namespace Clickra.Desktop.Tests;
 static partial class TestSuite
 {
     private const string MergePdfCommand = "merge-pdf";
+    private const string PhotoName = "a.jpg";
     private const string ImageCompressCommand = "img-compress";
     private const string BatchRenameCommand = "batch-rename";
 
@@ -45,10 +46,10 @@ static partial class TestSuite
 
     private static void TestFileInsideSelectedFolderIsTakenOnce() => InFolderScene(root =>
     {
-        string album = MakeFolder(root, "album", "a.jpg", "b.jpg");
+        string album = MakeFolder(root, "album", PhotoName, "b.jpg");
         string loose = MakeFile(root, "loose.jpg");
 
-        StartupArguments startup = StartupArguments.Parse([ImageCompressCommand, album, Path.Combine(album, "a.jpg"), loose]);
+        StartupArguments startup = StartupArguments.Parse([ImageCompressCommand, album, Path.Combine(album, PhotoName), loose]);
 
         Assert.Equal("a.jpg|b.jpg|loose.jpg", string.Join("|", startup.Files.Select(Path.GetFileName)));
     });
@@ -111,7 +112,7 @@ static partial class TestSuite
 
     private static void TestRenameWindowListsFolders() => InFolderScene(root =>
     {
-        string[] folders = [MakeFolder(root, "Trip 1", "a.jpg"), MakeFolder(root, "Trip 2", "a.jpg")];
+        string[] folders = [MakeFolder(root, "Trip 1", PhotoName), MakeFolder(root, "Trip 2", PhotoName)];
         StartupArguments startup = StartupArguments.Parse([BatchRenameCommand, .. folders]);
         Assert.Equal(string.Join("|", folders), string.Join("|", startup.Files));
 
@@ -132,7 +133,7 @@ static partial class TestSuite
 
     private static void TestSmallWindowRenamesFolders() => InFolderScene(root =>
     {
-        string[] folders = [MakeFolder(root, "Trip 1", "a.jpg"), MakeFolder(root, "Trip 2")];
+        string[] folders = [MakeFolder(root, "Trip 1", PhotoName), MakeFolder(root, "Trip 2")];
         // Renamed items stay where they are, so the folder for converted files must not be shown.
         SettingsController.OutputDirectory = new OutputDirectoryPreference(OutputDirectoryKind.Custom, MakeFolder(root, "out"));
 
@@ -147,7 +148,7 @@ static partial class TestSuite
             await WaitUntilAsync(() => vm.State is CompactWindowState.Succeeded or CompactWindowState.HasFailed, ct);
 
             Assert.Equal(CompactWindowState.Succeeded, vm.State);
-            Assert.True(File.Exists(Path.Combine(root, "Tour 1", "a.jpg")) && Directory.Exists(Path.Combine(root, "Tour 2")),
+            Assert.True(File.Exists(Path.Combine(root, "Tour 1", PhotoName)) && Directory.Exists(Path.Combine(root, "Tour 2")),
                 "Both folders must have the new name, with their files.");
             Assert.Equal(Strings.Count("ui_compact_renamed_count_folders", 2), vm.SucceededTitleText);
             Assert.Equal(root, vm.OutputLocationFullPath);
@@ -199,7 +200,7 @@ static partial class TestSuite
 
     private static void TestMainWindowStartsWithFolder() => InFolderScene(root =>
     {
-        string album = MakeFolder(root, "album", "a.jpg", "b.jpg");
+        string album = MakeFolder(root, "album", PhotoName, "b.jpg");
         StartupArguments startup = StartupArguments.Parse([album]);
         Assert.True(!startup.IsContextMenuMode && startup.Files.Count == 1, "A folder without a command opens the main window.");
 
