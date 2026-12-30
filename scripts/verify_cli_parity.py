@@ -179,7 +179,9 @@ def verify_pdf_to_pptx(cli: Path, work: Path, env: dict[str, str]) -> None:
     require('prst="rect"' in slide and "<p:pic>" not in slide, "pdf2pptx must keep the box as a shape")
 
     require(run_cli(cli, ["pdf2img", str(source)], env).returncode == 0, "pdf2img for the scan failed")
-    picture = next(folder.glob("*.png")).rename(folder / "scan.png")
+    pictures = list(folder.glob("*.png"))
+    require(len(pictures) == 1, f"pdf2img must write one picture, not {len(pictures)}")
+    picture = pictures[0].rename(folder / "scan.png")
     require(run_cli(cli, ["img2pdf", str(picture)], env).returncode == 0, "img2pdf for the scan failed")
     require(run_cli(cli, ["pdf2pptx", str(folder / "scan.pdf")], env).returncode == 0, "pdf2pptx of the scan failed")
     slide, text = read_slide(folder / "scan.pptx")
