@@ -268,6 +268,22 @@ flowchart TB
 
 
 
+    subgraph WordMarkdownModule["Modules/Doc/WordMarkdown"]
+
+        WordMarkdownApplication["Application\nWordToMarkdownUseCase"]
+
+        WordMarkdownProcessing["Processing\nWord reader / Markdown writer"]
+
+        WordMarkdownApplication --> WordMarkdownProcessing
+
+        WordMarkdownProcessing --> MarkdownProcessing
+
+        WordMarkdownProcessing --> OfficeInfrastructure
+
+    end
+
+
+
     subgraph SharedTechnical["Shared technical / platform boundaries"]
 
         Fonts["Fonts"]
@@ -848,6 +864,28 @@ Settings may depend on Office infrastructure for LibreOffice management and read
 
 
 Shared conversion contracts, generic processor execution/localization helpers, `Fonts`, and Settings remain outside the module because they have real non-Markdown consumers. The move changes ownership and namespace boundaries only; PDF/DOCX output semantics, NativeAOT behavior, and interactive option flow remain unchanged.
+
+
+
+#### Word to Markdown module
+
+
+
+`Modules/Doc/WordMarkdown` turns Word documents into Markdown, the way back from `MarkdownToWordProcessor`:
+
+
+
+- `Application/WordToMarkdownUseCase` — the command `word2md`;
+
+- `Processing/WordPackage`, `WordStyles`, `WordNumbering`, `WordFields`, and `WordPictures` — the parts of a `.docx`;
+
+- `Processing/WordDocumentReader`, `WordInlineReader`, and `WordBlockBuilder` — the document as headings, paragraphs, lists, tables, and code;
+
+- `Processing/MarkdownDocumentWriter` and `MarkdownInlineWriter` — the Markdown, where every paragraph is read again and compared.
+
+
+
+`Modules/Doc/Shared/Processing` holds what both directions and the PDF output share: `MarkdownSyntax` (the one definition of Markdown), `MarkdownInlineReader` (text, formats, and links), and `WordMarks` (names that keep what a Word document does not show). See [word_to_markdown_plan.md](../../specs/word_to_markdown_plan.md).
 
 
 
