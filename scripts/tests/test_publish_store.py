@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import struct
 import tempfile
 import unittest
 from unittest import mock
@@ -162,6 +163,9 @@ class RepositoryListingTests(unittest.TestCase):
                 self.assertTrue(1 <= len(listing["screenshots"]) <= 10)
                 for shot in listing["screenshots"]:
                     self.assertTrue(1 <= len(shot["description"]) <= 200, shot)
+                    header = (image_dir / shot["fileName"]).read_bytes()[:24]
+                    width, height = struct.unpack(">II", header[16:24])
+                    self.assertTrue(width >= 1366 and height >= 768, f"{shot['fileName']} is only {width} x {height}")
 
 
 if __name__ == "__main__":
