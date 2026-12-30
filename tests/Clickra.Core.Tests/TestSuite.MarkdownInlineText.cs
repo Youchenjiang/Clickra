@@ -62,21 +62,21 @@ static partial class TestSuite
         Assert.True(MarkdownHtmlTags.IsTag("DIV") && !MarkdownHtmlTags.IsTag("name"), "Only what HTML has is a tag.");
     }
 
-    private static (XDocument Document, string Relationships, ZipArchive Archive) ConvertMarkdownText(string directory, string markdown)
+    private static ZipArchive ConvertMarkdownText(string directory, string markdown)
     {
         string input = Path.Combine(directory, "text.md");
         string output = Path.Combine(directory, "text.docx");
         File.WriteAllText(input, markdown);
         ConvertMarkdownToWord(input, output, MarkdownPdfOptions.Create());
-        ZipArchive archive = ZipFile.OpenRead(output);
-        return (ReadXml(archive, WordDocumentPart), ReadAllText(archive.GetEntry("word/_rels/document.xml.rels")!), archive);
+        return ZipFile.OpenRead(output);
     }
 
     private static void TestMarkdownWordLinks() => RunWithTempDirectory(directory =>
     {
-        (XDocument document, string relationships, ZipArchive archive) = ConvertMarkdownText(directory,
+        using ZipArchive archive = ConvertMarkdownText(directory,
             "# 開始\n\n[網站](https://example.com \"提示\") [檔案](docs/a.md) <me@example.com> [下面](#結尾) [沒有](#nowhere)\n\n## 結尾\n");
-        using ZipArchive opened = archive;
+        XDocument document = ReadXml(archive, WordDocumentPart);
+        string relationships = ReadAllText(archive.GetEntry("word/_rels/document.xml.rels")!);
         XNamespace w = WordprocessingNamespace;
 
         foreach (string address in new[] { "https://example.com", "docs/a.md", "mailto:me@example.com" })
@@ -91,8 +91,8 @@ static partial class TestSuite
 
     private static void TestMarkdownWordNotes() => RunWithTempDirectory(directory =>
     {
-        (XDocument document, _, ZipArchive archive) = ConvertMarkdownText(directory, "一[^a]二[^b]三[^a]\n\n[^a]: 甲 [連結](https://example.com)\n[^b]: 乙\n");
-        using ZipArchive opened = archive;
+        using ZipArchive archive = ConvertMarkdownText(directory, "一[^a]二[^b]三[^a]\n\n[^a]: 甲 [連結](https://example.com)\n[^b]: 乙\n");
+        XDocument document = ReadXml(archive, WordDocumentPart);
         XNamespace w = WordprocessingNamespace;
 
         XDocument notes = ReadXml(archive, "word/footnotes.xml");
@@ -109,9 +109,8 @@ static partial class TestSuite
 
     private static void TestMarkdownWordFrontMatter() => RunWithTempDirectory(directory =>
     {
-        (XDocument document, _, ZipArchive archive) = ConvertMarkdownText(directory, "---\ntitle: 標題\n---\n\n內容\n");
-        using ZipArchive opened = archive;
-        Assert.Equal("內容", document.Root!.Value);
+        using ZipArchive archive = ConvertMarkdownText(directory, "---\ntitle: 標題\n---\n\n內容\n");
+        Assert.Equal("內容", ReadXml(archive, WordDocumentPart).Root!.Value);
         AssertHolds("title: 標題", ReadAllText(archive.GetEntry("docProps/custom.xml")!));
     });
 }

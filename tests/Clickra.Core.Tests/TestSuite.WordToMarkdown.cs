@@ -20,6 +20,8 @@ static partial class TestSuite
         "xmlns:v=\"urn:schemas-microsoft-com:vml\" " +
         "xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"";
     private const string WordRelationshipTypes = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+    private const string WordBold = "<w:b/>";
+    private const string BulletFormat = "bullet";
     private const string WordMarkdownPicture =
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
@@ -189,7 +191,7 @@ static partial class TestSuite
         void WritePart(string name, string root, string content) =>
             Write($"word/{name}.xml", Encoding.UTF8.GetBytes($"<w:{root} {WordMarkdownNamespaces}>{content}</w:{root}>"));
 
-        string Relate(string id, string type, string target) =>
+        static string Relate(string id, string type, string target) =>
             $"<Relationship Id=\"{id}\" Type=\"{WordRelationshipTypes}{type}\" Target=\"{target}\"/>";
 
         void WriteRelationships(string name, string content) => Write(name, Encoding.UTF8.GetBytes(
@@ -277,7 +279,6 @@ static partial class TestSuite
 
     private static void TestWordMarkdownFormats() => RunWithTempDirectory(directory =>
     {
-        const string bold = "<w:b/>";
         AssertWordReadsAs(
             """
             這是 **粗體** 字
@@ -292,19 +293,19 @@ static partial class TestSuite
             第二行
             """,
             directory,
-            $"<w:p>{Run("這是")}{Run(" 粗體 ", bold)}{Run("字")}</w:p>" +
-            $"<w:p>{Run("注意：", bold)}{Run("後面接字")}</w:p>" +
-            $"<w:p>{Run("前面")}{Run("接", bold)}{Run("字", bold)}{Run("後面")}</w:p>" +
-            $"<w:p>{Run("一起", bold)}{Run("斜", bold + "<w:i/>")}{Run("一起", bold)}</w:p>" +
-            $"<w:p>{Run("　　第一行")}<w:r><w:br/></w:r>{Run("第二行")}<w:r><w:br w:type=\"page\"/></w:r></w:p>");
+            $"<w:p>{Run("這是")}{Run(" 粗體 ", WordBold)}{Run("字")}</w:p>" +
+            $"<w:p>{Run("注意：", WordBold)}{Run("後面接字")}</w:p>" +
+            $"<w:p>{Run("前面")}{Run("接", WordBold)}{Run("字", WordBold)}{Run("後面")}</w:p>" +
+            $"<w:p>{Run("一起", WordBold)}{Run("斜", WordBold + "<w:i/>")}{Run("一起", WordBold)}</w:p>" +
+            $"<w:p>{Run("\u3000\u3000第一行")}<w:r><w:br/></w:r>{Run("第二行")}<w:r><w:br w:type=\"page\"/></w:r></w:p>");
     });
 
     private static void TestWordMarkdownLists() => RunWithTempDirectory(directory =>
     {
         string numbering = Numbering(
-            ListLevel(0, "bullet", "•", 360) + ListLevel(1, "bullet", "o", 720),
+            ListLevel(0, BulletFormat, "•", 360) + ListLevel(1, BulletFormat, "o", 720),
             ListLevel(0, "decimal", "%1.", 360) + ListLevel(1, "lowerLetter", "%2)", 720),
-            ListLevel(0, "bullet", " ", 360));
+            ListLevel(0, BulletFormat, " ", 360));
         const string atEdge = "<w:ind w:left=\"0\"/>";
         AssertWordReadsAs(
             """
@@ -374,7 +375,7 @@ static partial class TestSuite
             """,
             directory,
             Paragraph("論文題目", UseStyle("t")) + Paragraph("緒論", UseStyle("1")) + Paragraph("動機", UseStyle("2")) +
-            Paragraph("方法", UseStyle("1"), "<w:b/>") + Paragraph("資料", UseStyle("2")) +
+            Paragraph("方法", UseStyle("1"), WordBold) + Paragraph("資料", UseStyle("2")) +
             Paragraph("第一點", InList(2)) + Paragraph("第二點", InList(2)),
             styles,
             numbering);
@@ -446,11 +447,11 @@ static partial class TestSuite
             """,
             directory,
             "<w:tbl>" +
-            Row(Cell(Paragraph("合併標題", "", "<w:b/>"), "<w:gridSpan w:val=\"2\"/>"), Cell(Paragraph("數量", "", "<w:b/>"))) +
+            Row(Cell(Paragraph("合併標題", "", WordBold), "<w:gridSpan w:val=\"2\"/>"), Cell(Paragraph("數量", "", WordBold))) +
             Row(Cell(Paragraph("上") + Paragraph("下"), "<w:vMerge w:val=\"restart\"/>"), Cell(Paragraph("a|b")), Cell(Paragraph("1", right))) +
             Row(Cell(Paragraph(""), "<w:vMerge/>"), Cell(Paragraph("一", InList(1)) + Paragraph("二", InList(1))), Cell(Paragraph("2", right))) +
             "</w:tbl>",
-            numbering: Numbering(ListLevel(0, "bullet", "•", 360)));
+            numbering: Numbering(ListLevel(0, BulletFormat, "•", 360)));
     });
 
     private static void TestWordMarkdownFormulas() => RunWithTempDirectory(directory =>
@@ -568,7 +569,7 @@ static partial class TestSuite
 
         Assert.Equal("word.md", Path.GetFileName(result.Outputs.Single()));
         Assert.Equal("圖表在下面\n", File.ReadAllText(result.Outputs[0]));
-        Assert.Equal(Localization.T("core_word2md_notice_lost_content", OfficeTestLanguage), result.FileNotices!.Single().Message);
+        Assert.Equal(Localization.T("core_word2md_notice_lost_content", OfficeTestLanguage), result.FileNotices.Single().Message);
         Assert.False(useCase.Validate(new ConversionRequest(useCase.Command, [Path.Combine(directory, "a.txt")])).IsValid, "Text files are no Word documents.");
     });
 }
