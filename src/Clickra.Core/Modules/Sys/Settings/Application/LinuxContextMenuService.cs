@@ -25,8 +25,8 @@ public static class LinuxContextMenuService
     private static readonly (string Locale, string Label)[] DesktopLocalizations =
     [
         ("en", "Process with Clickra"),
-        ("zh_TW", "用 Clickra 處理"),
-        ("zh_CN", "用 Clickra 处理"),
+        ("zh_TW", "用搞定啦處理"),
+        ("zh_CN", "用搞定啦处理"),
         ("ja", "Clickra で処理"),
         ("ko", "Clickra로 처리"),
     ];
