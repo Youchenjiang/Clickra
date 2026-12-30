@@ -15,7 +15,7 @@ Core document operations run completely offline on your local PC to keep your da
 Source Code: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Turn Word documents into Markdown: right-click a .docx or .doc file to convert its headings, tables, formulas, footnotes, and pictures.
+- Turn Word documents into Markdown: right-click a .docx or .doc file to convert its headings, tables, formulas, footnotes, and pictures. Pictures go into a folder next to the file.
 - Markdown that became a Word document can be turned back into Markdown. PDF and Word output no longer lose text in braces, symbols, or footnotes.
 
 ## Product Features

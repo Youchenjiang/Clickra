@@ -15,7 +15,7 @@ Clickra は、Windows のエクスプローラー向けに設計されたネイ�
 ソースコード：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Word 文書を Markdown に変換できます。.docx や .doc を右クリックするだけで、見出し、表、数式、脚注、画像が Markdown になります。
+- Word 文書を Markdown に変換できます。.docx や .doc を右クリックするだけで、見出し、表、数式、脚注、画像が Markdown になります。画像は隣のフォルダーに保存されます。
 - Markdown から作った Word 文書は、もう一度 Markdown に戻せます。PDF や Word に変換するとき、波かっこ、記号、脚注の文字が抜けることもなくなりました。
 
 ## Product Features

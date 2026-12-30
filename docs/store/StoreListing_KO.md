@@ -15,7 +15,7 @@ Clickra는 Windows 파일 탐색기를 위한 네이티브 우클릭 확장 프�
 소스 코드: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Word 문서를 Markdown으로 변환할 수 있습니다. .docx나 .doc 파일을 마우스 오른쪽 단추로 클릭하면 제목, 표, 수식, 각주, 그림이 Markdown으로 바뀝니다.
+- Word 문서를 Markdown으로 변환할 수 있습니다. .docx나 .doc 파일을 마우스 오른쪽 단추로 클릭하면 제목, 표, 수식, 각주, 그림이 Markdown으로 바뀝니다. 그림은 옆에 있는 폴더에 저장됩니다.
 - Markdown으로 만든 Word 문서를 다시 Markdown으로 되돌릴 수 있습니다. PDF와 Word로 변환할 때 중괄호, 기호, 각주의 글자가 빠지지도 않습니다.
 
 ## Product Features

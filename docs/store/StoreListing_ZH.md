@@ -15,7 +15,7 @@ Clickra 是一款專為 Windows 檔案總管打造的原生右鍵擴充工具。
 原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新增 Word 轉 Markdown：在 .docx 或 .doc 上按右鍵，標題、表格、公式、註腳與圖片都會轉成 Markdown。
+- 新增 Word 轉 Markdown：在 .docx 或 .doc 上按右鍵，標題、表格、公式、註腳與圖片都會轉成 Markdown，圖片放在旁邊的資料夾。
 - Markdown 轉成 Word 後可以再轉回來。轉成 PDF 與 Word 時，也不再漏掉大括號、符號與註腳裡的文字。
 
 ## Product Features
