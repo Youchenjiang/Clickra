@@ -7,15 +7,21 @@ using System.Threading.Tasks;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.File.BatchRename.Domain;
 using Clickra.Core.Modules.File.BatchRename.Processing;
+using Clickra.Core.Modules.Sys.Settings.Application;
 using Clickra.Core.Processors;
+using Clickra.Shared;
 
 namespace Clickra.Core.Modules.File.BatchRename.Application;
 
-/// <summary>Application service orchestrating batch file renaming.</summary>
+/// <summary>Application service orchestrating batch renaming of files and folders.</summary>
 public sealed class BatchRenameUseCase : ConversionUseCaseBase
 {
     public const string CommandName = "batch-rename";
     private static readonly BatchRenameOptions DefaultBatchRenameOptions = new();
+    private readonly IConversionSettings _settings;
+
+    public BatchRenameUseCase(IConversionSettings? settings = null) =>
+        _settings = settings ?? SavedConversionSettings.Instance;
 
     public override string Command => CommandName;
     public override IReadOnlySet<ConversionCapability> Capabilities =>
@@ -35,9 +41,8 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
         if (request.InputFiles.Count < 1)
             return ConversionValidationResult.Failure(InputRequirementError);
 
-        var targetFiles = ResolveTargetFiles(request.InputFiles);
-        if (targetFiles.Count == 0)
-            return ConversionValidationResult.Failure("No target files found for batch rename.");
+        if (ResolveTargets(request.InputFiles).Count == 0)
+            return ConversionValidationResult.Failure("Nothing to rename was found.");
 
         return ConversionValidationResult.Success();
     }
@@ -49,23 +54,22 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
         if (!validation.IsValid)
             throw new InvalidOperationException(validation.Error);
 
-        var targetFiles = ResolveTargetFiles(request.InputFiles);
-        if (targetFiles.Count == 0)
-            throw new InvalidOperationException("No target files found for batch rename.");
+        var targets = ResolveTargets(request.InputFiles);
 
         var options = request.Options?.GetValueOrDefault("options") as BatchRenameOptions ?? DefaultBatchRenameOptions;
         var renamePlan = request.Options?.GetValueOrDefault("plan") as BatchRenamePlan
-            ?? BatchRenameEngine.GeneratePlan(targetFiles, options);
+            ?? BatchRenameEngine.GeneratePlan(targets, options);
 
         var normalizedOptions = new Dictionary<string, object>
         {
             ["options"] = options,
-            ["plan"] = renamePlan
+            ["plan"] = renamePlan,
+            [ExecutionLocalizationOptions.LanguageKey] = _settings.Language
         };
 
         return new ConversionPlan(
             Command,
-            targetFiles,
+            targets,
             renamePlan.Items.Select(i => i.NewPath).ToList(),
             Capabilities,
             normalizedOptions,
@@ -110,7 +114,8 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
                 progress.Report(new ConversionProgress(p.CompletedCount * 100, p.TotalCount * 100, p.CurrentFile));
             });
 
-            var result = await BatchRenameExecutor.ExecuteAsync(renamePlan, renameProgress, cancellationToken);
+            var result = await BatchRenameExecutor.ExecuteAsync(
+                renamePlan, renameProgress, cancellationToken, ExecutionLocalizationOptions.ReadLanguage(plan.NormalizedOptions));
             stopwatch.Stop();
 
             var outputFiles = result.RenamedFiles.Select(r => r.NewPath).ToList();
@@ -177,7 +182,24 @@ public sealed class BatchRenameUseCase : ConversionUseCaseBase
         return BatchRenameExecutor.ExecuteAsync(plan, progress, cancellationToken);
     }
 
-    /// <summary>Expands a directory or file list into candidate file paths for renaming.</summary>
+    /// <summary>
+    /// The files and folders to rename: a folder stands for itself, not for the files in it. Folders come first
+    /// and numbers count by value, the order a file manager shows. A drive has no name that can change.
+    /// </summary>
+    public static List<string> ResolveTargets(IEnumerable<string> inputs)
+    {
+        var existing = inputs
+            .Where(Path.Exists)
+            .Select(input => Path.TrimEndingDirectorySeparator(Path.GetFullPath(input)))
+            .Where(path => Path.GetFileName(path).Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        return existing
+            .OrderByDescending(Directory.Exists)
+            .ThenBy(path => path, NaturalPathComparer.Instance)
+            .ToList();
+    }
+
+    /// <summary>For the command line, where a folder stands for the files in it.</summary>
     public static List<string> ResolveTargetFiles(IEnumerable<string> inputs, bool recursive = false)
     {
         var result = new List<string>();

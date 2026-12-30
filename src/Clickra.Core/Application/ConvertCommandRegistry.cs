@@ -120,7 +120,10 @@ public static class ConvertCommandRegistry
             return args;
         }
 
-        /// <summary>Expands directory arguments into the command's convertible files.</summary>
+        /// <summary>
+        /// Replaces each folder with the files directly inside it that the command converts, in the order a file
+        /// manager shows them. See <see cref="FolderContents"/> for the files that are left out.
+        /// </summary>
         public static IEnumerable<string> ExpandDirectoryArguments(string command, IEnumerable<string> inputs)
         {
             string[] allowed = GetAllowedExtensions(command);
@@ -128,13 +131,27 @@ public static class ConvertCommandRegistry
             {
                 if (Directory.Exists(input))
                 {
-                    foreach (var file in Directory.EnumerateFiles(input).Where(file => allowed.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)))
+                    foreach (var file in ListFolder(input).Where(file => allowed.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)))
                         yield return file;
                 }
                 else
                 {
                     yield return input;
                 }
+            }
+        }
+
+        /// <summary>The files Clickra takes from a folder; none when the folder cannot be read.</summary>
+        public static IReadOnlyList<string> ListFolder(string folder)
+        {
+            try
+            {
+                return FolderContents.EnumerateFiles(folder).Order(NaturalPathComparer.Instance).ToList();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Diagnostics.ClickraLog.Warn("Folder", $"Could not list '{folder}'", ex);
+                return [];
             }
         }
     }

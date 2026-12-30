@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Clickra.Core.Modules.File.BatchRename.Domain;
 
-/// <summary>Status of an individual file within a rename plan.</summary>
+/// <summary>Status of one file or folder within a rename plan.</summary>
 public enum RenameItemStatus
 {
     Valid,
@@ -15,14 +15,15 @@ public enum RenameItemStatus
     MissingSourceFile
 }
 
-/// <summary>Represents a single file planned for renaming.</summary>
+/// <summary>One file or folder planned for renaming. A folder has no extension: "v1.2" is its whole name.</summary>
 public sealed record RenameItem(
     string OriginalPath,
     string OriginalName,
     string NewName,
     string NewPath,
     RenameItemStatus Status,
-    string? StatusMessage = null);
+    string? StatusMessage = null,
+    bool IsFolder = false);
 
 /// <summary>An evaluated rename plan containing validated items and safety metrics.</summary>
 public sealed record BatchRenamePlan(IReadOnlyList<RenameItem> Items)

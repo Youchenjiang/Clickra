@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Clickra.Core.Diagnostics;
 using Clickra.Core.Modules.File.BatchRename.Domain;
+using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.File.BatchRename.Processing;
 
@@ -22,13 +24,19 @@ public sealed record BatchRenameResult(
     IReadOnlyList<(string OldPath, string NewPath)> RenamedFiles,
     IReadOnlyList<string> Errors);
 
-/// <summary>Safely executes batch rename operations with two-phase collision handling.</summary>
+/// <summary>
+/// Runs a rename plan as a whole: every name changes, or every name is put back. Names that trade places go
+/// through a temporary name first. What lies deepest is renamed first, so a folder can be renamed together with
+/// something inside it.
+/// </summary>
 public static class BatchRenameExecutor
 {
+    /// <param name="language">The language of the errors in the result; empty means the system language.</param>
     public static async Task<BatchRenameResult> ExecuteAsync(
         BatchRenamePlan plan,
         IProgress<BatchRenameProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string language = "")
     {
         if (!plan.CanExecute)
         {
@@ -44,191 +52,121 @@ public static class BatchRenameExecutor
             .Where(i => i.Status == RenameItemStatus.Valid)
             .ToList();
 
-        if (validItems.Count == 0)
-        {
-            return new BatchRenameResult(true, 0, [], []);
-        }
-
-        return await Task.Run(() =>
-        {
-            if (plan.RequiresTwoPhaseSwap)
-            {
-                return ExecuteTwoPhase(validItems, progress, cancellationToken);
-            }
-
-            return ExecuteDirect(validItems, progress, cancellationToken);
-        }, cancellationToken);
+        return await Task.Run(() => new RenameRun(validItems, progress, language).Execute(cancellationToken), cancellationToken);
     }
 
-    private static BatchRenameResult ExecuteDirect(
+    /// <summary>One run of a plan. Every move is written down, so all of them can be undone in reverse order.</summary>
+    private sealed class RenameRun(
         List<RenameItem> items,
         IProgress<BatchRenameProgress>? progress,
-        CancellationToken cancellationToken)
+        string language)
     {
-        var completed = new List<(string OldPath, string NewPath)>();
-        var errors = new List<string>();
+        /// <summary>The items by the depth of the folder they are in; only items in one folder can trade names.</summary>
+        private readonly List<BatchRenamePlan> _levels = items
+            .GroupBy(item => item.OriginalPath.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar))
+            .OrderByDescending(level => level.Key)
+            .Select(level => new BatchRenamePlan(level.ToList()))
+            .ToList();
 
-        for (int i = 0; i < items.Count; i++)
+        private readonly List<(string From, string To)> _moves = [];
+        private readonly Dictionary<string, string> _finalPaths = new(StringComparer.Ordinal);
+        private int _totalSteps;
+
+        public BatchRenameResult Execute(CancellationToken cancellationToken)
         {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                Rollback(completed);
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            var item = items[i];
+            RenameItem? current = null;
             try
             {
-                System.IO.File.Move(item.OriginalPath, item.NewPath);
-                completed.Add((item.OriginalPath, item.NewPath));
-            }
-            catch (Exception ex)
-            {
-                errors.Add($"Failed to rename '{item.OriginalName}' to '{item.NewName}': {ex.Message}");
-                Rollback(completed);
-                return new BatchRenameResult(false, completed.Count, completed, errors);
-            }
-
-            int percent = (int)Math.Round((i + 1) * 100.0 / items.Count);
-            progress?.Report(new BatchRenameProgress(i + 1, items.Count, item.NewName, percent));
-        }
-
-        return new BatchRenameResult(true, completed.Count, completed, []);
-    }
-
-    private static BatchRenameResult ExecuteTwoPhase(
-        List<RenameItem> items,
-        IProgress<BatchRenameProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        var (phase1Success, phase1Completed, phase1Errors) = StageTwoPhaseFiles(items, progress, cancellationToken);
-        if (!phase1Success)
-        {
-            return new BatchRenameResult(false, 0, [], phase1Errors);
-        }
-
-        var (phase2Success, phase2Completed, phase2Errors) = FinalizeTwoPhaseFiles(items, phase1Completed, progress, cancellationToken);
-        if (!phase2Success)
-        {
-            return new BatchRenameResult(false, phase2Completed.Count, phase2Completed, phase2Errors);
-        }
-
-        return new BatchRenameResult(true, phase2Completed.Count, phase2Completed, []);
-    }
-
-    private static (bool Success, List<(string Original, string Temp)> Completed, List<string> Errors) StageTwoPhaseFiles(
-        List<RenameItem> items,
-        IProgress<BatchRenameProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        var phase1Completed = new List<(string Original, string Temp)>();
-        var errors = new List<string>();
-
-        for (int i = 0; i < items.Count; i++)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                RollbackStagedFiles(phase1Completed);
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            var item = items[i];
-            string dir = Path.GetDirectoryName(item.OriginalPath) ?? "";
-            string tempPath = Path.Combine(dir, $".clickra_tmp_{Guid.NewGuid():N}.tmp");
-
-            try
-            {
-                System.IO.File.Move(item.OriginalPath, tempPath);
-                phase1Completed.Add((item.OriginalPath, tempPath));
-            }
-            catch (Exception ex)
-            {
-                errors.Add($"Phase 1 staging failed on '{item.OriginalName}': {ex.Message}");
-                RollbackStagedFiles(phase1Completed);
-                return (false, phase1Completed, errors);
-            }
-
-            int percent = (int)Math.Round((i + 1) * 50.0 / items.Count);
-            progress?.Report(new BatchRenameProgress(i + 1, items.Count * 2, item.OriginalName, percent));
-        }
-
-        return (true, phase1Completed, errors);
-    }
-
-    private static (bool Success, List<(string Original, string NewPath)> Completed, List<string> Errors) FinalizeTwoPhaseFiles(
-        List<RenameItem> items,
-        List<(string Original, string Temp)> phase1Completed,
-        IProgress<BatchRenameProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        var phase2Completed = new List<(string Original, string NewPath)>();
-        var errors = new List<string>();
-
-        for (int i = 0; i < items.Count; i++)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                RollbackFinalizedFiles(phase1Completed, phase2Completed);
-                RollbackStagedFiles(phase1Completed);
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            var item = items[i];
-            string tempPath = phase1Completed[i].Temp;
-
-            try
-            {
-                System.IO.File.Move(tempPath, item.NewPath);
-                phase2Completed.Add((item.OriginalPath, item.NewPath));
-            }
-            catch (Exception ex)
-            {
-                errors.Add($"Phase 2 finalization failed on '{item.NewName}': {ex.Message}");
-                return (false, phase2Completed, errors);
-            }
-
-            int percent = 50 + (int)Math.Round((i + 1) * 50.0 / items.Count);
-            progress?.Report(new BatchRenameProgress(items.Count + i + 1, items.Count * 2, item.NewName, percent));
-        }
-
-        return (true, phase2Completed, errors);
-    }
-
-    private static void RollbackStagedFiles(List<(string Original, string Temp)> staged)
-    {
-        foreach (var (orig, temp) in staged)
-        {
-            try { System.IO.File.Move(temp, orig); } catch { /* best effort rollback */ }
-        }
-    }
-
-    private static void RollbackFinalizedFiles(
-        List<(string Original, string Temp)> staged,
-        List<(string Original, string NewPath)> finalized)
-    {
-        foreach (var (orig, newP) in finalized)
-        {
-            string tempP = staged.First(p => p.Original == orig).Temp;
-            try { System.IO.File.Move(newP, tempP); } catch { /* best effort rollback */ }
-        }
-    }
-
-    private static void Rollback(List<(string OldPath, string NewPath)> completed)
-    {
-        for (int i = completed.Count - 1; i >= 0; i--)
-        {
-            try
-            {
-                var (oldPath, newPath) = completed[i];
-                if (System.IO.File.Exists(newPath))
+                _totalSteps = _levels.Sum(level => level.RequiresTwoPhaseSwap ? level.TotalCount * 2 : level.TotalCount);
+                foreach (BatchRenamePlan level in _levels)
                 {
-                    System.IO.File.Move(newPath, oldPath);
+                    foreach (var (item, from, to) in level.RequiresTwoPhaseSwap ? PlanSwap(level.Items) : PlanDirect(level.Items))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        current = item;
+                        Move(from, to);
+                        _moves.Add((from, to));
+                        ReportStep(item);
+                    }
+                    RecordFinalPaths(level.Items);
                 }
             }
-            catch
+            catch (OperationCanceledException)
             {
-                // Best effort rollback
+                Undo();
+                throw;
             }
+            catch (Exception ex)
+            {
+                string name = current?.OriginalName ?? "";
+                ClickraLog.Error("BatchRename", $"Could not rename '{name}'", ex);
+                List<string> errors = Undo();
+                if (errors.Count == 0)
+                {
+                    errors.Add(ExecutionLocalizationOptions.Text(language, "core_rename_failed", ("name", name)));
+                }
+                return new BatchRenameResult(false, 0, [], errors);
+            }
+
+            var renamed = items.ConvertAll(item => (item.OriginalPath, _finalPaths[item.OriginalPath]));
+            return new BatchRenameResult(true, renamed.Count, renamed, []);
+        }
+
+        private static void Move(string source, string target)
+        {
+            if (Directory.Exists(source)) Directory.Move(source, target);
+            else System.IO.File.Move(source, target);
+        }
+
+        /// <summary>Notes where the items are now, and follows the ones inside a folder that has just been renamed.</summary>
+        private void RecordFinalPaths(IReadOnlyList<RenameItem> level)
+        {
+            foreach (string original in _finalPaths.Keys.ToList())
+            {
+                string path = _finalPaths[original];
+                RenameItem? folder = level.FirstOrDefault(item => item.IsFolder &&
+                    path.StartsWith(item.OriginalPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                if (folder is not null) _finalPaths[original] = folder.NewPath + path[folder.OriginalPath.Length..];
+            }
+            foreach (RenameItem item in level) _finalPaths[item.OriginalPath] = item.NewPath;
+        }
+
+        private static IEnumerable<(RenameItem Item, string From, string To)> PlanDirect(IReadOnlyList<RenameItem> items) =>
+            items.Select(item => (item, item.OriginalPath, item.NewPath));
+
+        private static IEnumerable<(RenameItem Item, string From, string To)> PlanSwap(IReadOnlyList<RenameItem> items)
+        {
+            var staged = items.Select(item => (Item: item, Temporary: Path.Combine(
+                Path.GetDirectoryName(item.OriginalPath) ?? "", $".clickra_tmp_{Guid.NewGuid():N}.tmp"))).ToList();
+            return staged.Select(entry => (entry.Item, entry.Item.OriginalPath, entry.Temporary))
+                .Concat(staged.Select(entry => (entry.Item, entry.Temporary, entry.Item.NewPath)));
+        }
+
+        private void ReportStep(RenameItem item)
+        {
+            int percent = (int)Math.Round(_moves.Count * 100.0 / _totalSteps);
+            progress?.Report(new BatchRenameProgress(_moves.Count, _totalSteps, item.NewName, percent));
+        }
+
+        /// <summary>Puts the names back, last change first. Returns a sentence for each one that would not go back.</summary>
+        private List<string> Undo()
+        {
+            var problems = new List<string>();
+            for (int i = _moves.Count - 1; i >= 0; i--)
+            {
+                var (from, to) = _moves[i];
+                try
+                {
+                    Move(to, from);
+                }
+                catch (Exception ex)
+                {
+                    ClickraLog.Error("BatchRename", $"Could not put back '{from}'", ex);
+                    problems.Add(ExecutionLocalizationOptions.Text(language, "core_rename_not_restored",
+                        ("name", Path.GetFileName(from)), ("current", Path.GetFileName(to))));
+                }
+            }
+            return problems;
         }
     }
 }

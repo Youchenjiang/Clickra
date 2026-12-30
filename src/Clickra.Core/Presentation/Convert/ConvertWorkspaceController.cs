@@ -68,6 +68,9 @@ public sealed class ConvertWorkspaceController
         CommandCatalogValue.ToDictionary(item => item.Command, StringComparer.OrdinalIgnoreCase);
 
     private readonly List<string> _selectedFiles = new();
+
+    /// <summary>A selected folder, which only renaming accepts. Its name can look like a file name, such as "scan.pdf".</summary>
+    private string? _selectedFolder;
     private readonly IReadOnlyList<string> _selectedFilesView;
 
     public ConvertWorkspaceController()
@@ -121,6 +124,7 @@ public sealed class ConvertWorkspaceController
             }
 
             _selectedFiles.Add(path);
+            if (_selectedFolder is null && Directory.Exists(path)) _selectedFolder = path;
         }
 
         NormalizeOrRouteSelection();
@@ -128,13 +132,14 @@ public sealed class ConvertWorkspaceController
 
     public void ReplaceFiles(IEnumerable<string> paths)
     {
-        _selectedFiles.Clear();
+        ClearFiles();
         AddFiles(paths);
     }
 
     public void ClearFiles()
     {
         _selectedFiles.Clear();
+        _selectedFolder = null;
     }
 
     public bool TrySelectCommand(string command)
@@ -175,6 +180,8 @@ public sealed class ConvertWorkspaceController
         int minimumFiles = ConvertCommandRegistry.GetMinFiles(command);
         if (_selectedFiles.Count < minimumFiles)
             return new(ConvertWorkspaceValidationKind.TooFewFiles, command, minimumFiles);
+        if (_selectedFolder is not null)
+            return new(ConvertWorkspaceValidationKind.InvalidExtension, command, minimumFiles, _selectedFolder);
 
         string[] extensions = ConvertCommandRegistry.GetAllowedExtensions(command);
         var platform = Core.Modules.Sys.Settings.Application.PlatformCapabilityCatalog.GetCurrentPlatform();
@@ -223,7 +230,7 @@ public sealed class ConvertWorkspaceController
     private void NormalizeOrRouteSelection()
     {
         if (SelectedCommand is not null && IsCommandCompatible(SelectedCommand)) return;
-        string? defaultCommand = ConvertCommandRegistry.GetDefaultCommandForFiles(_selectedFiles);
+        string? defaultCommand = _selectedFolder is null ? ConvertCommandRegistry.GetDefaultCommandForFiles(_selectedFiles) : null;
         SelectedCommand = defaultCommand is not null && CommandByKey.ContainsKey(defaultCommand)
             ? defaultCommand
             : null;

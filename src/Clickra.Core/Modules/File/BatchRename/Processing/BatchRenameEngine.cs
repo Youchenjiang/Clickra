@@ -15,7 +15,7 @@ public static class BatchRenameEngine
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Generates a validated rename plan for the supplied file paths.
+    /// Generates a validated rename plan for the supplied files and folders.
     /// </summary>
     public static BatchRenamePlan GeneratePlan(IReadOnlyList<string> filePaths, BatchRenameOptions options)
     {
@@ -29,8 +29,10 @@ public static class BatchRenameEngine
         var renames = new List<ProposedRename>(filePaths.Count);
         foreach (string source in filePaths)
         {
-            string newName = TransformName(source, options, number);
-            renames.Add(new ProposedRename(source, newName, Path.Combine(Path.GetDirectoryName(source) ?? "", newName)));
+            bool isFolder = Directory.Exists(source);
+            string newName = TransformName(source, options, number, isFolder);
+            renames.Add(new ProposedRename(
+                source, newName, Path.Combine(Path.GetDirectoryName(source) ?? "", newName), isFolder));
             number += step;
         }
 
@@ -45,39 +47,42 @@ public static class BatchRenameEngine
         {
             var (status, message) = CheckRename(rename, sources, sharedTargets);
             return new RenameItem(
-                rename.Source, Path.GetFileName(rename.Source), rename.NewName, rename.NewPath, status, message);
+                rename.Source, Path.GetFileName(rename.Source), rename.NewName, rename.NewPath, status, message, rename.IsFolder);
         }));
     }
 
-    private readonly record struct ProposedRename(string Source, string NewName, string NewPath);
+    private readonly record struct ProposedRename(string Source, string NewName, string NewPath, bool IsFolder);
 
     private static (RenameItemStatus Status, string? Message) CheckRename(
         ProposedRename rename, HashSet<string> sources, HashSet<string> sharedTargets)
     {
-        if (!System.IO.File.Exists(rename.Source))
-            return (RenameItemStatus.MissingSourceFile, "Source file does not exist.");
+        if (!Path.Exists(rename.Source))
+            return (RenameItemStatus.MissingSourceFile, "The file or folder does not exist.");
 
-        if (string.Equals(rename.Source, rename.NewPath, StringComparison.OrdinalIgnoreCase))
-            return (RenameItemStatus.Unchanged, "Filename is unchanged.");
+        if (string.Equals(rename.Source, rename.NewPath, StringComparison.Ordinal))
+            return (RenameItemStatus.Unchanged, "Name is unchanged.");
 
         string? validationError = RenameSafetyGuard.ValidateFilename(rename.NewName);
         if (validationError != null)
             return (RenameItemStatus.InvalidFilename, validationError);
 
         if (sharedTargets.Contains(rename.NewPath))
-            return (RenameItemStatus.ConflictDuplicateTarget, "Multiple files in this batch target the same filename.");
+            return (RenameItemStatus.ConflictDuplicateTarget, "Several items in this batch would get the same name.");
 
-        if (System.IO.File.Exists(rename.NewPath) && !sources.Contains(rename.NewPath))
-            return (RenameItemStatus.ConflictExistingFile, "A file with this name already exists in the target directory.");
+        if (Path.Exists(rename.NewPath) && !sources.Contains(rename.NewPath))
+            return (RenameItemStatus.ConflictExistingFile, "A file or folder with this name already exists there.");
 
         return (RenameItemStatus.Valid, null);
     }
 
-    /// <summary>Transforms a single file name according to the options.</summary>
-    public static string TransformName(string filePath, BatchRenameOptions options, int sequenceNumber)
+    /// <summary>
+    /// Transforms a single name according to the options. A folder keeps everything after a dot in its name and
+    /// is left alone by the extension rules.
+    /// </summary>
+    public static string TransformName(string filePath, BatchRenameOptions options, int sequenceNumber, bool isFolder = false)
     {
-        string baseName = Path.GetFileNameWithoutExtension(filePath);
-        string ext = Path.GetExtension(filePath);
+        string baseName = isFolder ? Path.GetFileName(filePath) : Path.GetFileNameWithoutExtension(filePath);
+        string ext = isFolder ? "" : Path.GetExtension(filePath);
 
         // 1. Find and replace
         if (options.Replace != null && !string.IsNullOrEmpty(options.Replace.FindText))
@@ -112,7 +117,10 @@ public static class BatchRenameEngine
         baseName = ApplyCaseTransform(baseName, options.CaseTransform);
 
         // 6. Extension transformation
-        ext = ApplyExtensionTransform(ext, options.ExtensionMode, options.CustomExtension);
+        if (!isFolder)
+        {
+            ext = ApplyExtensionTransform(ext, options.ExtensionMode, options.CustomExtension);
+        }
 
         return baseName + ext;
     }
@@ -135,7 +143,7 @@ public static class BatchRenameEngine
         DateTime dt = DateTime.UtcNow.ToLocalTime(); // skipcq: CS-W1091 — File rename timestamp formats in local wall-clock time.
         try
         {
-            if (System.IO.File.Exists(filePath))
+            if (Path.Exists(filePath))
             {
                 dt = options.Source == TimestampSource.CreatedTime
                     ? System.IO.File.GetCreationTime(filePath)

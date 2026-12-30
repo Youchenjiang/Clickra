@@ -71,6 +71,7 @@ TestSuite.RegisterPdfToPptxTests(runner);
 TestSuite.RegisterPdfToPptxScanTests(runner);
 TestSuite.RegisterPdfPageRendererTests(runner);
 TestSuite.RegisterBatchRenameTests(runner);
+TestSuite.RegisterFolderMenuTests(runner);
 TestSuite.RegisterVisualSplitterParityTests(runner);
 TestSuite.RegisterPdfDecryptTests(runner);
 TestSuite.RegisterPdfUnlockStepTests(runner);

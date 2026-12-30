@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using System.IO;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -51,6 +50,8 @@ namespace ClickraShell;
         private const int E_FAIL = -2_147_467_259;
         private const int CLASS_E_CLASSNOTAVAILABLE = -2_147_221_231;
         private const uint SIGDN_FILESYSPATH = 0x8005_8000;
+        private const uint SFGAO_STREAM = 0x0040_0000;
+        private const uint SFGAO_FOLDER = 0x2000_0000;
 
         private static readonly string[] MenuKeys = { "Menu_Ppt2Pdf", "Menu_Word2Pdf", "Menu_Excel2Pdf", "Menu_MergePdf", "Menu_CompressPdf", "Menu_Img2Pdf", "Menu_ImgMerge", "Menu_ImgStitch", "Menu_ImgCompress", "Menu_TranslatePdf", "Menu_DecryptPdf", "Menu_SplitPdf", "Menu_PrintPdf", "Menu_ImgToPng", "Menu_ImgToJpg", "Menu_ImgToWebp", "Menu_ImgToGif", "Menu_ImgToHeic", "Menu_Md2Pdf", "Menu_Md2Word", "Menu_Pdf2Img", "Menu_Pdf2Pptx", "Menu_BatchRename" };
 
@@ -208,28 +209,8 @@ namespace ClickraShell;
         /// <summary>IExplorerCommand.GetCanonicalName — returns a null GUID.</summary>
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })] public static unsafe int GetCanonicalName(IntPtr _this, Guid* p) { *p = Guid.Empty; return 0; }
 
-        /// <summary>Returns whether the file extension is supported by the command index.</summary>
-        private static bool IsSupported(string path, int idx)
-        {
-            if (idx >= 0 && idx < SubArgs.Length && SubArgs[idx] == "batch-rename")
-            {
-                return true;
-            }
-
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (string.IsNullOrEmpty(ext)) return false;
-
-            string[] allowed = idx switch
-            {
-                -1 => ConvertCommandMetadata.AllSupportedExtensions,
-                >= 0 when idx < SubArgs.Length => ConvertCommandMetadata.GetAllowedExtensions(SubArgs[idx]),
-                _ => []
-            };
-            return allowed.Contains(ext, StringComparer.OrdinalIgnoreCase);
-        }
-
-        /// <summary>IExplorerCommand.GetState — enables the command only when every selected file
-        /// is supported (and the multi-file commands receive at least two files).</summary>
+        /// <summary>IExplorerCommand.GetState — enables the command only when it fits the selected files and
+        /// folders (see <see cref="MenuSelection.Fits"/>).</summary>
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
         public static unsafe int GetState(IntPtr _this, IntPtr psi, int slow, uint* p)
         {
@@ -241,16 +222,16 @@ namespace ClickraShell;
             ContextMenuVisibility.State menu = ContextMenuVisibility.Read(ShellUtils.GetPackageFamilyName());
             if (!menu.Enabled) return 0;
 
-            var files = GetFiles(psi);
-            if (files.Count == 0) return 0;
+            MenuSelection selection = ReadSelection(psi);
+            if (selection.IsEmpty) return 0;
 
             if (idx == -1)
             {
                 // The Clickra submenu appears only when at least one entry inside it would appear, so
-                // unchecking every command that fits these files never leaves an empty submenu.
+                // unchecking every command that fits the selection never leaves an empty submenu.
                 for (int i = 0; i < SubArgs.Length; i++)
                 {
-                    if (IsAvailable(i, files, menu))
+                    if (IsAvailable(i, selection, menu))
                     {
                         *p = 0; // ECS_ENABLED
                         break;
@@ -259,7 +240,7 @@ namespace ClickraShell;
                 return 0;
             }
 
-            if (IsAvailable(idx, files, menu))
+            if (IsAvailable(idx, selection, menu))
             {
                 *p = 0; // ECS_ENABLED
             }
@@ -267,36 +248,53 @@ namespace ClickraShell;
             return 0;
         }
 
-        /// <summary>A command shows when it is not hidden in Settings, enough files are selected (batch rename
-        /// needs two) and every selected file is a type it accepts.</summary>
-        private static bool IsAvailable(int idx, List<string> files, ContextMenuVisibility.State menu)
+        /// <summary>A command shows when it is not hidden in Settings and fits the selection.</summary>
+        private static bool IsAvailable(int idx, MenuSelection selection, ContextMenuVisibility.State menu) =>
+            idx >= 0 && idx < SubArgs.Length && !menu.Hidden.Contains(SubArgs[idx]) && selection.Fits(SubArgs[idx]);
+
+        /// <summary>The selected files and folders, with the folders' files counted.</summary>
+        private static MenuSelection ReadSelection(IntPtr psi)
         {
-            if (idx < 0 || idx >= SubArgs.Length || menu.Hidden.Contains(SubArgs[idx])) return false;
-            int minFiles = SubArgs[idx] == "batch-rename" ? 2 : ConvertCommandMetadata.GetMinFiles(SubArgs[idx]);
-            return files.Count >= minFiles && files.All(f => IsSupported(f, idx));
+            var items = GetItems(psi);
+            var files = items.Where(item => !item.IsFolder).Select(item => item.Path).ToList();
+            var folders = items.Where(item => item.IsFolder).Select(item => item.Path).ToList();
+            var inFolders = folders.Count > 0 ? FolderMenuScan.CountByExtension(folders, FolderMenuScan.Patience) : null;
+            return new MenuSelection(files, folders, inFolders);
         }
 
-        /// <summary>Extracts the selected file paths from an IShellItemArray by walking its vtable.</summary>
-        private static unsafe List<string> GetFiles(IntPtr psi)
+        /// <summary>Extracts the selected items from an IShellItemArray by walking its vtable.</summary>
+        private static unsafe List<(string Path, bool IsFolder)> GetItems(IntPtr psi)
         {
-            var files = new List<string>();
-            if (psi == IntPtr.Zero) return files;
+            var items = new List<(string Path, bool IsFolder)>();
+            if (psi == IntPtr.Zero) return items;
 
             IntPtr vt = *(IntPtr*)psi;
             var getCount = (delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)(*(IntPtr*)(vt + 7 * IntPtr.Size));
             var getItemAt = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)(*(IntPtr*)(vt + 8 * IntPtr.Size));
             uint count = 0;
-            if (getCount(psi, &count) != 0) return files;
+            if (getCount(psi, &count) != 0) return items;
 
             for (uint i = 0; i < count; i++)
             {
                 IntPtr item = IntPtr.Zero;
                 if (getItemAt(psi, i, &item) != 0) continue;
 
+                bool isFolder = IsFolder(item);
                 string? path = TakeItemPath(item);
-                if (!string.IsNullOrEmpty(path)) files.Add(path);
+                if (!string.IsNullOrEmpty(path)) items.Add((path, isFolder));
             }
-            return files;
+            return items;
+        }
+
+        /// <summary>Whether an IShellItem is a real folder. The shell knows without touching the disk, which matters for
+        /// a network folder. A .zip file also calls itself a folder, but one that can be read as a stream.</summary>
+        private static unsafe bool IsFolder(IntPtr item)
+        {
+            IntPtr vt = *(IntPtr*)item;
+            var getAttributes = (delegate* unmanaged[Stdcall]<IntPtr, uint, uint*, int>)(*(IntPtr*)(vt + 6 * IntPtr.Size));
+            uint attributes = 0;
+            int hr = getAttributes(item, SFGAO_FOLDER | SFGAO_STREAM, &attributes);
+            return hr >= 0 && (attributes & (SFGAO_FOLDER | SFGAO_STREAM)) == SFGAO_FOLDER;
         }
 
         /// <summary>Reads the file system path of an IShellItem and releases the item.</summary>
@@ -330,7 +328,7 @@ namespace ClickraShell;
         }
 
         /// <summary>IExplorerCommand.Invoke — launches Clickra.exe with the sub-command and the
-        /// selected files as arguments.</summary>
+        /// selected files and folders as arguments.</summary>
         [SuppressMessage("SonarQube", "S6640", Justification = "NativeAOT COM vtable interop requires unsafe code")]
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
         public static unsafe int Invoke(IntPtr _this, IntPtr psi, IntPtr pbc)
@@ -340,12 +338,8 @@ namespace ClickraShell;
             if (idx == -1) return 0;
             if (psi == IntPtr.Zero) psi = obj->ShellItems;
 
-            StringBuilder sb = new();
-            sb.Append(SubArgs[idx]);
-            var files = GetFiles(psi);
-            foreach (var f in files) sb.Append(" \"").Append(f).Append("\"");
-
-            string arguments = sb.ToString();
+            // As a list, so that a drive such as D:\ keeps its last backslash from swallowing the closing quote.
+            string[] arguments = [SubArgs[idx], .. GetItems(psi).Select(item => item.Path)];
 
             // Single MSIX: hand the verb + file list to ClickraLauncher.exe,
             // which picks the UI for this machine (Fluent when .NET 8+ and

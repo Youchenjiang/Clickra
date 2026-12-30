@@ -31,7 +31,7 @@ public static class ConversionUseCases
     private static readonly ConversionUseCaseRegistry Registry = new(
         new IConversionUseCase[]
         {
-            new BatchRenameUseCase(),
+            new BatchRenameUseCase(Settings),
             new CompressPdfUseCase(Settings),
             new DecryptPdfUseCase(Settings),
             new ExcelToPdfUseCase(Settings),

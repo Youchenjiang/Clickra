@@ -62,6 +62,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private SplitWorkspaceViewModel? _split;
     private PrintPreviewViewModel? _printPreview;
     private int _splitPartCount;
+    private string _renameDoneText = "";
     private bool _isPointerHovered;
     private bool _isStopped;
     private bool _isPreparing;
@@ -194,7 +195,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         {
             string actionName = FeatureTitle;
             if (string.IsNullOrEmpty(CurrentFileName)) return actionName;
-            return string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase)
+            return IsRename
                 ? Strings.F("ui_compact_renaming_file", ("name", CurrentFileName))
                 : Strings.F("ui_compact_processing_title", (ActionParamKey, actionName), ("name", CurrentFileName));
         }
@@ -234,8 +235,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase) && Files.Count > 0)
-                return Strings.Count("ui_compact_renamed_count", Files.Count);
+            if (IsRename && _renameDoneText.Length > 0)
+                return _renameDoneText;
             if (string.Equals(Command, "split-pdf", StringComparison.OrdinalIgnoreCase) && _splitPartCount > 0)
                 return Strings.Count("ui_compact_split_done_count", _splitPartCount);
             return ResultSummary;
@@ -271,6 +272,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
+            if (IsRename) return RenamedInFolder;
+
             var pref = SettingsController.OutputDirectory;
             return pref.Kind switch
             {
@@ -286,12 +289,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     {
         get
         {
-            if (string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase))
-            {
-                return Path.GetDirectoryName(Files.FirstOrDefault() ?? "") is { Length: > 0 } renameDir
-                    ? FormatInLocation(renameDir)
-                    : string.Empty;
-            }
+            if (IsRename) return RenamedInFolder.Length > 0 ? FormatInLocation(RenamedInFolder) : string.Empty;
 
             var pref = SettingsController.OutputDirectory;
             return pref.Kind switch
@@ -306,6 +304,11 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             };
         }
     }
+
+    private bool IsRename => string.Equals(Command, BatchRenameCommand, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Renaming leaves everything where it is, whatever folder converted files are saved to.</summary>
+    private string RenamedInFolder => Path.GetDirectoryName(Files.FirstOrDefault() ?? "") ?? "";
 
     private static string FormatInLocation(string dirPath)
     {
@@ -652,19 +655,17 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             }
         };
         Rename = rename;
-        string fileHeader = Files.Count == 1
-            ? Path.GetFileName(Files[0])
-            : Strings.Count(FilesCountKey, Files.Count);
         EnterOptions(
             720,
             520,
-            fileHeader,
+            rename.SelectionText,
             Strings.T("ui_rename_files_are_renamed_in_place"),
             rename.RenameButtonText,
             rename.CanRename,
             () =>
             {
                 Dictionary<string, object> options = rename.BuildExecutionOptions();
+                _renameDoneText = rename.CompactDoneText;
                 Rename = null;
                 return options;
             });
@@ -931,7 +932,9 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
 
     public void OpenOutputFolder()
     {
-        string dir = ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.Count > 0 ? Files[0] : null);
+        string dir = IsRename
+            ? RenamedInFolder
+            : ConversionExecutionSession.ResolveOutputDirectory(null, false, Files.FirstOrDefault());
         if (Directory.Exists(dir))
         {
             _services.External.Open(dir);
@@ -969,11 +972,57 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
         OnPropertyChanged(nameof(IsFailedOutcome));
 
         ExecutionResultItemViewModel? firstFailed = Execution.ResultItems.FirstOrDefault(r => !r.Succeeded && !r.IsSkipped);
+        if (outcome == ConversionExecutionOutcome.Failed && IsRename)
+        {
+            // A rename changes every name or none, and the reason already says which one failed.
+            ShowReason(Strings.T("ui_result_not_renamed"), firstFailed?.DetailText ?? "");
+            return;
+        }
         HighlightFileName = firstFailed?.FileName ?? "";
         HighlightReason = firstFailed?.DetailText ?? "";
         OnPropertyChanged(nameof(HasHighlightFile));
         OnPropertyChanged(nameof(ShowStoppedDetail));
         State = CompactWindowState.HasFailed;
+    }
+
+    /// <summary>Ends on the ✕ screen with one sentence that is not about a single file.</summary>
+    private void ShowReason(string summary, string detail)
+    {
+        _started = true;
+        HighlightFileName = "";
+        HighlightReason = "";
+        Execution.ResultSummary = summary;
+        Execution.ResultDetail = detail;
+        OnPropertyChanged(nameof(ShowStoppedDetail));
+        State = CompactWindowState.HasFailed;
+    }
+
+    /// <summary>
+    /// Folders were selected but hold too few files for the action. The menu normally hides the action then; it
+    /// is shown when the files could not be counted in time or changed since.
+    /// </summary>
+    public bool HasTooFewFilesInFolders { get; private set; }
+
+    /// <summary>Shows that instead of starting, when it is so.</summary>
+    public bool ShowTooFewFilesInFolders()
+    {
+        if (IsRename) return false;
+        int needed = ConvertCommandRegistry.GetMinFiles(Command);
+        if (Files.Count >= needed) return false;
+
+        (string summary, string detail) = DescribeTooFewFilesInFolders(Command, Files.Count);
+        HasTooFewFilesInFolders = true;
+        ShowReason(summary, detail);
+        return true;
+    }
+
+    internal static (string Summary, string Detail) DescribeTooFewFilesInFolders(string command, int count)
+    {
+        (string, object?) action = (ActionParamKey, Strings.T(ConvertCommandRegistry.GetLabelKey(command)));
+        return count == 0
+            ? (Strings.T("ui_compact_folder_no_files"), Strings.F("ui_compact_folder_no_files_detail", action))
+            : (Strings.T("ui_compact_folder_too_few_files"), Strings.F("ui_compact_folder_too_few_files_detail",
+                action, ("min", ConvertCommandRegistry.GetMinFiles(command)), (CountParam, count)));
     }
 
     private static bool IsOfficeCommand(string command) =>

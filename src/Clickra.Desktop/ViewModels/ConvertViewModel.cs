@@ -33,7 +33,9 @@ public sealed class FileItemViewModel(string path) : ViewModelBase
 {
     public string Path { get; } = path;
     public string Name { get; } = System.IO.Path.GetFileName(path);
-    public string Extension { get; } = System.IO.Path.GetExtension(path).ToLowerInvariant();
+    /// <summary>True only for renaming, which works on folders themselves.</summary>
+    public bool IsFolder { get; } = System.IO.Directory.Exists(path);
+    public string Extension => IsFolder ? "" : System.IO.Path.GetExtension(Path).ToLowerInvariant();
 
     // ----- while running (spec 4.1: 能當場補救的問題不算失敗) -----
     private string _status = "";
@@ -583,6 +585,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     {
         int count = SelectedFiles.Count;
         if (count == 0) return "";
+        if (SelectedFiles.Any(f => f.IsFolder)) return RenameWording.Selected(SelectedFiles.Select(f => f.Path).ToList());
         string? key = PrimaryDomain switch
         {
             "pdf" => "ui_files_count_pdf",
@@ -721,7 +724,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public void AddFiles(IEnumerable<string> paths)
     {
         var nonEmpty = paths.Where(p => !string.IsNullOrWhiteSpace(p));
-        var validPaths = ExpandFolders(nonEmpty).ToList();
+        AddItems(ExpandFolders(nonEmpty).ToList());
+    }
+
+    /// <summary>Adds paths as they are. Only renaming takes a folder; it then stands for itself.</summary>
+    private void AddItems(IReadOnlyList<string> validPaths)
+    {
         if (validPaths.Count == 0) return;
 
         if (State is ConvertWorkflowState.Executing or ConvertWorkflowState.Completed)
@@ -1129,7 +1137,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             return (
                 initialCommand,
                 Rename.BuildExecutionOptions(),
-                Rename.Preview.Where(r => r.IsChanged).ToDictionary(r => r.NewName, r => r.OldName, StringComparer.OrdinalIgnoreCase)
+                Rename.Preview.Where(r => r.IsChanged).ToDictionary(r => r.NewPath, r => r.OldName, StringComparer.OrdinalIgnoreCase)
             );
         }
         if (IsOrderAction)
@@ -1243,7 +1251,10 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public bool PrepareRerun(string command, IReadOnlyList<string> files)
     {
         ClearInputWorkspace();
-        AddFiles(files);
+        if (string.Equals(command, ConvertWorkspaceController.BatchRenameCommand, StringComparison.OrdinalIgnoreCase))
+            AddItems(files.Where(Path.Exists).ToList());
+        else
+            AddFiles(files);
         if (SelectedFiles.Count == 0) return false;
         ActionItemViewModel? action = FindAction(command);
         if (action is null) return true; // the catalog is shown instead
@@ -1479,8 +1490,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     }
 
     /// <summary>
-    /// A dropped folder adds the files directly inside it (not its subfolders), sorted by name; hidden and
-    /// system files are left out (spec 4.1, decision 2026-11-17). Converting a whole folder as one item comes later.
+    /// A dropped folder adds the files directly inside it (not its subfolders), sorted by name (spec 4.1). The
+    /// right-click menu takes the same files from a folder.
     /// </summary>
     public static IEnumerable<string> ExpandFolders(IEnumerable<string> paths)
     {
@@ -1492,23 +1503,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             }
             else if (Directory.Exists(path))
             {
-                foreach (string file in SafeEnumerateFiles(path)) yield return file;
+                foreach (string file in ConvertCommandRegistry.ListFolder(path)) yield return file;
             }
-        }
-    }
-
-    private static IEnumerable<string> SafeEnumerateFiles(string dir)
-    {
-        try
-        {
-            return Directory.GetFiles(dir, "*", SearchOption.TopDirectoryOnly)
-                .Where(f => (File.GetAttributes(f) & (FileAttributes.Hidden | FileAttributes.System)) == 0)
-                .OrderBy(f => Path.GetFileName(f), StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-        }
-        catch (Exception) // skipcq: CS-R1008
-        {
-            return Array.Empty<string>();
         }
     }
 
@@ -1523,6 +1519,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     private string GetOnlyRenameText()
     {
         if (!OnlyRename) return "";
+        if (SelectedFiles.All(f => f.IsFolder)) return Strings.T("ui_notice_folders_only_rename");
         List<string> unknown = SelectedFiles.Select(f => f.Extension).Where(e => DomainOf(e) == "file").Distinct().ToList();
         if (unknown.Count == 0)
             return Strings.T("ui_notice_these_files_are_different_types");

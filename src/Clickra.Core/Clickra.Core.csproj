@@ -17,6 +17,8 @@
   <ItemGroup>
     <Compile Include="..\Shared\ConvertCommandMetadata.cs" Link="Shared\ConvertCommandMetadata.cs" />
     <Compile Include="..\Shared\ContextMenuVisibility.cs" Link="Shared\ContextMenuVisibility.cs" />
+    <Compile Include="..\Shared\FolderContents.cs" Link="Shared\FolderContents.cs" />
+    <Compile Include="..\Shared\NaturalPathComparer.cs" Link="Shared\NaturalPathComparer.cs" />
   </ItemGroup>
 
   <ItemGroup>

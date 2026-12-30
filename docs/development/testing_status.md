@@ -59,6 +59,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - PDF → PPTX（2026-12-30，`feat/pdf-to-pptx`）：`TestSuite.PdfToPptx` 用程式寫出的 PDF 檢查文字、圖案、線條、圖片、裁切、旋轉頁、頁面範圍與檔案結構；`TestSuite.PdfToPptxScan` 用已知文字代替模型，檢查擦字、色塊、照片、看不見的文字與沒有辨識時的提醒，用極小的 ONNX 模型檢查辨識引擎真的能載入與執行，並檢查模型的下載與核對。
   - 沒有自動測試：真正的模型（太大，沒有放進版本庫）認字的正確率；2026-12-30 以自製樣本人工比對，包含歪斜、雜訊、傳真與照片背景。
   - 還沒有人試過：用真正的 PowerPoint 開啟結果，以及在 Windows 與 Mac 實機執行。
+- 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
 ## 3. 還缺的（依風險排序）
@@ -110,6 +111,11 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - 畫面外觀、五種語言是否被截斷、深色與淺色、125% 與 150% 縮放。**多螢幕混合縮放情境**：本機若僅有單一主要顯示器或無法動態切換多螢幕 Per-Monitor DPI，跨螢幕拖曳視窗時的 Avalonia RenderScaling 動態重繪、以及實體雙螢幕右鍵首次出現是否閃爍屬於無法在 Headless 環境完整自動覆蓋的限制，需仰賴實機多螢幕驗證（定位純函式已於 `Clickra.Desktop.Tests` 驗證）。
 - macOS／Linux 桌面端：目前透過 CI（`unix-desktop-probe`）驗證打包成品（從 dmg 取出的 `Clickra.app`、直接執行的 AppImage）的啟動與視窗截圖（`zh-TW`、`en`、PDF／圖片動作清單、`.tiff` 提示、分割縮圖與放大預覽、列印預覽／雙面選項／放大預覽、缺字警告列、macOS／Linux 設定頁與已開啟狀態），以及 macOS `pbs -dump_cache`＋`NSPerformService` 冷／熱啟動與 Linux 四種檔案管理員設定檔模擬呼叫，並確認啟動後右鍵設定檔指向 AppImage 檔案而不是暫存的掛載資料夾；**從瀏覽器下載後第一次開啟 dmg 與 App 的提示、各 Linux 桌面環境按兩下 AppImage 的反應**只能實機驗；**`ManagedGifEncoder`（macOS／Linux 共用 GIF 輸出）**：本機已通過 SkiaSharp GIF 解碼、少色無損（含透明與 ±1 相近色）、255/256/257 顏色邊界、LZW 邊界、漸層 PSNR 與 4000×3000 基準測試；**macOS `ImageIO`（HEIC 輸入輸出／TIFF 輸入）**：P/Invoke 封裝已建立，實機解編碼驗證標為「**待 CI 驗證**」；**Linux TIFF 輸入**：`BitMiracle.LibTiff.NET` 探測待 CI 驗證；**Intel Mac（`osx-x64`）CI runner `macos-15-intel` 預計於 2027-08-02 開始退場、2027-11-29 完全退役**（屆時須改由 Apple Silicon Rosetta 或實機驗證）；**實體印表機與各廠牌驅動／PPD 行為**（CI 僅以 CUPS 虛擬印表機 `cups-pdf`／`ClickraVirtualPDF` 驗證）、**Linux 各種系統字型環境**（如未安裝或僅安裝部分 `fonts-noto-cjk` 套件，或含韓文／簡體專用字之非內嵌字型文件）、**Finder 與各 Linux 檔案管理員實機右鍵選單的外觀與互動**，以及 **macOS 非英文系統下 `ServicesMenu.strings`（`zh_TW`/`zh_CN`/`ja`/`ko`）於 Finder 服務選單的實際顯示**（CI 英文環境變更 `AppleLanguages` 後 `pbs -dump_cache` 仍只列 `en`），皆屬只能實機驗的項目。
 - **密碼欄的輸入法**：測試環境沒有輸入法，只能檢查 Clickra 有要求關閉。要在 Windows 用中文輸入法試：右鍵精簡視窗與主視窗的密碼欄直接打出英文；離開欄位、換到別的程式再回來，輸入法和原來一樣。
+- **在資料夾按右鍵**：測試涵蓋規則、數檔案的時限與兩種視窗，但沒有真的檔案總管。要在 Windows 試：
+  - 一個與多個資料夾、檔案和資料夾一起選，選單列出的動作正確；新式與傳統選單都看。
+  - 檔案很多的資料夾、網路資料夾與只在雲端的 OneDrive 資料夾，選單不會卡住。
+  - 在資料夾空白處按右鍵（傳統選單）的內容正確。
+  - 兩個以上資料夾批次重新命名；其中一個正被其他程式使用時，全部維持原名並說明原因。
 - **關閉後清掉右鍵選單殘留程序**：守衛只檢查 `Program.cs` 有呼叫；要在 Windows 用右鍵選單開一次、關掉視窗後立刻從設定解除安裝，確認不會顯示仍在執行。
 
 ### 3.5 沒有量測，或數字不能代表的
@@ -117,7 +123,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - **畫面（AXAML 與其程式碼）**：有數字但不代表驗過；自動測試只把部分視窗開起來檢查位置與大小。`ui_smoke.ps1` 只確認 64 個畫面開得起來並截圖，不比對內容，也不在 CI 跑。按鈕接錯命令、綁定打錯字，目前要靠人看。
 - **`Clickra.CLI`**：命令列進入點（參數解析、用法說明、結束碼）沒有量覆蓋率；`TestSuite.CliHeadless` 主要是檢查原始碼文字。
 - **`ClickraLauncher`**：啟動新介面、更新後的重試、錯誤訊息，沒有自動測試。
-- **`ClickraShell`**：右鍵選單擴充，沒有自動測試。
+- **`ClickraShell`**：右鍵選單擴充。哪些動作該出現的規則（`MenuSelection`）有測試；和檔案總管溝通的部分沒有。
 
 ### 3.6 該刪而不是該測的
 

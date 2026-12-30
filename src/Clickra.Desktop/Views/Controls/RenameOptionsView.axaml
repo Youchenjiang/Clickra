@@ -69,8 +69,10 @@
                         <ComboBoxItem Content="{l:T ui_rename_uppercase}" />
                         <ComboBoxItem Content="{l:T ui_rename_capitalize_each_word}" />
                     </ComboBox>
-                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_extension}" VerticalAlignment="Center" Classes="secondary" />
-                    <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding ExtensionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                    <TextBlock Grid.Row="1" Text="{l:T ui_rename_extension}" VerticalAlignment="Center" Classes="secondary"
+                               IsVisible="{Binding HasExtensions}" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding ExtensionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                              IsVisible="{Binding HasExtensions}">
                         <ComboBoxItem Content="{l:T ui_rename_unchanged_2}" />
                         <ComboBoxItem Content="{l:T ui_rename_lowercase_2}" />
                         <ComboBoxItem Content="{l:T ui_rename_uppercase_2}" />

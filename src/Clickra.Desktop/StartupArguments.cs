@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Clickra.Core.Application;
+using Clickra.Core.Presentation.Convert;
 using Clickra.Desktop.ViewModels;
 
 namespace Clickra.Desktop;
 
+/// <param name="Files">What to process. A folder is replaced by its files, except for renaming, which renames the folder.</param>
+/// <param name="FromFolders">Whether <paramref name="Files"/> came from a selected folder, at least in part.</param>
 public sealed record StartupArguments(
     bool IsContextMenuMode,
     string? Command,
@@ -14,7 +17,8 @@ public sealed record StartupArguments(
     IReadOnlyList<string> Files,
     CompactWindowState? PreviewState = null,
     bool OpenFullWindow = false,
-    string? ShowTaskId = null)
+    string? ShowTaskId = null,
+    bool FromFolders = false)
 {
     public static bool IsContextMenuInvocation(string[]? args)
     {
@@ -51,22 +55,23 @@ public sealed record StartupArguments(
             if (IsRegisteredCommand(openCmd))
             {
                 var openFiles = CollectFiles(openCmd.ToLowerInvariant(), args, startIndex: 2, out _, out _);
-                return new StartupArguments(true, openCmd.ToLowerInvariant(), false, openFiles, null, OpenFullWindow: true);
+                return new StartupArguments(true, openCmd.ToLowerInvariant(), false, openFiles.Files, OpenFullWindow: true);
             }
         }
 
         if (IsRegisteredCommand(first))
         {
             string command = first.ToLowerInvariant();
-            var files = CollectFiles(command, args, startIndex: 1, out bool quiet, out CompactWindowState? previewState);
-            return new StartupArguments(true, command, quiet, files, previewState);
+            var (files, fromFolders) = CollectFiles(command, args, startIndex: 1, out bool quiet, out CompactWindowState? previewState);
+            return new StartupArguments(true, command, quiet, files, previewState, FromFolders: fromFolders);
         }
 
-        var normalFiles = args.Where(File.Exists).Select(Path.GetFullPath).ToList();
+        // The main window adds the files of a folder itself, the same as when it is dropped there.
+        var normalFiles = args.Where(Path.Exists).Select(Path.GetFullPath).ToList();
         return new StartupArguments(false, null, false, normalFiles);
     }
 
-    private static List<string> CollectFiles(
+    private static (List<string> Files, bool FromFolders) CollectFiles(
         string command,
         string[] args,
         int startIndex,
@@ -76,6 +81,7 @@ public sealed record StartupArguments(
         quiet = false;
         previewState = null;
         var files = new List<string>();
+        bool fromFolders = false;
         int i = startIndex;
 
         while (i < args.Length)
@@ -105,23 +111,26 @@ public sealed record StartupArguments(
                 continue;
             }
 
-            AddResolvedPath(command, arg, files);
+            fromFolders |= AddResolvedPath(command, arg, files);
         }
 
-        return files;
+        // A file can be selected together with the folder it is in.
+        return (fromFolders ? files.Distinct(PathComparer).ToList() : files, fromFolders);
     }
 
-    private static void AddResolvedPath(string command, string arg, List<string> files)
+    private static StringComparer PathComparer =>
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+    /// <summary>Adds one argument and says whether it was a folder.</summary>
+    private static bool AddResolvedPath(string command, string arg, List<string> files)
     {
         if (Directory.Exists(arg))
         {
-            foreach (string expanded in ConvertCommandRegistry.ExpandDirectoryArguments(command, new[] { arg }))
-            {
-                files.Add(Path.GetFullPath(expanded));
-            }
-            return;
+            files.AddRange(ConvertWorkspaceController.ExpandLaunchArguments(command, [Path.TrimEndingDirectorySeparator(Path.GetFullPath(arg))]));
+            return true;
         }
 
         files.Add(File.Exists(arg) ? Path.GetFullPath(arg) : arg);
+        return false;
     }
 }
