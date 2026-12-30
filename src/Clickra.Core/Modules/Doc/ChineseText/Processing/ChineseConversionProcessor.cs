@@ -1,6 +1,7 @@
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
+using Clickra.Core.Modules.Doc.Shared.Infrastructure;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Doc.ChineseText.Processing;
@@ -18,7 +19,7 @@ internal sealed class ChineseConversionProcessor(ChineseScript target) : SingleF
     {
         string extension = Path.GetExtension(input);
         return Path.GetFileNameWithoutExtension(input) + GetSuffix(target) +
-               (IsOldWordDocument(extension) ? WordDocumentConverter.Extension : extension);
+               (WordDocumentFormat.IsOld(input) ? WordDocumentFormat.Extension : extension);
     }
 
     protected override string GetOutputSuffix() => GetSuffix(target);
@@ -45,7 +46,7 @@ internal sealed class ChineseConversionProcessor(ChineseScript target) : SingleF
             target,
             ChineseConversionOptions.ReadWording(options),
             language);
-        bool changed = IsWordDocument(Path.GetExtension(fullPath))
+        bool changed = IsWordDocument(fullPath)
             ? new WordDocumentConverter(OfficeConversionOptions.Read(options)).Convert(request, Report, cancellationToken)
             : TextFileConverter.Convert(request, cancellationToken);
 
@@ -61,11 +62,8 @@ internal sealed class ChineseConversionProcessor(ChineseScript target) : SingleF
     private static string GetSuffix(ChineseScript target) =>
         target == ChineseScript.Traditional ? TraditionalSuffix : SimplifiedSuffix;
 
-    private static bool IsWordDocument(string extension) =>
-        IsOldWordDocument(extension) || extension.Equals(WordDocumentConverter.Extension, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsOldWordDocument(string extension) =>
-        extension.Equals(WordDocumentConverter.OldExtension, StringComparison.OrdinalIgnoreCase);
+    private static bool IsWordDocument(string path) =>
+        WordDocumentFormat.IsOld(path) || Path.GetExtension(path).Equals(WordDocumentFormat.Extension, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>One file to convert.</summary>
