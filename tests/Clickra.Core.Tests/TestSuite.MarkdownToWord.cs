@@ -24,6 +24,8 @@ static partial class TestSuite
     private const string WordTableStyleElement = "tblStyle";
     private const string WordParagraphStyleElement = "pStyle";
     private const string WordCodeBlockStyle = "CodeBlock";
+    /// <summary>Style of the first language in a document, which looks like <see cref="WordCodeBlockStyle"/>.</summary>
+    private const string WordTextCodeStyle = "CodeBlock1";
     private const string WordSpaceAttributeName = "space";
     private const string WordRightSideName = "right";
     private const string WordBottomSideName = "bottom";
@@ -199,7 +201,7 @@ static partial class TestSuite
                     "Markdown list paragraphs must use Word numbering properties.");
 
                 XElement codeParagraph = document.Descendants(w + "p")
-                    .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordCodeBlockStyle);
+                    .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordTextCodeStyle);
                 Assert.Equal("0F172A", codeParagraph.Element(w + "pPr")?.Element(w + "shd")?.Attribute(w + "fill")?.Value ?? "");
                 Assert.True(codeParagraph.Descendants(w + "r")
                     .Where(run => run.Descendants(w + "t").Any())
@@ -240,8 +242,9 @@ static partial class TestSuite
                 string relationships = ReadAllText(archive.GetEntry("word/_rels/document.xml.rels")!);
                 Assert.True(relationships.Contains("relationships/image", StringComparison.Ordinal),
                     "An embedded local image must have a Word image relationship.");
-                Assert.False(relationships.Contains("remote.png", StringComparison.Ordinal),
-                    "Remote Markdown images must not be fetched or embedded by the offline converter.");
+                Assert.Equal(1, relationships.Split("relationships/image").Length - 1);
+                Assert.True(relationships.Contains("https://example.com/remote.png", StringComparison.Ordinal),
+                    "A remote Markdown image is not fetched. Its text links to it.");
             }));
 
         runner.Run("Markdown to Word: shared templates change Word page and typography styles", () =>
@@ -605,7 +608,7 @@ static partial class TestSuite
                 XDocument document = ReadXml(archive, WordDocumentPart);
                 XNamespace w = WordprocessingNamespace;
                 XElement code = document.Descendants(w + "p")
-                    .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordCodeBlockStyle);
+                    .Single(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordTextCodeStyle);
                 Assert.Equal("300", code.Element(w + "pPr")?.Element(w + "ind")?.Attribute(w + "left")?.Value ?? "");
 
                 XElement quote = document.Descendants(w + "p")
@@ -648,7 +651,7 @@ static partial class TestSuite
                     .Single(tbl => tbl.Element(w + WordTablePropertiesElement)?.Element(w + "tblBorders")?.Element(w + "left")?.Attribute(w + "val")?.Value == "single"
                                    && tbl.Element(w + WordTablePropertiesElement)?.Element(w + WordTableStyleElement) is null);
                 Assert.True(quoteTable.Descendants(w + "p")
-                    .Any(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordCodeBlockStyle),
+                    .Any(p => p.Element(w + "pPr")?.Element(w + WordParagraphStyleElement)?.Attribute(w + "val")?.Value == WordTextCodeStyle),
                     "Quoted fenced code must remain inside the continuous quote-bar container.");
                 Assert.True(quoteTable.Descendants(w + "tbl")
                     .Any(tbl => tbl.Element(w + WordTablePropertiesElement)?.Element(w + WordTableStyleElement)?.Attribute(w + "val")?.Value == "TableGrid"),

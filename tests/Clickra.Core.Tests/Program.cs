@@ -88,6 +88,7 @@ TestSuite.RegisterMarkdownToPdfTests(runner);
 TestSuite.RegisterMarkdownToWordTests(runner);
 TestSuite.RegisterMarkdownPaperTests(runner);
 TestSuite.RegisterMarkdownWordFormatTests(runner);
+TestSuite.RegisterMarkdownInlineTextTests(runner);
 TestSuite.RegisterMarkdownUiIntegrationTests(runner);
 TestSuite.RegisterSettingsRegistryTests(runner);
 TestSuite.RegisterHistoryFeedTests(runner);
