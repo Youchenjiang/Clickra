@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform CLI parity verification for compress-pdf, md2word, pdf2pptx, Chinese, and image actions."""
+"""Cross-platform CLI parity verification for compress-pdf, md2word, word2md, pdf2pptx, Chinese, and image actions."""
 import argparse
 import os
 import random
@@ -218,6 +218,23 @@ def verify_chinese(cli: Path, work: Path, env: dict[str, str]) -> None:
     print("Chinese: GBK and Big5 text and a Word document are converted")
 
 
+def verify_word_to_markdown(cli: Path, work: Path, env: dict[str, str]) -> None:
+    """Turns Markdown into a Word document and back, which must give the same Markdown."""
+    folder = work / "word2md"
+    folder.mkdir(exist_ok=True)
+    source = (
+        "# 報告 Report\n\n第一段有 **粗體** 和 [連結](https://example.com)。[^1]\n\n- 項目\n  1. 編號\n\n"
+        "```python\nprint(1)\n```\n\n| 名稱 | 數量 |\n| :--- | ---: |\n| 蘋果 | 3 |\n\n[^1]: 註腳\n"
+    )
+    (folder / "report.md").write_bytes(source.encode("utf-8"))
+    require(run_cli(cli, ["md2word", str(folder / "report.md")], env).returncode == 0, "md2word for word2md failed")
+    output = folder / "output"
+    require(run_cli(cli, ["word2md", str(folder / "report.docx"), "-o", str(output)], env).returncode == 0, "word2md failed")
+    text = (output / "report.md").read_bytes().decode("utf-8")
+    require(text == source, f"The Markdown changed on its way through Word: {text!r}")
+    print("word2md: Markdown comes back from a Word document unchanged")
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -315,7 +332,10 @@ def main() -> int:
     # 8. to-traditional and to-simplified
     verify_chinese(cli, work, env)
 
-    # 9. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
+    # 9. word2md
+    verify_word_to_markdown(cli, work, env)
+
+    # 10. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"
     probe_dir.mkdir(exist_ok=True)
     (probe_dir / "in_gif.gif").write_bytes(
@@ -389,7 +409,7 @@ def main() -> int:
         require(parse_png_info(tiff_input.with_suffix(".png"))[:2] == (256, 128), "macOS TIFF dimensions mismatch")
         print("macOS HEIC encode/decode and TIFF decode passed")
 
-    print("ALL 9 PARITY CHECKS PASSED")
+    print("ALL 10 PARITY CHECKS PASSED")
     return 0
 
 
