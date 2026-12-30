@@ -17,7 +17,7 @@ namespace Clickra;
 /// initialization, CLI argument parsing and dispatch.</summary>
 internal static partial class ClickraStartup
 {
-    private const string CommandSummary = "Commands: ppt2pdf, word2pdf, excel2pdf, md2pdf, md2word, to-traditional, to-simplified, merge-pdf, compress-pdf, translate-pdf, decrypt-pdf, split-pdf, print-pdf, pdf2img, pdf2pptx, img2pdf, img-merge, img-stitch, img-to-png, img-to-jpg, img-to-webp, img-to-gif, img-to-heic, batch-rename";
+    private const string CommandSummary = "Commands: ppt2pdf, word2pdf, excel2pdf, md2pdf, md2word, word2md, to-traditional, to-simplified, merge-pdf, compress-pdf, translate-pdf, decrypt-pdf, split-pdf, print-pdf, pdf2img, pdf2pptx, img2pdf, img-merge, img-stitch, img-to-png, img-to-jpg, img-to-webp, img-to-gif, img-to-heic, batch-rename";
 
     /// <summary>Runs the CLI pipeline, delegating command execution to
     /// <see cref="ClickraCli"/>.</summary>

@@ -14,6 +14,7 @@ using Clickra.Core.Modules.Img.Stitch.Application;
 using Clickra.Core.Modules.Img.ToPdf.Application;
 using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
+using Clickra.Core.Modules.Doc.WordMarkdown.Application;
 using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Pdf.Merge.Application;
@@ -164,7 +165,7 @@ partial class ClickraCli
             List<string> files,
             DispatchOptions options)
         {
-            if (DispatchOfficeCommand(command, files, options.Quiet)) return;
+            if (DispatchOfficeCommand(command, files, options)) return;
             if (DispatchMarkdownCommand(command, files, options.Quiet, options.OutputDir, options.OutputDirOverride)) return;
             if (DispatchChineseCommand(command, files, options)) return;
             if (DispatchPdfCommand(command, files, options)) return;
@@ -211,9 +212,10 @@ partial class ClickraCli
             return true;
         }
 
-        /// <summary>Handles office-conversion commands (ppt2pdf, word2pdf, excel2pdf).</summary>
-        private static bool DispatchOfficeCommand(string command, List<string> files, bool quiet)
+        /// <summary>Handles office-conversion commands (ppt2pdf, word2pdf, excel2pdf) and word2md.</summary>
+        private static bool DispatchOfficeCommand(string command, List<string> files, DispatchOptions options)
         {
+            bool quiet = options.Quiet;
             switch (command)
             {
                 case "ppt2pdf":
@@ -223,6 +225,10 @@ partial class ClickraCli
                 case "word2pdf":
                     ValidateExtensions(files, command, quiet, ".docx", ".doc");
                     HandleOfficeToPdfQuiet(command, files);
+                    return true;
+                case WordToMarkdownUseCase.CommandName:
+                    ValidateExtensions(files, command, quiet, ".docx", ".doc");
+                    RunQuietUseCase(command, files, null, string.IsNullOrWhiteSpace(options.OutputDirOverride) ? null : options.OutputDir);
                     return true;
                 case "excel2pdf":
                     ValidateExtensions(files, command, quiet, ".xlsx", ".xls");
