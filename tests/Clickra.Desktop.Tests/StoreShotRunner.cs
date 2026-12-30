@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Clickra.Core.Modules.Doc.Shared.Application;
@@ -29,6 +30,7 @@ internal static class StoreShotRunner
     private const int SlideWidth = 960;
     private const int SlideHeight = 540;
     private const int WaitMilliseconds = 30000;
+    private const int SettleMilliseconds = 500; // buttons fade to their new colour in 0.1 s
 
     /// <summary>The start of the file names in packaging/store_assets/screenshots, and the sample files of one language.</summary>
     private sealed record Sample(string Prefix, string Slides, string Report, string Budget, string Paper, string[] Titles);
@@ -101,31 +103,56 @@ internal static class StoreShotRunner
         window.Show();
         try
         {
+            Dispatcher.UIThread.RunJobs();
+            window.Width = WindowWidth; // the window fits itself to the screen when it opens
+            window.Height = WindowHeight;
             vm.CurrentPage = MainPage.Convert;
             Save("main");
+
+            vm.Convert.AddFiles([slides]);
+            WaitUntil(() => vm.Convert.AvailableActions.Count > 1, "the list of actions");
+            Save("actions");
 
             UiSmokeRunner.OpenActionPage(vm, "split-pdf", [slides]);
             SplitWorkspaceViewModel split = vm.Convert.Split;
             WaitUntil(() => split.Pages.Count == sample.Titles.Length && split.Pages.All(p => p.HasThumbnail), "the pages to split");
             split.Pages[1].ToggleCut();
             split.Pages[3].ToggleCut();
+            WaitUntil(() => vm.Convert.CanStart, "splitting to be ready");
             Save("split");
 
             UiSmokeRunner.OpenActionPage(vm, "merge-pdf", [report, slides, budget]);
             WaitUntil(() => vm.Convert.Order.Items.Count == 3 && vm.Convert.Order.Items.All(i => i.Detail.Length > 0), "the page counts to merge");
+            WaitUntil(() => vm.Convert.CanStart, "merging to be ready");
             Save("merge");
 
             UiSmokeRunner.OpenActionPage(vm, "md2pdf", [paper]);
+            WaitUntil(() => vm.Convert.CanStart, "Markdown to be ready");
             Save("markdown");
         }
         finally
         {
             window.Close();
         }
-        return 4;
+        return 5;
 
-        void Save(string name) =>
+        void Save(string name)
+        {
+            Settle();
             UiSmokeRunner.CaptureWindow(window, Path.Combine(outputDir, $"{sample.Prefix}-{name}.png"), Scale);
+        }
+    }
+
+    /// <summary>Lets colour changes finish; a picture taken during one shows a button that looks switched off.</summary>
+    private static void Settle()
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds < SettleMilliseconds)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Thread.Sleep(20);
+        }
     }
 
     private static void WaitUntil(Func<bool> isReady, string what)
