@@ -319,7 +319,7 @@ static partial class TestSuite
         // 4. The dialog's title is the app's name in that language, the same as in the window.
         var nameMethod = programType.GetMethod(
             "GetAppName",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         Assert.True(nameMethod is not null, "GetAppName method must exist.");
         foreach (string language in Localization.SupportedLanguages)
         {

@@ -15,6 +15,7 @@ internal static class Program
     private const string DesktopExe = "Clickra.Desktop.exe";
     private const string LogAreaLauncher = "Launcher";
     private const string LangZhCn = "zh-CN";
+    private const string LangZhTw = "zh-TW";
     private const string LogMutexName = "Local\\ClickraLogMutex_v1";
     private const uint AttachParentProcess = 0xFFFFFFFF;
     private const uint MbOk = 0x00000000;
@@ -133,7 +134,7 @@ internal static class Program
         {
             return lang switch
             {
-                "zh-TW" => "「搞定啦」還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
+                LangZhTw => "「搞定啦」還沒準備好，可能剛更新完成。請稍等一分鐘再試一次。",
                 LangZhCn => "“搞定啦”尚未准备就绪，可能刚刚更新完成。请稍等一分钟后再试一次。",
                 "ja-JP" => "Clickra の準備がまだできていません。更新直後の可能性があります。1 分ほど待ってからもう一度お試しください。",
                 "ko-KR" => "Clickra가 아직 준비되지 않았습니다. 업데이트가 막 끝났을 수 있습니다. 1분 정도 기다린 후 다시 시도해 주세요.",
@@ -143,7 +144,7 @@ internal static class Program
 
         return lang switch
         {
-            "zh-TW" => "無法開啟「搞定啦」。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝「搞定啦」。",
+            LangZhTw => "無法開啟「搞定啦」。請重新啟動電腦後再試一次；仍然不行的話，請重新安裝「搞定啦」。",
             LangZhCn => "无法打开“搞定啦”。请重启电脑后再试一次；如果仍然不行，请重新安装“搞定啦”。",
             "ja-JP" => "Clickra を開けません。パソコンを再起動してからもう一度お試しください。それでも解決しない場合は、Clickra を再インストールしてください。",
             "ko-KR" => "Clickra를 열 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도해 주세요. 그래도 되지 않으면 Clickra를 다시 설치해 주세요.",
@@ -152,8 +153,8 @@ internal static class Program
     }
 
     /// <summary>The app's name in that language; the same names as ui_app_name in the locale files.</summary>
-    internal static string GetAppName(string language) =>
-        NormalizeLanguage(language) is "zh-TW" or LangZhCn ? "搞定啦" : "Clickra";
+    public static string GetAppName(string language) =>
+        NormalizeLanguage(language) is LangZhTw or LangZhCn ? "搞定啦" : "Clickra";
 
     private static string NormalizeLanguage(string? raw)
     {
@@ -163,7 +164,7 @@ internal static class Program
             raw.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase))
             return LangZhCn;
         if (raw.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
-            return "zh-TW";
+            return LangZhTw;
         if (raw.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
             return "ja-JP";
         if (raw.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
