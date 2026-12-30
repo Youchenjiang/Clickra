@@ -617,6 +617,8 @@
 
     - 建立 `tests/Clickra.Desktop.Tests`，完成第 0～5 批補測，於 CI 啟用行／分支覆蓋率門檻（`scripts/measure_coverage.ps1 -CheckThresholds`）並整理本機 `scripts/ui_smoke.ps1` 截圖檢查。
 
+    - 商店截圖由同一套畫面測試產生（`fix/store-search`，2026-12-30）：`scripts/store_shots.ps1` 用範例檔畫出五種語言的主視窗，CI 每次把圖片存成 `store-screenshots`（做法見 [local_build_notes.md](development/local_build_notes.md)）。
+
 
 
 ### 架構技術債（自 architecture_backlog.md 併入）

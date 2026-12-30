@@ -30,6 +30,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - `tests/Clickra.Core.Tests`：Core 的功能測試與掃原始碼的守衛。
 - `tests/Clickra.Desktop.Tests`：新介面邏輯層，直接引用 `Clickra.Desktop`（Windows 目標，與上架版同一種編法），用 Avalonia headless。
 - `scripts/ui_smoke.ps1`：深色、淺色各 32 張畫面檢查，**只在本機跑**。
+- `scripts/store_shots.ps1`：畫出五種語言的商店截圖，CI 也會跑並保留圖片；只確認畫得出來，內容要靠人看。
 - `tests/PdfRegression`：PDF 翻譯的回歸比對。
 
 ## 2. 蓋得夠的部分
