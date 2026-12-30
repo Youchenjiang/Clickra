@@ -54,13 +54,7 @@ internal static class UiSmokeRunner
 
         try
         {
-            AppBuilder.Configure<App>()
-                .UseSkia()
-                .UseHeadless(new AvaloniaHeadlessPlatformOptions
-                {
-                    UseHeadlessDrawing = false
-                })
-                .SetupWithoutStarting();
+            StartDrawingHost();
 
             SmokeFixtures fixtures = CreateFixtures(fixtureDir);
 
@@ -93,6 +87,16 @@ internal static class UiSmokeRunner
             TryDeleteDirectory(fixtureDir);
         }
     }
+
+    /// <summary>Starts Avalonia with real Skia drawing, so a window can be saved as a picture.</summary>
+    internal static void StartDrawingHost() =>
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false
+            })
+            .SetupWithoutStarting();
 
     private static SmokeFixtures CreateFixtures(string fixtureDir)
     {
@@ -179,7 +183,7 @@ internal static class UiSmokeRunner
         _ => [fixtures.Pdf]
     };
 
-    private static void OpenActionPage(MainWindowViewModel vm, string cmd, string[] inputs)
+    internal static void OpenActionPage(MainWindowViewModel vm, string cmd, string[] inputs)
     {
         if (!vm.Convert.PrepareRerun(cmd, inputs))
         {
@@ -299,15 +303,16 @@ internal static class UiSmokeRunner
         }
     }
 
-    private static void CaptureWindow(Window window, string outputPath)
+    /// <summary>Saves the window as a PNG. <paramref name="scale"/> draws it sharper, as on a high-DPI display.</summary>
+    internal static void CaptureWindow(Window window, string outputPath, double scale = 1)
     {
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
 
-        int width = Math.Max(1, (int)Math.Ceiling(window.Bounds.Width > 0 ? window.Bounds.Width : window.Width));
-        int height = Math.Max(1, (int)Math.Ceiling(window.Bounds.Height > 0 ? window.Bounds.Height : window.Height));
-        using var rtb = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
+        int width = Math.Max(1, (int)Math.Ceiling(scale * (window.Bounds.Width > 0 ? window.Bounds.Width : window.Width)));
+        int height = Math.Max(1, (int)Math.Ceiling(scale * (window.Bounds.Height > 0 ? window.Bounds.Height : window.Height)));
+        using var rtb = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96 * scale, 96 * scale));
         rtb.Render(window);
         rtb.Save(outputPath, new PngBitmapEncoderOptions());
 
@@ -365,7 +370,7 @@ internal static class UiSmokeRunner
         return path;
     }
 
-    private static void TryDeleteDirectory(string dir)
+    internal static void TryDeleteDirectory(string dir)
     {
         try
         {
