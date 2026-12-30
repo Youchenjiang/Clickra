@@ -26,11 +26,8 @@ public static class ConvertActionCatalog
     /// </summary>
     public static string GetCardCommand(string command)
     {
-        foreach (IReadOnlyList<string> shared in new[] { ContextMenuVisibility.ImageFormatCommands, ContextMenuVisibility.ChineseCommands })
-        {
-            if (shared.Contains(command, StringComparer.OrdinalIgnoreCase)) return shared[0];
-        }
-        return command;
+        IReadOnlyList<string>[] cards = [ContextMenuVisibility.ImageFormatCommands, ContextMenuVisibility.ChineseCommands];
+        return cards.FirstOrDefault(card => card.Contains(command, StringComparer.OrdinalIgnoreCase))?[0] ?? command;
     }
 
     private static string ToPdfTitle => Strings.T("ui_catalog_convert_to_pdf");
