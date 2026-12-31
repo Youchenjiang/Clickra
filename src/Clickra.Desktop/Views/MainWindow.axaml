@@ -4,9 +4,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Clickra.Desktop.ViewModels"
         xmlns:pages="using:Clickra.Desktop.Views.Pages"
+        xmlns:l="using:Clickra.Desktop.L10n"
         x:Class="Clickra.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="Clickra"
+        Title="{l:T ui_app_name}"
         Icon="avares://Clickra.Desktop/Assets/clickra-64.png"
         Width="960" Height="660"
         MinWidth="760" MinHeight="520"
@@ -23,7 +24,7 @@
             <StackPanel Name="BrandPanel" Grid.Column="0" Orientation="Horizontal"
                         VerticalAlignment="Center" Margin="16,0,0,0" IsHitTestVisible="False">
                 <Image Source="avares://Clickra.Desktop/Assets/clickra-64.png" Width="20" Height="20" />
-                <TextBlock Text="Clickra" FontSize="13" FontWeight="SemiBold"
+                <TextBlock Text="{l:T ui_app_name}" FontSize="13" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="6,0,16,0" />
             </StackPanel>
 

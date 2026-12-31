@@ -140,6 +140,8 @@ case "$RID" in
   <string>Clickra</string>
   <key>CFBundleDisplayName</key>
   <string>Clickra</string>
+  <key>LSHasLocalizedDisplayName</key>
+  <true/>
   <key>CFBundleIdentifier</key>
   <string>com.youchenjiang.clickra</string>
   <key>CFBundleExecutable</key>
@@ -178,17 +180,19 @@ case "$RID" in
 </plist>
 EOF
 
-    write_services_strings() {
+    write_localized_strings() {
       local lproj="$1"
       local label="$2"
+      local app_name="$3"
       mkdir -p "$RES_DIR/${lproj}.lproj"
+      printf 'CFBundleName = "%s";\nCFBundleDisplayName = "%s";\n' "$app_name" "$app_name" > "$RES_DIR/${lproj}.lproj/InfoPlist.strings"
       printf '"Process with Clickra" = "%s";\n' "$label" > "$RES_DIR/${lproj}.lproj/ServicesMenu.strings"
     }
-    write_services_strings "en" "Process with Clickra"
-    write_services_strings "zh_TW" "用 Clickra 處理"
-    write_services_strings "zh_CN" "用 Clickra 处理"
-    write_services_strings "ja" "Clickra で処理"
-    write_services_strings "ko" "Clickra로 처리"
+    write_localized_strings "en" "Process with Clickra" "Clickra"
+    write_localized_strings "zh_TW" "用搞定啦處理" "搞定啦"
+    write_localized_strings "zh_CN" "用搞定啦处理" "搞定啦"
+    write_localized_strings "ja" "Clickra で処理" "Clickra"
+    write_localized_strings "ko" "Clickra로 처리" "Clickra"
 
     codesign --force --deep --sign - "$APP_DIR"
     codesign --verify --deep --strict "$APP_DIR"
@@ -248,6 +252,8 @@ EOF
 [Desktop Entry]
 Type=Application
 Name=Clickra
+Name[zh_TW]=搞定啦
+Name[zh_CN]=搞定啦
 Comment=Document and PDF utility (Preview)
 Exec=Clickra.Desktop %F
 Icon=clickra

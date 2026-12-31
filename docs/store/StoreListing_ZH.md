@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.6.1.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.6.2.0。
 
 ---
 
@@ -8,7 +8,7 @@
 搞定啦：右鍵就能轉檔
 
 ## Description
-在檔案上按右鍵，直接轉檔。搞定啦（安裝後的名稱是 Clickra）能把 Word、Excel、PPT 轉成 PDF，合併、分割、壓縮 PDF，也能轉換圖片格式，不用另外打開程式。
+在檔案上按右鍵，直接轉檔。搞定啦（英文名稱是 Clickra）能把 Word、Excel、PPT 轉成 PDF，合併、分割、壓縮 PDF，也能轉換圖片格式，不用另外打開程式。
 
 檔案留在你的電腦裡。免上傳、免註冊、沒有浮水印。
 
@@ -43,8 +43,9 @@ PDF 工具
 免費而且開放原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 商店名稱改成「搞定啦：右鍵就能轉檔」，一看就知道用途。安裝後在開始功能表找「Clickra」就能打開。
-- App 說明改得更好懂，並寫明 Office 檔案轉 PDF 用 LibreOffice 也可以。
+- App 的中文名稱改成「搞定啦」。更新後，在開始功能表和右鍵選單找「搞定啦」就能使用，原本的設定和歷史紀錄都會留著。
+- 右鍵選單會跟著設定裡選的語言，沒有選時跟著 Windows。
+- Markdown 範本的小圖會顯示頁面開頭，比較容易看出差別。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
@@ -90,8 +91,11 @@ Clickra
 
 ## Screenshots
 *(最多 10 張，依照這裡的順序顯示。格式是「檔名: 說明」，說明最多 200 字)*
-- tw2.png: 把檔案拖進視窗，選擇要轉成什麼
-- tw1.png: 看看電腦上有哪些轉檔功能可以使用
+- tw-actions.png: 把檔案拖進視窗，選擇要做什麼
+- tw-main.png: 也可以在檔案總管對檔案按右鍵，選「搞定啦」
+- tw-merge.png: PDF 合併，順序自己排
+- tw-split.png: PDF 分割，在頁面之間點一下就切開
+- tw-markdown.png: Markdown 轉 PDF，有雙欄的學術論文範本
 
 ## Developed by
 Youchen Jiang

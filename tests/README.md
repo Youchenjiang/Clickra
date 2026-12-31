@@ -29,7 +29,7 @@ To run the local-only headless UI smoke screenshot suite (64 light/dark captures
 powershell -ExecutionPolicy Bypass -File scripts\ui_smoke.ps1 -Configuration Release
 ```
 
-To draw the main window for the Microsoft Store listing in all five languages (20 pictures under `tmp\store-shots\`; CI keeps them as the `store-screenshots` artifact):
+To draw the main window for the Microsoft Store listing in all five languages (25 pictures under `tmp\store-shots\`; CI keeps them as the `store-screenshots` artifact):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\store_shots.ps1 -Configuration Release

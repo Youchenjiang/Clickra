@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.6.1.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.6.2.0.
 
 ---
 
@@ -43,8 +43,9 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The Store name now says what the app does. After you install it, look for "Clickra" in the Start menu.
-- The app description is easier to read. It says that LibreOffice works too when you turn Office files into PDF.
+- The right-click menu now uses the language you choose in Settings, or the Windows language if you choose none.
+- The Markdown template pictures show the top of the page, so it is easier to tell the templates apart.
+- In Chinese, the app is now called 搞定啦. In English it is still Clickra.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
@@ -90,8 +91,11 @@ Right-click a file to convert it. Word, Excel, and PowerPoint to PDF, PDF to Pow
 
 ## Screenshots
 *(Max 10, in the order shown. "File name: caption", captions up to 200 characters)*
-- en2.png: Drop files into the window and pick what to convert them to
-- en1.png: See what is ready to use on your PC
+- en-actions.png: Drop a file into the window and pick what to do with it
+- en-main.png: Or right-click a file in File Explorer and choose Clickra
+- en-merge.png: Merge PDF files in the order you want
+- en-split.png: Split a PDF by clicking between its pages
+- en-markdown.png: Turn Markdown into a PDF, with a two-column academic template
 
 ## Developed by
 Youchen Jiang

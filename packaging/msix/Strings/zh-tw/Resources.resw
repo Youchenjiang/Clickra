@@ -13,7 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AppName" xml:space="preserve">
-    <value>Clickra</value>
+    <value>搞定啦</value>
   </data>
   <data name="StoreName" xml:space="preserve">
     <value>搞定啦：右鍵就能轉檔</value>

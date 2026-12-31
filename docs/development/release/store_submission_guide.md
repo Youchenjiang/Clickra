@@ -25,5 +25,5 @@ Clickra ships as a single unified MSIX package to Microsoft Store:
 
 - **Identity**: `g1014308.Clickra`, Publisher `CN=CBF59877-21AD-4BC4-8F91-FE8DA520A138`, Version `X.Y.Z.0` (4th segment must always be `0`).
 - **CommitStarted vs Certification**: `POST .../commit` returning `202 Accepted` (`CommitStarted`) is asynchronous. A submission is only formally in review once its status reaches `Certification`.
-- **Listing checks**: Keep <= 7 keywords per listing, ensure at least 1 screenshot per active listing container, and map `zh-tw` screenshots (`tw1.png` / `tw2.png`).
+- **Listing checks**: Keep <= 7 keywords per listing, ensure at least 1 screenshot per active listing container, and map `zh-tw` screenshots (the `tw-*.png` files named in `docs/store/StoreListing_ZH.md`).
 - **Gateway timeouts (HTTP 502/504)**: Retry with exponential backoff (15s -> 30s -> 60s -> 120s) and re-query submission state before retrying `PUT` or `POST`.

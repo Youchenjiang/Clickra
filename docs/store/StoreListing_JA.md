@@ -1,6 +1,6 @@
 # Microsoft Store リスト - 日本語
 
-以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v4.6.1.0 対応）。
+以下は、Microsoft パートナー センター (Partner Center) に直接コピー＆ペーストできる完全な情報です（v4.6.2.0 対応）。
 
 ---
 
@@ -43,8 +43,9 @@ PDF ツール
 Clickra は無料のオープンソースソフトです：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- ストアでの名前が、できることのわかる名前になりました。インストール後は、スタート メニューの「Clickra」から開けます。
-- アプリの説明を読みやすくしました。Office ファイルの PDF 変換に LibreOffice も使えることを書いています。
+- 右クリック メニューが、設定で選んだ言語で表示されるようになりました。選んでいないときは Windows の言語になります。
+- Markdown テンプレートの見本にページの先頭が表示され、違いがわかりやすくなりました。
+- 中国語での名前が「搞定啦」になりました。日本語では今までどおり Clickra です。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
@@ -90,8 +91,11 @@ Clickra
 
 ## Screenshots
 *(最大 10 枚、この順番で表示。形式は「ファイル名: 説明」、説明は 200 文字まで)*
-- ja2.png: ファイルをウィンドウにドラッグして、変換先を選択
-- ja1.png: パソコンで使える変換機能を確認
+- ja-actions.png: ファイルをウィンドウにドロップして、したいことを選択
+- ja-main.png: エクスプローラーでファイルを右クリックして Clickra を選んでも使えます
+- ja-merge.png: PDF を好きな順番で結合
+- ja-split.png: ページの間をクリックして PDF を分割
+- ja-markdown.png: Markdown を PDF に変換。2 段組みの学術論文テンプレート付き
 
 ## Developed by
 Youchen Jiang
