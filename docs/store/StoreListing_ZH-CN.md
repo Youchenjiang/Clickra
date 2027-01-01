@@ -26,6 +26,7 @@ PDF 工具
 • PDF 合并，顺序自己排
 • PDF 拆分，看着页面选
 • PDF 压缩，让文件变小
+• 旋转 PDF，整份一起转正
 • 移除 PDF 密码（需要先知道密码）
 • 打印 PDF，可以把多页打印在一张纸上，打印前先预览
 • 翻译 PDF 论文，保留排版和公式
@@ -34,6 +35,10 @@ PDF 工具
 • 选择多个文件，或右键单击整个文件夹
 • 文件和文件夹批量重命名
 • 压缩图片，或把多张图拼成一张长图
+
+图片工具
+• 旋转图片，左右翻转、上下翻转
+• 裁剪图片，在画面上拉出要留下的范围
 
 使用前请了解
 • Office 文件转 PDF 需要电脑上有 Microsoft Office 或 LibreOffice。LibreOffice 可以在设置里下载。
@@ -57,10 +62,10 @@ PDF 工具
 - PDF 拆分，看着页面选
 - PDF 压缩
 - 知道密码就能移除 PDF 密码
-- PDF 转图片：PNG、JPG、WebP
-- 图片转 PDF
+- PDF 转图片、图片转 PDF：PNG、JPG、WebP
 - 图片格式转换：JPG、PNG、WebP、GIF、HEIC
 - 压缩图片，或拼成一张长图
+- 旋转、翻转和裁剪图片，也能旋转 PDF
 - Markdown 转 Word 和 PDF，Word 也能转回 Markdown
 - 简体繁体互转，用词也会换成当地的说法
 - 翻译 PDF 论文，保留排版

@@ -26,6 +26,7 @@ PDF 도구
 • PDF 합치기, 순서는 원하는 대로
 • PDF 나누기, 페이지를 보면서 선택
 • PDF 압축
+• PDF 회전, 모든 페이지를 한 번에
 • PDF 암호 해제 (암호를 알고 있을 때)
 • PDF 인쇄, 여러 페이지를 한 장에 모아 찍고 미리 보기로 확인
 • PDF 논문 번역, 레이아웃과 수식 유지
@@ -34,6 +35,10 @@ PDF 도구
 • 여러 파일을 선택하거나 폴더를 우클릭
 • 파일과 폴더 이름을 한꺼번에 바꾸기
 • 이미지 압축, 여러 장을 긴 이미지 한 장으로 잇기
+
+이미지 도구
+• 이미지 회전, 좌우 뒤집기, 상하 뒤집기
+• 이미지 자르기, 남길 부분을 틀로 지정
 
 사용하기 전에
 • Office 파일을 PDF로 바꾸려면 PC에 Microsoft Office나 LibreOffice가 있어야 합니다. LibreOffice는 Clickra 설정에서 받을 수 있습니다.
@@ -57,10 +62,10 @@ Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickr
 - 페이지를 보면서 PDF 나누기
 - PDF 압축
 - 암호를 아는 PDF의 암호 해제
-- PDF를 PNG, JPG, WebP로 변환
-- 이미지를 PDF로 변환
+- PDF를 이미지로, 이미지를 PDF로 변환: PNG, JPG, WebP
 - 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
 - 이미지 압축, 긴 이미지 한 장으로 잇기
+- 이미지 회전, 뒤집기, 자르기와 PDF 회전
 - Markdown을 Word와 PDF로, Word를 Markdown으로 변환
 - 중국어 간체와 번체 상호 변환
 - 레이아웃을 유지하는 PDF 논문 번역

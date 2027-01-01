@@ -26,6 +26,7 @@ PDF 工具
 • PDF 合併，順序自己排
 • PDF 分割，看著頁面選
 • PDF 壓縮，讓檔案變小
+• 旋轉 PDF，整份一起轉正
 • 移除 PDF 密碼（要先知道密碼）
 • 列印 PDF，可以把多頁印在一張紙上，印之前先預覽
 • 翻譯 PDF 論文，保留排版和公式
@@ -34,6 +35,10 @@ PDF 工具
 • 選取多個檔案，或在整個資料夾上按右鍵
 • 檔案和資料夾批次重新命名
 • 壓縮圖片，或把多張圖接成一張長圖
+
+圖片工具
+• 旋轉圖片，左右翻轉、上下翻轉
+• 裁切圖片，在畫面上拉出要留下的範圍
 
 使用前先知道
 • Office 檔案轉 PDF 需要電腦上有 Microsoft Office 或 LibreOffice。LibreOffice 可以在設定裡下載。
@@ -57,10 +62,10 @@ PDF 工具
 - PDF 分割，看著頁面選
 - PDF 壓縮
 - 知道密碼就能移除 PDF 密碼
-- PDF 轉圖片：PNG、JPG、WebP
-- 圖片轉 PDF
+- PDF 轉圖片、圖片轉 PDF：PNG、JPG、WebP
 - 圖片轉檔：JPG、PNG、WebP、GIF、HEIC
 - 壓縮圖片，或接成一張長圖
+- 旋轉、翻轉和裁切圖片，也能旋轉 PDF
 - Markdown 轉 Word 和 PDF，Word 也能轉回 Markdown
 - 簡體繁體互轉，用詞也會換成當地的說法
 - 翻譯 PDF 論文，保留排版

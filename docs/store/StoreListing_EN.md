@@ -26,6 +26,7 @@ WORK WITH PDF
 • Merge PDF files in the order you want
 • Split a PDF by looking at its pages
 • Compress a PDF to make it smaller
+• Rotate all pages of a PDF
 • Remove the password from a PDF when you know it
 • Print several pages on one sheet, with a preview
 • Translate a PDF paper and keep its layout and formulas
@@ -34,6 +35,10 @@ DO MORE AT ONCE
 • Select many files, or right-click a whole folder
 • Rename many files and folders in one go
 • Compress images, or join them into one long picture
+
+WORK WITH PICTURES
+• Rotate pictures, or flip them horizontally or vertically
+• Crop pictures by drawing a frame around the part you want
 
 GOOD TO KNOW
 • Turning Office files into PDF needs Microsoft Office or LibreOffice on your PC. You can download LibreOffice from Clickra's settings.
@@ -57,10 +62,10 @@ Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 - Split PDF with page previews
 - Compress PDF files
 - Remove a PDF password you know
-- PDF to PNG, JPG, and WebP
-- Images to PDF
+- PDF to PNG, JPG, and WebP, and images to PDF
 - Convert images between JPG, PNG, WebP, GIF, and HEIC
 - Compress images and join them into one long picture
+- Rotate, flip, and crop pictures, and rotate PDF files
 - Markdown to Word and PDF, and Word back to Markdown
 - Convert between Simplified and Traditional Chinese
 - Translate PDF papers and keep the layout
