@@ -17,6 +17,7 @@ using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToMarkdown.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Modules.Sys.Settings.Application;
@@ -32,6 +33,7 @@ static partial class TestSuite
     {
         runner.Run("Batch 2 options: ActionOptionsViewModel builds compression and pdf2img options", TestActionOptionsCompressionAndPdfToImage);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds pdf2pptx options without settings defaults", TestActionOptionsPdfToPptx);
+        runner.Run("Batch 2 options: ActionOptionsViewModel offers nothing to choose for pdf2md", TestActionOptionsPdfToMarkdown);
         runner.Run("Batch 2 options: ActionOptionsViewModel picks the direction and the wording for Chinese", TestActionOptionsChinese);
         runner.Run("Batch 2 workspaces: the Chinese card opens for text files and in the direction of a repeated task", TestChineseCard);
         runner.Run("Batch 2 options: ActionOptionsViewModel builds translate and decrypt options", TestActionOptionsTranslateAndDecrypt);
@@ -114,6 +116,14 @@ static partial class TestSuite
         Assert.Equal("2-3", options.Build()[PdfToPptxOptions.PagesOptionKey]?.ToString());
         options.Reset(PdfToPptxUseCase.CommandName);
         Assert.Equal("", options.SlidePages);
+    }
+
+    private static void TestActionOptionsPdfToMarkdown()
+    {
+        var options = new ActionOptionsViewModel();
+        options.Reset(PdfToMarkdownUseCase.CommandName);
+        Assert.True(options.IsOffice && options.IsReady && !options.HasDefaults, "The page says that there is nothing to choose, and the action can start.");
+        Assert.Equal(0, options.Build().Count);
     }
 
     private static void TestActionOptionsChinese()
