@@ -54,30 +54,35 @@ public sealed class NewFeatureMarks(IReadOnlyList<NewFeature> features, Func<Dat
     /// <summary>The cards to mark now.</summary>
     public IReadOnlyCollection<string> GetMarked() => Read().Keys;
 
-    /// <summary>The feature of this card was started, so it is no longer new.</summary>
-    public void MarkUsed(string card)
+    /// <summary>The feature was started with its card or any command behind it, so it is no longer new.</summary>
+    public void MarkUsed(string command)
     {
+        NewFeature? feature = features.FirstOrDefault(f => f.Commands.Contains(command, StringComparer.OrdinalIgnoreCase));
         Dictionary<string, DateTime> marks = Read();
-        if (marks.Remove(card)) Save(marks);
+        if (feature is not null && marks.Remove(feature.Card)) Save(marks);
     }
 
     private Dictionary<string, DateTime> WithoutUsed(Dictionary<string, DateTime> marks)
     {
         if (marks.Count == 0) return marks;
-        HashSet<string> used;
+        HashSet<string> used = ReadUsedCommands();
+        foreach (NewFeature feature in features.Where(f => f.Commands.Any(used.Contains)))
+            marks.Remove(feature.Card);
+        return marks;
+    }
+
+    private static HashSet<string> ReadUsedCommands()
+    {
         try
         {
-            used = HistoryQueryController.GetCompleted(0)
+            return HistoryQueryController.GetCompleted(0)
                 .Select(record => record.Command.Replace('_', '-'))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
         catch (TimeoutException)
         {
-            return marks; // another Clickra is writing the history; a later look takes the marks away
+            return []; // another Clickra is writing the history; a later look takes the marks away
         }
-        foreach (NewFeature feature in features.Where(f => f.Commands.Any(used.Contains)))
-            marks.Remove(feature.Card);
-        return marks;
     }
 
     /// <summary>The saved marks that are still in their two weeks. A date in the future comes from a wrong clock.</summary>
