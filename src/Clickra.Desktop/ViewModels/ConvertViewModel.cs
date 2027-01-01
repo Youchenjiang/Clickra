@@ -396,7 +396,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             PrintPreview.Update(SelectedFiles.Select(f => f.Path).ToList(), Options);
         }
-        if (e.PropertyName is "" or nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText))
+        if (e.PropertyName is "" or nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText)
+            or nameof(ActionOptionsViewModel.TurnIndex))
         {
             OnPropertyChanged(nameof(CanStart));
             OnPropertyChanged(nameof(StartButtonText));
@@ -526,6 +527,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             return Split.BlockingText.Length > 0 ? Split.BlockingText : Split.StartText;
         }
+        if (Options.IsTurn && SelectedAction is { } turn) return Strings.T(ConvertCommandRegistry.GetLabelKey(Options.ResolveCommand(turn.Command)));
         if (IsPrintAction)
         {
             if (Options.BlockingText.Length > 0) return Options.BlockingText;
@@ -802,6 +804,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             Order.SetFiles(action.Command, SelectedFiles.Select(f => f.Path));
         if (action.Command == "split-pdf")
             Split.SetFiles(SelectedFiles.Select(f => f.Path).ToList());
+        Options.CanFlip = CanFlipFiles;
         if (action.Command == PrintPdfCommand)
             PrintPreview.Update(SelectedFiles.Select(f => f.Path).ToList(), Options);
         Options.SetAllowedImageFormats(_workspace.IsCommandCompatible);
@@ -1349,12 +1352,14 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         }
     }
 
+    private bool CanFlipFiles => _workspace.IsCommandCompatible(ContextMenuVisibility.FlipCommands[0]);
+
     private void UpdateAvailableActions()
     {
         AvailableActions.Clear();
         if (SelectedFiles.Count == 0) return;
 
-        var catalog = ConvertActionCatalog.GetActions();
+        var catalog = ConvertActionCatalog.GetActions(canFlip: CanFlipFiles);
         foreach (var action in catalog.Where(action => IsActionCompatible(action.Command)))
         {
             AvailableActions.Add(action);
