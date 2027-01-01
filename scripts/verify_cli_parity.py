@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform CLI parity verification for compress-pdf, md2word, word2md, pdf2pptx, Chinese, and image actions."""
+"""Cross-platform CLI parity verification for compress-pdf, md2word, word2md, pdf2pptx, Chinese, rotation, and image actions."""
 import argparse
 import os
 import random
@@ -237,6 +237,51 @@ def verify_word_to_markdown(cli: Path, work: Path, env: dict[str, str]) -> None:
     print("word2md: Markdown comes back from a Word document unchanged")
 
 
+def add_photo_details(path: Path, orientation: int, taken: bytes) -> None:
+    """Puts an EXIF block with a direction and a date in front of the picture data, as a camera does."""
+    count = 2
+    date_at = 8 + 2 + count * 12 + 4
+    tiff = b"II*\x00" + struct.pack("<IH", 8, count)
+    tiff += struct.pack("<HHIHH", 0x0112, 3, 1, orientation, 0)
+    tiff += struct.pack("<HHII", 0x0132, 2, len(taken) + 1, date_at)
+    tiff += struct.pack("<I", 0) + taken + b"\x00"
+    exif = b"Exif\x00\x00" + tiff
+    data = path.read_bytes()
+    path.write_bytes(data[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + data[2:])
+
+
+def verify_rotate_and_crop(cli: Path, work: Path, env: dict[str, str]) -> None:
+    """Rotates a PDF together with a photo taken sideways, then mirrors and crops pictures of several formats."""
+    folder = work / "rotate"
+    folder.mkdir(exist_ok=True)
+    source = folder / "source.png"
+    write_png(source, 60, 40, noisy=True)
+    for command in ("img-to-jpg", "img-to-webp"):
+        require(run_cli(cli, [command, str(source)], env).returncode == 0, f"{command} for the rotation failed")
+    photo = folder / "source.jpg"
+    taken = b"2026:12:31 23:59:58"
+    add_photo_details(photo, 6, taken)  # shown 40 x 60
+    page = folder / "page.pdf"
+    write_text_pdf(page, b"BT /F1 28 Tf 40 220 Td (Turn me) Tj ET")
+
+    require(run_cli(cli, ["rotate-right", str(page), str(photo)], env).returncode == 0, "rotate-right failed")
+    require(re.search(rb"/Rotate\s+90\b", (folder / "page_rotated.pdf").read_bytes()) is not None, "The page is not rotated")
+    turned = folder / "source_rotated.jpg"
+    require(parse_jpeg_size(turned) == (60, 40), f"Wrong size of the rotated photo: {parse_jpeg_size(turned)}")
+    require(taken in turned.read_bytes(), "The rotated photo lost its date")
+
+    webp = folder / "source.webp"
+    require(run_cli(cli, ["rotate-180", str(webp)], env).returncode == 0, "rotate-180 failed")
+    require(parse_webp_info(folder / "source_rotated.webp")[:2] == (60, 40), "rotate-180 must keep the size")
+    require(run_cli(cli, ["flip-horizontal", str(source)], env).returncode == 0, "flip-horizontal failed")
+    require(parse_png_info(folder / "source_flipped.png")[:2] == (60, 40), "flip-horizontal must keep the size")
+    require(run_cli(cli, ["img-crop", "--area", "25%,10,50%,20", str(source), str(webp)], env).returncode == 0, "img-crop failed")
+    require(parse_png_info(folder / "source_cropped.png")[:2] == (30, 20), "Wrong size of the cropped PNG")
+    require(parse_webp_info(folder / "source_cropped.webp")[:2] == (30, 20), "Wrong size of the cropped WebP")
+    require(run_cli(cli, ["img-crop", str(source)], env).returncode != 0, "img-crop without an area must fail")
+    print("rotate, flip and crop: PDF, JPEG, PNG and WebP are turned and cut")
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -337,7 +382,10 @@ def main() -> int:
     # 9. word2md
     verify_word_to_markdown(cli, work, env)
 
-    # 10. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
+    # 10. rotate, flip and crop
+    verify_rotate_and_crop(cli, work, env)
+
+    # 11. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"
     probe_dir.mkdir(exist_ok=True)
     (probe_dir / "in_gif.gif").write_bytes(
@@ -411,7 +459,7 @@ def main() -> int:
         require(parse_png_info(tiff_input.with_suffix(".png"))[:2] == (256, 128), "macOS TIFF dimensions mismatch")
         print("macOS HEIC encode/decode and TIFF decode passed")
 
-    print("ALL 10 PARITY CHECKS PASSED")
+    print("ALL 11 PARITY CHECKS PASSED")
     return 0
 
 
