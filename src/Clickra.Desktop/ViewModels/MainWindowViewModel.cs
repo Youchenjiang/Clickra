@@ -26,6 +26,7 @@ public sealed class SettingsSectionEventArgs(SettingsSection section) : EventArg
 public sealed class MainWindowViewModel : ViewModelBase
 {
     private MainPage _currentPage = MainPage.Convert;
+    private readonly DesktopServices _services;
 
     public ConvertViewModel Convert { get; }
     public HistoryViewModel History { get; }
@@ -35,6 +36,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel(ConversionExecutionSession? sharedExecution, DesktopServices? services = null)
     {
+        _services = services ?? DesktopServices.Default;
         Convert = new ConvertViewModel(sharedExecution, services: services);
         History = new HistoryViewModel(services);
         Settings = new SettingsViewModel(services);
@@ -50,6 +52,13 @@ public sealed class MainWindowViewModel : ViewModelBase
             History.ShowTask(e.TaskId);
             CurrentPage = MainPage.History;
         };
+    }
+
+    /// <summary>The window is on screen: marks what is new since the last time.</summary>
+    public void OnWindowOpened()
+    {
+        _services.NewFeatures.Open(ExternalOpen.AppVersion);
+        Convert.ShowNewMarks();
     }
 
     /// <summary>再轉一次: open the convert page on the same action with these files; the user presses 開始.</summary>

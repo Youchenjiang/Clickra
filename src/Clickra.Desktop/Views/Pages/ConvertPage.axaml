@@ -141,6 +141,21 @@
         <Style Selector="ItemsControl.compact TextBlock.cardName">
             <Setter Property="FontSize" Value="18" />
         </Style>
+        <!-- 「新」 on the card of an action that an update added (spec 4.1): quiet colours, top right corner. -->
+        <Style Selector="Border.newMark">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,14,14,0" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource Clk.ChipOn}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.newMark > TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Clk.Accent}" />
+        </Style>
         <!-- 解密 when some PDFs are protected: outlined in the accent colour (spec 4.1). -->
         <Style Selector="Button.catalogCard.suggested /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BorderBrush" Value="{DynamicResource Clk.Accent}" />
@@ -512,25 +527,32 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Classes="catalogCard" Margin="6" Tag="{Binding}"
-                                            Classes.suggested="{Binding IsSuggested}"
-                                            IsEnabled="{Binding IsEnabled}"
-                                            Opacity="{Binding CardOpacity}"
-                                            ToolTip.Tip="{Binding CardTip}"
-                                            Command="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).SelectAction}"
-                                            CommandParameter="{Binding}">
-                                        <StackPanel Classes="cardStack" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <Border Classes="catalogPlate" HorizontalAlignment="Center">
-                                                <!-- Official feature icon (assets/features, same as the context menu), 52 on a 68 plate (spec 4.1). -->
-                                                <Image Classes="cardIcon" Source="{Binding Icon}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <TextBlock Classes="cardName" Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                            <TextBlock Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}"
-                                                       FontSize="11" Classes="secondary" TextWrapping="Wrap"
-                                                       TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="148" />
-                                        </StackPanel>
-                                    </Button>
+                                    <Panel>
+                                        <Button Classes="catalogCard" Margin="6" Tag="{Binding}"
+                                                Classes.suggested="{Binding IsSuggested}"
+                                                IsEnabled="{Binding IsEnabled}"
+                                                Opacity="{Binding CardOpacity}"
+                                                ToolTip.Tip="{Binding CardTip}"
+                                                AutomationProperties.Name="{Binding SpokenName}"
+                                                Command="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).SelectAction}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Classes="cardStack" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Border Classes="catalogPlate" HorizontalAlignment="Center">
+                                                    <!-- Official feature icon (assets/features, same as the context menu), 52 on a 68 plate (spec 4.1). -->
+                                                    <Image Classes="cardIcon" Source="{Binding Icon}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <TextBlock Classes="cardName" Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}"
+                                                           FontSize="11" Classes="secondary" TextWrapping="Wrap"
+                                                           TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="148" />
+                                            </StackPanel>
+                                        </Button>
+                                        <!-- Beside the button and not inside it, so the card keeps its size (spec 4.1). -->
+                                        <Border Classes="newMark" IsVisible="{Binding IsNew}">
+                                            <TextBlock Text="{l:T ui_catalog_new}" />
+                                        </Border>
+                                    </Panel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

@@ -1,5 +1,6 @@
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Pdf.Print.Ports;
+using Clickra.Core.Modules.Sys.Updates.Application;
 
 namespace Clickra.Desktop.ViewModels;
 
@@ -17,4 +18,6 @@ public sealed record DesktopServices
     public IOfficeEngineSource? OfficeEngines { get; init; }
 
     public IExternalOpener External { get; init; } = new ExternalOpener();
+
+    public NewFeatureMarks NewFeatures { get; init; } = NewFeatureMarks.Default;
 }
