@@ -343,6 +343,7 @@
   "ui_catalog_turn_markdown_into_word": "把 Markdown 转换为 Word",
   "ui_catalog_turn_pages_or_images": "把 PDF 的页面或图片转个方向",
   "ui_catalog_turn_pdf_into_editable_slides": "把 PDF 转换为可编辑的幻灯片",
+  "ui_catalog_turn_pdf_into_markdown": "把 PDF 转换为 Markdown，图片和表格也会保留",
   "ui_catalog_turn_presentations_into_pdfs": "把演示文稿转换为 PDF",
   "ui_catalog_turn_spreadsheets_into_pdfs": "把表格转换为 PDF",
   "ui_catalog_what_do_you_want_to": "要做什么？",

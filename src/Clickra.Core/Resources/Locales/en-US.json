@@ -343,6 +343,7 @@
   "ui_catalog_turn_markdown_into_word": "Turn Markdown into Word",
   "ui_catalog_turn_pages_or_images": "Turn PDF pages or images to another direction",
   "ui_catalog_turn_pdf_into_editable_slides": "Turn PDFs into slides that can be edited",
+  "ui_catalog_turn_pdf_into_markdown": "Turn PDFs into Markdown, with pictures and tables",
   "ui_catalog_turn_presentations_into_pdfs": "Turn presentations into PDFs",
   "ui_catalog_turn_spreadsheets_into_pdfs": "Turn spreadsheets into PDFs",
   "ui_catalog_what_do_you_want_to": "What do you want to do?",

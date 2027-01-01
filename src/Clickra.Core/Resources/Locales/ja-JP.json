@@ -343,6 +343,7 @@
   "ui_catalog_turn_markdown_into_word": "Markdown を Word に変換します",
   "ui_catalog_turn_pages_or_images": "PDF のページや画像の向きを変える",
   "ui_catalog_turn_pdf_into_editable_slides": "PDF を編集できるスライドに変換します",
+  "ui_catalog_turn_pdf_into_markdown": "PDF を図や表も含めて Markdown に変換します",
   "ui_catalog_turn_presentations_into_pdfs": "プレゼンテーションを PDF に変換します",
   "ui_catalog_turn_spreadsheets_into_pdfs": "ブックを PDF に変換します",
   "ui_catalog_what_do_you_want_to": "何をしますか？",

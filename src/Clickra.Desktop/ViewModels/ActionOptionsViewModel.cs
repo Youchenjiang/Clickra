@@ -145,7 +145,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public bool IsMarkdown => _command is "md2pdf" or "md2word";
     public bool IsMarkdownPdf => _command == "md2pdf";
     public bool IsPrint => _command == "print-pdf";
-    public bool IsOffice => _command is "word2pdf" or "excel2pdf" or "ppt2pdf" or "word2md" or "img2pdf";
+    public bool IsOffice => _command is "word2pdf" or "excel2pdf" or "ppt2pdf" or "word2md" or "pdf2md" or "img2pdf";
 
 
     // ----- 設為預設值 (spec 4.9): one button at the right of the action's title row, for the whole card -----
