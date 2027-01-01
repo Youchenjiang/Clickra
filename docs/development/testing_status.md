@@ -64,6 +64,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 沒有自動測試：真正的 Word，以及用 LibreOffice 開啟舊的 `.doc`（開發時在 Linux 手動試過）。
 - Word 轉 Markdown（2026-12-30，`feat/word-to-markdown`）：`TestSuite.WordToMarkdown` 把包含 Markdown 每一種內容的檔案以四種範本轉成 Word 再轉回來，逐行比對；另外檢查清單、編號、標題、表格、公式、程式碼、欄位、註腳、圖片與看起來像 Markdown 的文字，以及 `.doc`、有密碼與壞掉的檔案。`TestSuite.MarkdownInlineText` 檢查轉 PDF 與 Word 時不會少字。`verify_cli_parity.py` 在三個系統用打包好的命令列轉過去再轉回來。
   - 沒有自動測試：真正的 Word 存出的檔案，以及用 LibreOffice 開啟舊的 `.doc`（開發時在 Linux 手動試過）。
+- 旋轉、翻轉與裁切（2027-01-01，`feat/rotate-flip-crop`）：`TestSuite.ImageEdits` 逐點比對轉過與裁過的圖片、手機直拍照片的方向、留下與拿掉的照片資料、各種格式與動畫，以及框的計算；`TestSuite.Rotate` 檢查 PDF 每一頁的方向、文字與書籤、有密碼的檔案，以及和圖片一起選；`TestSuite.RotateAndCrop`（桌面）用滑鼠與鍵盤拖曳框、一次多張、主視窗與精簡視窗都真的裁出檔案。`verify_cli_parity.py` 在三個系統用打包好的命令列實際轉換。
+  - 沒有自動測試：真的相機與手機照片、HEIC 照片，以及在檔案總管按右鍵。
 - 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
@@ -118,6 +120,10 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - Markdown 轉成的 Word 檔（含註腳、連結與核取方塊）用 Word 開啟時沒有要求修復。
   - 用 Word 改幾個字存檔，再轉回 Markdown，程式碼語言、圖片與分隔線還在。
   - 幾份自己平常寫的 `.docx` 與一份 `.doc`，轉出的標題、清單與表格合理。
+- **旋轉與裁切**（[rotate_and_crop_plan.md](../specs/rotate_and_crop_plan.md)）：在 Windows 試：
+  - 對一張手機直拍的照片與一份 PDF 一起按右鍵，只出現三項旋轉；只選照片時六項都在。
+  - 轉過的照片在「相片」裡方向正確，內容裡的拍攝日期還在。
+  - 在框選畫面用滑鼠拖曳四邊、四角與框內，裁出來的範圍和畫面一樣。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。
