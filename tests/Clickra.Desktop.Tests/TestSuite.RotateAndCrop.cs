@@ -165,11 +165,11 @@ static partial class TestSuite
         await WaitUntilAsync(() => crop.HasPreview, ct);
 
         crop.RatioIndex = 2; // square
-        Assert.Equal(new AreaFrame(10, 0, 30, 20), crop.Frame!.Value);
+        Assert.Equal(new AreaFrame(10, 0, 30, 20), crop.Frame!);
         crop.RatioIndex = 1; // like the picture
-        Assert.Equal(2.0, crop.Ratio!.Value);
+        Assert.Equal(2.0, crop.Ratio);
         crop.RatioIndex = 0;
-        Assert.True(crop.Ratio is null && crop.HasFrame, "Any shape: the frame stays as it is.");
+        Assert.True(crop.Ratio == 0 && crop.HasFrame, "Any shape: the frame stays as it is.");
         crop.Close();
     }));
 
@@ -196,7 +196,7 @@ static partial class TestSuite
             }
             void Expect(AreaFrame expected, string step)
             {
-                AreaFrame frame = selector.Frame ?? default;
+                AreaFrame frame = selector.Frame ?? new AreaFrame(0, 0, 0, 0);
                 double off = new[] { frame.Left - expected.Left, frame.Top - expected.Top, frame.Right - expected.Right, frame.Bottom - expected.Bottom }
                     .Max(Math.Abs);
                 Assert.True(off < 0.3, $"{step}: expected {expected}, got {selector.Frame}.");
@@ -214,7 +214,7 @@ static partial class TestSuite
 
             window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
             Expect(new AreaFrame(3, 2, 9, 8), "An arrow key");
-            selector.Ratio = null;
+            selector.Ratio = 0;
             window.KeyPress(Key.Down, RawInputModifiers.Shift, PhysicalKey.ArrowDown, null);
             Expect(new AreaFrame(3, 2, 9, 9), "An arrow key with Shift");
         }

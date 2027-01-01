@@ -27,7 +27,7 @@ internal static class JpegMetadata
     private static ReadOnlySpan<byte> ColorProfile => "ICC_PROFILE\0"u8;
     private static ReadOnlySpan<byte> Photoshop => "Photoshop 3.0\0"u8;
 
-    private readonly record struct Segment(byte Marker, int Start, int End)
+    private sealed record Segment(byte Marker, int Start, int End)
     {
         public ReadOnlySpan<byte> Data(byte[] file) => file.AsSpan(Start + HeaderSize, End - Start - HeaderSize);
     }
@@ -42,10 +42,10 @@ internal static class JpegMetadata
         bool keepsColors = HasSameColorModel(source, theirs);
         using var output = new MemoryStream(edited.Length + ours[^1].End);
         output.Write([0xFF, StartOfImage]);
-        Segment resolution = theirs.Find(segment => IsJfif(source, segment));
-        if (resolution.End > 0)
+        Segment? resolution = theirs.Find(segment => IsJfif(source, segment));
+        if (resolution is not null)
             WriteSegment(output, App0, UpdateResolution(resolution.Data(source), change));
-        else if (ours.Find(segment => IsJfif(edited, segment)) is { End: > 0 } own)
+        else if (ours.Find(segment => IsJfif(edited, segment)) is { } own)
             WriteSegment(output, App0, own.Data(edited));
 
         foreach (Segment segment in theirs)
@@ -62,8 +62,8 @@ internal static class JpegMetadata
     /// <summary>How the camera stored the picture turned, from 1 (not at all) to 8.</summary>
     public static int ReadOrientation(byte[] source)
     {
-        Segment exif = ReadSegments(source).Find(segment => segment.Marker == App1 && segment.Data(source).StartsWith(Exif));
-        return exif.End > 0 ? ExifEditor.ReadOrientation(exif.Data(source)[Exif.Length..]) : 1;
+        Segment? exif = ReadSegments(source).Find(segment => segment.Marker == App1 && segment.Data(source).StartsWith(Exif));
+        return exif is not null ? ExifEditor.ReadOrientation(exif.Data(source)[Exif.Length..]) : 1;
     }
 
     /// <summary>A quality close to the one the picture was saved with, so turning it neither blurs nor bloats it.</summary>

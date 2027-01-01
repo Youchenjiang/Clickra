@@ -23,8 +23,8 @@ public sealed class AreaSelector : Control
         AvaloniaProperty.Register<AreaSelector, double>(nameof(PictureHeight));
     public static readonly StyledProperty<AreaFrame?> FrameProperty =
         AvaloniaProperty.Register<AreaSelector, AreaFrame?>(nameof(Frame), defaultBindingMode: BindingMode.TwoWay);
-    public static readonly StyledProperty<double?> RatioProperty =
-        AvaloniaProperty.Register<AreaSelector, double?>(nameof(Ratio));
+    public static readonly StyledProperty<double> RatioProperty =
+        AvaloniaProperty.Register<AreaSelector, double>(nameof(Ratio));
     public static readonly StyledProperty<IBrush?> AccentProperty =
         AvaloniaProperty.Register<AreaSelector, IBrush?>(nameof(Accent));
 
@@ -68,10 +68,11 @@ public sealed class AreaSelector : Control
     /// <summary>In units of the picture; null while everything is kept.</summary>
     public AreaFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
 
-    /// <summary>Width ÷ height the frame keeps, or null for any shape.</summary>
-    public double? Ratio { get => GetValue(RatioProperty); set => SetValue(RatioProperty, value); }
+    /// <summary>Width ÷ height the frame keeps, or 0 for any shape.</summary>
+    public double Ratio { get => GetValue(RatioProperty); set => SetValue(RatioProperty, value); }
     public IBrush? Accent { get => GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
 
+    private double? Shape => Ratio > 0 ? Ratio : null;
     private bool HasPicture => Picture is not null && PictureWidth > 0 && PictureHeight > 0;
     private AreaFrame Shown => Frame ?? AreaFrame.Whole(PictureWidth, PictureHeight);
 
@@ -206,10 +207,10 @@ public sealed class AreaSelector : Control
         bool isClick = Math.Abs(at.X - _start.X) < ShortestDrag && Math.Abs(at.Y - _start.Y) < ShortestDrag;
         SetCurrentValue(FrameProperty, _dragging switch
         {
-            Dragging.Edges => before.Resize(_edges, to.X, to.Y, Ratio, PictureWidth, PictureHeight),
+            Dragging.Edges => before.Resize(_edges, to.X, to.Y, Shape, PictureWidth, PictureHeight),
             Dragging.Frame => before.Move(to.X - from.X, to.Y - from.Y, PictureWidth, PictureHeight),
             _ when isClick => _before,
-            _ => AreaFrame.Draw(from.X, from.Y, to.X, to.Y, Ratio, PictureWidth, PictureHeight),
+            _ => AreaFrame.Draw(from.X, from.Y, to.X, to.Y, Shape, PictureWidth, PictureHeight),
         });
         e.Handled = true;
     }
@@ -262,7 +263,7 @@ public sealed class AreaSelector : Control
         double step = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 ? LargeStep : 1;
         AreaFrame frame = Shown;
         AreaFrame changed = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            ? frame.Resize(x != 0 ? AreaEdges.Right : AreaEdges.Bottom, frame.Right + x * step, frame.Bottom + y * step, Ratio, PictureWidth, PictureHeight)
+            ? frame.Resize(x != 0 ? AreaEdges.Right : AreaEdges.Bottom, frame.Right + x * step, frame.Bottom + y * step, Shape, PictureWidth, PictureHeight)
             : frame.Move(x * step, y * step, PictureWidth, PictureHeight);
         SetCurrentValue(FrameProperty, changed);
         e.Handled = true;

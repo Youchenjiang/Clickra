@@ -213,17 +213,17 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
         set
         {
             _ratio = Math.Clamp(value, 0, RatioChoices.Count - 1);
-            if (Ratio is { } ratio && Current is { Width: > 0 } picture)
+            if (Ratio is > 0 and var ratio && Current is { Width: > 0 } picture)
                 Frame = (picture.Frame ?? AreaFrame.Whole(picture.Width, picture.Height)).Fit(ratio);
             Notify(nameof(RatioIndex), nameof(Ratio));
         }
     }
 
-    /// <summary>Width ÷ height the frame keeps, or null when it can have any shape.</summary>
-    public double? Ratio => _ratio switch
+    /// <summary>Width ÷ height the frame keeps, or 0 when it can have any shape.</summary>
+    public double Ratio => _ratio switch
     {
-        0 => null,
-        1 => PictureHeight > 0 ? PictureWidth / PictureHeight : null,
+        0 => 0,
+        1 => PictureHeight > 0 ? PictureWidth / PictureHeight : 0,
         _ => FixedRatios[_ratio - 2],
     };
 
@@ -284,7 +284,7 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
         // A shared frame is given for a picture that was opened, because only those have a known size.
         IEnumerable<Picture> sources = _sharesArea ? _pictures.Where(picture => picture.Width > 0).Take(1) : Framed;
         return ImageCropOptions.Create(sources.Select(picture => CropArea.FromShare(
-            picture.Frame!.Value.ToPixels(picture.Width, picture.Height), picture.Width, picture.Height)));
+            picture.Frame!.ToPixels(picture.Width, picture.Height), picture.Width, picture.Height)));
     }
 
     private void NotifyFrame() => Notify(nameof(Frame), nameof(HasFrame), nameof(Hint), nameof(Ratio), nameof(IsReady), nameof(StartText));

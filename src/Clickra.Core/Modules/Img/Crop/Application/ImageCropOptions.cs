@@ -20,7 +20,7 @@ public static class ImageCropOptions
         var areas = new List<CropArea>();
         foreach (string part in text.Split(Separator))
         {
-            if (!CropArea.TryParse(part, out CropArea area))
+            if (!CropArea.TryParse(part, out CropArea? area))
                 return null;
             areas.Add(area);
         }

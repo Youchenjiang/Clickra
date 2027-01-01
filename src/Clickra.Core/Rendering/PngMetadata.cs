@@ -15,7 +15,7 @@ internal static class PngMetadata
     private static readonly string[] Described =
         ["gAMA", "cHRM", "sRGB", "iCCP", "cICP", "pHYs", "tEXt", "zTXt", "iTXt", "tIME", "eXIf"];
 
-    private readonly record struct Chunk(string Type, int Start, int End)
+    private sealed record Chunk(string Type, int Start, int End)
     {
         public ReadOnlySpan<byte> Data(byte[] file) => file.AsSpan(Start + 8, End - Start - FrameSize);
     }

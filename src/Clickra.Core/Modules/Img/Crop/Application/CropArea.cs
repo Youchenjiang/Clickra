@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Clickra.Core.Rendering;
 
@@ -7,7 +8,7 @@ namespace Clickra.Core.Modules.Img.Crop.Application;
 /// The part of a picture to keep, written as "left,top,width,height". Each number counts pixels, or is a share of
 /// the picture when it ends in %, so one text can describe the same part of pictures of any size.
 /// </summary>
-public readonly record struct CropArea(CropLength Left, CropLength Top, CropLength Width, CropLength Height)
+public sealed record CropArea(CropLength Left, CropLength Top, CropLength Width, CropLength Height)
 {
     private const char Separator = ',';
 
@@ -18,9 +19,9 @@ public readonly record struct CropArea(CropLength Left, CropLength Top, CropLeng
         CropLength.Share(area.Width, width),
         CropLength.Share(area.Height, height));
 
-    public static bool TryParse(string? text, out CropArea area)
+    public static bool TryParse(string? text, [NotNullWhen(true)] out CropArea? area)
     {
-        area = default;
+        area = null;
         string[] parts = (text ?? "").Split(Separator, StringSplitOptions.TrimEntries);
         if (parts.Length != 4
             || !CropLength.TryParse(parts[0], out CropLength left)

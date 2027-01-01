@@ -15,7 +15,7 @@ public enum AreaEdges
 /// A frame someone draws on a picture or a page, measured in that picture's own units. It never leaves the
 /// picture, and can keep a fixed shape while it is resized.
 /// </summary>
-public readonly record struct AreaFrame(double Left, double Top, double Right, double Bottom)
+public sealed record AreaFrame(double Left, double Top, double Right, double Bottom)
 {
     private const double Smallest = 1;
 

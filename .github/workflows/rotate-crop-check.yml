@@ -51,7 +51,7 @@ jobs:
         run: |
           git fetch origin test/rotate-flip-crop --depth 1
           git checkout -B out FETCH_HEAD
-          rm -rf crop-shots && mkdir crop-shots && cp tmp/crop-shots/*.png crop-shots/
-          git add -f crop-shots
+          rm -rf docs/crop-shots && mkdir -p docs/crop-shots && cp tmp/crop-shots/*.png docs/crop-shots/
+          git add -f docs/crop-shots
           git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "test: pictures of the new screens"
           git push origin HEAD:test/rotate-flip-crop
