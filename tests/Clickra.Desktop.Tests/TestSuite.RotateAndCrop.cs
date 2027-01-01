@@ -187,7 +187,7 @@ static partial class TestSuite
             Dispatcher.UIThread.RunJobs();
             Rect picture = selector.PictureBounds;
             Point At(double x, double y) => selector.TranslatePoint(
-                new Point(picture.X + picture.Width * x / 40, picture.Y + picture.Height * y / 20), window).Value;
+                new Point(picture.X + picture.Width * x / 40, picture.Y + picture.Height * y / 20), window) ?? default;
             void Drag(Point from, Point to)
             {
                 window.MouseDown(from, MouseButton.Left, RawInputModifiers.None);
