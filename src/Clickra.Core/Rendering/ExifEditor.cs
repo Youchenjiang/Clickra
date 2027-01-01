@@ -38,10 +38,11 @@ internal static class ExifEditor
                 case Width: block.WriteNumber(entry, change.Width); break;
                 case Height: block.WriteNumber(entry, change.Height); break;
                 case DetailsPointer: UpdateDetails(block, block.Read32(entry + 8), change); break;
+                default: break; // camera, date and place stay as they are
             }
         }
         RemovePreview(block, (int)main + 2 + entries.Length * EntrySize);
-        return block.Bytes;
+        return block.GetBytes();
     }
 
     /// <summary>How the picture is stored turned, from 1 (not at all) to 8; 1 as well when the block does not say.</summary>
@@ -63,6 +64,7 @@ internal static class ExifEditor
                 case DetailsHeight: block.WriteNumber(entry, change.Height); break;
                 // Some cameras hide another preview of the whole picture in their own notes.
                 case MakerNote when change.RemovesPixels: block.Erase(block.Read32(entry + 8), block.Read32(entry + 4)); break;
+                default: break;
             }
         }
     }
@@ -81,6 +83,7 @@ internal static class ExifEditor
             {
                 case PreviewOffset: start = block.Read32(entry + 8); break;
                 case PreviewLength: length = block.Read32(entry + 8); break;
+                default: break;
             }
         }
         block.Erase(start, length);
@@ -89,27 +92,28 @@ internal static class ExifEditor
 
     private sealed class Block(byte[] bytes)
     {
+        private readonly byte[] _bytes = bytes;
         private readonly bool _littleEndian = bytes.AsSpan().StartsWith("II"u8);
 
-        public byte[] Bytes { get; } = bytes;
+        public bool IsTiff => _bytes.Length >= 8 && (_littleEndian || _bytes.AsSpan().StartsWith("MM"u8)) && Read16(2) == 42;
 
-        public bool IsTiff => Bytes.Length >= 8 && (_littleEndian || Bytes.AsSpan().StartsWith("MM"u8)) && Read16(2) == 42;
+        public byte[] GetBytes() => _bytes;
 
         public ushort Read16(int at) => _littleEndian
-            ? BinaryPrimitives.ReadUInt16LittleEndian(Bytes.AsSpan(at))
-            : BinaryPrimitives.ReadUInt16BigEndian(Bytes.AsSpan(at));
+            ? BinaryPrimitives.ReadUInt16LittleEndian(_bytes.AsSpan(at))
+            : BinaryPrimitives.ReadUInt16BigEndian(_bytes.AsSpan(at));
 
         public uint Read32(int at) => _littleEndian
-            ? BinaryPrimitives.ReadUInt32LittleEndian(Bytes.AsSpan(at))
-            : BinaryPrimitives.ReadUInt32BigEndian(Bytes.AsSpan(at));
+            ? BinaryPrimitives.ReadUInt32LittleEndian(_bytes.AsSpan(at))
+            : BinaryPrimitives.ReadUInt32BigEndian(_bytes.AsSpan(at));
 
         /// <summary>Where each entry of a directory starts, or null when the directory does not fit in the block.</summary>
         public int[]? ReadEntries(uint offset)
         {
-            if (offset < 8 || offset + 2L > Bytes.Length)
+            if (offset < 8 || offset + 2L > _bytes.Length)
                 return null;
             int count = Read16((int)offset);
-            return offset + 2L + count * EntrySize + sizeof(uint) > Bytes.Length
+            return offset + 2L + count * EntrySize + sizeof(uint) > _bytes.Length
                 ? null
                 : Enumerable.Range(0, count).Select(index => (int)offset + 2 + index * EntrySize).ToArray();
         }
@@ -119,7 +123,7 @@ internal static class ExifEditor
         {
             const ushort shortNumber = 3;
             const ushort longNumber = 4;
-            Span<byte> target = Bytes.AsSpan(entry + 8, sizeof(uint));
+            Span<byte> target = _bytes.AsSpan(entry + 8, sizeof(uint));
             switch (Read16(entry + 2))
             {
                 case shortNumber:
@@ -131,13 +135,15 @@ internal static class ExifEditor
                     if (_littleEndian) BinaryPrimitives.WriteUInt32LittleEndian(target, (uint)value);
                     else BinaryPrimitives.WriteUInt32BigEndian(target, (uint)value);
                     break;
+                default:
+                    break; // a size is never stored in any other way
             }
         }
 
         public void Erase(uint start, uint length)
         {
-            if (start < Bytes.Length)
-                Bytes.AsSpan((int)start, (int)Math.Min(length, Bytes.Length - start)).Clear();
+            if (start < _bytes.Length)
+                _bytes.AsSpan((int)start, (int)Math.Min(length, _bytes.Length - start)).Clear();
         }
     }
 }
