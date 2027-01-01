@@ -138,25 +138,19 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
         string problem = Strings.T("ui_crop_cant_open_this_image");
         Bitmap? bitmap = null;
         (int Width, int Height) size = default;
+        // When opening fails, the sentence above says what the person can act on; running the action logs the cause.
         await Task.Run(() =>
         {
-            try
+            if (ImagePreviewQuery.HasSeveralPictures(picture.Path))
             {
-                if (ImagePreviewQuery.HasSeveralPictures(picture.Path))
-                {
-                    problem = Strings.F("error_image_several_pictures", ("name", Path.GetFileName(picture.Path)));
-                    return;
-                }
-                ImagePreview preview = ImagePreviewQuery.Load(picture.Path, PreviewSide);
-                using var png = new MemoryStream(preview.Png);
-                bitmap = new Bitmap(png);
-                size = (preview.Width, preview.Height);
+                problem = Strings.F("error_image_several_pictures", ("name", Path.GetFileName(picture.Path)));
+                return;
             }
-            catch (Exception)
-            {
-                // The sentence above says what the person can act on; running the action logs the cause.
-            }
-        }, CancellationToken.None);
+            ImagePreview preview = ImagePreviewQuery.Load(picture.Path, PreviewSide);
+            using var png = new MemoryStream(preview.Png);
+            bitmap = new Bitmap(png);
+            size = (preview.Width, preview.Height);
+        }, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
         Dispatcher.UIThread.Post(() =>
         {
@@ -250,14 +244,9 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
     private async Task CompareSizesAsync(IReadOnlyList<string> files, CancellationToken cancellationToken)
     {
         bool same = false;
-        try
-        {
-            same = await Task.Run(() => ImagePreviewQuery.HaveSameSize(files, cancellationToken), cancellationToken);
-        }
-        catch (Exception)
-        {
-            // A file that cannot be read keeps its own message; the others get a frame each.
-        }
+        // A file that cannot be read keeps its own message; the others get a frame each.
+        await Task.Run(() => { same = ImagePreviewQuery.HaveSameSize(files, cancellationToken); }, cancellationToken)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
         Dispatcher.UIThread.Post(() =>
         {
