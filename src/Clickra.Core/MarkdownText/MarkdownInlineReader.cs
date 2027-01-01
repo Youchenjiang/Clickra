@@ -4,7 +4,7 @@ using Markdig.Extensions.Mathematics;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax.Inlines;
 
-namespace Clickra.Core.Modules.Doc.Shared.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>Reads the parsed content of a paragraph into pieces with their complete format.</summary>
 internal sealed class MarkdownInlineReader

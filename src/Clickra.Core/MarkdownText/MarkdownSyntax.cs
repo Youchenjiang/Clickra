@@ -2,7 +2,7 @@ using Markdig;
 using Markdig.Extensions.ListExtras;
 using Markdig.Syntax;
 
-namespace Clickra.Core.Modules.Doc.Shared.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>The Markdown that Clickra reads. Every conversion from and to Markdown uses this one definition.</summary>
 internal static class MarkdownSyntax

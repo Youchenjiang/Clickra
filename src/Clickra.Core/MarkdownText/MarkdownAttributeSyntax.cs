@@ -5,7 +5,7 @@ using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Renderers;
 
-namespace Clickra.Core.Modules.Doc.Shared.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>
 /// Takes braces for attributes only when they look like some, as in {#id .name width=50%}. Any other word in braces,

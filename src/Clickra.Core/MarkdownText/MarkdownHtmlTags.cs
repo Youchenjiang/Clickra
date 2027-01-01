@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
-namespace Clickra.Core.Modules.Doc.Shared.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>HTML tags for formats that Markdown has no sign for, or that its signs cannot express at that place.</summary>
 internal static class MarkdownHtmlTags

@@ -1,8 +1,7 @@
-using Clickra.Core.Modules.Doc.Shared.Processing;
 
-namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;
+namespace Clickra.Core.MarkdownText;
 
-/// <summary>A part of a document as Markdown knows it, without the look it has in Word.</summary>
+/// <summary>A part of a document as Markdown knows it, without the look it has on a page.</summary>
 internal interface IDocumentBlock;
 
 internal sealed record HeadingPart(int Level, IReadOnlyList<MarkdownInlinePiece> Content) : IDocumentBlock;
@@ -39,14 +38,12 @@ internal enum ColumnAlignment
     Right
 }
 
-/// <summary>Everything read from a Word document.</summary>
+/// <summary>A whole document, ready to be written as Markdown.</summary>
 /// <param name="Notes">Footnotes and endnotes, in the order of their marks in the text.</param>
 /// <param name="FrontMatter">Settings from the start of the Markdown file that the document was made from.</param>
 /// <param name="Anchors">Addresses of headings, by the bookmarks that links in the document lead to.</param>
-/// <param name="HasLostContent">Whether the document has charts or diagrams, which are not pictures or text.</param>
-internal sealed record WordContent(
+internal record MarkdownContent(
     IReadOnlyList<IDocumentBlock> Blocks,
     IReadOnlyList<IReadOnlyList<IDocumentBlock>> Notes,
     string? FrontMatter,
-    IReadOnlyDictionary<string, string> Anchors,
-    bool HasLostContent);
+    IReadOnlyDictionary<string, string> Anchors);

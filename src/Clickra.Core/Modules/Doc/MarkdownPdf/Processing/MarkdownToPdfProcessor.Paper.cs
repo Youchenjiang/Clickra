@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;

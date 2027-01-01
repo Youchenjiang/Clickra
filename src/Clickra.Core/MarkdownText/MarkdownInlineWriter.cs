@@ -1,10 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Clickra.Core.Modules.Doc.Shared.Processing;
 using Markdig.Extensions.Footnotes;
 using Markdig.Syntax;
 
-namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>Where a line of text goes, which decides how it shows a new line.</summary>
 internal enum InlinePlace

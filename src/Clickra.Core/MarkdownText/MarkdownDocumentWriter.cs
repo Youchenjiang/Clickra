@@ -1,6 +1,5 @@
-using Clickra.Core.Modules.Doc.Shared.Processing;
 
-namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>Writes the content of a document as a Markdown file.</summary>
 internal sealed class MarkdownDocumentWriter
@@ -12,7 +11,7 @@ internal sealed class MarkdownDocumentWriter
 
     private MarkdownDocumentWriter(IReadOnlyDictionary<string, string> anchors) => _anchors = anchors;
 
-    public static string Write(WordContent content)
+    public static string Write(MarkdownContent content)
     {
         var writer = new MarkdownDocumentWriter(content.Anchors);
         var parts = new List<string>();

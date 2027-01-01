@@ -1,3 +1,4 @@
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 using System;
 using System.Collections.Generic;

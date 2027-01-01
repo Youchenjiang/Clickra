@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Markdig.Syntax;
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Processors;
 
 namespace Clickra.Core.Modules.Doc.Shared.Processing;

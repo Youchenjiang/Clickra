@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Clickra.Core.MarkdownText;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;

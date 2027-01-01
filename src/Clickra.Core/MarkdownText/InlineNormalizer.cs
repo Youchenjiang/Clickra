@@ -1,7 +1,6 @@
 using System.Text;
-using Clickra.Core.Modules.Doc.Shared.Processing;
 
-namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>
 /// Prepares the pieces of a paragraph for Markdown. In Word a bold stretch can begin or end with a space, or between

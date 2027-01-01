@@ -1,4 +1,4 @@
-namespace Clickra.Core.Modules.Doc.Shared.Processing;
+namespace Clickra.Core.MarkdownText;
 
 /// <summary>Formats that a piece of text can have at the same time.</summary>
 [Flags]

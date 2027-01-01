@@ -1,4 +1,4 @@
-using Clickra.Core.Modules.Doc.Shared.Processing;
+using Clickra.Core.MarkdownText;
 
 namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;
 

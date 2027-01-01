@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO.Compression;
 using System.Linq;
 using System.Xml.Linq;
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 using Markdig.Extensions.Footnotes;
 using Markdig.Syntax;
