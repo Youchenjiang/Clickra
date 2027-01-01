@@ -317,6 +317,7 @@
   "ui_catalog_make_images_smaller": "把圖片壓縮成較小的檔案",
   "ui_catalog_make_pdfs_smaller": "把檔案壓縮成較小的 PDF",
   "ui_catalog_merge": "合併",
+  "ui_catalog_new": "新",
   "ui_catalog_print": "列印",
   "ui_catalog_put_these_images_into_one": "把這些圖片合成一份 PDF",
   "ui_catalog_remove_the_password_or_usage": "移除密碼或使用限制",
@@ -820,8 +821,11 @@
   "ui_settings_about_github_project": "GitHub 專案頁",
   "ui_settings_about_send_a_problem_report": "寄送問題回報",
   "ui_settings_about_view_log": "查看日誌",
+  "ui_settings_about_whats_new": "更新內容",
   "ui_settings_behavior_ask_every_time_default": "每次詢問（預設）",
   "ui_settings_behavior_behavior": "行為",
+  "ui_settings_behavior_check_for_updates": "啟動時檢查有沒有新版",
+  "ui_settings_behavior_check_for_updates_note": "只向 GitHub 查詢最新的版本號碼",
   "ui_settings_behavior_dont_show_a_window_when": "從右鍵選單執行時不顯示視窗",
   "ui_settings_behavior_notify_me_when_processing_is": "處理完成時通知我",
   "ui_settings_behavior_stop": "取消工作",
@@ -921,5 +925,7 @@
   "ui_tray_processing_n_of_total": "處理中 {percent}%（第 {current}/{total} 個）",
   "ui_tray_show_window": "顯示視窗",
   "ui_tray_tooltip": "搞定啦：{text}",
-  "ui_turn_direction": "方向"
+  "ui_turn_direction": "方向",
+  "ui_update_available": "有新版 {version}",
+  "ui_update_open_download_page": "開啟下載頁"
 }

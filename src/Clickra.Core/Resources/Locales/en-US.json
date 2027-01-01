@@ -317,6 +317,7 @@
   "ui_catalog_make_images_smaller": "Make images smaller",
   "ui_catalog_make_pdfs_smaller": "Make PDFs smaller",
   "ui_catalog_merge": "Merge",
+  "ui_catalog_new": "New",
   "ui_catalog_print": "Print",
   "ui_catalog_put_these_images_into_one": "Put these images into one PDF",
   "ui_catalog_remove_the_password_or_usage": "Remove the password or usage restrictions",
@@ -820,8 +821,11 @@
   "ui_settings_about_github_project": "GitHub project",
   "ui_settings_about_send_a_problem_report": "Report a problem",
   "ui_settings_about_view_log": "View log",
+  "ui_settings_about_whats_new": "What's new",
   "ui_settings_behavior_ask_every_time_default": "Ask every time (default)",
   "ui_settings_behavior_behavior": "Behavior",
+  "ui_settings_behavior_check_for_updates": "Check for a new version at startup",
+  "ui_settings_behavior_check_for_updates_note": "Only asks GitHub for the latest version number",
   "ui_settings_behavior_dont_show_a_window_when": "Don't show a window when run from the right-click menu",
   "ui_settings_behavior_notify_me_when_processing_is": "Notify me when processing is done",
   "ui_settings_behavior_stop": "Cancel task",
@@ -921,5 +925,7 @@
   "ui_tray_processing_n_of_total": "Processing {percent}% ({current} of {total})",
   "ui_tray_show_window": "Show window",
   "ui_tray_tooltip": "Clickra: {text}",
-  "ui_turn_direction": "Direction"
+  "ui_turn_direction": "Direction",
+  "ui_update_available": "Version {version} is available",
+  "ui_update_open_download_page": "Open the download page"
 }
