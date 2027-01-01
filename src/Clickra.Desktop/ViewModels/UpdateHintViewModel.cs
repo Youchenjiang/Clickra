@@ -12,6 +12,7 @@ namespace Clickra.Desktop.ViewModels;
 public sealed class UpdateHintViewModel(DesktopServices services) : ViewModelBase
 {
     private string? _newVersion;
+    private int _newestCheck;
 
     /// <summary>Whether this system needs the hint, and the setting that turns it off.</summary>
     public static bool IsNeededOn(DesktopPlatform platform) => platform is DesktopPlatform.MacOS or DesktopPlatform.Linux;
@@ -23,7 +24,9 @@ public sealed class UpdateHintViewModel(DesktopServices services) : ViewModelBas
     /// <summary>Asks once whether there is a newer version. Goes online only where it is needed and allowed.</summary>
     public async Task CheckAsync()
     {
+        int check = ++_newestCheck;
         string? found = IsAllowed ? await services.Releases.FindNewerAsync(ExternalOpen.AppVersion) : null;
+        if (check != _newestCheck) return; // a later check has the answer
         _newVersion = IsAllowed ? found : null; // it may have been turned off while waiting
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(IsVisible));
