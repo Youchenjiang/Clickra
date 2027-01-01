@@ -25,8 +25,10 @@ public sealed class ReleaseCheck(Func<HttpMessageHandler>? createHandler = null)
         try
         {
             // The forward is the answer, so it is read and not followed.
-            using var client = new HttpClient(createHandler?.Invoke() ?? new HttpClientHandler { AllowAutoRedirect = false });
-            client.Timeout = LongestWait;
+            using var client = new HttpClient(createHandler?.Invoke() ?? new HttpClientHandler { AllowAutoRedirect = false })
+            {
+                Timeout = LongestWait,
+            };
             using var request = new HttpRequestMessage(HttpMethod.Head, LatestReleaseUrl);
             request.Headers.UserAgent.ParseAdd("Clickra");
             using HttpResponseMessage response = await client.SendAsync(request).ConfigureAwait(false);
