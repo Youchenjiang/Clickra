@@ -10,8 +10,8 @@ This document specifies the architectural conventions for capability modules in 
 In accordance with [module_architecture_unification_manifesto.md](../architecture/spec/module_architecture_unification_manifesto.md), Clickra capability modules are structured under five primary domain directories in `src/Clickra.Core/Modules/<Domain>/<Capability>/`:
 - `Doc/`: Word, Excel, Ppt, MarkdownPdf, MarkdownWord, WordMarkdown, ChineseText, and Shared (Office/Markdown helpers)
 - `File/`: BatchRename, Classification
-- `Img/`: Compression, FormatConvert, Merge, Stitch, ToPdf, and Shared
-- `Pdf/`: Compression, Decrypt, Merge, Print, Split, ToImage, ToPptx, Translation
+- `Img/`: Compression, Crop, FormatConvert, Merge, Stitch, ToPdf, Turn, and Shared
+- `Pdf/`: Compression, Decrypt, Merge, Print, Rotate, Split, ToImage, ToPptx, Translation
 - `Sys/`: HistoryTasks, Settings
 
 ```text

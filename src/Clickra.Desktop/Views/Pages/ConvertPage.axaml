@@ -807,6 +807,10 @@
                                     <StackPanel Classes="optGap" Spacing="6" IsVisible="{Binding Options.IsTurn}">
                                         <TextBlock Classes="optLabel" Text="{l:T ui_turn_direction}" />
                                         <ListBox Classes="segmented compact" HorizontalAlignment="Left" SelectedIndex="{Binding Options.TurnIndex, Mode=TwoWay}">
+                                            <!-- As wide as each name needs: some are long in English. -->
+                                            <ListBox.ItemsPanel>
+                                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                            </ListBox.ItemsPanel>
                                             <ListBoxItem Content="{l:T cmd_rotate_right}" />
                                             <ListBoxItem Content="{l:T cmd_rotate_left}" />
                                             <ListBoxItem Content="{l:T cmd_rotate_180}" />

@@ -196,12 +196,13 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
     public bool HasFrame => Frame is not null;
     public void ClearFrame() => Frame = null;
 
-    public string SizeText
+    /// <summary>How to draw a frame, and then how much it keeps.</summary>
+    public string Hint
     {
         get
         {
-            if (Current is not { Width: > 0 } picture) return "";
-            PixelArea area = (picture.Frame ?? AreaFrame.Whole(picture.Width, picture.Height)).ToPixels(picture.Width, picture.Height);
+            if (Current is not { Width: > 0, Frame: { } frame } picture) return Strings.T("ui_crop_drag_to_choose");
+            PixelArea area = frame.ToPixels(picture.Width, picture.Height);
             return Strings.F("ui_crop_size", ("width", area.Width), ("height", area.Height));
         }
     }
@@ -286,7 +287,7 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
             picture.Frame!.Value.ToPixels(picture.Width, picture.Height), picture.Width, picture.Height)));
     }
 
-    private void NotifyFrame() => Notify(nameof(Frame), nameof(HasFrame), nameof(SizeText), nameof(Ratio), nameof(IsReady), nameof(StartText));
+    private void NotifyFrame() => Notify(nameof(Frame), nameof(HasFrame), nameof(Hint), nameof(Ratio), nameof(IsReady), nameof(StartText));
 
     private void Notify(params string[] names)
     {

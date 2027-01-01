@@ -92,6 +92,9 @@ static partial class TestSuite
         Assert.Equal(RotateCard, convert.SelectedAction.Command);
         Assert.Equal(1, convert.Options.TurnIndex);
         Assert.True(!convert.Options.CanFlip && convert.CanStart, "Pages cannot be flipped.");
+        string left = convert.StartButtonText;
+        convert.Options.TurnIndex = 0;
+        Assert.True(convert.StartButtonText != left, "The start button names the chosen direction.");
 
         convert.PrepareRerun(RotateCard, [picture]);
         Assert.True(convert.Options.CanFlip, "Pictures can.");

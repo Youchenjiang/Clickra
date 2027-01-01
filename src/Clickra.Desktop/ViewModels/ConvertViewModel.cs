@@ -398,7 +398,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             PrintPreview.Update(SelectedFiles.Select(f => f.Path).ToList(), Options);
         }
-        if (e.PropertyName is "" or nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText))
+        if (e.PropertyName is "" or nameof(ActionOptionsViewModel.IsReady) or nameof(ActionOptionsViewModel.BlockingText)
+            or nameof(ActionOptionsViewModel.TurnIndex))
         {
             OnPropertyChanged(nameof(CanStart));
             OnPropertyChanged(nameof(StartButtonText));
@@ -539,6 +540,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             return Split.BlockingText.Length > 0 ? Split.BlockingText : Split.StartText;
         }
         if (IsCropAction) return Crop.StartText;
+        if (Options.IsTurn && SelectedAction is { } turn) return Strings.T(ConvertCommandRegistry.GetLabelKey(Options.ResolveCommand(turn.Command)));
         if (IsPrintAction)
         {
             if (Options.BlockingText.Length > 0) return Options.BlockingText;

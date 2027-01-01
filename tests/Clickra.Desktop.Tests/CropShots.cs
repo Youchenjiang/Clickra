@@ -71,6 +71,9 @@ internal static class CropShots
         window.Width = 960; window.Height = 900;
         vm.CurrentPage = MainPage.Settings;
         Save(window, "settings");
+        var expand = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.Name == "MenuExpandButton");
+        expand?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Save(window, "settings-menu");
         window.Close();
 
         void Save(Avalonia.Controls.Window target, string name)

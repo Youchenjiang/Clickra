@@ -8,17 +8,17 @@
 
     <!-- 裁切圖片: shape and size on top, the picture with its frame in the middle, the other pictures below. -->
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
-        <WrapPanel Grid.Row="0" Orientation="Horizontal" ItemSpacing="12" LineSpacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
                 <TextBlock Classes="optLabel" Text="{l:T ui_crop_ratio}" VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{x:Static vm:CropWorkspaceViewModel.RatioChoices}"
                           SelectedIndex="{Binding RatioIndex, Mode=TwoWay}"
                           AutomationProperties.Name="{l:T ui_crop_ratio}" MinWidth="140" VerticalAlignment="Center" />
             </StackPanel>
-            <Button Classes="secondary" Content="{l:T ui_crop_whole_image}" Command="{Binding ClearFrame}"
+            <Button Grid.Column="1" Classes="secondary" Content="{l:T ui_crop_whole_image}" Command="{Binding ClearFrame}"
                     IsEnabled="{Binding HasFrame}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding SizeText}" Classes="secondary" FontSize="13" VerticalAlignment="Center" />
-        </WrapPanel>
+            <TextBlock Grid.Column="2" Text="{Binding Hint}" Classes="secondary" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </Grid>
 
         <Border Grid.Row="1" Classes="card" Padding="4">
             <Panel>
@@ -36,27 +36,24 @@
             </Panel>
         </Border>
 
-        <StackPanel Grid.Row="2" Spacing="8">
-            <TextBlock Text="{l:T ui_crop_drag_to_choose}" Classes="secondary" FontSize="13" TextWrapping="Wrap" />
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding HasSeveral}">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding Previous}" IsEnabled="{Binding CanPrevious}"
-                            ToolTip.Tip="{l:T ui_crop_previous_image}" AutomationProperties.Name="{l:T ui_crop_previous_image}">
-                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M15,5 L8,12 L15,19" /></Canvas></Viewbox>
-                    </Button>
-                    <TextBlock Text="{Binding PositionText}" MinWidth="112" TextAlignment="Center" VerticalAlignment="Center" />
-                    <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
-                            Command="{Binding Next}" IsEnabled="{Binding CanNext}"
-                            ToolTip.Tip="{l:T ui_crop_next_image}" AutomationProperties.Name="{l:T ui_crop_next_image}">
-                        <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M9,5 L16,12 L9,19" /></Canvas></Viewbox>
-                    </Button>
-                </StackPanel>
-                <TextBlock Grid.Column="1" Text="{Binding FileName}" Classes="secondary" FontSize="13" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-                <CheckBox Grid.Column="2" Content="{l:T ui_crop_same_area_for_all}" IsChecked="{Binding SharesArea, Mode=TwoWay}"
-                          IsVisible="{Binding CanShareArea}" VerticalAlignment="Center" />
-            </Grid>
-        </StackPanel>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding HasSeveral}">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
+                        Command="{Binding Previous}" IsEnabled="{Binding CanPrevious}"
+                        ToolTip.Tip="{l:T ui_crop_previous_image}" AutomationProperties.Name="{l:T ui_crop_previous_image}">
+                    <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M15,5 L8,12 L15,19" /></Canvas></Viewbox>
+                </Button>
+                <TextBlock Text="{Binding PositionText}" MinWidth="112" TextAlignment="Center" VerticalAlignment="Center" />
+                <Button Classes="secondary" Width="40" Height="40" Padding="0" HorizontalContentAlignment="Center"
+                        Command="{Binding Next}" IsEnabled="{Binding CanNext}"
+                        ToolTip.Tip="{l:T ui_crop_next_image}" AutomationProperties.Name="{l:T ui_crop_next_image}">
+                    <Viewbox Classes="ic" Width="16" Height="16"><Canvas Width="24" Height="24"><Path Data="M9,5 L16,12 L9,19" /></Canvas></Viewbox>
+                </Button>
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding FileName}" Classes="secondary" FontSize="13" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <CheckBox Grid.Column="2" Content="{l:T ui_crop_same_area_for_all}" IsChecked="{Binding SharesArea, Mode=TwoWay}"
+                      IsVisible="{Binding CanShareArea}" VerticalAlignment="Center" />
+        </Grid>
     </Grid>
 </UserControl>

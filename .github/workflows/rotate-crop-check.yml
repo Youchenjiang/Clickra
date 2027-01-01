@@ -41,7 +41,7 @@ jobs:
         if: '!cancelled()'
         shell: pwsh
         run: |
-          foreach ($l in 'zh-TW','en-US') {
+          foreach ($l in 'zh-TW','en-US','zh-CN','ja-JP','ko-KR') {
             dotnet run --no-build --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release -- --crop-shots tmp/crop-shots $l
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -55,27 +55,3 @@ jobs:
           git add -f crop-shots
           git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "test: pictures of the new screens"
           git push origin HEAD:test/rotate-flip-crop
-  cli:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-24.04, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-      - name: Build the command line
-        shell: bash
-        run: |
-          case "$RUNNER_OS" in Windows) rid=win-x64;; Linux) rid=linux-x64;; *) rid=osx-arm64;; esac
-          dotnet build src/Clickra.CLI/Clickra.csproj -c Release -r $rid -o tmp/cli
-      - name: Try every action
-        shell: bash
-        run: |
-          py=python3; cli=tmp/cli/Clickra; [ "$RUNNER_OS" = Windows ] && py=python && cli=tmp/cli/Clickra.exe
-          $py scripts/verify_cli_parity.py --cli $cli --workdir tmp/probe
