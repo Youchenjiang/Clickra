@@ -68,6 +68,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 沒有自動測試：真的相機與手機照片、HEIC 照片，以及在檔案總管按右鍵。
 - 新功能標記與新版提示（2027-01-01，`feat/whats-new-hints`）：`TestSuite.Updates` 檢查全新安裝、跳過幾版、從舊版更新、兩週、錯誤的時鐘、在右鍵選單用過，以及 GitHub 的各種回覆與沒有網路；另有守衛：每張卡片都要列在 `NewFeatureCatalog`，或是標記出現前就有的。`TestSuite.NewFeaturesAndUpdates`（桌面）檢查標記在卡片右上角、開始處理後消失，以及四種平台的提示與設定開關。
   - 沒有自動測試：真的從商店更新後出現標記，以及 Mac 上點提示開啟瀏覽器。
+- PDF 轉 Markdown（2027-01-02，`feat/pdf-to-markdown`）：`TestSuite.PdfToMarkdown` 用程式寫出的論文頁面檢查兩欄的順序、頁首與頁碼、內文旁的側欄、緊鄰長行的標題、被圖與頁首打斷的句子、圍著圖的文字、目錄、標題、清單、參考文獻、圖、表格、演算法、公式、看起來像 Markdown 的符號、掃描頁的提醒，以及失敗時不留檔案。`verify_cli_parity.py` 在三個系統用打包好的命令列轉一頁有圖的 PDF。
+  - 沒有自動測試：真正的論文；開發時以 79 份 PDF 在 Linux 用程式比對每一句，另外人工看過其中幾篇，結果見 [pdf_to_markdown_plan.md](../specs/pdf_to_markdown_plan.md) 第 3 節。
 - 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
@@ -129,6 +131,9 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
 - **新功能標記與新版提示**（[whats_new_hints_plan.md](../specs/whats_new_hints_plan.md)）：
   - Windows：從商店更新後第一次打開主視窗，放入圖片，沒用過的新動作有「新」；用過以後消失。
   - Mac 或 Linux：裝舊一版，打開後右上角出現提示，點了開啟下載頁；在設定關掉後不再出現。
+- **PDF 轉 Markdown**（[pdf_to_markdown_plan.md](../specs/pdf_to_markdown_plan.md)）：在 Windows 試：
+  - 對幾份自己的論文按右鍵轉成 Markdown，用平常的編輯器打開，圖、表格與公式都顯示得出來。
+  - 一份有密碼的 PDF，輸入密碼後能轉。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。

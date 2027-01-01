@@ -58,6 +58,7 @@
 - 用真正的 Word 打開 Markdown 轉成的新 Word 檔，並把真正的 Word 檔轉成 Markdown（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 在檔案總管對照片與 PDF 按右鍵旋轉，並在框選畫面用滑鼠裁切（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 從商店更新後出現「新」標記，用過以後消失（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 對幾份自己的論文按右鍵轉成 Markdown（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -346,6 +347,8 @@
     - **混合解析模式 (Hybrid Local+AI Mode)**：簡單或純文字頁面直接透過本地快速解析器（如 PDFium / PdfPig）處理，複雜表格、公式與圖表則路由至 Gemini API 等 Vision 端，實現 borderless 表格 HTML 重建與 AI 圖片描述。
 
     - **解耦設計**：於核心（`src/Clickra.Core`）設計 `IDocParserStrategy` 等解析策略介面（Strategy Pattern），使不同解析引擎（PDFium、AI Vision、PdfPig）能夠靈活切換與擴充。
+
+    - 進度（2027-01-02，`feat/pdf-to-markdown`）：PDF → Markdown 已實作，待發布。以學術論文為主：兩欄的閱讀順序、標題、清單、註腳、參考文獻、LaTeX 公式、表格、演算法與圖片，全部在本機完成。看懂版面的程式和翻譯共用。做法與限制見 [pdf_to_markdown_plan.md](specs/pdf_to_markdown_plan.md)。JSON、雲端 AI 的混合模式與掃描頁的文字辨識未做。
 
 - [ ] **[F2-27] Secure Translation API Migration**：安全翻譯 API 遷移。
 
@@ -800,6 +803,8 @@ flowchart TD
 | **PDF 導出轉檔** | PDF → Image (PNG/JPG/WEBP/長圖) | 🟡 階段一頁面匯出已支援 | `[F2-10]` | 原生 Direct2D/WIC，免重型依賴 (v3.17.0 頁面批次匯出) |
 
 | **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已支援 (v4.3.0.0) | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
+
+| **PDF 轉 Markdown** | PDF（學術論文）→ Markdown | 🟡 已實作（待發布） | `[F2-17]` | 純 C# 本機解析；公式轉 LaTeX，圖與複雜表格存成圖片 |
 
 | **簡繁轉換** | Word、TXT、Markdown、字幕 | ✅ 已支援（v4.5.0.0） | `[F2-24]` | Word 內建轉換，或以 OpenCC 為底的詞庫；讀得懂 Big5 與 GBK |
 

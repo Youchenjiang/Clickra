@@ -11,7 +11,7 @@ In accordance with [module_architecture_unification_manifesto.md](../architectur
 - `Doc/`: Word, Excel, Ppt, MarkdownPdf, MarkdownWord, WordMarkdown, ChineseText, and Shared (Office/Markdown helpers)
 - `File/`: BatchRename, Classification
 - `Img/`: Compression, Crop, FormatConvert, Merge, Stitch, ToPdf, Turn, and Shared
-- `Pdf/`: Compression, Decrypt, Merge, Print, Rotate, Split, ToImage, ToPptx, Translation
+- `Pdf/`: Compression, Decrypt, Merge, Print, Rotate, Split, ToImage, ToMarkdown, ToPptx, Translation, and Shared (layout helpers that translation and Markdown both use)
 - `Sys/`: HistoryTasks, Settings, Updates
 
 ```text
