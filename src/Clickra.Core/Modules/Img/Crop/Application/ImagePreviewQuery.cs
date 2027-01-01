@@ -48,19 +48,16 @@ public static class ImagePreviewQuery
 
     private static (int Width, int Height, int Orientation) Measure(string path)
     {
-        int orientation = ImageFormats.FromExtension(Path.GetExtension(path)) == ClickraImageFormat.Jpeg
-            ? JpegMetadata.ReadOrientation(System.IO.File.ReadAllBytes(path))
-            : 1;
-        try
+        IBitmapService service = BitmapServiceProvider.Current;
+        ClickraImageFormat format = ImageFormats.FromExtension(Path.GetExtension(path));
+        if (format is ClickraImageFormat.Heic or ClickraImageFormat.Webp)
         {
-            BitmapMetadata size = BitmapServiceProvider.Current.GetMetadata(path);
-            return (size.Width, size.Height, orientation);
+            // Windows cannot read the size of these on its own, so they are opened as a whole.
+            using IBitmapImage image = service.LoadFromFile(path);
+            return (image.Width, image.Height, 1);
         }
-        catch (Exception ex) when (ex is not IOException)
-        {
-            // Formats whose size cannot be read on its own, such as HEIC on Windows, are opened as a whole.
-            using IBitmapImage image = BitmapServiceProvider.Current.LoadFromFile(path);
-            return (image.Width, image.Height, orientation);
-        }
+        BitmapMetadata size = service.GetMetadata(path);
+        int orientation = format == ClickraImageFormat.Jpeg ? JpegMetadata.ReadOrientation(System.IO.File.ReadAllBytes(path)) : 1;
+        return (size.Width, size.Height, orientation);
     }
 }
