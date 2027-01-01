@@ -48,7 +48,7 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Rotate pictures or flip them, right from the right-click menu.
+- Rotate pictures or flip them, right from the right-click menu. Your original file stays as it is.
 - Crop pictures by drawing a frame around the part you want, in any shape or a fixed ratio.
 - Rotate PDF files. Select them together with pictures to turn everything at once.
 
