@@ -60,6 +60,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     private RenameWorkspaceViewModel? _rename;
     private ActionOptionsViewModel? _options;
     private SplitWorkspaceViewModel? _split;
+    private CropWorkspaceViewModel? _crop;
     private PrintPreviewViewModel? _printPreview;
     private int _splitPartCount;
     private string _renameDoneText = "";
@@ -135,6 +136,7 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
             OnPropertyChanged(nameof(IsRenameOptions));
             OnPropertyChanged(nameof(IsMarkdownOptions));
             OnPropertyChanged(nameof(IsSplitOptions));
+            OnPropertyChanged(nameof(IsCropOptions));
             OnPropertyChanged(nameof(IsPrintOptions));
             OnPropertyChanged(nameof(IsPdfToImageOptions));
             OnPropertyChanged(nameof(IsSplitZoomOpen));
@@ -412,6 +414,8 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
     public bool IsPdfToImageOptions => IsOptions && _options is { IsPdfToImage: true };
     public SplitWorkspaceViewModel? Split { get => _split; private set { _split = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsSplitOptions)); OnPropertyChanged(nameof(IsSplitZoomOpen)); OnPropertyChanged(nameof(IsZoomOpen)); OnPropertyChanged(nameof(ActiveZoomPreview)); } }
     public bool IsSplitOptions => IsOptions && _split is not null;
+    public CropWorkspaceViewModel? Crop { get => _crop; private set { _crop = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsCropOptions)); } }
+    public bool IsCropOptions => IsOptions && _crop is not null;
     public bool IsPrintOptions => IsOptions && _options is { IsPrint: true };
     public PrintPreviewViewModel PrintPreview => _printPreview ??= new();
     public bool IsSplitZoomOpen => IsSplitOptions && _split is { IsPreviewOpen: true };
@@ -543,6 +547,38 @@ public sealed class CompactProgressViewModel : ViewModelBase, IConversionSession
                 _splitPartCount = split.PartCount;
                 split.DisposeThumbnails();
                 Split = null;
+                return built;
+            });
+    }
+
+    public void PrepareCropOptions()
+    {
+        var crop = new CropWorkspaceViewModel();
+        crop.SetFiles(Files);
+        crop.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(CropWorkspaceViewModel.IsReady) or nameof(CropWorkspaceViewModel.StartText))
+            {
+                UpdateOptionsActionState(crop.StartText, crop.IsReady);
+            }
+        };
+        Crop = crop;
+        EnterOptions(
+            760,
+            620,
+            Files.Count == 1 ? Path.GetFileName(Files[0]) : Strings.Count("ui_files_count_images", Files.Count),
+            GetCompactOutputSummaryText(),
+            crop.StartText,
+            crop.IsReady,
+            () =>
+            {
+                Dictionary<string, object> built = crop.BuildOptions();
+                Files = crop.GetFiles();
+                OnPropertyChanged(nameof(ShowFileCounter));
+                OnPropertyChanged(nameof(FileCounterText));
+                CurrentFileName = Path.GetFileName(Files[0]);
+                Crop = null;
+                crop.Close();
                 return built;
             });
     }
