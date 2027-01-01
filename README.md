@@ -64,7 +64,7 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 ### Local-First & Privacy
 - **100% Local Processing for Core Operations**: PDF merging, splitting, compression, decryption, PPTX conversion (including text recognition), Office-to-PDF conversion, Chinese script conversion, image conversion, compression, rotation, cropping, and stitching are performed 100% locally on your device.
 - **Zero Collection or Telemetry**: Clickra does not collect or transmit any personal information, telemetry, analytics data, or usage logs to external servers. Conversion history (`history.log`) and diagnostic logs (`logs/`) are stored strictly locally on your device.
-- **Explicit Network Operations**: Only optional **PDF Translation** (`translate-pdf`), the optional **On-Demand LibreOffice Download** in Settings, and the one-time download of a **text recognition model** (about 27 MB; your documents are not uploaded) when a scanned PDF is first converted to PPTX connect to external services. See [PRIVACY.md](PRIVACY.md) for details.
+- **Explicit Network Operations**: Only optional **PDF Translation** (`translate-pdf`), the optional **On-Demand LibreOffice Download** in Settings, and the one-time download of a **text recognition model** (about 27 MB; your documents are not uploaded) when a scanned PDF is first converted to PPTX connect to external services. On macOS and Linux, opening the main window also asks GitHub for the latest version number; you can turn this off in Settings. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Installation
 
