@@ -48,7 +48,7 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Features that an update adds carry a small "New" mark until you use them once or two weeks pass. Nothing pops up.
+- After an update, new features carry a small "New" mark. It goes away once you use the feature, or after two weeks. Nothing pops up.
 - See what changed in every version from About in Settings.
 - On macOS and Linux, a small link appears when a newer version can be downloaded. You can turn it off in Settings.
 
