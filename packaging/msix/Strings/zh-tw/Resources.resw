@@ -48,6 +48,24 @@
   <data name="Menu_ImgCompress" xml:space="preserve">
     <value>壓縮</value>
   </data>
+  <data name="Menu_RotateRight" xml:space="preserve">
+    <value>向右旋轉</value>
+  </data>
+  <data name="Menu_RotateLeft" xml:space="preserve">
+    <value>向左旋轉</value>
+  </data>
+  <data name="Menu_Rotate180" xml:space="preserve">
+    <value>旋轉 180 度</value>
+  </data>
+  <data name="Menu_FlipHorizontal" xml:space="preserve">
+    <value>左右翻轉</value>
+  </data>
+  <data name="Menu_FlipVertical" xml:space="preserve">
+    <value>上下翻轉</value>
+  </data>
+  <data name="Menu_ImgCrop" xml:space="preserve">
+    <value>裁切</value>
+  </data>
   <data name="Menu_ImgToPng" xml:space="preserve">
     <value>轉為 PNG</value>
   </data>

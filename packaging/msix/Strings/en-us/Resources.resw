@@ -48,6 +48,24 @@
   <data name="Menu_ImgCompress" xml:space="preserve">
     <value>Compress</value>
   </data>
+  <data name="Menu_RotateRight" xml:space="preserve">
+    <value>Rotate Right</value>
+  </data>
+  <data name="Menu_RotateLeft" xml:space="preserve">
+    <value>Rotate Left</value>
+  </data>
+  <data name="Menu_Rotate180" xml:space="preserve">
+    <value>Rotate 180°</value>
+  </data>
+  <data name="Menu_FlipHorizontal" xml:space="preserve">
+    <value>Flip Left to Right</value>
+  </data>
+  <data name="Menu_FlipVertical" xml:space="preserve">
+    <value>Flip Top to Bottom</value>
+  </data>
+  <data name="Menu_ImgCrop" xml:space="preserve">
+    <value>Crop</value>
+  </data>
   <data name="Menu_ImgToPng" xml:space="preserve">
     <value>Convert to PNG</value>
   </data>
