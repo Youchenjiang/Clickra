@@ -666,7 +666,8 @@ static partial class TestSuite
             ["Sys"] = new(StringComparer.OrdinalIgnoreCase)
             {
                 ["HistoryTasks"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitecturePresentationDirectory },
-                [ArchitectureSettingsModuleName] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, "Model", ArchitecturePresentationDirectory }
+                [ArchitectureSettingsModuleName] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, "Model", ArchitecturePresentationDirectory },
+                ["Updates"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory }
             }
         };
 
