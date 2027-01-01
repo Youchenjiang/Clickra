@@ -53,12 +53,12 @@ namespace ClickraShell;
         private const uint SFGAO_STREAM = 0x0040_0000;
         private const uint SFGAO_FOLDER = 0x2000_0000;
 
-        private static readonly string[] MenuKeys = { "Menu_Ppt2Pdf", "Menu_Word2Pdf", "Menu_Excel2Pdf", "Menu_MergePdf", "Menu_CompressPdf", "Menu_Img2Pdf", "Menu_ImgMerge", "Menu_ImgStitch", "Menu_ImgCompress", "Menu_RotateRight", "Menu_RotateLeft", "Menu_Rotate180", "Menu_FlipHorizontal", "Menu_FlipVertical", "Menu_ImgCrop", "Menu_TranslatePdf", "Menu_DecryptPdf", "Menu_SplitPdf", "Menu_PrintPdf", "Menu_ImgToPng", "Menu_ImgToJpg", "Menu_ImgToWebp", "Menu_ImgToGif", "Menu_ImgToHeic", "Menu_Md2Pdf", "Menu_Md2Word", "Menu_Word2Md", "Menu_ToTraditional", "Menu_ToSimplified", "Menu_Pdf2Img", "Menu_Pdf2Pptx", "Menu_BatchRename" };
+        private static readonly string[] MenuKeys = { "Menu_Ppt2Pdf", "Menu_Word2Pdf", "Menu_Excel2Pdf", "Menu_MergePdf", "Menu_CompressPdf", "Menu_Img2Pdf", "Menu_ImgMerge", "Menu_ImgStitch", "Menu_ImgCompress", "Menu_RotateRight", "Menu_RotateLeft", "Menu_Rotate180", "Menu_FlipHorizontal", "Menu_FlipVertical", "Menu_ImgCrop", "Menu_TranslatePdf", "Menu_DecryptPdf", "Menu_SplitPdf", "Menu_PrintPdf", "Menu_ImgToPng", "Menu_ImgToJpg", "Menu_ImgToWebp", "Menu_ImgToGif", "Menu_ImgToHeic", "Menu_Md2Pdf", "Menu_Md2Word", "Menu_Word2Md", "Menu_ToTraditional", "Menu_ToSimplified", "Menu_Pdf2Img", "Menu_Pdf2Pptx", "Menu_Pdf2Md", "Menu_BatchRename" };
 
         /// <summary>Resource key of the root (parent) submenu label, so the app's own name comes from
         /// the same resw as every entry under it instead of a hardcoded literal.</summary>
         private const string RootTitleKey = "AppName";
-        private static readonly string[] SubArgs = { "ppt2pdf", "word2pdf", "excel2pdf", "merge-pdf", "compress-pdf", "img2pdf", "img-merge", "img-stitch", "img-compress", "rotate-right", "rotate-left", "rotate-180", "flip-horizontal", "flip-vertical", "img-crop", "translate-pdf", "decrypt-pdf", "split-pdf", "print-pdf", "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic", "md2pdf", "md2word", "word2md", "to-traditional", "to-simplified", "pdf2img", "pdf2pptx", "batch-rename" };
+        private static readonly string[] SubArgs = { "ppt2pdf", "word2pdf", "excel2pdf", "merge-pdf", "compress-pdf", "img2pdf", "img-merge", "img-stitch", "img-compress", "rotate-right", "rotate-left", "rotate-180", "flip-horizontal", "flip-vertical", "img-crop", "translate-pdf", "decrypt-pdf", "split-pdf", "print-pdf", "img-to-png", "img-to-jpg", "img-to-webp", "img-to-gif", "img-to-heic", "md2pdf", "md2word", "word2md", "to-traditional", "to-simplified", "pdf2img", "pdf2pptx", "pdf2md", "batch-rename" };
         /// <summary>Per-command icon files, positionally aligned with SubArgs. The root command (-1) uses app.ico.</summary>
         private static readonly string[] IconFiles = {
             "menu-ppt2pdf.ico", "menu-word2pdf.ico", "menu-excel2pdf.ico", "menu-merge-pdf.ico",
@@ -66,7 +66,7 @@ namespace ClickraShell;
             "menu-img-compress.ico", "menu-rotate-right.ico", "menu-rotate-left.ico", "menu-rotate-180.ico",
             "menu-flip-horizontal.ico", "menu-flip-vertical.ico", "menu-img-crop.ico", "menu-translate-pdf.ico", "menu-decrypt-pdf.ico", "menu-split-pdf.ico", "menu-print-pdf.ico",
             "menu-img-to-png.ico", "menu-img-to-jpg.ico", "menu-img-to-webp.ico", "menu-img-to-gif.ico", "menu-img-to-heic.ico",
-            "menu-md2pdf.ico", "menu-md2word.ico", "menu-word2md.ico", "menu-to-traditional.ico", "menu-to-simplified.ico", "menu-pdf2img.ico", "menu-pdf2pptx.ico", "menu-batch-rename.ico"
+            "menu-md2pdf.ico", "menu-md2word.ico", "menu-word2md.ico", "menu-to-traditional.ico", "menu-to-simplified.ico", "menu-pdf2img.ico", "menu-pdf2pptx.ico", "menu-pdf2md.ico", "menu-batch-rename.ico"
         };
 
         /// <summary>Allocates a COM object with the given vtable and type, then performs a
