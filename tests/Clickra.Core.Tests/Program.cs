@@ -69,6 +69,7 @@ TestSuite.RegisterOutputNamingTests(runner);
 TestSuite.RegisterPdfPrintTests(runner);
 TestSuite.RegisterPrintBatchTests(runner);
 TestSuite.RegisterPdfToImageTests(runner);
+TestSuite.RegisterPdfToMarkdownTests(runner);
 TestSuite.RegisterPdfToPptxTests(runner);
 TestSuite.RegisterPdfToPptxScanTests(runner);
 TestSuite.RegisterPdfPageRendererTests(runner);
