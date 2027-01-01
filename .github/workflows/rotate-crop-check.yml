@@ -25,9 +25,9 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          dotnet build tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
+          dotnet build tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet build tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+          dotnet build tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Core tests
         if: '!cancelled()'

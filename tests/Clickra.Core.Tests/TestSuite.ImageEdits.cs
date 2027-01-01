@@ -118,16 +118,16 @@ static partial class TestSuite
 
     private static void TestCropAreaText()
     {
-        Assert.True(CropArea.TryParse(" 10, 20%,30.5%,40 ", out CropArea area), "Pixels and shares can be mixed.");
-        Assert.Equal("10,20%,30.5%,40", area.ToString());
+        Assert.True(CropArea.TryParse(" 10, 20%,30.5%,40 ", out CropArea? area), "Pixels and shares can be mixed.");
+        Assert.Equal("10,20%,30.5%,40", area!.ToString());
         foreach (string wrong in new[] { "", "1,2,3", "1,2,3,4,5", "a,2,3,4", "-1,0,5,5", "0,0,0,5", "0,0,5,0%" })
             Assert.False(CropArea.TryParse(wrong, out _), $"'{wrong}' is no area.");
 
         // A share has to lead back to the same pixels, however large the picture is.
         var pixels = new PixelArea(12345, 6789, 7654, 3211);
         CropArea share = CropArea.FromShare(pixels, 30000, 20000);
-        Assert.True(CropArea.TryParse(share.ToString(), out CropArea read), "A written area can be read.");
-        Assert.Equal(pixels.ToString(), read.ToPixels(30000, 20000).ToString()!);
+        Assert.True(CropArea.TryParse(share.ToString(), out CropArea? read), "A written area can be read.");
+        Assert.Equal(pixels.ToString(), read!.ToPixels(30000, 20000).ToString()!);
     }
 
     private static void TestPhotoMetadata() => RunWithTempDirectory(directory =>
