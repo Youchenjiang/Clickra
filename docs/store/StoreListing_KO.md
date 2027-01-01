@@ -50,6 +50,7 @@ Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickr
 ## What's new in this version
 - 업데이트로 추가된 기능에 작은 "새 기능" 표시가 붙습니다. 한 번 사용하거나 2주가 지나면 사라지며, 팝업은 뜨지 않습니다.
 - 설정의 정보에서 버전마다 바뀐 내용을 볼 수 있습니다.
+- macOS와 Linux에서는 새 버전을 내려받을 수 있을 때 작은 링크가 나타납니다. 설정에서 끌 수 있습니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

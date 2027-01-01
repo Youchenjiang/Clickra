@@ -50,6 +50,7 @@ Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 ## What's new in this version
 - Features that an update adds carry a small "New" mark until you use them once or two weeks pass. Nothing pops up.
 - See what changed in every version from About in Settings.
+- On macOS and Linux, a small link appears when a newer version can be downloaded. You can turn it off in Settings.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
