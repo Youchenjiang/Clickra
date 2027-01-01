@@ -86,6 +86,54 @@
         </DrawingGroup>
     </DrawingImage>
 
+    <DrawingImage x:Key="Feature.flip-horizontal">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#00828C" Geometry="M60,24 H196 A36,36 0 0 1 232,60 V196 A36,36 0 0 1 196,232 H60 A36,36 0 0 1 24,196 V60 A36,36 0 0 1 60,24 Z" />
+            <GeometryDrawing Geometry="M128,60 L128,196">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="10" LineCap="Round" LineJoin="Miter">
+                    <Pen.DashStyle><DashStyle Dashes="1.6,1.4" /></Pen.DashStyle>
+                </Pen>
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#FFFFFF" Geometry="M 104,80 L 104,176 L 54,176 Z">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="12" LineCap="Flat" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 152,80 L 152,176 L 202,176 Z">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="12" LineCap="Flat" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
+    <DrawingImage x:Key="Feature.flip-vertical">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#00828C" Geometry="M60,24 H196 A36,36 0 0 1 232,60 V196 A36,36 0 0 1 196,232 H60 A36,36 0 0 1 24,196 V60 A36,36 0 0 1 60,24 Z" />
+            <GeometryDrawing Geometry="M60,128 L196,128">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="10" LineCap="Round" LineJoin="Miter">
+                    <Pen.DashStyle><DashStyle Dashes="1.6,1.4" /></Pen.DashStyle>
+                </Pen>
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#FFFFFF" Geometry="M 80,104 L 176,104 L 176,54 Z">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="12" LineCap="Flat" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 80,152 L 176,152 L 176,202 Z">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="12" LineCap="Flat" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
     <DrawingImage x:Key="Feature.img-compress">
         <DrawingGroup>
             <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
@@ -105,6 +153,23 @@
             <GeometryDrawing Geometry="M 218,128 L 192,128 M 206,114 L 192,128 L 206,142">
                 <GeometryDrawing.Pen>
                     <Pen Brush="#FFFFFF" Thickness="14" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
+    <DrawingImage x:Key="Feature.img-crop">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#00828C" Geometry="M60,24 H196 A36,36 0 0 1 232,60 V196 A36,36 0 0 1 196,232 H60 A36,36 0 0 1 24,196 V60 A36,36 0 0 1 60,24 Z" />
+            <GeometryDrawing Geometry="M 88,52 L 88,168 L 204,168">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 52,88 L 168,88 L 168,204">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
                 </GeometryDrawing.Pen>
             </GeometryDrawing>
         </DrawingGroup>
@@ -379,6 +444,63 @@
             <GeometryDrawing Geometry="M98,188 L142,188">
                 <GeometryDrawing.Pen>
                     <Pen Brush="#475569" Thickness="8" LineCap="Round" LineJoin="Miter" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
+    <DrawingImage x:Key="Feature.rotate-180">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#5C5C5C" Geometry="M60,24 H196 A36,36 0 0 1 232,60 V196 A36,36 0 0 1 196,232 H60 A36,36 0 0 1 24,196 V60 A36,36 0 0 1 60,24 Z" />
+            <GeometryDrawing Geometry="M 54,136 A 64,64 0 0 1 182,136">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 156,118 L 182,144 L 208,118">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#FFFFFF" Geometry="M98,142 H138 A10,10 0 0 1 148,152 V196 A10,10 0 0 1 138,206 H98 A10,10 0 0 1 88,196 V152 A10,10 0 0 1 98,142 Z" />
+            <GeometryDrawing Geometry="M102,190 L134,190">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#5C5C5C" Thickness="10" LineCap="Round" LineJoin="Miter" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
+    <DrawingImage x:Key="Feature.rotate-left">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#5C5C5C" Geometry="M60,24 H196 A36,36 0 0 1 232,60 V196 A36,36 0 0 1 196,232 H60 A36,36 0 0 1 24,196 V60 A36,36 0 0 1 60,24 Z" />
+            <GeometryDrawing Geometry="M 184,172 A 62,62 0 1 0 78,128">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 104,112 L 78,138 L 52,112">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
+
+    <DrawingImage x:Key="Feature.rotate-right">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#00000000" Geometry="M0,0 H256 V256 H0 Z" />
+            <GeometryDrawing Brush="#5C5C5C" Geometry="M60,24 H196 A36,36 0 0 1 232,60 V196 A36,36 0 0 1 196,232 H60 A36,36 0 0 1 24,196 V60 A36,36 0 0 1 60,24 Z" />
+            <GeometryDrawing Geometry="M 72,172 A 62,62 0 1 1 178,128">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 152,112 L 178,138 L 204,112">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="#FFFFFF" Thickness="18" LineCap="Round" LineJoin="Round" />
                 </GeometryDrawing.Pen>
             </GeometryDrawing>
         </DrawingGroup>

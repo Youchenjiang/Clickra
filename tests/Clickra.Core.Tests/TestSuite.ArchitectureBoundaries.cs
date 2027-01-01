@@ -462,14 +462,17 @@ static partial class TestSuite
             Path.Combine("Doc", "WordMarkdown"),
             Path.Combine("File", "BatchRename"),
             Path.Combine("Img", ArchitectureCompressionSubmodule),
+            Path.Combine("Img", "Crop"),
             Path.Combine("Img", "FormatConvert"),
             Path.Combine("Img", ArchitectureMergeSubmodule),
             Path.Combine("Img", "Stitch"),
             Path.Combine("Img", "ToPdf"),
+            Path.Combine("Img", "Turn"),
             Path.Combine("Pdf", ArchitectureCompressionSubmodule),
             Path.Combine("Pdf", "Decrypt"),
             Path.Combine("Pdf", ArchitectureMergeSubmodule),
             Path.Combine("Pdf", "Print"),
+            Path.Combine("Pdf", "Rotate"),
             Path.Combine("Pdf", "Split"),
             Path.Combine("Pdf", "ToImage"),
             Path.Combine("Pdf", "ToPptx"),
@@ -509,6 +512,7 @@ static partial class TestSuite
             "SingleOutputConversionUseCaseBase",
             "OfficeToPdfUseCaseBase",
             "MarkdownConversionUseCaseBase",
+            "ImageEditUseCaseBase",
             "IConversionUseCase"
         };
 
@@ -639,11 +643,13 @@ static partial class TestSuite
             ["Img"] = new(StringComparer.OrdinalIgnoreCase)
             {
                 [ArchitectureCompressionSubmodule] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
+                ["Crop"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["FormatConvert"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 [ArchitectureMergeSubmodule] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 [ArchitectureSharedDirectory] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureInfrastructureDirectory },
                 ["Stitch"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
-                ["ToPdf"] = new(appAndProc, StringComparer.OrdinalIgnoreCase)
+                ["ToPdf"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
+                ["Turn"] = new(appAndProc, StringComparer.OrdinalIgnoreCase)
             },
             ["Pdf"] = new(StringComparer.OrdinalIgnoreCase)
             {
@@ -651,6 +657,7 @@ static partial class TestSuite
                 ["Decrypt"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 [ArchitectureMergeSubmodule] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["Print"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, "Ports" },
+                ["Rotate"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["Split"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, ArchitecturePresentationDirectory },
                 ["ToImage"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["ToPptx"] = new(appAndProc, StringComparer.OrdinalIgnoreCase) { ArchitectureInfrastructureDirectory },
@@ -2245,7 +2252,7 @@ static partial class TestSuite
 
     private static void TestProductUseCaseCatalogOwnsMigratedCommands()
     {
-        string[] productCommands = new[] { "pdf", "word", "excel", "ppt", "markdown", "image", "text" }
+        string[] productCommands = new[] { "pdf", "word", "excel", "ppt", "markdown", "image", "text", "pages" }
             .SelectMany(ConvertCommandMetadata.GetCommandsForType)
             .Append(Clickra.Core.Modules.File.BatchRename.Application.BatchRenameUseCase.CommandName)
             .Distinct(StringComparer.OrdinalIgnoreCase)

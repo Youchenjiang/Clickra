@@ -1,0 +1,81 @@
+# Temporary, test branch only.
+name: Rotate and crop check
+on:
+  push:
+    branches: [test/rotate-flip-crop]
+concurrency:
+  group: rotate-crop-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Icons
+        shell: pwsh
+        run: dotnet run --project scripts/tools/IconGen/IconGen.csproj
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet build tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Core tests
+        if: '!cancelled()'
+        shell: pwsh
+        run: dotnet run --no-build --project tests/Clickra.Core.Tests/Clickra.Core.Tests.csproj -c Release
+      - name: Desktop tests
+        if: '!cancelled()'
+        shell: pwsh
+        run: dotnet run --no-build --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release
+      - name: Pictures
+        if: '!cancelled()'
+        shell: pwsh
+        run: |
+          foreach ($l in 'zh-TW','en-US') {
+            dotnet run --no-build --project tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj -c Release -- --crop-shots tmp/crop-shots $l
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Put the pictures on this branch
+        if: '!cancelled()'
+        shell: bash
+        run: |
+          git fetch origin test/rotate-flip-crop --depth 1
+          git checkout -B out FETCH_HEAD
+          rm -rf crop-shots && mkdir crop-shots && cp tmp/crop-shots/*.png crop-shots/
+          git add -f crop-shots
+          git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "test: pictures of the new screens"
+          git push origin HEAD:test/rotate-flip-crop
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build the command line
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in Windows) rid=win-x64;; Linux) rid=linux-x64;; *) rid=osx-arm64;; esac
+          dotnet build src/Clickra.CLI/Clickra.csproj -c Release -r $rid -o tmp/cli
+      - name: Try every action
+        shell: bash
+        run: |
+          py=python3; cli=tmp/cli/Clickra; [ "$RUNNER_OS" = Windows ] && py=python && cli=tmp/cli/Clickra.exe
+          $py scripts/verify_cli_parity.py --cli $cli --workdir tmp/probe

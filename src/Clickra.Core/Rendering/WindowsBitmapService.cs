@@ -71,6 +71,13 @@ internal sealed class WindowsBitmapService : IBitmapService
     public bool IsHeicEncoderAvailable() => WicImageHelper.IsHeicEncoderAvailable();
     public bool IsWebpEncoderAvailable() => WicImageHelper.IsWebpEncoderAvailable();
 
+    public bool CanSave(ClickraImageFormat format) => format switch
+    {
+        ClickraImageFormat.Heic => IsHeicEncoderAvailable(),
+        ClickraImageFormat.Webp => IsWebpEncoderAvailable(),
+        _ => true,
+    };
+
     public IBitmapImage LoadFromFile(string filePath) =>
         new WindowsBitmapImage(WicImageHelper.LoadImageSafely(filePath));
 
@@ -191,6 +198,26 @@ internal sealed class WindowsBitmapService : IBitmapService
             stitched.Dispose();
             throw;
         }
+    }
+
+    public IBitmapImage Turn(IBitmapImage source, ImageTurn turn)
+    {
+        var turned = (Bitmap)Unwrap(source).Clone();
+        turned.RotateFlip(turn switch
+        {
+            ImageTurn.Right => RotateFlipType.Rotate90FlipNone,
+            ImageTurn.Left => RotateFlipType.Rotate270FlipNone,
+            ImageTurn.HalfTurn => RotateFlipType.Rotate180FlipNone,
+            ImageTurn.MirrorHorizontal => RotateFlipType.RotateNoneFlipX,
+            _ => RotateFlipType.RotateNoneFlipY,
+        });
+        return new WindowsBitmapImage(turned);
+    }
+
+    public IBitmapImage Crop(IBitmapImage source, PixelArea area)
+    {
+        Bitmap src = Unwrap(source);
+        return new WindowsBitmapImage(src.Clone(new Rectangle(area.X, area.Y, area.Width, area.Height), src.PixelFormat));
     }
 
     public void SplitRgbaAndEncodeJpeg(

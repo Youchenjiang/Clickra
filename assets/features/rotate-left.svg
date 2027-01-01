@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Card: PDF files and pictures, neutral grey #5C5C5C -->
+  <rect x="24" y="24" width="208" height="208" rx="36" fill="#5C5C5C"/>
+  <!-- Arrow that turns to the left -->
+  <path d="M 184,172 A 62,62 0 1 0 78,128" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 104,112 L 78,138 L 52,112" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -104,6 +104,7 @@ public partial class App : Application
         "split-pdf" => vm => vm.PrepareSplitOptions(),
         "print-pdf" => vm => vm.PreparePrintOptions(),
         "pdf2img" => vm => vm.PreparePdfToImageOptions(),
+        "img-crop" => vm => vm.PrepareCropOptions(),
         _ => null
     };
 
@@ -265,6 +266,7 @@ public partial class App : Application
         string? targetCommand = probePage.ToLowerInvariant() switch
         {
             "split" or "split-zoom" => "split-pdf",
+            "crop" => "img-crop",
             "print" or "print-zoom" or "print-submit" or "print-duplex" => "print-pdf",
             _ => null,
         };

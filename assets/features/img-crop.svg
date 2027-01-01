@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Card: pictures, teal #00828C -->
+  <rect x="24" y="24" width="208" height="208" rx="36" fill="#00828C"/>
+  <!-- Crop frame: two corners that overlap -->
+  <path d="M 88,52 L 88,168 L 204,168" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 52,88 L 168,88 L 168,204" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

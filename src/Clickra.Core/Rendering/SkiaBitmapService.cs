@@ -81,6 +81,13 @@ internal sealed class SkiaBitmapService : IBitmapService
     }
     public bool IsWebpEncoderAvailable() => true;
 
+    public bool CanSave(ClickraImageFormat format) => format switch
+    {
+        ClickraImageFormat.Png or ClickraImageFormat.Jpeg or ClickraImageFormat.Webp or ClickraImageFormat.Gif => true,
+        ClickraImageFormat.Heic => IsHeicEncoderAvailable(),
+        _ => false,
+    };
+
     public IBitmapImage LoadFromFile(string filePath)
     {
         if (!System.IO.File.Exists(filePath))
@@ -175,6 +182,50 @@ internal sealed class SkiaBitmapService : IBitmapService
             throw;
         }
     }
+
+    public IBitmapImage Turn(IBitmapImage source, ImageTurn turn) => Rebuild(
+        source,
+        turn.SwapsSides() ? source.Height : source.Width,
+        turn.SwapsSides() ? source.Width : source.Height,
+        (from, to) => PixelMover.Turn(from, to, turn),
+        swapDpi: turn.SwapsSides());
+
+    public IBitmapImage Crop(IBitmapImage source, PixelArea area) => Rebuild(
+        source,
+        area.Width,
+        area.Height,
+        (from, to) => PixelMover.Crop(from, to, area),
+        swapDpi: false);
+
+    private delegate void PixelCopy(PixelMover.Plane from, PixelMover.Plane to);
+
+    private static SkiaBitmapImage Rebuild(IBitmapImage source, int width, int height, PixelCopy copy, bool swapDpi)
+    {
+        SKBitmap src = Unwrap(source, out double hDpi, out double vDpi);
+        SKBitmap bgra = EnsureBgraUnpremul(src, out bool ownsBgra);
+        var target = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+        try
+        {
+            copy(AsPlane(bgra), AsPlane(target));
+            return swapDpi ? new SkiaBitmapImage(target, vDpi, hDpi) : new SkiaBitmapImage(target, hDpi, vDpi);
+        }
+        catch
+        {
+            target.Dispose();
+            throw;
+        }
+        finally
+        {
+            if (ownsBgra)
+                bgra.Dispose();
+        }
+    }
+
+    private static PixelMover.Plane AsPlane(SKBitmap bitmap) => new(
+        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(bitmap.GetPixelSpan()),
+        bitmap.Width,
+        bitmap.Height,
+        bitmap.RowBytes / sizeof(uint));
 
     public void SplitRgbaAndEncodeJpeg(
         IBitmapImage source,

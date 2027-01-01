@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using Clickra.Core.Diagnostics;
 using Clickra.Desktop.Tests;
 
+CropShots.Init();
 string suiteTempRoot = Path.Combine(Path.GetTempPath(), $"clickra-desktop-tests-{Guid.NewGuid():N}");
 Directory.CreateDirectory(suiteTempRoot);
 Environment.SetEnvironmentVariable("CLICKRA_DATA_DIR", suiteTempRoot);
@@ -66,6 +67,7 @@ TestSuite.RegisterClosingWhileWorkingTests(runner);
 TestSuite.RegisterSecretTextBoxTests(runner);
 TestSuite.RegisterPasswordPromptTests(runner);
 TestSuite.RegisterFolderSelectionTests(runner);
+TestSuite.RegisterRotateAndCropTests(runner);
 runner.RunGuard("All TestSuite Register* methods are invoked", () =>
     Clickra.Tests.Shared.TestRegistrationGuard.AssertAllRegisterMethodsInvoked(Path.Combine("tests", "Clickra.Desktop.Tests")));
 

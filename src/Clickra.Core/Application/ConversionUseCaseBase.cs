@@ -71,6 +71,21 @@ public abstract class ConversionUseCaseBase : IConversionUseCase
         IReadOnlyList<string> plannedOutputs) =>
         Modules.Img.Shared.Application.ImageOutputSafety.ResolveUniqueOutputs(inputs, plannedOutputs);
 
+    /// <summary>
+    /// The input's name with a suffix such as "_rotated" and no extension. Working on the result again keeps one
+    /// suffix instead of piling them up.
+    /// </summary>
+    protected static string AddNameSuffix(string input, string suffix)
+    {
+        string name = Path.GetFileNameWithoutExtension(input);
+        int at = name.LastIndexOf(suffix, StringComparison.OrdinalIgnoreCase);
+        return at > 0 && IsNumber(name.AsSpan(at + suffix.Length)) ? name[..at] + suffix : name + suffix;
+
+        // Nothing, or the number in "photo_rotated (2)".
+        static bool IsNumber(ReadOnlySpan<char> rest) =>
+            rest.IsEmpty || (rest.StartsWith(" (") && rest.EndsWith(")") && int.TryParse(rest[2..^1], out _));
+    }
+
     /// <summary>Reserves the output of one input for the running job and returns its final path.</summary>
     protected static string ReserveOutput(ConversionPlan plan, int index) =>
         Modules.Img.Shared.Application.OutputNameScope.Current?.ClaimPlanned(plan, index) ?? plan.Outputs[index];

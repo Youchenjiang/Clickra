@@ -577,6 +577,10 @@
                     <rows:SplitOptionsView Grid.Row="1" DataContext="{Binding Split}"
                                            IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).IsSplitAction}" />
 
+                    <!-- 裁切圖片: the picture with a frame around the part to keep. -->
+                    <rows:CropOptionsView Grid.Row="1" DataContext="{Binding Crop}"
+                                          IsVisible="{Binding $parent[UserControl].((vm:ConvertViewModel)DataContext).IsCropAction}" />
+
                     <!-- 合併與拼接 (spec 4.6): the order list is the only part that scrolls. Rows are dragged by the
                          handle or moved with ↑ ↓; the small title row is left-aligned with its buttons right after it. -->
                     <Grid Grid.Row="1" IsVisible="{Binding IsOrderAction}" RowDefinitions="Auto,*,Auto" RowSpacing="10">
@@ -797,6 +801,18 @@
                                             <CheckBox Content="{l:T ui_chinese_use_local_words}" IsChecked="{Binding Options.UseLocalWords}" />
                                             <TextBlock Text="{Binding Options.LocalWordsHint}" Classes="secondary" FontSize="13" TextWrapping="Wrap" />
                                         </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 旋轉與翻轉：翻轉只有圖片能用 -->
+                                    <StackPanel Classes="optGap" Spacing="6" IsVisible="{Binding Options.IsTurn}">
+                                        <TextBlock Classes="optLabel" Text="{l:T ui_turn_direction}" />
+                                        <ListBox Classes="segmented compact" HorizontalAlignment="Left" SelectedIndex="{Binding Options.TurnIndex, Mode=TwoWay}">
+                                            <ListBoxItem Content="{l:T cmd_rotate_right}" />
+                                            <ListBoxItem Content="{l:T cmd_rotate_left}" />
+                                            <ListBoxItem Content="{l:T cmd_rotate_180}" />
+                                            <ListBoxItem Content="{l:T cmd_flip_horizontal}" IsVisible="{Binding Options.CanFlip}" />
+                                            <ListBoxItem Content="{l:T cmd_flip_vertical}" IsVisible="{Binding Options.CanFlip}" />
+                                        </ListBox>
                                     </StackPanel>
 
                                     <!-- Markdown 轉成 PDF／Word (canvas MarkdownB / MarkdownWordB / MarkdownWordFailB, D2) -->

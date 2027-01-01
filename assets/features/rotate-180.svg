@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Card: PDF files and pictures, neutral grey #5C5C5C -->
+  <rect x="24" y="24" width="208" height="208" rx="36" fill="#5C5C5C"/>
+  <!-- Half a turn, from one side to the other -->
+  <path d="M 54,136 A 64,64 0 0 1 182,136" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 156,118 L 182,144 L 208,118" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- The page, upside down -->
+  <rect x="88" y="142" width="60" height="64" rx="10" fill="#FFFFFF"/>
+  <line x1="102" y1="190" x2="134" y2="190" stroke="#5C5C5C" stroke-width="10" stroke-linecap="round"/>
+</svg>

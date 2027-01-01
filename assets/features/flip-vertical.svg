@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Card: pictures, teal #00828C -->
+  <rect x="24" y="24" width="208" height="208" rx="36" fill="#00828C"/>
+  <!-- Mirror line -->
+  <line x1="60" y1="128" x2="196" y2="128" stroke="#FFFFFF" stroke-width="10" stroke-dasharray="16,14" stroke-linecap="round"/>
+  <!-- One half filled, its mirror image in outline -->
+  <path d="M 80,104 L 176,104 L 176,54 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M 80,152 L 176,152 L 176,202 Z" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+</svg>

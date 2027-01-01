@@ -1,10 +1,12 @@
 using Clickra.Core.Modules.File.BatchRename.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Application;
 using Clickra.Core.Modules.Img.Compression.Application;
+using Clickra.Core.Modules.Img.Crop.Application;
 using Clickra.Core.Modules.Img.FormatConvert.Application;
 using Clickra.Core.Modules.Img.Merge.Application;
 using Clickra.Core.Modules.Img.Stitch.Application;
 using Clickra.Core.Modules.Img.ToPdf.Application;
+using Clickra.Core.Modules.Img.Turn.Application;
 using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.MarkdownPdf.Application;
 using Clickra.Core.Modules.Doc.MarkdownWord.Application;
@@ -16,6 +18,7 @@ using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Pdf.Merge.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
+using Clickra.Core.Modules.Pdf.Rotate.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
@@ -40,6 +43,9 @@ public static class ConversionUseCases
             new DecryptPdfUseCase(Settings),
             new ExcelToPdfUseCase(Settings),
             new ImgCompressUseCase(Settings),
+            new ImageCropUseCase(Settings),
+            new ImageFlipUseCase(ImageFlipUseCase.HorizontalCommand, Settings),
+            new ImageFlipUseCase(ImageFlipUseCase.VerticalCommand, Settings),
             new ImageFormatConvertUseCase(ImageFormatConvertUseCase.PngCommand, Settings),
             new ImageFormatConvertUseCase(ImageFormatConvertUseCase.JpgCommand, Settings),
             new ImageFormatConvertUseCase(ImageFormatConvertUseCase.WebpCommand, Settings),
@@ -53,6 +59,9 @@ public static class ConversionUseCases
             new MarkdownToWordUseCase(Settings),
             new PptToPdfUseCase(Settings),
             new PrintPdfUseCase(settings: Settings),
+            new RotateUseCase(RotateUseCase.RightCommand, Settings),
+            new RotateUseCase(RotateUseCase.LeftCommand, Settings),
+            new RotateUseCase(RotateUseCase.HalfCommand, Settings),
             new SplitPdfUseCase(),
             new PdfToImageUseCase(Settings),
             new PdfToPptxUseCase(),
