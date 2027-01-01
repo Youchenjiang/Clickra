@@ -129,8 +129,8 @@ static partial class TestSuite
             Button link = window.FindControl<Button>("UpdateLink")!;
             Assert.True(link.IsVisible && link.Bounds.Width > 0, "The hint must be on screen.");
             Visual lastTab = window.GetVisualDescendants().OfType<RadioButton>().Last(tab => tab.Classes.Contains("tab"));
-            double tabsEnd = lastTab.TranslatePoint(new Point(lastTab.Bounds.Width, 0), window)!.Value.X;
-            double linkStart = link.TranslatePoint(default, window)!.Value.X;
+            double tabsEnd = (lastTab.TranslatePoint(new Point(lastTab.Bounds.Width, 0), window) ?? default).X;
+            double linkStart = (link.TranslatePoint(default, window) ?? default).X;
             Assert.True(linkStart > tabsEnd && linkStart + link.Bounds.Width <= window.Bounds.Width, "The hint must be at the right end of the top row.");
 
             link.Command!.Execute(null);
