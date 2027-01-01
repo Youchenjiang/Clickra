@@ -4,7 +4,7 @@ This directory is the **Single Source of Truth** for all visual and vector asset
 
 ## Directory Structure
 
-- `features/`: Master SVG vector graphics for all 20 file conversion features (e.g. `word2pdf.svg`, `img-compress.svg`, `translate-pdf.svg`).
+- `features/`: Master SVG vector graphics for all file conversion features (e.g. `word2pdf.svg`, `img-compress.svg`, `translate-pdf.svg`).
 - `primary/`: Master SVG (`clickra-icon-primary-master.svg`) and rasterized multi-size PNG/ICO ladders for Clickra application branding.
 - `capability/`: Secondary brand identity vector and raster assets used for Microsoft Store logos.
 
