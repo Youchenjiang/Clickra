@@ -149,6 +149,14 @@
                                         <ComboBoxItem Content="{l:T ui_settings_behavior_stop}" />
                                     </ComboBox>
                                 </Grid>
+                                <Border Classes="rowLine" IsVisible="{Binding ShowsUpdateCheck}" />
+                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsUpdateCheck}">
+                                    <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                        <TextBlock Text="{l:T ui_settings_behavior_check_for_updates}" FontSize="16" TextWrapping="Wrap" />
+                                        <TextBlock Classes="caption" Text="{l:T ui_settings_behavior_check_for_updates_note}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" IsChecked="{Binding CheckForUpdates}" />
+                                </Grid>
                             </StackPanel>
                         </Grid>
 
