@@ -64,7 +64,7 @@ internal static class ExifEditor
                 case DetailsHeight: block.WriteNumber(entry, change.Height); break;
                 // Some cameras hide another preview of the whole picture in their own notes.
                 case MakerNote when change.RemovesPixels: block.Erase(block.Read32(entry + 8), block.Read32(entry + 4)); break;
-                default: break;
+                default: break; // the date, the lens and the exposure stay as they are
             }
         }
     }
@@ -83,7 +83,7 @@ internal static class ExifEditor
             {
                 case PreviewOffset: start = block.Read32(entry + 8); break;
                 case PreviewLength: length = block.Read32(entry + 8); break;
-                default: break;
+                default: break; // only the place of the preview matters here
             }
         }
         block.Erase(start, length);
