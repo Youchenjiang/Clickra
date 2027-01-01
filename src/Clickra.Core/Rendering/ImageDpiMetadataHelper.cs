@@ -264,7 +264,7 @@ internal static class ImageDpiMetadataHelper
         return tiff;
     }
 
-    private static byte[] BuildPngChunk(ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    internal static byte[] BuildPngChunk(ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
     {
         byte[] chunk = new byte[12 + data.Length];
         BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(0, 4), (uint)data.Length);

@@ -49,6 +49,8 @@
                     </Border>
                     <controls:SplitOptionsView DataContext="{Binding Split}"
                                                IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsSplitOptions}" />
+                    <controls:CropOptionsView DataContext="{Binding Crop}"
+                                              IsVisible="{Binding $parent[Window].((vm:CompactProgressViewModel)DataContext).IsCropOptions}" />
                     <controls:PrintOptionsView DataContext="{Binding}"
                                                IsVisible="{Binding IsPrintOptions}" />
                 </Panel>

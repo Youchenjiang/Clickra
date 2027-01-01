@@ -20,6 +20,8 @@ namespace Clickra.Desktop.Tests;
 
 internal static class UiSmokeRunner
 {
+    private const string CropCommand = "img-crop";
+
     private sealed record SmokeFixtures(
         string Pdf,
         string Pdf2,
@@ -71,7 +73,7 @@ internal static class UiSmokeRunner
                 }
 
                 captured += CaptureMainWindowTabsAndActions(themeDir, fixtures);
-                captured += CaptureCompactStatesAndOptions(themeDir, fixtures.Pdf);
+                captured += CaptureCompactStatesAndOptions(themeDir, fixtures.Pdf, fixtures.Png);
             }
 
             Console.WriteLine($"[UI Smoke] Captured {captured} screenshots under {outputRoot}");
@@ -152,7 +154,7 @@ internal static class UiSmokeRunner
             [
                 "compress-pdf", "merge-pdf", "split-pdf", "pdf2img", "pdf2pptx", "translate-pdf", "decrypt-pdf", "print-pdf",
                 "word2pdf", "excel2pdf", "ppt2pdf", "md2pdf", "md2word", "word2md", "to-traditional",
-                "img2pdf", "img-merge", "img-stitch", "img-compress", "img-to-png", "batch-rename"
+                "img2pdf", "img-merge", "img-stitch", "rotate-right", CropCommand, "img-compress", "img-to-png", "batch-rename"
             ];
 
             foreach (string cmd in actionIds)
@@ -179,7 +181,7 @@ internal static class UiSmokeRunner
         "ppt2pdf" => [fixtures.Pptx],
         "md2pdf" or "md2word" => [fixtures.Markdown],
         "img-merge" or "img-stitch" => [fixtures.Png, fixtures.Png2],
-        "img2pdf" or "img-compress" or "img-to-png" => [fixtures.Png],
+        "img2pdf" or "img-compress" or "img-to-png" or "rotate-right" or CropCommand => [fixtures.Png],
         _ => [fixtures.Pdf]
     };
 
@@ -199,6 +201,18 @@ internal static class UiSmokeRunner
         if (!string.Equals(vm.Convert.SelectedAction?.Command, cmd, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"Failed to open action page for '{cmd}'.");
+        }
+
+        if (cmd == CropCommand) WaitForPicture(vm.Convert.Crop);
+    }
+
+    private static void WaitForPicture(CropWorkspaceViewModel crop)
+    {
+        var sw = Stopwatch.StartNew();
+        while (!crop.HasPreview && sw.ElapsedMilliseconds < 3000)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(20);
         }
     }
 
@@ -223,7 +237,7 @@ internal static class UiSmokeRunner
         "SonarQube",
         "S3011",
         Justification = "UI smoke runner invokes internal preview helper without modifying production assemblies on chore branch.")]
-    private static int CaptureCompactStatesAndOptions(string themeDir, string samplePdf)
+    private static int CaptureCompactStatesAndOptions(string themeDir, string samplePdf, string samplePng)
     {
         int count = 0;
 
@@ -232,6 +246,7 @@ internal static class UiSmokeRunner
         count += CaptureCompactOptionsScreen(themeDir, "compact_options_markdown", "md2pdf", [samplePdf], vm => vm.PrepareMarkdownOptions(), 720, 500);
         count += CaptureCompactOptionsScreen(themeDir, "compact_options_split", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
         count += CaptureCompactOptionsScreen(themeDir, "compact_options_pdf2img", "pdf2img", [samplePdf], vm => vm.PreparePdfToImageOptions(), 620, 420);
+        count += CaptureCompactOptionsScreen(themeDir, "compact_options_crop", CropCommand, [samplePng], vm => vm.PrepareCropOptions(), 760, 620);
 
         count += CaptureCompactOptionsScreen(themeDir, "compact_state_options", "split-pdf", [samplePdf], vm => vm.PrepareSplitOptions(), 680, 480);
 
@@ -285,6 +300,7 @@ internal static class UiSmokeRunner
     {
         var vm = new CompactProgressViewModel(command, files);
         prepareOptions(vm);
+        if (vm.Crop is { } crop) WaitForPicture(crop);
         var win = new CompactProgressWindow
         {
             DataContext = vm,

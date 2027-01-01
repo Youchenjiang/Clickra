@@ -7,7 +7,7 @@ static partial class TestSuite
 {
     public static void RegisterPlatformCapabilityTests(TestRunner runner)
     {
-        runner.Run("Platform capability catalog covers all 21 actions per OS", PlatformCapabilityTests.Run);
+        runner.Run("Platform capability catalog covers all 23 actions per OS", PlatformCapabilityTests.Run);
     }
 }
 
@@ -31,6 +31,12 @@ internal static class PlatformCapabilityTests
         "img2pdf",
         "img-merge",
         "img-stitch",
+        "rotate-right",
+        "rotate-left",
+        "rotate-180",
+        "flip-horizontal",
+        "flip-vertical",
+        "img-crop",
         "img-compress",
         "img-to-png",
         "img-to-jpg",
@@ -60,8 +66,8 @@ internal static class PlatformCapabilityTests
 
     private static void AssertWindowsSupportsWholeCatalog()
     {
-        Assert(PlatformCapabilityCatalog.AllCatalogCommands.Count == 21,
-            $"Expected 21 catalog commands, got {PlatformCapabilityCatalog.AllCatalogCommands.Count}");
+        Assert(PlatformCapabilityCatalog.AllCatalogCommands.Count == 23,
+            $"Expected 23 catalog commands, got {PlatformCapabilityCatalog.AllCatalogCommands.Count}");
 
         foreach (string cmd in PlatformCapabilityCatalog.AllCatalogCommands)
         {

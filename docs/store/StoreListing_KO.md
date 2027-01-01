@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.6.2.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.7.0.0 기준).
 
 ---
 
@@ -26,6 +26,7 @@ PDF 도구
 • PDF 합치기, 순서는 원하는 대로
 • PDF 나누기, 페이지를 보면서 선택
 • PDF 압축
+• PDF 회전, 모든 페이지를 한 번에
 • PDF 암호 해제 (암호를 알고 있을 때)
 • PDF 인쇄, 여러 페이지를 한 장에 모아 찍고 미리 보기로 확인
 • PDF 논문 번역, 레이아웃과 수식 유지
@@ -35,6 +36,10 @@ PDF 도구
 • 파일과 폴더 이름을 한꺼번에 바꾸기
 • 이미지 압축, 여러 장을 긴 이미지 한 장으로 잇기
 
+이미지 도구
+• 이미지 회전, 좌우 뒤집기, 상하 뒤집기
+• 이미지 자르기, 남길 부분을 틀로 지정
+
 사용하기 전에
 • Office 파일을 PDF로 바꾸려면 PC에 Microsoft Office나 LibreOffice가 있어야 합니다. LibreOffice는 Clickra 설정에서 받을 수 있습니다.
 • HEIC에는 Microsoft의 HEIF 확장이 필요할 수 있습니다.
@@ -43,9 +48,9 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 우클릭 메뉴가 설정에서 선택한 언어로 표시됩니다. 선택하지 않으면 Windows 언어를 따릅니다.
-- Markdown 템플릿 미리보기에 페이지 윗부분이 보여 차이를 알아보기 쉬워졌습니다.
-- 중국어 이름이 "搞定啦"로 바뀌었습니다. 한국어에서는 그대로 Clickra입니다.
+- 우클릭 메뉴에서 이미지를 회전하거나 좌우, 상하로 뒤집을 수 있습니다. 원본 파일은 그대로 남습니다.
+- 이미지를 자를 수 있습니다. 남길 부분을 틀로 지정하고 비율도 고를 수 있습니다.
+- PDF를 회전할 수 있습니다. 이미지와 함께 선택해 한 번에 돌릴 수도 있습니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
@@ -57,10 +62,10 @@ Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickr
 - 페이지를 보면서 PDF 나누기
 - PDF 압축
 - 암호를 아는 PDF의 암호 해제
-- PDF를 PNG, JPG, WebP로 변환
-- 이미지를 PDF로 변환
+- PDF를 이미지로, 이미지를 PDF로 변환: PNG, JPG, WebP
 - 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
 - 이미지 압축, 긴 이미지 한 장으로 잇기
+- 이미지 회전, 뒤집기, 자르기와 PDF 회전
 - Markdown을 Word와 PDF로, Word를 Markdown으로 변환
 - 중국어 간체와 번체 상호 변환
 - 레이아웃을 유지하는 PDF 논문 번역

@@ -36,7 +36,7 @@ public static class PlatformCapabilityCatalog
     public const string ReasonRequiresLibreOfficeKey = "ui_capability_requires_libreoffice";
     public const string ReasonPdfImageFormatUnavailableKey = "ui_capability_pdf_image_format_unavailable";
 
-    /// <summary>All 21 primary actions displayed in the desktop action catalog.</summary>
+    /// <summary>All 23 primary actions displayed in the desktop action catalog.</summary>
     public static IReadOnlyList<string> AllCatalogCommands { get; } =
     [
         "compress-pdf",
@@ -57,6 +57,8 @@ public static class PlatformCapabilityCatalog
         "img2pdf",
         "img-merge",
         "img-stitch",
+        "rotate-right",
+        "img-crop",
         "img-compress",
         "img-to-png",
         "batch-rename",
@@ -73,7 +75,7 @@ public static class PlatformCapabilityCatalog
 
     private static readonly Dictionary<string, ActionAvailability> NonWindowsCapabilities = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Cross-platform actions (16) + 3 image format outputs (PNG, JPG, WebP)
+        // Cross-platform actions (22) + 3 image format outputs (PNG, JPG, WebP)
         ["merge-pdf"] = ActionAvailability.Available,
         ["decrypt-pdf"] = ActionAvailability.Available,
         ["translate-pdf"] = ActionAvailability.Available,
@@ -88,6 +90,12 @@ public static class PlatformCapabilityCatalog
         ["img2pdf"] = ActionAvailability.Available,
         ["img-merge"] = ActionAvailability.Available,
         ["img-stitch"] = ActionAvailability.Available,
+        ["rotate-right"] = ActionAvailability.Available,
+        ["rotate-left"] = ActionAvailability.Available,
+        ["rotate-180"] = ActionAvailability.Available,
+        ["flip-horizontal"] = ActionAvailability.Available,
+        ["flip-vertical"] = ActionAvailability.Available,
+        ["img-crop"] = ActionAvailability.Available,
         ["img-compress"] = ActionAvailability.Available,
         ["img-to-png"] = ActionAvailability.Available,
         ["img-to-jpg"] = ActionAvailability.Available,

@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.6.2.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.7.0.0.
 
 ---
 
@@ -26,6 +26,7 @@ WORK WITH PDF
 • Merge PDF files in the order you want
 • Split a PDF by looking at its pages
 • Compress a PDF to make it smaller
+• Rotate all pages of a PDF
 • Remove the password from a PDF when you know it
 • Print several pages on one sheet, with a preview
 • Translate a PDF paper and keep its layout and formulas
@@ -35,6 +36,10 @@ DO MORE AT ONCE
 • Rename many files and folders in one go
 • Compress images, or join them into one long picture
 
+WORK WITH PICTURES
+• Rotate pictures, or flip them horizontally or vertically
+• Crop pictures by drawing a frame around the part you want
+
 GOOD TO KNOW
 • Turning Office files into PDF needs Microsoft Office or LibreOffice on your PC. You can download LibreOffice from Clickra's settings.
 • HEIC may need Microsoft's HEIF extension.
@@ -43,9 +48,9 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The right-click menu now uses the language you choose in Settings, or the Windows language if you choose none.
-- The Markdown template pictures show the top of the page, so it is easier to tell the templates apart.
-- In Chinese, the app is now called 搞定啦. In English it is still Clickra.
+- Rotate pictures or flip them, right from the right-click menu. Your original file stays as it is.
+- Crop pictures by drawing a frame around the part you want, in any shape or a fixed ratio.
+- Rotate PDF files. Select them together with pictures to turn everything at once.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
@@ -57,10 +62,10 @@ Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 - Split PDF with page previews
 - Compress PDF files
 - Remove a PDF password you know
-- PDF to PNG, JPG, and WebP
-- Images to PDF
+- PDF to PNG, JPG, and WebP, and images to PDF
 - Convert images between JPG, PNG, WebP, GIF, and HEIC
 - Compress images and join them into one long picture
+- Rotate, flip, and crop pictures, and rotate PDF files
 - Markdown to Word and PDF, and Word back to Markdown
 - Convert between Simplified and Traditional Chinese
 - Translate PDF papers and keep the layout

@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.6.2.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.7.0.0。
 
 ---
 
@@ -26,6 +26,7 @@ PDF 工具
 • PDF 合併，順序自己排
 • PDF 分割，看著頁面選
 • PDF 壓縮，讓檔案變小
+• 旋轉 PDF，整份一起轉正
 • 移除 PDF 密碼（要先知道密碼）
 • 列印 PDF，可以把多頁印在一張紙上，印之前先預覽
 • 翻譯 PDF 論文，保留排版和公式
@@ -35,6 +36,10 @@ PDF 工具
 • 檔案和資料夾批次重新命名
 • 壓縮圖片，或把多張圖接成一張長圖
 
+圖片工具
+• 旋轉圖片，左右翻轉、上下翻轉
+• 裁切圖片，在畫面上拉出要留下的範圍
+
 使用前先知道
 • Office 檔案轉 PDF 需要電腦上有 Microsoft Office 或 LibreOffice。LibreOffice 可以在設定裡下載。
 • HEIC 可能需要安裝微軟的 HEIF 擴充功能。
@@ -43,9 +48,9 @@ PDF 工具
 免費而且開放原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- App 的中文名稱改成「搞定啦」。更新後，在開始功能表和右鍵選單找「搞定啦」就能使用，原本的設定和歷史紀錄都會留著。
-- 右鍵選單會跟著設定裡選的語言，沒有選時跟著 Windows。
-- Markdown 範本的小圖會顯示頁面開頭，比較容易看出差別。
+- 圖片可以旋轉、左右翻轉和上下翻轉，按右鍵就能轉，原本的檔案不會改動。
+- 圖片可以裁切，在畫面上拉出要留下的範圍，也能選固定比例。
+- PDF 可以整份旋轉，也能和圖片一起選，一次轉完。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
@@ -57,10 +62,10 @@ PDF 工具
 - PDF 分割，看著頁面選
 - PDF 壓縮
 - 知道密碼就能移除 PDF 密碼
-- PDF 轉圖片：PNG、JPG、WebP
-- 圖片轉 PDF
+- PDF 轉圖片、圖片轉 PDF：PNG、JPG、WebP
 - 圖片轉檔：JPG、PNG、WebP、GIF、HEIC
 - 壓縮圖片，或接成一張長圖
+- 旋轉、翻轉和裁切圖片，也能旋轉 PDF
 - Markdown 轉 Word 和 PDF，Word 也能轉回 Markdown
 - 簡體繁體互轉，用詞也會換成當地的說法
 - 翻譯 PDF 論文，保留排版

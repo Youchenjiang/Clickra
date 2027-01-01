@@ -41,8 +41,9 @@ static partial class TestSuite
     private const string TypeMarkdown = "markdown";
     private const string TypeImage = "image";
     private const string TypeText = "text";
+    private const string TypePages = "pages";
     private static readonly string[] GovernedSourceFileTypes =
-        [TypePdf, TypeWord, TypeExcel, TypePpt, TypeMarkdown, TypeImage, TypeText];
+        [TypePdf, TypeWord, TypeExcel, TypePpt, TypeMarkdown, TypeImage, TypeText, TypePages];
     /// <summary>UI 語言的程式碼（zh-TW）與 resw 資料夾名稱（zh-tw）互轉。</summary>
     private static string CultureFolder(string languageCode) => languageCode.ToLowerInvariant();
 
@@ -324,7 +325,7 @@ static partial class TestSuite
         if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
 
         string registrySource = File.ReadAllText(Path.Combine(root, "src", "Shared", "ConvertCommandMetadata.cs"));
-        string[] declared = Regex.Matches(registrySource, "\"(?<key>cmd_[a-z_]+)\"", RegexOptions.None, UiResourceRegexTimeout)
+        string[] declared = Regex.Matches(registrySource, "\"(?<key>cmd_[a-z0-9_]+)\"", RegexOptions.None, UiResourceRegexTimeout)
             .Select(m => m.Groups["key"].Value)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(k => k, StringComparer.Ordinal)
@@ -526,7 +527,8 @@ static partial class TestSuite
             TypeMarkdown,
             TypeImage,
             TypePdf,
-            TypeText
+            TypeText,
+            TypePages
         };
 
         string[] allCommands = GovernedSourceFileTypes
@@ -534,7 +536,7 @@ static partial class TestSuite
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(25, allCommands.Length);
+        Assert.Equal(31, allCommands.Length);
 
         foreach (string command in allCommands)
         {
@@ -552,7 +554,7 @@ static partial class TestSuite
             .OrderBy(command => command, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(25, allCommands.Length);
+        Assert.Equal(31, allCommands.Length);
 
         // Every single registered command MUST exist in ConversionUseCases
         foreach (string command in allCommands)

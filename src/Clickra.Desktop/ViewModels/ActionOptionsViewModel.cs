@@ -44,6 +44,8 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     private int _markdownTheme, _markdownPaper, _markdownTextSize = 1, _markdownCode;
     // Simplified and Traditional Chinese.
     private int _chineseTarget;
+    private int _turn;
+    private bool _canFlip;
     private bool _useLocalWords = true;
 
     public static readonly string[] PdfLevelNames = [Strings.T("ui_pdf_compress_small_file"), Strings.T("ui_pdf_compress_balanced"), Strings.T("ui_pdf_compress_high_quality")];
@@ -113,15 +115,18 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         // The Chinese of the interface is the one its user reads.
         _chineseTarget = Strings.Language == "zh-CN" ? 1 : 0;
         _useLocalWords = true;
+        _turn = 0;
         if (command == "print-pdf") LoadPrinters();
         OnPropertyChanged(string.Empty); // every property may have changed
     }
 
-    /// <summary>Selects what to convert to from a command such as img-to-jpg or to-simplified (再轉一次, 繼續).</summary>
+    /// <summary>Selects what to convert to from a command such as img-to-jpg, to-simplified or rotate-left (再轉一次, 繼續).</summary>
     public void SetTargetFromCommand(string command)
     {
         int chinese = ContextMenuVisibility.ChineseCommands.ToList().IndexOf(command);
         if (chinese >= 0) ChineseTargetIndex = chinese;
+        int turn = TurnCommands.ToList().IndexOf(command);
+        if (turn >= 0) TurnIndex = turn;
         if (!command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase)) return;
         string format = command[ImageFormatPrefix.Length..];
         ImageFormatIndex = Array.FindIndex(ImageFormats, f => f.Equals(format, StringComparison.OrdinalIgnoreCase));
@@ -136,6 +141,7 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public bool IsImageCompress => _command == "img-compress";
     public bool IsImageFormat => _command.StartsWith(ImageFormatPrefix, StringComparison.OrdinalIgnoreCase);
     public bool IsChinese => ContextMenuVisibility.ChineseCommands.Contains(_command);
+    public bool IsTurn => TurnCommands.Contains(_command);
     public bool IsMarkdown => _command is "md2pdf" or "md2word";
     public bool IsMarkdownPdf => _command == "md2pdf";
     public bool IsPrint => _command == "print-pdf";
@@ -497,6 +503,33 @@ public sealed class ActionOptionsViewModel : ViewModelBase
     public string LocalWordsHint => Strings.T(_chineseTarget == 0
         ? "ui_chinese_use_local_words_traditional"
         : "ui_chinese_use_local_words_simplified");
+
+    // ----- Rotate and flip -----
+    /// <summary>The commands behind the one card, in the order of its choices.</summary>
+    public static readonly IReadOnlyList<string> TurnCommands =
+        [.. ContextMenuVisibility.RotateCommands, .. ContextMenuVisibility.FlipCommands];
+
+    public int TurnIndex
+    {
+        get => _turn;
+        set
+        {
+            int last = (_canFlip ? TurnCommands : ContextMenuVisibility.RotateCommands).Count - 1;
+            _turn = Math.Clamp(value, 0, last);
+            Changed(nameof(TurnIndex));
+        }
+    }
+
+    /// <summary>False when a PDF is among the files: pages can be rotated but not flipped.</summary>
+    public bool CanFlip
+    {
+        get => _canFlip;
+        set
+        {
+            _canFlip = value;
+            Changed(nameof(CanFlip));
+        }
+    }
 
     // ----- Markdown -----
     public const int WordTemplateIndex = 3;
@@ -1021,10 +1054,11 @@ public sealed class ActionOptionsViewModel : ViewModelBase
         return "";
     }
 
-    /// <summary>The command to run: the cards for image formats and for Chinese stand for several commands.</summary>
+    /// <summary>The command to run: the cards for image formats, for Chinese and for turning stand for several commands.</summary>
     public string ResolveCommand(string command)
     {
         if (IsChinese) return ContextMenuVisibility.ChineseCommands[_chineseTarget];
+        if (IsTurn) return TurnCommands[_turn];
         return IsImageFormat && _imageFormat >= 0 ? ImageFormatPrefix + ImageFormats[_imageFormat].ToLowerInvariant() : command;
     }
 

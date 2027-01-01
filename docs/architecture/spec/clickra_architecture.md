@@ -911,6 +911,30 @@ The words are in `Localization/ChineseTextConverter`, which PDF translation uses
 
 
 
+#### Rotate, turn, and crop modules
+
+
+
+`Modules/Pdf/Rotate` owns the three rotate commands for PDF files and images; `Modules/Img/Turn` and `Modules/Img/Crop` own what only images can do:
+
+
+
+- `Pdf/Rotate/Application/RotateUseCase` — `rotate-right`, `rotate-left`, and `rotate-180`, which send each file to the processor of its kind;
+
+- `Pdf/Rotate/Processing/PdfRotateProcessor` — changes the direction of every page and draws nothing again;
+
+- `Img/Turn` — `flip-horizontal`, `flip-vertical`, and the rotation of images;
+
+- `Img/Crop` — `img-crop`, the text form of an area (`CropArea`), and the pictures for the screen on which an area is chosen (`ImagePreviewQuery`);
+
+- `Img/Shared/Infrastructure/ImageRewriter` — opens an image, changes it, and saves it in its own format with its photo details.
+
+
+
+`Rendering` holds what is not about files: `PixelMover`, `AreaFrame` (the frame, measured in any picture or page), and the editors that keep EXIF, XMP, and color profiles true after a change. See [rotate_and_crop_plan.md](../../specs/rotate_and_crop_plan.md).
+
+
+
 #### Settings module
 
 

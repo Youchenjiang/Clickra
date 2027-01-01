@@ -75,6 +75,10 @@ public interface IBitmapService
     bool IsHeicDecoderAvailable();
     bool IsHeicEncoderAvailable();
     bool IsWebpEncoderAvailable();
+
+    /// <summary>Whether this computer can save pictures in <paramref name="format"/>.</summary>
+    bool CanSave(ClickraImageFormat format);
+
     IBitmapImage LoadFromFile(string filePath);
     IBitmapImage LoadFromBytes(byte[] encodedBytes);
     IBitmapImage LoadFromRawPixels(int width, int height, int channels, byte[] pixels);
@@ -85,6 +89,13 @@ public interface IBitmapService
     IBitmapImage ResizeHighQuality(IBitmapImage source, int width, int height, bool preserveDpi = true);
     IBitmapImage? TryCreateIndexedPngBitmap(IBitmapImage source, CancellationToken cancellationToken);
     IBitmapImage StitchVertical(IReadOnlyList<IBitmapImage> images);
+
+    /// <summary>A turned copy with the same pixels and resolution.</summary>
+    IBitmapImage Turn(IBitmapImage source, ImageTurn turn);
+
+    /// <summary>A copy of the pixels inside <paramref name="area"/>, which has to lie within the picture.</summary>
+    IBitmapImage Crop(IBitmapImage source, PixelArea area);
+
     void SplitRgbaAndEncodeJpeg(
         IBitmapImage source,
         int jpegQuality,

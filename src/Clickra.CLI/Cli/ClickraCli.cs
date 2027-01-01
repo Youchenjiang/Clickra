@@ -9,9 +9,11 @@ using System.Runtime.InteropServices;
 using Clickra.Core;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Img.Compression.Application;
+using Clickra.Core.Modules.Img.Crop.Application;
 using Clickra.Core.Modules.Img.Merge.Application;
 using Clickra.Core.Modules.Img.Stitch.Application;
 using Clickra.Core.Modules.Img.ToPdf.Application;
+using Clickra.Core.Modules.Img.Turn.Application;
 using Clickra.Core.Modules.Doc.ChineseText.Application;
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Doc.WordMarkdown.Application;
@@ -19,6 +21,7 @@ using Clickra.Core.Modules.Pdf.Compression.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Pdf.Merge.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
+using Clickra.Core.Modules.Pdf.Rotate.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
@@ -48,7 +51,8 @@ partial class ClickraCli
             string? DuplexOption = null,
             string? PaperSizeOption = null,
             string? OrientationOption = null,
-            bool KeepWordsOption = false);
+            bool KeepWordsOption = false,
+            string? AreaOption = null);
 
         static void ShowWarning(string msg, string title) =>
             Console.WriteLine($"[Warning] {title}: {msg}");
@@ -168,6 +172,7 @@ partial class ClickraCli
             if (DispatchOfficeCommand(command, files, options)) return;
             if (DispatchMarkdownCommand(command, files, options.Quiet, options.OutputDir, options.OutputDirOverride)) return;
             if (DispatchChineseCommand(command, files, options)) return;
+            if (DispatchPageCommand(command, files, options)) return;
             if (DispatchPdfCommand(command, files, options)) return;
             if (DispatchImageCommand(command, files, options.Quiet, options.OutputDir, options.OutputDirOverride)) return;
 
@@ -209,6 +214,32 @@ partial class ClickraCli
                 files,
                 new Dictionary<string, object> { [ChineseConversionOptions.WordingKey] = !options.KeepWordsOption },
                 options.OutputDir);
+            return true;
+        }
+
+        /// <summary>Handles the commands that turn PDF files and pictures, and the ones that mirror or crop pictures.</summary>
+        private static bool DispatchPageCommand(string command, List<string> files, DispatchOptions options)
+        {
+            Dictionary<string, object>? useCaseOptions = null;
+            switch (command)
+            {
+                case RotateUseCase.RightCommand or RotateUseCase.LeftCommand or RotateUseCase.HalfCommand:
+                case ImageFlipUseCase.HorizontalCommand or ImageFlipUseCase.VerticalCommand:
+                    break;
+                case ImageCropUseCase.CommandName when string.IsNullOrWhiteSpace(options.AreaOption):
+                    Console.WriteLine("[Error] img-crop requires --area <left,top,width,height>, in pixels or percent, e.g. 0,0,800,600 or 10%,10%,80%,80%.");
+                    Environment.ExitCode = 1;
+                    return true;
+                case ImageCropUseCase.CommandName:
+                    useCaseOptions = new() { [ImageCropOptions.AreaKey] = options.AreaOption };
+                    break;
+                default:
+                    return false;
+            }
+
+            ValidateExtensions(files, command, options.Quiet, ConvertCommandRegistry.GetAllowedExtensions(command));
+            RequireMinFiles(files, command, ConvertCommandRegistry.GetMinFiles(command), options.Quiet);
+            RunQuietUseCase(command, files, useCaseOptions, options.OutputDirOverride ?? options.OutputDir);
             return true;
         }
 

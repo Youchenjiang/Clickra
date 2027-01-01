@@ -48,6 +48,24 @@
   <data name="Menu_ImgCompress" xml:space="preserve">
     <value>압축</value>
   </data>
+  <data name="Menu_RotateRight" xml:space="preserve">
+    <value>오른쪽으로 회전</value>
+  </data>
+  <data name="Menu_RotateLeft" xml:space="preserve">
+    <value>왼쪽으로 회전</value>
+  </data>
+  <data name="Menu_Rotate180" xml:space="preserve">
+    <value>180도 회전</value>
+  </data>
+  <data name="Menu_FlipHorizontal" xml:space="preserve">
+    <value>좌우 뒤집기</value>
+  </data>
+  <data name="Menu_FlipVertical" xml:space="preserve">
+    <value>상하 뒤집기</value>
+  </data>
+  <data name="Menu_ImgCrop" xml:space="preserve">
+    <value>자르기</value>
+  </data>
   <data name="Menu_ImgToPng" xml:space="preserve">
     <value>PNG로 변환</value>
   </data>

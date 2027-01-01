@@ -17,7 +17,7 @@ namespace Clickra;
 /// initialization, CLI argument parsing and dispatch.</summary>
 internal static partial class ClickraStartup
 {
-    private const string CommandSummary = "Commands: ppt2pdf, word2pdf, excel2pdf, md2pdf, md2word, word2md, to-traditional, to-simplified, merge-pdf, compress-pdf, translate-pdf, decrypt-pdf, split-pdf, print-pdf, pdf2img, pdf2pptx, img2pdf, img-merge, img-stitch, img-to-png, img-to-jpg, img-to-webp, img-to-gif, img-to-heic, batch-rename";
+    private const string CommandSummary = "Commands: ppt2pdf, word2pdf, excel2pdf, md2pdf, md2word, word2md, to-traditional, to-simplified, merge-pdf, compress-pdf, translate-pdf, decrypt-pdf, split-pdf, print-pdf, pdf2img, pdf2pptx, img2pdf, img-merge, img-stitch, rotate-right, rotate-left, rotate-180, flip-horizontal, flip-vertical, img-crop, img-to-png, img-to-jpg, img-to-webp, img-to-gif, img-to-heic, batch-rename";
 
     /// <summary>Runs the CLI pipeline, delegating command execution to
     /// <see cref="ClickraCli"/>.</summary>
@@ -116,7 +116,8 @@ internal static partial class ClickraStartup
                 cliOpts.DuplexOption,
                 cliOpts.PaperSizeOption,
                 cliOpts.OrientationOption,
-                cliOpts.KeepWordsOption);
+                cliOpts.KeepWordsOption,
+                cliOpts.AreaOption);
             ClickraCli.DispatchCommandSwitch(command, files, dispatchOptions);
         }
         catch (ClickraCli.CliUsageException)
@@ -170,7 +171,8 @@ internal static partial class ClickraStartup
         string? DuplexOption,
         string? PaperSizeOption,
         string? OrientationOption,
-        bool KeepWordsOption);
+        bool KeepWordsOption,
+        string? AreaOption);
 
     /// <summary>Parses and removes global CLI options (quiet mode, output directory,
     /// compression level, page range, printer, copies, duplex, and paper size) from the argument list.</summary>
@@ -204,6 +206,7 @@ internal static partial class ClickraStartup
         string? orientationOption = ClickraCli.ExtractOptionValue(argList, "--orientation", "--orient");
 
         bool keepWordsOption = argList.Remove("--keep-words");
+        string? areaOption = ClickraCli.ExtractOptionValue(argList, "--area");
 
         return new RawCliOptions(
             quiet,
@@ -219,7 +222,8 @@ internal static partial class ClickraStartup
             duplexOption,
             paperSizeOption,
             orientationOption,
-            keepWordsOption);
+            keepWordsOption,
+            areaOption);
     }
 
     /// <summary>Prints the CLI usage text to the console.</summary>
@@ -239,6 +243,7 @@ internal static partial class ClickraStartup
         Console.WriteLine("         --orientation <auto|portrait|landscape> (Print orientation)");
         Console.WriteLine("         --darken           (Darken text and enhance contrast for print)");
         Console.WriteLine("         --keep-words       (to-traditional/to-simplified: change only characters, not words such as 软件/軟體)");
+        Console.WriteLine("         --area <left,top,width,height>  (img-crop: the part to keep, in pixels or percent, e.g. 0,0,800,600 or 10%,10%,80%,80%)");
         Console.WriteLine("         batch-rename       (Batch rename files with numbering, regex, case conversion)");
         Console.WriteLine(CommandSummary);
     }

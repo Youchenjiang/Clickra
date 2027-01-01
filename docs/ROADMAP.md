@@ -56,6 +56,7 @@
 - 在資料夾按右鍵轉換與批次重新命名（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 用真正的 Word 轉換簡繁（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 用真正的 Word 打開 Markdown 轉成的新 Word 檔，並把真正的 Word 檔轉成 Markdown（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 在檔案總管對照片與 PDF 按右鍵旋轉，並在框選畫面用滑鼠裁切（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -507,6 +508,14 @@
 
     - 規範詳見：[collage_layout_plan.md](specs/collage_layout_plan.md)。與 F2-13 掃描件拼合共用排版邏輯；頁面縮圖與放大預覽沿用 4.0 共用預覽元件。
 
+- [x] **[F2-39] Rotate, Flip & Crop (PDF and Images)**：旋轉、翻轉與裁切（`feat/rotate-flip-crop`，2027-01-01）。PDF 與圖片可以向右、向左或 180 度旋轉，也能一起選；圖片另可左右、上下翻轉與裁切。右鍵按了就做，裁切先在畫面上框出要留下的部分。
+
+    - 圖片存回原本的格式，JPG 與 PNG 留下拍攝時間、地點與色彩；PDF 只改頁面的方向，文字與書籤不變。
+
+    - 和「整理頁面」（排序、刪頁、只轉其中幾頁；見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 4.6 節）的關係：這裡一次轉整份 PDF，整理頁面還沒開始，到時沿用這裡轉頁面的做法。PDF 裁切也還沒做，因為 PDF 的裁切框只是把內容藏起來。
+
+    - 規範詳見：[rotate_and_crop_plan.md](specs/rotate_and_crop_plan.md)。
+
 - [ ] **[F2-37] E-book & Universal Document Formats (EPUB / TXT / DOCX / RTF)**：電子書與通用文件擴充。
 
     - **EPUB 雙向互轉**：解析 EPUB 結構（ZIP + OPF + XHTML），支援將電子書轉為純文字 (TXT)、PDF 或 Word (DOCX)；支援由 Markdown / TXT 打包輸出符合標準的 EPUB 電子書。
@@ -789,7 +798,7 @@ flowchart TD
 
 | **學術論文翻譯** | PDF Math Translate (公式保護) | ✅ 獨家純 C# AOT 引擎 | `[F2-16]` 雙語對照 | MyMemory / OpenAI 相容介面 / DeepL API 安全遷移 |
 
-| **影像格式互轉與處理** | PNG, JPG, WEBP, GIF, HEIC 互轉、壓縮、拼接長圖、轉/合併 PDF | ✅ 完整支援 (v4.0.2.0) | `[F2-34]` 現代影像 | 補齊 SVG, AVIF, TIFF, BMP, ICO 圖標包 |
+| **影像格式互轉與處理** | PNG, JPG, WEBP, GIF, HEIC 互轉、壓縮、拼接長圖、旋轉、翻轉、裁切、轉/合併 PDF | ✅ 完整支援 (v4.0.2.0；旋轉與裁切待發布) | `[F2-34]` 現代影像 | 補齊 SVG, AVIF, TIFF, BMP, ICO 圖標包 |
 
 | **資料夾與檔案批次命名** | 規則引擎、流水號、正則替換、安全交換更名 | ✅ 完整支援 (v3.18.0) | `[F2-21]` 批次命名 | 兩階段交換暫存目錄、即時差異高亮 |
 
