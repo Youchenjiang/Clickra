@@ -108,6 +108,7 @@ TestSuite.RegisterBatch4CoreGapsTests(runner);
 TestSuite.RegisterBatch4ExternalToolsTests(runner);
 TestSuite.RegisterPlatformCapabilityTests(runner);
 TestSuite.RegisterBitmapServiceTests(runner);
+TestSuite.RegisterImageEditTests(runner);
 TestSuite.RegisterManagedGifEncoderTests(runner);
 TestSuite.RegisterLinuxContextMenuTests(runner);
 runner.RunGuard("All TestSuite Register* methods are invoked", () =>
