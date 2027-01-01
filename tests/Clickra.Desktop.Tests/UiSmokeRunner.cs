@@ -5,12 +5,15 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Clickra.Core.Modules.Sys.Settings.Application;
+using Clickra.Core.Modules.Sys.Updates.Application;
 using Clickra.Desktop.ViewModels;
 using Clickra.Desktop.Views;
 using PdfSharp.Pdf;
@@ -73,6 +76,7 @@ internal static class UiSmokeRunner
                 }
 
                 captured += CaptureMainWindowTabsAndActions(themeDir, fixtures);
+                captured += CaptureNewMarksAndUpdateHint(themeDir, fixtures.Png);
                 captured += CaptureCompactStatesAndOptions(themeDir, fixtures.Pdf, fixtures.Png);
             }
 
@@ -170,6 +174,34 @@ internal static class UiSmokeRunner
         }
 
         return count;
+    }
+
+    /// <summary>The window after an update from 4.6, as on a Mac with a newer version to download.</summary>
+    private static int CaptureNewMarksAndUpdateHint(string themeDir, string samplePng)
+    {
+        SettingsController.LastOpenedVersion = "4.6.0";
+        SettingsController.NewFeatureMarks = "";
+        var services = new DesktopServices { Platform = DesktopPlatform.MacOS, Releases = new NewerRelease() };
+        var vm = new MainWindowViewModel(null, services);
+        var window = new MainWindow { DataContext = vm, Width = 960, Height = 660 };
+        window.Show();
+        try
+        {
+            vm.Convert.AddFiles([samplePng]);
+            CaptureWindow(window, Path.Combine(themeDir, "main_new_marks.png"));
+            vm.CurrentPage = MainPage.Settings;
+            CaptureWindow(window, Path.Combine(themeDir, "main_settings_macos.png"));
+        }
+        finally
+        {
+            window.Close();
+        }
+        return 2;
+    }
+
+    private sealed class NewerRelease : IReleaseCheck
+    {
+        public Task<string?> FindNewerAsync(string version) => Task.FromResult<string?>("99.1.0");
     }
 
     private static string[] ResolveInputsForCommand(string cmd, SmokeFixtures fixtures) => cmd switch
