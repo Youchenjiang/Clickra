@@ -134,6 +134,10 @@ public partial class SettingsPage : UserControl
 
     private static readonly string[] Chinese = [.. Clickra.Shared.ContextMenuVisibility.ChineseCommands];
 
+    private static readonly string[] Rotate = [.. Clickra.Shared.ContextMenuVisibility.RotateCommands];
+
+    private static readonly string[] Flip = [.. Clickra.Shared.ContextMenuVisibility.FlipCommands];
+
     private static readonly (string Group, (string Label, string[] Commands)[] Items)[] MenuItems =
     [
         (Strings.T("ui_settings_menu_documents"), [("Word → PDF", ["word2pdf"]), ("Excel → PDF", ["excel2pdf"]), ("PPT → PDF", ["ppt2pdf"]),
@@ -142,8 +146,9 @@ public partial class SettingsPage : UserControl
                  (Strings.T("ui_feature_pdf_to_images"), ["pdf2img"]), ("PDF → PPTX", ["pdf2pptx"]), (Strings.T("ui_feature_translate_pdf"), ["translate-pdf"]), (Strings.T("ui_feature_decrypt_pdf"), ["decrypt-pdf"]),
                  (Strings.T("ui_feature_print_pdf"), ["print-pdf"])]),
         (Strings.T("ui_settings_menu_images"), [(Strings.T("ui_feature_images_to_pdf"), ["img2pdf"]), (Strings.T("ui_feature_convert_image_format"), ImageFormats), (Strings.T("ui_feature_compress_images"), ["img-compress"]),
-                 (Strings.T("ui_feature_merge_images"), ["img-merge"]), (Strings.T("ui_feature_stitch_images"), ["img-stitch"])]),
-        (Strings.T("ui_settings_menu_organize"), [(Strings.T("ui_feature_batch_rename"), ["batch-rename"])]),
+                 (Strings.T("ui_feature_merge_images"), ["img-merge"]), (Strings.T("ui_feature_stitch_images"), ["img-stitch"]),
+                 (Strings.T("ui_feature_flip_images"), Flip), (Strings.T("ui_feature_crop_images"), ["img-crop"])]),
+        (Strings.T("ui_settings_menu_organize"), [(Strings.T("ui_feature_rotate_pages_and_images"), Rotate), (Strings.T("ui_feature_batch_rename"), ["batch-rename"])]),
     ];
 
     private readonly List<(CheckBox Group, List<ToggleButton> Items)> _menuGroups = [];
