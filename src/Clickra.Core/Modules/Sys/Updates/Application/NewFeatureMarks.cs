@@ -42,9 +42,10 @@ public sealed class NewFeatureMarks(IReadOnlyList<NewFeature> features, Func<Dat
             // Without a saved version the last one is older than these marks, and so older than every feature here.
             foreach (NewFeature feature in features.Where(f => f.AddedIn <= current && (last is null || f.AddedIn > last)))
                 marks[feature.Card] = _now().Date;
-            SettingsController.LastOpenedVersion = version;
         }
+        // The version is saved last: if Clickra stops in between, the next start marks the same features again.
         Save(WithoutUsed(marks));
+        if (last is null || last < current) SettingsController.LastOpenedVersion = version;
     }
 
     /// <summary>Drops the marks of features that were used elsewhere, such as in the right-click menu.</summary>
@@ -63,9 +64,17 @@ public sealed class NewFeatureMarks(IReadOnlyList<NewFeature> features, Func<Dat
     private Dictionary<string, DateTime> WithoutUsed(Dictionary<string, DateTime> marks)
     {
         if (marks.Count == 0) return marks;
-        HashSet<string> used = HistoryQueryController.GetCompleted(0)
-            .Select(record => record.Command.Replace('_', '-'))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> used;
+        try
+        {
+            used = HistoryQueryController.GetCompleted(0)
+                .Select(record => record.Command.Replace('_', '-'))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (TimeoutException)
+        {
+            return marks; // another Clickra is writing the history; a later look takes the marks away
+        }
         foreach (NewFeature feature in features.Where(f => f.Commands.Any(used.Contains)))
             marks.Remove(feature.Card);
         return marks;
