@@ -33,6 +33,12 @@ public static class ContextMenuVisibility
     /// <summary>The two directions between Simplified and Traditional Chinese share one switch (簡繁轉換).</summary>
     public static readonly IReadOnlyList<string> ChineseCommands = ["to-traditional", "to-simplified"];
 
+    /// <summary>The three directions share one switch (旋轉). They take PDF files and pictures, also together.</summary>
+    public static readonly IReadOnlyList<string> RotateCommands = ["rotate-right", "rotate-left", "rotate-180"];
+
+    /// <summary>The two ways to mirror a picture share one switch (翻轉).</summary>
+    public static readonly IReadOnlyList<string> FlipCommands = ["flip-horizontal", "flip-vertical"];
+
     public static string JoinHidden(IEnumerable<string> commands) =>
         string.Join(Separator, commands.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase));
 
