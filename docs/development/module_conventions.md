@@ -12,7 +12,7 @@ In accordance with [module_architecture_unification_manifesto.md](../architectur
 - `File/`: BatchRename, Classification
 - `Img/`: Compression, Crop, FormatConvert, Merge, Stitch, ToPdf, Turn, and Shared
 - `Pdf/`: Compression, Decrypt, Merge, Print, Rotate, Split, ToImage, ToPptx, Translation
-- `Sys/`: HistoryTasks, Settings
+- `Sys/`: HistoryTasks, Settings, Updates
 
 ```text
 src/Clickra.Core/Modules/<Domain>/<Capability>/
