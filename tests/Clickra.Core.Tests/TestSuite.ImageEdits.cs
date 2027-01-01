@@ -141,7 +141,7 @@ static partial class TestSuite
         Assert.Equal(1, ReadExifNumber(exif, 0x0112));
         Assert.Equal(16, ReadExifNumber(exif, 0xA002));
         Assert.Equal(32, ReadExifNumber(exif, 0xA003));
-        Assert.True(exif.AsSpan().IndexOf("2026:12:31 23:59:59"u8) > 0, "The date the photo was taken has to stay.");
+        Assert.True(exif.AsSpan().IndexOf("2026:12:31 23:59:59"u8) >= 0, "The date the photo was taken has to stay.");
         using IBitmapImage image = BitmapServiceProvider.Current.LoadFromFile(turned);
         Assert.Equal(16, image.Width);
         Assert.Equal(32, image.Height);
@@ -153,11 +153,11 @@ static partial class TestSuite
     {
         byte[] tiff = ExifBlock(orientation: 1, width: 32, height: 16);
 
-        byte[] turned = ExifEditor.Update(tiff, new MetadataChange(16, 32, SwapsSides: true, RemovesPixels: false))!;
-        byte[] cropped = ExifEditor.Update(tiff, new MetadataChange(8, 8, SwapsSides: false, RemovesPixels: true))!;
+        byte[] turned = ExifEditor.Update(tiff, new MetadataChange(16, 32, SwapsSides: true, RemovesPixels: false)) ?? [];
+        byte[] cropped = ExifEditor.Update(tiff, new MetadataChange(8, 8, SwapsSides: false, RemovesPixels: true)) ?? [];
 
         Assert.True(turned.AsSpan().IndexOf("PREVIEW"u8) < 0 && cropped.AsSpan().IndexOf("PREVIEW"u8) < 0, "The preview shows the old picture.");
-        Assert.True(turned.AsSpan().IndexOf("MAKERNOTE"u8) > 0, "Turning shows nothing new, so the camera's notes stay.");
+        Assert.True(turned.AsSpan().IndexOf("MAKERNOTE"u8) >= 0, "Turning shows nothing new, so the camera's notes stay.");
         Assert.True(cropped.AsSpan().IndexOf("MAKERNOTE"u8) < 0, "The camera's notes may hold the whole picture.");
         Assert.True(ExifEditor.Update("II*\0\xFF\xFF\xFF\x7F"u8, default) is null, "A broken block is left out.");
         Assert.True(ExifEditor.Update("no"u8, default) is null, "Something else is left out.");
