@@ -38,7 +38,8 @@ internal static class ImageRewriter
         string unfinished = $"{output}.{Guid.NewGuid():N}.tmp";
         try
         {
-            Save(service, edited, input, unfinished, from, to, edit, cancellationToken);
+            byte[]? original = from == to && ImageMetadataCarrier.Supports(to) ? System.IO.File.ReadAllBytes(input) : null;
+            Save(service, edited, original, unfinished, to, edit, cancellationToken);
             System.IO.File.Move(unfinished, output, overwrite: true);
         }
         finally
@@ -66,17 +67,16 @@ internal static class ImageRewriter
         }
     }
 
+    /// <summary>Saves the picture; <paramref name="original"/> is the old file when its data is carried over.</summary>
     private static void Save(
         IBitmapService service,
         IBitmapImage image,
-        string input,
+        byte[]? original,
         string path,
-        ClickraImageFormat from,
         ClickraImageFormat to,
         ImageEdit edit,
         CancellationToken cancellationToken)
     {
-        byte[]? original = from == to && ImageMetadataCarrier.Supports(to) ? System.IO.File.ReadAllBytes(input) : null;
         bool usesPalette = to == ClickraImageFormat.Gif || (original is not null && PngMetadata.UsesPalette(original));
         using IBitmapImage? indexed = usesPalette ? service.TryCreateIndexedPngBitmap(image, cancellationToken) : null;
         service.SaveToFile(indexed ?? image, path, to, ChooseQuality(to, original));
