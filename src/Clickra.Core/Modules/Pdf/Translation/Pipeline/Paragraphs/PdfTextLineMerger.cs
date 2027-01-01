@@ -1,5 +1,4 @@
-﻿using Clickra.Core.Modules.Pdf.Translation.Model;
-using UglyToad.PdfPig.DocumentLayoutAnalysis;
+﻿using UglyToad.PdfPig.DocumentLayoutAnalysis;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 

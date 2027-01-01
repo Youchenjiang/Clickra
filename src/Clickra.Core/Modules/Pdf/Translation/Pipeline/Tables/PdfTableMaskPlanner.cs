@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Clickra.Core.Modules.Pdf.Translation.Model;
+using Clickra.Core.Modules.Pdf.Shared.Layout;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
 

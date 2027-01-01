@@ -1,7 +1,7 @@
 ﻿using System.Text.RegularExpressions;
 using UglyToad.PdfPig.DocumentLayoutAnalysis;
 
-namespace Clickra.Core.Modules.Pdf.Translation.Model;
+namespace Clickra.Core.Modules.Pdf.Shared.Layout;
 
 public enum PdfParagraphSemanticRole
 {

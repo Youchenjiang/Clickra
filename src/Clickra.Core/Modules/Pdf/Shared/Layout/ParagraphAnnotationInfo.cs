@@ -1,6 +1,6 @@
 ﻿using PdfSharp.Pdf.Annotations;
 
-namespace Clickra.Core.Modules.Pdf.Translation.Model;
+namespace Clickra.Core.Modules.Pdf.Shared.Layout;
 
 public class ParagraphAnnotationInfo
 {

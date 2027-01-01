@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using Clickra.Core.Modules.Pdf.Translation.Model;
+using Clickra.Core.Modules.Pdf.Shared.Layout;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
 

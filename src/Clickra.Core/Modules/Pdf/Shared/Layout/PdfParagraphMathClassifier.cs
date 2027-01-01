@@ -1,9 +1,8 @@
-﻿using Clickra.Core.Modules.Pdf.Translation.Model;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.DocumentLayoutAnalysis;
 
-namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
+namespace Clickra.Core.Modules.Pdf.Shared.Layout;
 
 internal static class PdfParagraphMathClassifier
 {

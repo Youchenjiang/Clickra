@@ -4,9 +4,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using PdfSharp.Drawing;
 using UglyToad.PdfPig.DocumentLayoutAnalysis;
-using Clickra.Core.Modules.Pdf.Translation.Model;
 
-namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;
+namespace Clickra.Core.Modules.Pdf.Shared.Layout;
 
 public static class FontUtilities
 {

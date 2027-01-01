@@ -1,8 +1,7 @@
 ﻿using System;
 using System.Text.RegularExpressions;
-using Clickra.Core.Modules.Pdf.Translation.Model;
 
-namespace Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
+namespace Clickra.Core.Modules.Pdf.Shared.Layout;
 
     public static class ReferenceSectionDetector
     {

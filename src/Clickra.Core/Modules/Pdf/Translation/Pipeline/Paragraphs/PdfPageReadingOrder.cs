@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using Clickra.Core.Modules.Pdf.Translation.Model;
+using Clickra.Core.Modules.Pdf.Shared.Layout;
 using UglyToad.PdfPig.DocumentLayoutAnalysis;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;

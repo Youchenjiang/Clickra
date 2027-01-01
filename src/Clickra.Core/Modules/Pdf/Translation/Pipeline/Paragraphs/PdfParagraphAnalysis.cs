@@ -1,4 +1,4 @@
-﻿using Clickra.Core.Modules.Pdf.Translation.Model;
+﻿using Clickra.Core.Modules.Pdf.Shared.Layout;
 using System.Text;
 using System.Text.RegularExpressions;
 using UglyToad.PdfPig.Content;
