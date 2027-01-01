@@ -19,6 +19,9 @@ static partial class TestSuite
     private const string VersionBefore = "1.1.0";
     private const string VersionWithMarks = "1.2.0";
     private const string NoNewerVersion = "none";
+    private const string InstalledVersion = "4.9.0";
+
+    private static readonly DateTime FirstDay = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static readonly NewFeature[] SampleFeatures =
     [
@@ -47,7 +50,7 @@ static partial class TestSuite
 
         NewFeatureMarks.NoteFirstStart(VersionWithMarks);
         AppendUse("card-a"); // used from the right-click menu before the main window ever opened
-        var marks = MarksAt(new DateTime(2027, 1, 1));
+        var marks = MarksAt(FirstDay);
         marks.Open(VersionWithMarks);
         AssertMarked(marks);
         Assert.Equal(VersionWithMarks, SettingsController.LastOpenedVersion);
@@ -56,7 +59,7 @@ static partial class TestSuite
     private static void TestUpdateMarksWhatItAdded() => WithUpdateSettings(() =>
     {
         SettingsController.LastOpenedVersion = VersionBefore;
-        var marks = MarksAt(new DateTime(2027, 1, 1));
+        var marks = MarksAt(FirstDay);
         marks.Open(VersionWithMarks);
         AssertMarked(marks, MarkedCard);
 
@@ -75,16 +78,16 @@ static partial class TestSuite
     private static void TestUpdateFromBeforeTheMarks() => WithUpdateSettings(() =>
     {
         SettingsController.LastOpenedVersion = "";
-        SettingsController.QuietMode = SettingsController.QuietMode; // there are settings, so this is not a fresh installation
+        SettingsController.CheckForUpdates = true; // there are settings, so this is not a fresh installation
         Assert.True(StoragePathController.HasUserData(), "Saved settings must count as user data.");
-        var marks = MarksAt(new DateTime(2027, 1, 1));
+        var marks = MarksAt(FirstDay);
         marks.Open(VersionWithMarks);
         AssertMarked(marks, "card-a", MarkedCard);
     });
 
     private static void TestMarksExpire() => WithUpdateSettings(() =>
     {
-        var start = new DateTime(2027, 1, 1, 23, 0, 0);
+        var start = FirstDay.AddHours(23);
         SettingsController.LastOpenedVersion = VersionBefore;
         MarksAt(start).Open(VersionWithMarks);
 
@@ -99,7 +102,7 @@ static partial class TestSuite
     private static void TestMarksGoAfterUse() => WithUpdateSettings(() =>
     {
         SettingsController.LastOpenedVersion = VersionBefore;
-        var marks = MarksAt(new DateTime(2027, 1, 1));
+        var marks = MarksAt(FirstDay);
         marks.Open("1.3.0");
         AssertMarked(marks, MarkedCard, SecondMarkedCard);
 
@@ -129,7 +132,7 @@ static partial class TestSuite
             $"NewFeatureCatalog must list exactly the cards added since 4.3. Missing or extra: " +
             string.Join(", ", expected.Except(listed).Concat(listed.Except(expected))));
 
-        Version current = ReleaseVersion.Parse(typeof(NewFeatureCatalog).Assembly.GetName().Version?.ToString())!;
+        Version current = ReleaseVersion.Parse(typeof(NewFeatureCatalog).Assembly.GetName().Version?.ToString()) ?? new Version();
         string[] early = NewFeatureCatalog.All.Where(f => f.AddedIn > current).Select(f => f.Card).ToArray();
         Assert.True(early.Length == 0,
             $"These features name a version after {ReleaseVersion.Format(current)}, so nobody would see their mark: {string.Join(", ", early)}");
@@ -148,11 +151,11 @@ static partial class TestSuite
         })).FindNewerAsync(current).GetAwaiter().GetResult() ?? NoNewerVersion;
 
         const string newest = "https://github.com/Youchenjiang/Clickra/releases/tag/v4.10.0.0";
-        Assert.Equal("4.10.0", Ask("4.9.0", newest));
+        Assert.Equal("4.10.0", Ask(InstalledVersion, newest));
         Assert.Equal(NoNewerVersion, Ask("4.10.0", newest));
         Assert.Equal(NoNewerVersion, Ask("4.11.0", newest));
-        Assert.Equal(NoNewerVersion, Ask("4.9.0", "https://github.com/Youchenjiang/Clickra/releases"));
-        Assert.Equal(NoNewerVersion, Ask("4.9.0", null));
+        Assert.Equal(NoNewerVersion, Ask(InstalledVersion, "https://github.com/Youchenjiang/Clickra/releases"));
+        Assert.Equal(NoNewerVersion, Ask(InstalledVersion, null));
 
         Assert.Equal("HEAD", asked!.Method.Method);
         Assert.Equal(ReleaseCheck.LatestReleaseUrl, asked.RequestUri!.AbsoluteUri);
@@ -164,7 +167,7 @@ static partial class TestSuite
     {
         foreach (Exception failure in new Exception[] { new HttpRequestException("offline"), new TaskCanceledException("too slow") })
         {
-            string? found = new ReleaseCheck(() => new ForwardAnswer(_ => throw failure)).FindNewerAsync("4.9.0").GetAwaiter().GetResult();
+            string? found = new ReleaseCheck(() => new ForwardAnswer(_ => throw failure)).FindNewerAsync(InstalledVersion).GetAwaiter().GetResult();
             Assert.True(found is null, "Without an answer there must be no newer version.");
         }
     }
