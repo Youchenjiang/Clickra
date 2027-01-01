@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Xml.Linq;
-using Clickra.Core.Modules.Doc.Shared.Processing;
+using Clickra.Core.MarkdownText;
 
 namespace Clickra.Core.Tests;
 
