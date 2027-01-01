@@ -243,10 +243,10 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
 
     private async Task CompareSizesAsync(IReadOnlyList<string> files, CancellationToken cancellationToken)
     {
-        bool same = false;
+        Task<bool> comparison = Task.Run(() => ImagePreviewQuery.HaveSameSize(files, cancellationToken), cancellationToken);
+        await ((Task)comparison).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         // A file that cannot be read keeps its own message; the others get a frame each.
-        await Task.Run(() => { same = ImagePreviewQuery.HaveSameSize(files, cancellationToken); }, cancellationToken)
-            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        bool same = comparison.IsCompletedSuccessfully && await comparison;
 
         Dispatcher.UIThread.Post(() =>
         {
