@@ -19,6 +19,7 @@ namespace Clickra.Desktop.Tests;
 static partial class TestSuite
 {
     private const string RotateCard = "rotate-right";
+    private const string FirstPicture = "a.png";
 
     public static void RegisterRotateAndCropTests(TestRunner runner)
     {
@@ -98,13 +99,13 @@ static partial class TestSuite
 
         convert.PrepareRerun(RotateCard, [picture]);
         Assert.True(convert.Options.CanFlip, "Pictures can.");
-        Assert.True(convert.SelectedAction!.Name != mixedTitle, "The card names flipping only where it is offered.");
+        Assert.True(convert.SelectedAction.Name != mixedTitle, "The card names flipping only where it is offered.");
         return System.Threading.Tasks.Task.CompletedTask;
     }));
 
     private static void TestCropSharedFrame() => RunWithPictures(directory => RunOnUiThread(async ct =>
     {
-        string[] files = [SavePicture(directory, "a.png", 40, 20), SavePicture(directory, "b.png", 40, 20)];
+        string[] files = [SavePicture(directory, FirstPicture, 40, 20), SavePicture(directory, "b.png", 40, 20)];
         var crop = new CropWorkspaceViewModel();
         crop.SetFiles(files);
         await WaitUntilAsync(() => crop.HasPreview && crop.CanShareArea, ct);
@@ -129,7 +130,7 @@ static partial class TestSuite
     {
         string[] files =
         [
-            SavePicture(directory, "a.png", 40, 20), SavePicture(directory, "b.png", 20, 40), SavePicture(directory, "c.png", 30, 30),
+            SavePicture(directory, FirstPicture, 40, 20), SavePicture(directory, "b.png", 20, 40), SavePicture(directory, "c.png", 30, 30),
         ];
         var crop = new CropWorkspaceViewModel();
         crop.SetFiles(files);
@@ -161,7 +162,7 @@ static partial class TestSuite
     private static void TestCropRatio() => RunWithPictures(directory => RunOnUiThread(async ct =>
     {
         var crop = new CropWorkspaceViewModel();
-        crop.SetFiles([SavePicture(directory, "a.png", 40, 20)]);
+        crop.SetFiles([SavePicture(directory, FirstPicture, 40, 20)]);
         await WaitUntilAsync(() => crop.HasPreview, ct);
 
         crop.RatioIndex = 2; // square
@@ -176,7 +177,7 @@ static partial class TestSuite
     private static void TestAreaSelectorInput() => RunWithPictures(directory => RunOnUiThread(async ct =>
     {
         var crop = new CropWorkspaceViewModel();
-        crop.SetFiles([SavePicture(directory, "a.png", 40, 20)]);
+        crop.SetFiles([SavePicture(directory, FirstPicture, 40, 20)]);
         await WaitUntilAsync(() => crop.HasPreview, ct);
         var selector = new AreaSelector { Picture = crop.Preview, PictureWidth = 40, PictureHeight = 20 };
         var window = new Window { Width = 420, Height = 220, Content = selector };
@@ -186,7 +187,7 @@ static partial class TestSuite
             Dispatcher.UIThread.RunJobs();
             Rect picture = selector.PictureBounds;
             Point At(double x, double y) => selector.TranslatePoint(
-                new Point(picture.X + picture.Width * x / 40, picture.Y + picture.Height * y / 20), window)!.Value;
+                new Point(picture.X + picture.Width * x / 40, picture.Y + picture.Height * y / 20), window).Value;
             void Drag(Point from, Point to)
             {
                 window.MouseDown(from, MouseButton.Left, RawInputModifiers.None);
