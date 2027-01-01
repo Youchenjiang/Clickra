@@ -262,8 +262,9 @@ public sealed class AreaSelector : Control
 
         double step = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 ? LargeStep : 1;
         AreaFrame frame = Shown;
+        AreaEdges side = x != 0 ? AreaEdges.Right : AreaEdges.Bottom;
         AreaFrame changed = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            ? frame.Resize(x != 0 ? AreaEdges.Right : AreaEdges.Bottom, frame.Right + x * step, frame.Bottom + y * step, Shape, PictureWidth, PictureHeight)
+            ? frame.Resize(side, frame.Right + x * step, frame.Bottom + y * step, Shape, PictureWidth, PictureHeight)
             : frame.Move(x * step, y * step, PictureWidth, PictureHeight);
         SetCurrentValue(FrameProperty, changed);
         e.Handled = true;
