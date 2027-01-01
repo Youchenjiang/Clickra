@@ -541,12 +541,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         }
         if (IsCropAction) return Crop.StartText;
         if (Options.IsTurn && SelectedAction is { } turn) return Strings.T(ConvertCommandRegistry.GetLabelKey(Options.ResolveCommand(turn.Command)));
-        if (IsPrintAction)
-        {
-            if (Options.BlockingText.Length > 0) return Options.BlockingText;
-            if (!PrintPreview.CanPrint && !string.IsNullOrEmpty(PrintPreview.BlockingText)) return PrintPreview.BlockingText;
-        }
         if (Options.BlockingText.Length > 0) return Options.BlockingText;
+        if (IsPrintAction && !PrintPreview.CanPrint && !string.IsNullOrEmpty(PrintPreview.BlockingText)) return PrintPreview.BlockingText;
         return SelectedAction is not null ? Strings.F("ui_start_bar_start_action", ("action", SelectedAction.Name)) : Strings.T("ui_start_bar_start");
     }
 
