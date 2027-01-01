@@ -24,6 +24,7 @@ using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.Rotate.Application;
 using Clickra.Core.Modules.Pdf.Split.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToMarkdown.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.Translation.Application;
 using Clickra.Core.Presentation.Convert;
@@ -312,6 +313,9 @@ partial class ClickraCli
                 case PdfToPptxUseCase.CommandName:
                     return DispatchPdfCase(command, files, options.Quiet, 1,
                         () => HandlePdf2PptxQuiet(files, options));
+                case PdfToMarkdownUseCase.CommandName:
+                    return DispatchPdfCase(command, files, options.Quiet, 1,
+                        () => RunQuietUseCase(command, files, null, options.OutputDir));
                 default:
                     return false;
             }
