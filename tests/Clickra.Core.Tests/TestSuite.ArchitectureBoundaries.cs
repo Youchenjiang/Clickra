@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Clickra.Core.Application;
 using Clickra.Core.Modules.Pdf.Print.Application;
 using Clickra.Core.Modules.Pdf.ToImage.Application;
+using Clickra.Core.Modules.Pdf.ToMarkdown.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Shared;
 using Microsoft.CodeAnalysis;
@@ -475,6 +476,7 @@ static partial class TestSuite
             Path.Combine("Pdf", "Rotate"),
             Path.Combine("Pdf", "Split"),
             Path.Combine("Pdf", "ToImage"),
+            Path.Combine("Pdf", "ToMarkdown"),
             Path.Combine("Pdf", "ToPptx"),
             Path.Combine("Pdf", ArchitectureTranslationDirectory)
         };
@@ -658,8 +660,10 @@ static partial class TestSuite
                 [ArchitectureMergeSubmodule] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["Print"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, "Ports" },
                 ["Rotate"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
+                [ArchitectureSharedDirectory] = new(StringComparer.OrdinalIgnoreCase) { "Layout" },
                 ["Split"] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, ArchitecturePresentationDirectory },
                 ["ToImage"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
+                ["ToMarkdown"] = new(appAndProc, StringComparer.OrdinalIgnoreCase),
                 ["ToPptx"] = new(appAndProc, StringComparer.OrdinalIgnoreCase) { ArchitectureInfrastructureDirectory },
                 [ArchitectureTranslationDirectory] = new(StringComparer.OrdinalIgnoreCase) { ArchitectureApplicationDirectory, ArchitectureProcessingDirectory, "Model", "Pipeline", ArchitectureTranslationDirectory }
             },
@@ -2333,6 +2337,8 @@ static partial class TestSuite
             "pdf2img must resolve through the product-wide application use-case catalog.");
         Assert.True(ConversionUseCases.GetRequired(PdfToPptxUseCase.CommandName) is PdfToPptxUseCase,
             "pdf2pptx must resolve through the product-wide application use-case catalog.");
+        Assert.True(ConversionUseCases.GetRequired(PdfToMarkdownUseCase.CommandName) is PdfToMarkdownUseCase,
+            "pdf2md must resolve through the product-wide application use-case catalog.");
         Assert.True(ConversionUseCases.Commands.Count(command =>
                 command.Equals(CompressPdfUseCase.CommandName, StringComparison.OrdinalIgnoreCase)) == 1,
             "The product catalog must expose exactly one compress-pdf owner.");
@@ -2944,6 +2950,7 @@ static partial class TestSuite
                 "split-pdf",
                 "pdf2img",
                 "pdf2pptx",
+                "pdf2md",
                 "decrypt-pdf"
             };
 

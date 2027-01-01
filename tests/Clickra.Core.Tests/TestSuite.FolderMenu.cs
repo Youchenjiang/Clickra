@@ -21,6 +21,7 @@ static partial class TestSuite
 
             Assert.True(folder.Fits("word2pdf") && folder.Fits(CompressPdfCommand), "Word files and a PDF can be converted.");
             Assert.True(folder.Fits("word2md"), "Word files can become Markdown.");
+            Assert.True(folder.Fits("pdf2md"), "The PDF can become Markdown.");
             Assert.True(folder.Fits("to-traditional"), "Word and text files can change their Chinese.");
             Assert.True(folder.Fits("rotate-right"), "The PDF can be turned.");
             Assert.False(folder.Fits(MergePdfCommand), "One PDF cannot be merged.");
