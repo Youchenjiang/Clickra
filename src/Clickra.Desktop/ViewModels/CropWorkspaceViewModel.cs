@@ -264,25 +264,25 @@ public sealed class CropWorkspaceViewModel : ViewModelBase
             if (!same || cancellationToken.IsCancellationRequested) return;
             _canShareArea = true;
             OnPropertyChanged(nameof(CanShareArea));
-            SharesArea = Framed.Count <= 1; // frames drawn in the meantime stay as they are
+            SharesArea = GetFramed().Count <= 1; // frames drawn in the meantime stay as they are
         });
     }
 
     // ----- start -----
-    private List<Picture> Framed => _pictures.Where(picture => picture.Frame is not null).ToList();
+    private List<Picture> GetFramed() => _pictures.Where(picture => picture.Frame is not null).ToList();
 
     public bool IsReady => _pictures.Any(picture => picture.Frame is not null);
 
-    public string StartText => IsReady ? Strings.Count("ui_crop_start", Framed.Count) : Strings.T("ui_crop_frame_first");
+    public string StartText => IsReady ? Strings.Count("ui_crop_start", GetFramed().Count) : Strings.T("ui_crop_frame_first");
 
     /// <summary>The pictures that have a frame, in order.</summary>
-    public IReadOnlyList<string> GetFiles() => Framed.ConvertAll(picture => picture.Path);
+    public IReadOnlyList<string> GetFiles() => GetFramed().ConvertAll(picture => picture.Path);
 
     /// <summary>One area per file of <see cref="GetFiles"/>, or a single one they all share.</summary>
     public Dictionary<string, object> BuildOptions()
     {
         // A shared frame is given for a picture that was opened, because only those have a known size.
-        IEnumerable<Picture> sources = _sharesArea ? _pictures.Where(picture => picture.Width > 0).Take(1) : Framed;
+        IEnumerable<Picture> sources = _sharesArea ? _pictures.Where(picture => picture.Width > 0).Take(1) : GetFramed();
         return ImageCropOptions.Create(sources.Select(picture => CropArea.FromShare(
             picture.Frame!.ToPixels(picture.Width, picture.Height), picture.Width, picture.Height)));
     }
