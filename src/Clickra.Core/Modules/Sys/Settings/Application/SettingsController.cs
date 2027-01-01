@@ -216,6 +216,27 @@ public static class SettingsController
         set => WriteText(ClickraSettings.DesktopWindowBounds, value);
     }
 
+    /// <summary>The newest version whose main window was opened here; empty before the first one.</summary>
+    public static string LastOpenedVersion
+    {
+        get => ReadText(ClickraSettings.LastOpenedVersion);
+        set => WriteText(ClickraSettings.LastOpenedVersion, value);
+    }
+
+    /// <summary>The features still marked as new, as <c>command:date</c> pairs; see NewFeatureMarks.</summary>
+    public static string NewFeatureMarks
+    {
+        get => ReadText(ClickraSettings.NewFeatureMarks);
+        set => WriteText(ClickraSettings.NewFeatureMarks, value);
+    }
+
+    /// <summary>Whether the main window asks GitHub for a newer version when it opens (macOS and Linux).</summary>
+    public static bool CheckForUpdates
+    {
+        get => ReadBool(ClickraSettings.CheckForUpdates);
+        set => WriteBool(ClickraSettings.CheckForUpdates, value);
+    }
+
     public static string TranslateEngine
     {
         get => ReadText(ClickraSettings.TranslateEngine);
