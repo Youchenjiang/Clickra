@@ -3,11 +3,18 @@ using System;
 namespace Clickra.Desktop.ViewModels;
 
 /// <summary>
-/// The app version and the feedback mail (設定 › 寄送問題回報, 動作目錄 › 建議新功能).
+/// The app version, the project's web pages and the feedback mail (設定 › 關於, 動作目錄 › 建議新功能).
 /// </summary>
 public static class ExternalOpen
 {
     private const string FeedbackAddress = "jiangyouchen%40gmail.com";
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarQube", "S1075", Justification = "Project homepage URI is fixed and documented.")]
+    public const string RepositoryUrl = "https://github.com/Youchenjiang/Clickra";
+
+    /// <summary>The list of changes of every version: the changelog is in Chinese, the release notes are in English.</summary>
+    public static string GetChangesUrl(string language) =>
+        RepositoryUrl + (language.StartsWith("zh", StringComparison.Ordinal) ? "/blob/main/CHANGELOG.md" : "/releases");
 
     public static string AppVersion
     {

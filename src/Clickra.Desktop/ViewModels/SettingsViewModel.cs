@@ -488,6 +488,9 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The full list of changes of every version, on the web.</summary>
+    public void OpenChanges() => _services.External.Open(ExternalOpen.GetChangesUrl(Strings.Language));
+
     private void LoadSettings()
     {
         _pdfCompressionLevel = Math.Clamp(SettingsController.PdfCompressionImageLevel, 0, 2);
