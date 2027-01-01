@@ -147,12 +147,12 @@ static partial class TestSuite
     {
         var opener = new RecordingOpener();
         new SettingsViewModel(new DesktopServices { External = opener }).OpenChanges();
-        Assert.Equal((false, ExternalOpen.GetChangesUrl(L10n.Strings.Language)), opener.Calls.Single());
+        Assert.Equal((false, ExternalOpen.GetChangesPage(L10n.Strings.Language)), opener.Calls.Single());
 
-        Assert.Equal(ExternalOpen.RepositoryUrl + "/blob/main/CHANGELOG.md", ExternalOpen.GetChangesUrl("zh-TW"));
-        Assert.Equal(ExternalOpen.GetChangesUrl("zh-TW"), ExternalOpen.GetChangesUrl("zh-CN"));
+        Assert.Equal(ExternalOpen.RepositoryUrl + "/blob/main/CHANGELOG.md", ExternalOpen.GetChangesPage("zh-TW"));
+        Assert.Equal(ExternalOpen.GetChangesPage("zh-TW"), ExternalOpen.GetChangesPage("zh-CN"));
         foreach (string language in new[] { "en-US", "ja-JP", "ko-KR" })
-            Assert.Equal(ExternalOpen.RepositoryUrl + "/releases", ExternalOpen.GetChangesUrl(language));
+            Assert.Equal(ExternalOpen.RepositoryUrl + "/releases", ExternalOpen.GetChangesPage(language));
     }
 
     private static DesktopServices ServicesOn(DesktopPlatform platform, IReleaseCheck releases) =>

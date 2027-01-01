@@ -506,7 +506,7 @@ public sealed class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>The full list of changes of every version, on the web.</summary>
-    public void OpenChanges() => _services.External.Open(ExternalOpen.GetChangesUrl(Strings.Language));
+    public void OpenChanges() => _services.External.Open(ExternalOpen.GetChangesPage(Strings.Language));
 
     private void LoadSettings()
     {

@@ -13,7 +13,7 @@ public static class ExternalOpen
     public const string RepositoryUrl = "https://github.com/Youchenjiang/Clickra";
 
     /// <summary>The list of changes of every version: the changelog is in Chinese, the release notes are in English.</summary>
-    public static string GetChangesUrl(string language) =>
+    public static string GetChangesPage(string language) =>
         RepositoryUrl + (language.StartsWith("zh", StringComparison.Ordinal) ? "/blob/main/CHANGELOG.md" : "/releases");
 
     public static string AppVersion
