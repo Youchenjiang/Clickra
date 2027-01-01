@@ -319,6 +319,7 @@
   "ui_catalog_put_these_images_into_one": "이 이미지들을 하나의 PDF로 합칩니다",
   "ui_catalog_remove_the_password_or_usage": "암호 또는 사용 제한을 제거합니다",
   "ui_catalog_rename": "이름 바꾸기",
+  "ui_catalog_rotate": "회전",
   "ui_catalog_send_files_to_a_printer": "파일을 프린터로 인쇄합니다",
   "ui_catalog_split": "분할",
   "ui_catalog_split_each_file_into_several": "각 파일을 여러 PDF로 나눕니다",
@@ -332,6 +333,7 @@
   "ui_catalog_turn_each_page_into_an": "각 페이지를 이미지로 변환합니다",
   "ui_catalog_turn_markdown_into_pdf": "Markdown을 PDF로 변환합니다",
   "ui_catalog_turn_markdown_into_word": "Markdown을 Word로 변환합니다",
+  "ui_catalog_turn_pages_or_images": "PDF 페이지나 이미지의 방향을 바꿈",
   "ui_catalog_turn_pdf_into_editable_slides": "PDF를 편집할 수 있는 슬라이드로 변환합니다",
   "ui_catalog_turn_presentations_into_pdfs": "프레젠테이션을 PDF로 변환합니다",
   "ui_catalog_turn_spreadsheets_into_pdfs": "스프레드시트를 PDF로 변환합니다",
@@ -413,6 +415,7 @@
   "ui_feature_merge_pdf": "PDF 병합",
   "ui_feature_pdf_to_images": "PDF → 이미지",
   "ui_feature_print_pdf": "PDF 인쇄",
+  "ui_feature_rotate_and_flip": "회전과 뒤집기",
   "ui_feature_split_pdf": "PDF 분할",
   "ui_feature_stitch_images": "이미지 이어붙이기",
   "ui_feature_translate_pdf": "PDF 번역",
@@ -896,5 +899,6 @@
   "ui_tray_processing": "처리 중 {percent}%",
   "ui_tray_processing_n_of_total": "처리 중 {percent}% ({total}개 중 {current}번째)",
   "ui_tray_show_window": "창 표시",
-  "ui_tray_tooltip": "Clickra: {text}"
+  "ui_tray_tooltip": "Clickra: {text}",
+  "ui_turn_direction": "방향"
 }

@@ -319,6 +319,7 @@
   "ui_catalog_put_these_images_into_one": "把這些圖片合成一份 PDF",
   "ui_catalog_remove_the_password_or_usage": "移除密碼或使用限制",
   "ui_catalog_rename": "重新命名",
+  "ui_catalog_rotate": "旋轉",
   "ui_catalog_send_files_to_a_printer": "把檔案送到印表機列印",
   "ui_catalog_split": "分割",
   "ui_catalog_split_each_file_into_several": "把每個檔案拆成多份 PDF",
@@ -332,6 +333,7 @@
   "ui_catalog_turn_each_page_into_an": "把每一頁轉成一張圖片",
   "ui_catalog_turn_markdown_into_pdf": "把 Markdown 轉成 PDF",
   "ui_catalog_turn_markdown_into_word": "把 Markdown 轉成 Word",
+  "ui_catalog_turn_pages_or_images": "把 PDF 的頁面或圖片轉個方向",
   "ui_catalog_turn_pdf_into_editable_slides": "把 PDF 轉成可編輯的投影片",
   "ui_catalog_turn_presentations_into_pdfs": "把簡報轉成 PDF",
   "ui_catalog_turn_spreadsheets_into_pdfs": "把試算表轉成 PDF",
@@ -413,6 +415,7 @@
   "ui_feature_merge_pdf": "合併 PDF",
   "ui_feature_pdf_to_images": "PDF → 圖片",
   "ui_feature_print_pdf": "列印 PDF",
+  "ui_feature_rotate_and_flip": "旋轉與翻轉",
   "ui_feature_split_pdf": "分割 PDF",
   "ui_feature_stitch_images": "拼接圖片",
   "ui_feature_translate_pdf": "翻譯 PDF",
@@ -896,5 +899,6 @@
   "ui_tray_processing": "處理中 {percent}%",
   "ui_tray_processing_n_of_total": "處理中 {percent}%（第 {current}/{total} 個）",
   "ui_tray_show_window": "顯示視窗",
-  "ui_tray_tooltip": "搞定啦：{text}"
+  "ui_tray_tooltip": "搞定啦：{text}",
+  "ui_turn_direction": "方向"
 }
