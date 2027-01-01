@@ -38,6 +38,7 @@
   "cmd_merge_img": "Merge Images",
   "cmd_merge_pdf": "Merge PDF",
   "cmd_pdf_to_img": "PDF → Images",
+  "cmd_pdf_to_md": "PDF → MD",
   "cmd_pdf_to_pptx": "PDF → PPTX",
   "cmd_ppt_to_pdf": "PPT → PDF",
   "cmd_print_pdf": "Print PDF",

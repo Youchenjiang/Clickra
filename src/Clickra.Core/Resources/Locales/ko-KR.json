@@ -38,6 +38,7 @@
   "cmd_merge_img": "이미지 병합",
   "cmd_merge_pdf": "PDF 병합",
   "cmd_pdf_to_img": "PDF → 이미지",
+  "cmd_pdf_to_md": "PDF → MD",
   "cmd_pdf_to_pptx": "PDF → PPTX",
   "cmd_ppt_to_pdf": "PPT → PDF",
   "cmd_print_pdf": "PDF 인쇄",
