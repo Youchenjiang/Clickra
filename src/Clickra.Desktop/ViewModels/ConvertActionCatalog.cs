@@ -19,6 +19,7 @@ public static class ConvertActionCatalog
     private const string PrintGeometry = "M6,9 V3 H18 V9 M6,18 H18 V21 H6 Z M4,9 H20 V17 H4 Z";
     private const string ChineseGeometry = "M4,5 H14 M9,5 V9 M5,9 H13 V14 H5 Z M9,14 V20 M16,11 H21 M18,8 L21,11 L18,14 M21,18 H16 M19,15 L16,18 L19,21";
     private const string TurnGeometry = "M20,12 A8,8 0 1 1 17.5,6.2 M18,2 V7 H13";
+    private const string CropGeometry = "M7,2 V17 H22 M2,7 H17 V22";
     private const string RenameGeometry = "M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 Z";
 
     /// <summary>
@@ -70,6 +71,7 @@ public static class ConvertActionCatalog
             Build("img-merge", Strings.T("ui_catalog_combine_into_one_pdf"), Strings.T("ui_catalog_put_these_images_into_one"), Strings.T("ui_feature_merge_images"), MergeGeometry),
             Build("img-stitch", Strings.T("ui_catalog_stitch_into_a_long_image"), Strings.T("ui_catalog_join_images_top_to_bottom"), Strings.T("ui_feature_stitch_images"), ImgGeometry),
             Build("rotate-right", TurnTitle(canFlip), Strings.T("ui_catalog_turn_pages_or_images"), TurnTitle(canFlip), TurnGeometry),
+            Build("img-crop", Strings.T("ui_catalog_crop"), Strings.T("ui_catalog_keep_part_of_each_image"), Strings.T("ui_feature_crop_images"), CropGeometry),
             Build("img-compress", Strings.T("ui_feature_compress_images"), Strings.T("ui_catalog_make_images_smaller"), Strings.T("ui_feature_compress_images"), CompressGeometry),
             Build("img-to-png", Strings.T("ui_catalog_change_format"), Strings.T("ui_catalog_convert_images_to_another_format"), Strings.T("ui_feature_convert_image_format"), ImgGeometry),
             Build("batch-rename", Strings.T("ui_catalog_rename"), Strings.T("ui_catalog_give_files_new_names"), Strings.T("ui_feature_batch_rename"), RenameGeometry),

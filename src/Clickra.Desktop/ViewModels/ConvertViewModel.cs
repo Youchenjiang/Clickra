@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using Clickra.Core;
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Img.Crop.Application;
 using Clickra.Core.Modules.Pdf.Decrypt.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Application;
 using Clickra.Core.Modules.Sys.HistoryTasks.Presentation;
@@ -325,6 +326,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         Split.Zoom.PropertyChanged += OnZoomPropertyChanged;
         PrintPreview.Zoom.PropertyChanged += OnZoomPropertyChanged;
         Split.PropertyChanged += OnSplitPropertyChanged;
+        Crop.PropertyChanged += OnCropPropertyChanged;
         Order.PropertyChanged += OnOrderPropertyChanged;
         Rename.PropertyChanged += OnRenamePropertyChanged;
         RefreshRecentHistory();
@@ -431,6 +433,15 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         }
     }
 
+    private void OnCropPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is "" or nameof(CropWorkspaceViewModel.IsReady) or nameof(CropWorkspaceViewModel.StartText))
+        {
+            OnPropertyChanged(nameof(CanStart));
+            OnPropertyChanged(nameof(StartButtonText));
+        }
+    }
+
     private void OnOrderPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(OrderWorkspaceViewModel.HasOutputName))
@@ -512,6 +523,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             OnPropertyChanged(nameof(IsNonPrintOptionsAction));
             OnPropertyChanged(nameof(IsOrderAction));
             OnPropertyChanged(nameof(IsSplitAction));
+            OnPropertyChanged(nameof(IsCropAction));
             OnPropertyChanged(nameof(ShowsOutputLocation));
             OnPropertyChanged(nameof(CanStart));
         }
@@ -527,6 +539,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             return Split.BlockingText.Length > 0 ? Split.BlockingText : Split.StartText;
         }
+        if (IsCropAction) return Crop.StartText;
         if (Options.IsTurn && SelectedAction is { } turn) return Strings.T(ConvertCommandRegistry.GetLabelKey(Options.ResolveCommand(turn.Command)));
         if (IsPrintAction)
         {
@@ -563,18 +576,23 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     }
 
     public bool CanStart => SelectedAction is not null && _workspace.CanStart &&
-                            (!IsRenameAction || Rename.CanRename) && (!IsOrderAction || Order.HasOutputName) && (!IsSplitAction || Split.IsReady) && Options.IsReady &&
+                            (!IsRenameAction || Rename.CanRename) && (!IsOrderAction || Order.HasOutputName) && (!IsSplitAction || Split.IsReady) &&
+                            (!IsCropAction || Crop.IsReady) && Options.IsReady &&
                             (!IsPrintAction || PrintPreview.CanPrint);
 
     /// <summary>批次重新命名 has its own workspace instead of an options card (spec 4.6).</summary>
     public RenameWorkspaceViewModel Rename { get; } = new();
     public bool IsRenameAction => string.Equals(SelectedAction?.Command, ConvertWorkspaceController.BatchRenameCommand, StringComparison.OrdinalIgnoreCase);
-    public bool IsOptionsAction => SelectedAction is not null && !IsRenameAction && !IsOrderAction && !IsSplitAction;
+    public bool IsOptionsAction => SelectedAction is not null && !IsRenameAction && !IsOrderAction && !IsSplitAction && !IsCropAction;
     public bool IsNonPrintOptionsAction => IsOptionsAction && !Options.IsPrint;
 
     /// <summary>PDF 分割: page thumbnails and cut points (spec 4.6).</summary>
     public SplitWorkspaceViewModel Split { get; } = new();
     public bool IsSplitAction => SelectedAction?.Command == "split-pdf";
+
+    /// <summary>裁切圖片: the picture with a frame around the part to keep.</summary>
+    public CropWorkspaceViewModel Crop { get; } = new();
+    public bool IsCropAction => SelectedAction?.Command == ImageCropUseCase.CommandName;
     /// <summary>Printing and renaming produce no new file, so the page has no 「存到…」 line.</summary>
     public bool ShowsOutputLocation => SelectedAction is not null && !IsRenameAction && SelectedAction.Command != PrintPdfCommand;
 
@@ -804,6 +822,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             Order.SetFiles(action.Command, SelectedFiles.Select(f => f.Path));
         if (action.Command == "split-pdf")
             Split.SetFiles(SelectedFiles.Select(f => f.Path).ToList());
+        if (action.Command == ImageCropUseCase.CommandName)
+            Crop.SetFiles(SelectedFiles.Select(f => f.Path).ToList());
         Options.CanFlip = CanFlipFiles;
         if (action.Command == PrintPdfCommand)
             PrintPreview.Update(SelectedFiles.Select(f => f.Path).ToList(), Options);
@@ -827,6 +847,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
                 _queue.RemoveCompleted(id);
             }
         }
+        Crop.Close();
         _workspace.ClearFiles();
         _protectionCts?.Cancel();
         _protection.Clear();
@@ -887,6 +908,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     /// <summary>Enter in the 解密 PDF password box: the same as 開始, which does nothing while it is not ready.</summary>
     public Task StartFromPasswordAsync() => StartConversionAsync();
 
+    private IEnumerable<string> GetFilesToRun()
+    {
+        if (IsOrderAction) return Order.GetOrderedFiles();
+        return IsCropAction ? Crop.GetFiles() : SelectedFiles.Select(f => f.Path);
+    }
+
     /// <summary>
     /// Runs the selected action. <paramref name="existingTaskId"/> and <paramref name="resumeStartIndex"/>
     /// continue a parked task (▶ 繼續) from the first file that was not done.
@@ -895,7 +922,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     {
         if (SelectedAction is null || !CanStart) return;
 
-        var files = (IsOrderAction ? Order.GetOrderedFiles() : SelectedFiles.Select(f => f.Path)).ToArray();
+        var files = GetFilesToRun().ToArray();
         var (command, options, renamed) = ResolveExecutionParameters(SelectedAction.Command);
         ActionItemViewModel action = SelectedAction;
         var fileSteps = files.Select(f => new FileItemViewModel(f)).ToList();
@@ -1154,6 +1181,10 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             return (initialCommand, Split.BuildOptions(), null);
         }
+        if (IsCropAction)
+        {
+            return (initialCommand, Crop.BuildOptions(), null);
+        }
         return (Options.ResolveCommand(initialCommand), Options.Build(), null);
     }
 
@@ -1298,6 +1329,12 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         }
         SelectAction(action);
         Options.SetTargetFromCommand(task.Command); // after SelectAction, which loads the defaults
+        if (IsCropAction)
+        {
+            // The frames are not stored with the task: show what is left, so they can be drawn again.
+            PrepareRerun(task.Command, task.Files.Skip(task.StartIndex).ToList());
+            return;
+        }
         await StartConversionAsync(task.TaskId, task.StartIndex);
     }
 
