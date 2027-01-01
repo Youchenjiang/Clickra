@@ -33,6 +33,7 @@ global using Clickra.Core.Modules.Pdf.Decrypt.Application;
 global using Clickra.Core.Modules.Pdf.Decrypt.Processing;
 global using Clickra.Core.Modules.Pdf.Merge.Application;
 global using Clickra.Core.Modules.Pdf.Merge.Processing;
+global using Clickra.Core.Modules.Pdf.Shared.Layout;
 global using Clickra.Core.Modules.Pdf.Split.Application;
 global using Clickra.Core.Modules.Pdf.Split.Processing;
 global using Clickra.Core.Modules.Pdf.Split.Presentation;
