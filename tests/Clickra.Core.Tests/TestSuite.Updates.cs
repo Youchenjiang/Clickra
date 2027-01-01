@@ -112,6 +112,12 @@ static partial class TestSuite
         AppendUse("card-b-other-way"); // the right-click menu lists each way by itself
         marks.Refresh();
         AssertMarked(marks);
+
+        ClickraStorage.ClearHistory();
+        SettingsController.LastOpenedVersion = VersionBefore;
+        marks.Open(VersionWithMarks);
+        marks.MarkUsed("card-b-other-way");
+        AssertMarked(marks);
     });
 
     /// <summary>
@@ -129,7 +135,7 @@ static partial class TestSuite
         string[] listed = NewFeatureCatalog.All.Select(f => f.Card).ToArray();
         string[] expected = PlatformCapabilityCatalog.AllCatalogCommands.Except(olderThanTheMarks).Order(StringComparer.Ordinal).ToArray();
         Assert.True(expected.SequenceEqual(listed.Order(StringComparer.Ordinal)),
-            $"NewFeatureCatalog must list exactly the cards added since 4.3. Missing or extra: " +
+            "NewFeatureCatalog must list exactly the cards added since 4.3. Missing or extra: " +
             string.Join(", ", expected.Except(listed).Concat(listed.Except(expected))));
 
         Version current = ReleaseVersion.Parse(typeof(NewFeatureCatalog).Assembly.GetName().Version?.ToString()) ?? new Version();
