@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.7.1.0] - 2027-01-01
+
+- **TODO**: Add changelog entry here
+
 ## [v4.7.0.0] - 2027-01-01
 
 - **圖片可以旋轉、翻轉**：向左、向右或 180 度，也能左右翻轉、上下翻轉。主視窗的卡片叫「旋轉與翻轉」，右鍵選單一個方向一項，點了就轉。命令列是 `rotate-left`、`rotate-right`、`rotate-180`、`flip-horizontal` 與 `flip-vertical`。
