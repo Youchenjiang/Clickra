@@ -213,7 +213,7 @@
 
     - 支援首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、最多同時 2 件並行與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」與成功列 10 秒自動收起。
 
-- [x] **[F1-19] New Feature Marks & Update Hint**：讓人發現新功能與新版本（`feat/whats-new-hints`，2027-01-01；規範見 [whats_new_hints_plan.md](specs/whats_new_hints_plan.md)）。
+- [x] **[F1-19] New Feature Marks & Update Hint**：讓人發現新功能與新版本（`feat/whats-new-hints`，2027-01-01，版本 4.7.1.0；規範見 [whats_new_hints_plan.md](specs/whats_new_hints_plan.md)）。
 
     - 更新後新增的動作，主視窗的卡片右上角有小小的「新」，用過一次或兩週後消失；不跳視窗，右鍵選單不放。設定的「關於」有完整更新內容的連結。
 
