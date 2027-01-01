@@ -1,5 +1,7 @@
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Pdf.Print.Ports;
+using Clickra.Core.Modules.Sys.Settings.Application;
+using Clickra.Core.Modules.Sys.Updates.Application;
 
 namespace Clickra.Desktop.ViewModels;
 
@@ -17,4 +19,11 @@ public sealed record DesktopServices
     public IOfficeEngineSource? OfficeEngines { get; init; }
 
     public IExternalOpener External { get; init; } = new ExternalOpener();
+
+    /// <summary>The system this window runs on; tests pass another one to see its settings.</summary>
+    public DesktopPlatform Platform { get; init; } = PlatformCapabilityCatalog.GetCurrentPlatform();
+
+    public NewFeatureMarks NewFeatures { get; init; } = NewFeatureMarks.Default;
+
+    public IReleaseCheck Releases { get; init; } = new ReleaseCheck();
 }

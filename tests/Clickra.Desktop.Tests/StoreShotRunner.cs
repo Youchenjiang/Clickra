@@ -81,6 +81,7 @@ internal static class StoreShotRunner
         Sample sample = SampleFor(language);
         Environment.SetEnvironmentVariable("CLICKRA_REDUCE_MOTION", "1");
         SettingsController.Language = language;
+        SettingsController.LastOpenedVersion = ExternalOpen.AppVersion; // as after a fresh installation: no "new" marks
         SettingsController.MarkdownTheme = MarkdownPdfOptions.ThemeAcademic;
         UiSmokeRunner.StartDrawingHost();
         if (!string.Equals(Strings.Language, language, StringComparison.Ordinal))

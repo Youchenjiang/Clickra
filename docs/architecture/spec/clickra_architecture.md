@@ -985,6 +985,14 @@ This migration establishes a clean, decoupled lifecycle boundary. `ConversionTas
 
 
 
+#### Updates module
+
+`Modules/Sys/Updates` helps people notice what an update brought:
+
+- `Application/NewFeatureCatalog` — the cards added since 4.3 and the release that added each one;
+- `Application/NewFeatureMarks` — which cards carry the "new" mark; state is two settings behind `SettingsController`, and use is read through `HistoryQueryController`;
+- `Application/ReleaseCheck` — one request to GitHub for the latest version number, made only on macOS and Linux.
+
 #### Shared Processors
 
 

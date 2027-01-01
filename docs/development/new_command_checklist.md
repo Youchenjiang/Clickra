@@ -36,6 +36,7 @@ When introducing a new conversion capability or command into Clickra, follow thi
   - `src/Clickra.CLI/Cli/ClickraCli.cs`: Wire into the appropriate `Dispatch<Type>Command` branch (`DispatchPdfCommand`, `DispatchImageCommand`, etc.) using `ConversionUseCases`.
 - [ ] **Desktop UI (`Clickra.Desktop`)**:
   - `src/Clickra.Desktop/ViewModels/ConvertActionCatalog.cs`: Add action item with matching `<command-id>`, localized title/tooltip/feature keys, and geometry.
+  - `src/Clickra.Core/Modules/Sys/Updates/Application/NewFeatureCatalog.cs`: List the new card with the version that releases it, so the card carries the small "new" mark after the update ([whats_new_hints_plan.md](../specs/whats_new_hints_plan.md)). Set the version when it is decided; a guard fails when the card is missing or names a later version.
   - `src/Clickra.Desktop/ViewModels/ActionOptionsViewModel.cs` (and `CompactProgressViewModel.cs` if right-click options apply): Wire command options and execution parameters.
   - `tests/Clickra.Desktop.Tests/`: Add headless behavioral tests for the new action and options.
 

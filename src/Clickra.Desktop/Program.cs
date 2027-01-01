@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Clickra.Core.Diagnostics;
 using Clickra.Core.Modules.Sys.Settings.Application;
+using Clickra.Core.Modules.Sys.Updates.Application;
 using Clickra.Desktop.ViewModels;
 
 namespace Clickra.Desktop;
@@ -20,6 +21,7 @@ internal static class Program
             ClickraLog.Error("UnobservedTaskException", "TaskScheduler unobserved exception", e.Exception);
 
         ClickraLog.Info("Startup", $"mode={(isContextMenu ? "context-menu" : "desktop")} version={ExternalOpen.AppVersion} os={Environment.OSVersion} lang={SettingsController.Language}");
+        NewFeatureMarks.NoteFirstStart(ExternalOpen.AppVersion);
         StartupArguments startup = StartupArguments.Parse(args);
         if (QuietContextMenuRunner.ShouldRunHeadless(startup, SettingsController.QuietMode))
         {

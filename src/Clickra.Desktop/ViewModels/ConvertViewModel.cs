@@ -131,6 +131,24 @@ public sealed class ActionItemViewModel : ViewModelBase
     /// <summary>解密 when some files are protected: first and outlined.</summary>
     public bool IsSuggested { get => _isSuggested; set { _isSuggested = value; OnPropertyChanged(); } }
 
+    private bool _isNew;
+
+    /// <summary>An update added this action a short while ago and it was not used yet: the card carries a small mark.</summary>
+    public bool IsNew
+    {
+        get => _isNew && IsEnabled;
+        set
+        {
+            if (_isNew == value) return;
+            _isNew = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SpokenName));
+        }
+    }
+
+    /// <summary>What a screen reader says for the card, since it does not see the mark.</summary>
+    public string SpokenName => IsNew ? Strings.List([Name, Strings.T("ui_catalog_new")]) : Name;
+
     public ActionItemViewModel(
         string command,
         string name,
@@ -988,6 +1006,8 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
             ReturnToHomeFromDetail();
         }
 
+        _services.NewFeatures.MarkUsed(action.Command);
+        ShowNewMarks();
         RefreshQueueUiState();
         StartScheduledJobs(entry.Id, existingTaskId, resumeStartIndex);
         await Task.CompletedTask;
@@ -1355,6 +1375,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
     public void RefreshRecent()
     {
         RefreshRecentHistory();
+        _services.NewFeatures.Refresh();
         if (State == ConvertWorkflowState.ActionCatalog && HasFiles)
             UpdateAvailableActions();
     }
@@ -1387,6 +1408,14 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
 
     private bool CanFlipFiles => _workspace.IsCommandCompatible(ContextMenuVisibility.FlipCommands[0]);
 
+    /// <summary>Puts the "new" marks on the cards, or takes them off.</summary>
+    public void ShowNewMarks()
+    {
+        IReadOnlyCollection<string> marked = _services.NewFeatures.GetMarked();
+        foreach (ActionItemViewModel action in AvailableActions)
+            action.IsNew = marked.Contains(action.Command, StringComparer.OrdinalIgnoreCase);
+    }
+
     private void UpdateAvailableActions()
     {
         AvailableActions.Clear();
@@ -1397,6 +1426,7 @@ public sealed class ConvertViewModel : HistoryRowHostBase, IConversionSession, I
         {
             AvailableActions.Add(action);
         }
+        ShowNewMarks();
 
         // Section 4.1 rule: 重新命名 (batch-rename) 永遠排在最後一張
         var renameAction = AvailableActions.FirstOrDefault(a => a.Command == ConvertWorkspaceController.BatchRenameCommand);

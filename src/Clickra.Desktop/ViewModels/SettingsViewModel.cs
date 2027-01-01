@@ -111,6 +111,23 @@ public sealed class SettingsViewModel : ViewModelBase
         set { SettingsController.NotificationsEnabled = value; OnPropertyChanged(); }
     }
 
+    /// <summary>The Microsoft Store updates Clickra on Windows, so only macOS and Linux have this setting.</summary>
+    public bool ShowsUpdateCheck => UpdateHintViewModel.IsNeededOn(_services.Platform);
+
+    public bool CheckForUpdates
+    {
+        get => SettingsController.CheckForUpdates;
+        set
+        {
+            SettingsController.CheckForUpdates = value;
+            OnPropertyChanged();
+            UpdateCheckChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>The check was turned on or off; the main window looks again or takes its hint away.</summary>
+    public event EventHandler? UpdateCheckChanged;
+
     // ----- 功能預設值 -----
 
     public int TranslateLanguageIndex
@@ -487,6 +504,9 @@ public sealed class SettingsViewModel : ViewModelBase
             // Graceful fallback
         }
     }
+
+    /// <summary>The full list of changes of every version, on the web.</summary>
+    public void OpenChanges() => _services.External.Open(ExternalOpen.GetChangesPage(Strings.Language));
 
     private void LoadSettings()
     {

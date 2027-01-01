@@ -81,7 +81,8 @@ static partial class TestSuite
             "MarkdownCodeTheme", "PdfToImageDpi", "PdfToImageStitch",
             "PrintPrinter", "PrintCopies", "PrintDuplex", "PrintPaper", "PrintOrientation", "PrintFitToPage", "PrintDarkenText",
             "PrintPagesPerSheet", "PrintPageOrder", "PrintPageBorder", "PrintScale", "PrintScalePercent", "PrintGrayscale", "PrintCollate",
-            "DesktopTheme", "DesktopWindowBounds"
+            "DesktopTheme", "DesktopWindowBounds",
+            "LastOpenedVersion", "NewFeatureMarks", "CheckForUpdates"
         };
         string[] actual = keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
         string[] want = expected.OrderBy(k => k, StringComparer.Ordinal).ToArray();

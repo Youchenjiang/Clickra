@@ -92,6 +92,7 @@ TestSuite.RegisterMarkdownInlineTextTests(runner);
 TestSuite.RegisterWordToMarkdownTests(runner);
 TestSuite.RegisterMarkdownUiIntegrationTests(runner);
 TestSuite.RegisterSettingsRegistryTests(runner);
+TestSuite.RegisterUpdateTests(runner);
 TestSuite.RegisterHistoryFeedTests(runner);
 TestSuite.RegisterLocalizationOrphanTests(runner);
 TestSuite.RegisterUiResourceCoverageTests(runner);

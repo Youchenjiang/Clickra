@@ -317,6 +317,7 @@
   "ui_catalog_make_images_smaller": "画像のサイズを小さくします",
   "ui_catalog_make_pdfs_smaller": "PDF のサイズを小さくします",
   "ui_catalog_merge": "結合",
+  "ui_catalog_new": "新機能",
   "ui_catalog_print": "印刷",
   "ui_catalog_put_these_images_into_one": "これらの画像を 1 つの PDF にまとめます",
   "ui_catalog_remove_the_password_or_usage": "パスワードまたは使用制限を解除します",
@@ -820,8 +821,11 @@
   "ui_settings_about_github_project": "GitHub プロジェクト",
   "ui_settings_about_send_a_problem_report": "問題を報告",
   "ui_settings_about_view_log": "ログを表示",
+  "ui_settings_about_whats_new": "更新内容",
   "ui_settings_behavior_ask_every_time_default": "毎回確認する（既定）",
   "ui_settings_behavior_behavior": "動作",
+  "ui_settings_behavior_check_for_updates": "起動時に新しいバージョンを確認する",
+  "ui_settings_behavior_check_for_updates_note": "最新のバージョン番号だけを GitHub に問い合わせます",
   "ui_settings_behavior_dont_show_a_window_when": "右クリックメニューから実行するときはウィンドウを表示しない",
   "ui_settings_behavior_notify_me_when_processing_is": "処理が完了したら通知する",
   "ui_settings_behavior_stop": "タスクをキャンセル",
@@ -921,5 +925,7 @@
   "ui_tray_processing_n_of_total": "処理中 {percent}%（{current}/{total} 件目）",
   "ui_tray_show_window": "ウィンドウを表示",
   "ui_tray_tooltip": "Clickra：{text}",
-  "ui_turn_direction": "方向"
+  "ui_turn_direction": "方向",
+  "ui_update_available": "新しいバージョン {version}",
+  "ui_update_open_download_page": "ダウンロードページを開く"
 }

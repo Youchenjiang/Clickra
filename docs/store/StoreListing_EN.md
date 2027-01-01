@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.7.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.7.1.0.
 
 ---
 
@@ -48,9 +48,9 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Rotate pictures or flip them, right from the right-click menu. Your original file stays as it is.
-- Crop pictures by drawing a frame around the part you want, in any shape or a fixed ratio.
-- Rotate PDF files. Select them together with pictures to turn everything at once.
+- After an update, new features carry a small "New" mark. It goes away once you use the feature, or after two weeks. Nothing pops up.
+- See what changed in every version from About in Settings.
+- On macOS and Linux, a small link appears when a newer version can be downloaded. You can turn it off in Settings.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

@@ -66,6 +66,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 沒有自動測試：真正的 Word 存出的檔案，以及用 LibreOffice 開啟舊的 `.doc`（開發時在 Linux 手動試過）。
 - 旋轉、翻轉與裁切（2027-01-01，`feat/rotate-flip-crop`）：`TestSuite.ImageEdits` 逐點比對轉過與裁過的圖片、手機直拍照片的方向、留下與拿掉的照片資料、各種格式與動畫，以及框的計算；`TestSuite.Rotate` 檢查 PDF 每一頁的方向、文字與書籤、有密碼的檔案，以及和圖片一起選；`TestSuite.RotateAndCrop`（桌面）用滑鼠與鍵盤拖曳框、一次多張、主視窗與精簡視窗都真的裁出檔案。`verify_cli_parity.py` 在三個系統用打包好的命令列實際轉換。
   - 沒有自動測試：真的相機與手機照片、HEIC 照片，以及在檔案總管按右鍵。
+- 新功能標記與新版提示（2027-01-01，`feat/whats-new-hints`）：`TestSuite.Updates` 檢查全新安裝、跳過幾版、從舊版更新、兩週、錯誤的時鐘、在右鍵選單用過，以及 GitHub 的各種回覆與沒有網路；另有守衛：每張卡片都要列在 `NewFeatureCatalog`，或是標記出現前就有的。`TestSuite.NewFeaturesAndUpdates`（桌面）檢查標記在卡片右上角、開始處理後消失，以及四種平台的提示與設定開關。
+  - 沒有自動測試：真的從商店更新後出現標記，以及 Mac 上點提示開啟瀏覽器。
 - 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
@@ -124,6 +126,9 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 對一張手機直拍的照片與一份 PDF 一起按右鍵，只出現三項旋轉；只選照片時六項都在。
   - 轉過的照片在「相片」裡方向正確，內容裡的拍攝日期還在。
   - 在框選畫面用滑鼠拖曳四邊、四角與框內，裁出來的範圍和畫面一樣。
+- **新功能標記與新版提示**（[whats_new_hints_plan.md](../specs/whats_new_hints_plan.md)）：
+  - Windows：從商店更新後第一次打開主視窗，放入圖片，沒用過的新動作有「新」；用過以後消失。
+  - Mac 或 Linux：裝舊一版，打開後右上角出現提示，點了開啟下載頁；在設定關掉後不再出現。
 - 真的送印。
 - 檔案總管右鍵選單出現與執行；安靜模式的通知。
 - 從 Store 更新後第一次按右鍵（「存取被拒」的問題原因未明，見 [troubleshooting_guide.md §3](troubleshooting_guide.md#3-從-microsoft-store-更新後第一次按右鍵出現存取被拒原因未明)）。

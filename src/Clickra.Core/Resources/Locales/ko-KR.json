@@ -317,6 +317,7 @@
   "ui_catalog_make_images_smaller": "이미지 크기를 줄입니다",
   "ui_catalog_make_pdfs_smaller": "PDF 크기를 줄입니다",
   "ui_catalog_merge": "병합",
+  "ui_catalog_new": "새 기능",
   "ui_catalog_print": "인쇄",
   "ui_catalog_put_these_images_into_one": "이 이미지들을 하나의 PDF로 합칩니다",
   "ui_catalog_remove_the_password_or_usage": "암호 또는 사용 제한을 제거합니다",
@@ -820,8 +821,11 @@
   "ui_settings_about_github_project": "GitHub 프로젝트",
   "ui_settings_about_send_a_problem_report": "문제 보고 보내기",
   "ui_settings_about_view_log": "로그 보기",
+  "ui_settings_about_whats_new": "업데이트 내용",
   "ui_settings_behavior_ask_every_time_default": "매번 묻기(기본값)",
   "ui_settings_behavior_behavior": "동작",
+  "ui_settings_behavior_check_for_updates": "시작할 때 새 버전 확인",
+  "ui_settings_behavior_check_for_updates_note": "GitHub에서 최신 버전 번호만 확인합니다",
   "ui_settings_behavior_dont_show_a_window_when": "오른쪽 클릭 메뉴에서 실행할 때 창 표시 안 함",
   "ui_settings_behavior_notify_me_when_processing_is": "처리가 끝나면 알림",
   "ui_settings_behavior_stop": "작업 취소",
@@ -921,5 +925,7 @@
   "ui_tray_processing_n_of_total": "처리 중 {percent}% ({total}개 중 {current}번째)",
   "ui_tray_show_window": "창 표시",
   "ui_tray_tooltip": "Clickra: {text}",
-  "ui_turn_direction": "방향"
+  "ui_turn_direction": "방향",
+  "ui_update_available": "새 버전 {version}",
+  "ui_update_open_download_page": "다운로드 페이지 열기"
 }

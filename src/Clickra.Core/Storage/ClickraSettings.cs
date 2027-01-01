@@ -73,6 +73,11 @@ public static class ClickraSettings
     public const string DesktopTheme = "DesktopTheme";
     public const string DesktopWindowBounds = "DesktopWindowBounds";
 
+    // ─── 新功能與新版本 ────────────────────────────────────────────────────
+    public const string LastOpenedVersion = "LastOpenedVersion";
+    public const string NewFeatureMarks = "NewFeatureMarks";
+    public const string CheckForUpdates = "CheckForUpdates";
+
     // ─── 檔案總管右鍵選單 ──────────────────────────────────────────────────
     // 右鍵選單擴充（ClickraShell.dll）不能參照 Core，鍵值定義在相依性為零的 Shared 檔案，這裡引用同一個常數。
     public const string ContextMenuEnabled = Clickra.Shared.ContextMenuVisibility.EnabledKey;
@@ -177,6 +182,9 @@ public static class ClickraSettings
         new ClickraSetting(PrintCollate, ValueTrue, "列印多份時預設逐份列印"),
         new ClickraSetting(DesktopTheme, DesktopThemeLight, $"4.0 桌面端外觀：{DesktopThemeLight} / {DesktopThemeDark} / {DesktopThemeSystem}"),
         new ClickraSetting(DesktopWindowBounds, DefaultEmpty, "4.0 桌面端上次的視窗位置與大小（x,y,寬,高,是否最大化；空 = 預設）"),
+        new ClickraSetting(LastOpenedVersion, DefaultEmpty, "上次打開主視窗時的版本（空 = 還沒有紀錄）"),
+        new ClickraSetting(NewFeatureMarks, DefaultEmpty, "還標著「新」的功能與開始的日期（指令名稱:日期，以逗號分隔）"),
+        new ClickraSetting(CheckForUpdates, ValueTrue, "打開主視窗時檢查有沒有新版（只用於 macOS 與 Linux）"),
         new ClickraSetting(ContextMenuEnabled, ValueTrue, "在檔案總管右鍵選單顯示 Clickra"),
         new ClickraSetting(ContextMenuHidden, DefaultEmpty, "右鍵選單中隱藏的功能（指令名稱，以逗號分隔；空 = 全部顯示）"),
     };

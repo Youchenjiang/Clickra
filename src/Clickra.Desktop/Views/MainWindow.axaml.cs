@@ -129,6 +129,7 @@ public partial class MainWindow : Window
         PositionChanged += (_, _) => TrackNormalBounds();
         SizeChanged += (_, _) => TrackNormalBounds();
         Dispatcher.UIThread.Post(PrewarmHiddenPages, DispatcherPriority.Background);
+        (DataContext as MainWindowViewModel)?.OnWindowOpened();
     }
 
     private bool _prewarming;

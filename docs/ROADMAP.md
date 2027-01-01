@@ -57,6 +57,7 @@
 - 用真正的 Word 轉換簡繁（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 用真正的 Word 打開 Markdown 轉成的新 Word 檔，並把真正的 Word 檔轉成 Markdown（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 - 在檔案總管對照片與 PDF 按右鍵旋轉，並在框選畫面用滑鼠裁切（[testing_status.md](development/testing_status.md) 第 3.4 節）。
+- 從商店更新後出現「新」標記，用過以後消失（[testing_status.md](development/testing_status.md) 第 3.4 節）。
 
 ## 1. 視覺體驗與使用者介面 (Visuals & GUI)
 
@@ -211,6 +212,12 @@
 - [x] **[F1-18] Main Window Concurrent Queue & Prioritization**：主視窗同時處理多件工作與排隊（4.0.1.0，已完成；規範見 [main_window_queue_plan.md](specs/main_window_queue_plan.md)，底層佇列基礎架構見 `[R1-7]`）。
 
     - 支援首頁「進行中／剛做完的工作」區、細節頁「‹ 處理別的檔案」、最多同時 2 件並行與各轉檔工具名額、「先做這個／移除」、已暫停列「停止」與成功列 10 秒自動收起。
+
+- [x] **[F1-19] New Feature Marks & Update Hint**：讓人發現新功能與新版本（`feat/whats-new-hints`，2027-01-01，版本 4.7.1.0；規範見 [whats_new_hints_plan.md](specs/whats_new_hints_plan.md)）。
+
+    - 更新後新增的動作，主視窗的卡片右上角有小小的「新」，用過一次或兩週後消失；不跳視窗，右鍵選單不放。設定的「關於」有完整更新內容的連結。
+
+    - macOS 與 Linux 打開主視窗時向 GitHub 查一次版本號碼，有新版時在右上角提示，可以關掉；Windows 由商店自動更新，不查。
 
 - [x] **[F1-13] Store-Resilient Optional Fluent Delivery**：AOT 主套件＋Fluent Optional Package（政策凍結，並已於 4.0.2.0 隨 Fluent 退場而終止，見 [remove_legacy_ui_plan.md](specs/remove_legacy_ui_plan.md)）。
 

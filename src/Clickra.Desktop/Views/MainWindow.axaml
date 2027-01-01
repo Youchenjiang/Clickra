@@ -41,6 +41,10 @@
             </StackPanel>
 
             <Border Grid.Column="2" Background="Transparent" IsHitTestVisible="False" />
+            <!-- macOS and Linux only: a newer version can be downloaded (spec 3.2). Underlined, as it opens a web page. -->
+            <Button Grid.Column="2" Name="UpdateLink" Classes="link" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Margin="0,0,20,0" Content="{Binding Update.Text}" IsVisible="{Binding Update.IsVisible}"
+                    Command="{Binding Update.OpenDownloadPage}" ToolTip.Tip="{l:T ui_update_open_download_page}" />
         </Grid>
 
         <!-- Page area: content column is at most 860 wide and centered (section 6). -->

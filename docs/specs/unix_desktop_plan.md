@@ -88,7 +88,7 @@ macOS 與 Linux 的使用者可以下載、開啟桌面介面，並完成在該�
 ## 6. 不在這個 PR 內
 
 - 把 PDF 頁面影像與圖片編解碼換成跨平台引擎（例如 PDFium、Skia），回到單一 `net8.0` 目標。這會改變 Windows 版的行為與大小，另案評估。
-- macOS／Linux 的自動更新、套件管理器（Homebrew、Flathub、AUR）。
+- macOS／Linux 的自動更新、套件管理器（Homebrew、Flathub、AUR）。有新版時的提示已另外加上（2027-01-01，見 [whats_new_hints_plan.md](whats_new_hints_plan.md)），仍不會自動更新。
 - ARM64 Linux、Intel Mac（視盤點結果決定是否順手加）。
 
 ## 7. 提交
