@@ -49,8 +49,8 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 移除 PDF 密码时，文件如果已经移走或删除，会直接说找不到文件。
-- 命令行工具输错指令或找不到文件时，会正确报告失败，说明更简短，也会提示用 --help 查看指令。
+- 命令行工具现在一行就能安装：电脑有 .NET 8 以上时，运行 dotnet tool install -g Clickra。
+- 用这种方式安装的命令行工具，在 Windows 上会画出完整的 PDF 页面，也能读取 HEIC 图片。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

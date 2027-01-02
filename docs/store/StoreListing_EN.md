@@ -49,8 +49,8 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Removing a PDF password now says so when the file was moved or deleted.
-- The command-line tool reports a failure after a mistyped command or a missing file, with a shorter message and a hint to use --help.
+- The command-line tool now installs with one command: with .NET 8 or newer, run dotnet tool install -g Clickra.
+- Installed this way, the command-line tool draws complete PDF pages on Windows and reads HEIC pictures.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

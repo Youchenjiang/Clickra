@@ -49,8 +49,8 @@ PDF ツール
 Clickra は無料のオープンソースソフトです：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF のパスワードを解除するとき、ファイルが移動または削除されていれば、見つからないと表示します。
-- コマンドラインツールは、コマンドの入力ミスやファイルがない場合に失敗として終了します。メッセージは短くなり、--help でコマンドを確認できることも表示します。
+- コマンドラインツールを 1 行でインストールできるようになりました。.NET 8 以降がある場合は、dotnet tool install -g Clickra を実行します。
+- この方法で入れたコマンドラインツールは、Windows で PDF のページを完全に描画し、HEIC 画像も読み込みます。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
