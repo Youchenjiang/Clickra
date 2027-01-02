@@ -348,7 +348,7 @@
 
     - **解耦設計**：於核心（`src/Clickra.Core`）設計 `IDocParserStrategy` 等解析策略介面（Strategy Pattern），使不同解析引擎（PDFium、AI Vision、PdfPig）能夠靈活切換與擴充。
 
-    - 進度（2027-01-02，`feat/pdf-to-markdown`）：PDF → Markdown 已實作，待發布。以學術論文為主：兩欄的閱讀順序、標題、清單、註腳、參考文獻、LaTeX 公式、表格、演算法與圖片，全部在本機完成。看懂版面的程式和翻譯共用。做法與限制見 [pdf_to_markdown_plan.md](specs/pdf_to_markdown_plan.md)。JSON、雲端 AI 的混合模式與掃描頁的文字辨識未做。
+    - 進度（2027-01-02，`feat/pdf-to-markdown`）：PDF → Markdown 已於 4.8.0.0 發布。以學術論文為主：兩欄的閱讀順序、標題、清單、註腳、參考文獻、LaTeX 公式、表格、演算法與圖片，全部在本機完成。看懂版面的程式和翻譯共用。做法與限制見 [pdf_to_markdown_plan.md](specs/pdf_to_markdown_plan.md)。JSON、雲端 AI 的混合模式與掃描頁的文字辨識未做。
 
 - [ ] **[F2-27] Secure Translation API Migration**：安全翻譯 API 遷移。
 
@@ -804,7 +804,7 @@ flowchart TD
 
 | **PDF 簡報還原** | PDF → PPTX | 🟡 可編輯模式已支援 (v4.3.0.0) | `[F2-11]` | 原樣保真圖片嵌入 + 結構重構模式 |
 
-| **PDF 轉 Markdown** | PDF（學術論文）→ Markdown | 🟡 已實作（待發布） | `[F2-17]` | 純 C# 本機解析；公式轉 LaTeX，圖與複雜表格存成圖片 |
+| **PDF 轉 Markdown** | PDF（學術論文）→ Markdown | ✅ 已發布（4.8.0.0） | `[F2-17]` | 純 C# 本機解析；公式轉 LaTeX，圖與複雜表格存成圖片 |
 
 | **簡繁轉換** | Word、TXT、Markdown、字幕 | ✅ 已支援（v4.5.0.0） | `[F2-24]` | Word 內建轉換，或以 OpenCC 為底的詞庫；讀得懂 Big5 與 GBK |
 

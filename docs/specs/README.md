@@ -37,7 +37,7 @@ Welcome to the technical design specifications and RFC directory. This folder co
 
 | Specification | Target Scope | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **[pdf_to_markdown_plan.md](pdf_to_markdown_plan.md)** | `[F2-17]` PDF → Markdown | 已實作，尚未發布 | Turn papers and other PDF files into Markdown on the device: reading order, headings, LaTeX formulas, tables, algorithms, and figures as pictures. |
+| **[pdf_to_markdown_plan.md](pdf_to_markdown_plan.md)** | `[F2-17]` PDF → Markdown | 已於 v4.8.0.0 發布 | Turn papers and other PDF files into Markdown on the device: reading order, headings, LaTeX formulas, tables, algorithms, and figures as pictures. |
 | **[whats_new_hints_plan.md](whats_new_hints_plan.md)** | `[F1-19]` New feature marks and update hint | 已於 v4.7.1.0 發布 | A small mark on cards that an update added, a link to the changes, and a quiet line on macOS and Linux when a newer version can be downloaded. |
 | **[rotate_and_crop_plan.md](rotate_and_crop_plan.md)** | `[F2-39]` Rotate, flip, and crop | 已於 v4.7.0.0 發布 | Rotate PDF files and images, mirror images, and crop images with a frame that a later PDF screen can reuse. |
 | **[word_to_markdown_plan.md](word_to_markdown_plan.md)** | `[F2-31]` Word → Markdown | 已於 v4.6.0.0 發布 | Turn Word documents into Markdown, and keep in Word what a round trip needs, so that Markdown comes back unchanged. |
