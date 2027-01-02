@@ -145,6 +145,13 @@ jobs:
           python scripts/verify_cli_parity.py --cli tmp/win-cli-extracted/Clickra.exe --workdir tmp/win-cli-probe *>&1 | Tee-Object -FilePath tmp\win-cli-probe\cli-probe.log
           if ($LASTEXITCODE -ne 0) { throw "Windows CLI parity verification failed with exit code $LASTEXITCODE" }
 
+      - name: Install and run the .NET tool package (Windows)
+        if: matrix.expected == 'publish/ci/cli/Clickra.exe'
+        shell: bash
+        run: |
+          bash scripts/pack_dotnet_tool.sh tmp/win-nupkg
+          bash scripts/test_dotnet_tool.sh tmp/win-nupkg tmp/win-tool
+
       - name: Run 7-sample PDF compression benchmark and pdf2img probe (Windows)
         if: matrix.expected == 'publish/ci/cli/Clickra.exe'
         shell: pwsh
@@ -261,13 +268,10 @@ jobs:
         shell: bash
         run: |
           bash scripts/pack_dotnet_tool.sh tmp/mac-nupkg
-          rm -rf tmp/mac-tool-bin tmp/mac-tool-probe
-          mkdir -p tmp/mac-tool-bin tmp/mac-tool-probe
-          dotnet tool install --tool-path tmp/mac-tool-bin --add-source tmp/mac-nupkg Clickra
-          cp assets/primary/clickra-icon-primary-64.png tmp/mac-tool-probe/in.png
-          tmp/mac-tool-bin/clickra img-to-jpg tmp/mac-tool-probe/in.png
-          test -s tmp/mac-tool-probe/in.jpg
-          echo "Global Tool img-to-jpg passed on macOS"
+          # The package holds the PDF library for Apple Silicon only.
+          checks=all
+          if [ "${{ matrix.rid }}" = "osx-x64" ]; then checks=image; fi
+          bash scripts/test_dotnet_tool.sh tmp/mac-nupkg tmp/mac-tool "$checks"
 
       - name: Run 7-sample PDF compression benchmark (Unix)
         if: matrix.kind == 'publish'
@@ -615,18 +619,7 @@ jobs:
         shell: bash
         run: |
           bash scripts/pack_dotnet_tool.sh publish/nupkg
-          if ! compgen -G "publish/nupkg/Clickra.*.nupkg" > /dev/null; then
-            echo "No Clickra nupkg produced in publish/nupkg"
-            exit 1
-          fi
-          ls -lh publish/nupkg/Clickra.*.nupkg
-          rm -rf tmp/linux-tool-bin tmp/linux-tool-probe
-          mkdir -p tmp/linux-tool-bin tmp/linux-tool-probe
-          dotnet tool install --tool-path tmp/linux-tool-bin --add-source publish/nupkg Clickra
-          cp assets/primary/clickra-icon-primary-64.png tmp/linux-tool-probe/in.png
-          tmp/linux-tool-bin/clickra img-to-jpg tmp/linux-tool-probe/in.png
-          test -s tmp/linux-tool-probe/in.jpg
-          echo "Clickra .NET tool package and Linux native resolution verified successfully."
+          bash scripts/test_dotnet_tool.sh publish/nupkg tmp/linux-tool
 
   unix-desktop-probe:
     name: Desktop Probe (${{ matrix.name }})
