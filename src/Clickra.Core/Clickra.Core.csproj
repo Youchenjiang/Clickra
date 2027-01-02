@@ -19,6 +19,7 @@
     <Compile Include="..\Shared\ContextMenuVisibility.cs" Link="Shared\ContextMenuVisibility.cs" />
     <Compile Include="..\Shared\FolderContents.cs" Link="Shared\FolderContents.cs" />
     <Compile Include="..\Shared\NaturalPathComparer.cs" Link="Shared\NaturalPathComparer.cs" />
+    <Compile Include="..\Shared\Projection.cs" Link="Shared\Projection.cs" />
   </ItemGroup>
 
   <ItemGroup>

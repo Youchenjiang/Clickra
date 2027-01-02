@@ -113,6 +113,7 @@ TestSuite.RegisterBitmapServiceTests(runner);
 TestSuite.RegisterImageEditTests(runner);
 TestSuite.RegisterRotateTests(runner);
 TestSuite.RegisterManagedGifEncoderTests(runner);
+TestSuite.RegisterProjectionTests(runner);
 TestSuite.RegisterLinuxContextMenuTests(runner);
 runner.RunGuard("All TestSuite Register* methods are invoked", () =>
     Clickra.Tests.Shared.TestRegistrationGuard.AssertAllRegisterMethodsInvoked(Path.Combine("tests", "Clickra.Core.Tests")));

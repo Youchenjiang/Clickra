@@ -26,6 +26,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\Projection.cs" Link="Shared\Projection.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- PdfPig (used by Clickra.Core) resolves types through reflection. Keep the same roots as
          the CLI (src/Clickra.CLI/Clickra.csproj) so Core features survive trimming once wired. -->
     <TrimmerRootAssembly Include="UglyToad.PdfPig" />
