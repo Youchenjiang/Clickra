@@ -36,7 +36,7 @@ static partial class TestSuite
         Assert.Equal(1, asked);
 
         IEnumerable<int> missing = null!;
-        Assert.True(ThrowsArgumentNull(() => missing.Select(n => n)) && ThrowsArgumentNull(() => missing.Where(n => n > 0)),
+        Assert.True(ThrowsArgumentNull(() => missing.Select(n => -n)) && ThrowsArgumentNull(() => missing.Where(n => n > 0)),
             "A missing list must be reported at the call, not at the first item.");
     }
 
