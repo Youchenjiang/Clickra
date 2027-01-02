@@ -49,7 +49,7 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The download is about 9 MB smaller, so installing and updating take less time. Features and converted files stay the same.
+- The download is about 9 MB smaller, so installing and updating take less time.
 - The small window of the right-click menu uses less memory.
 
 ## Product Features

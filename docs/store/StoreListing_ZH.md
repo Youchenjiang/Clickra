@@ -49,7 +49,7 @@ PDF 工具
 免費而且開放原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 安裝檔約少 9 MB，下載和更新都更快。功能和轉檔結果都沒有變。
+- 安裝檔約少 9 MB，下載和更新都更快。
 - 右鍵開出的小視窗少用一些記憶體。
 
 ## Product Features
