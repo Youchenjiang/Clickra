@@ -56,6 +56,7 @@ internal static partial class ClickraStartup
         if (argList.Count < 2)
         {
             PrintUsage();
+            Environment.ExitCode = 1;
             return;
         }
 
@@ -92,6 +93,7 @@ internal static partial class ClickraStartup
 
         Console.WriteLine("[Warning] No command specified. Specify a command to run in headless CLI mode.");
         PrintUsage();
+        Environment.ExitCode = 1;
         return true;
     }
 
