@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.8.2.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.8.3.0。
 
 ---
 
@@ -49,8 +49,7 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 移除 PDF 密码时，文件如果已经移走或删除，会直接说找不到文件。
-- 命令行工具输错指令或找不到文件时，会正确报告失败，说明更简短，也会提示用 --help 查看指令。
+- 更新界面所用的组件，改善稳定性。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

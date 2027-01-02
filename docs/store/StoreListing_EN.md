@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.8.2.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.8.3.0.
 
 ---
 
@@ -49,8 +49,7 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- Removing a PDF password now says so when the file was moved or deleted.
-- The command-line tool reports a failure after a mistyped command or a missing file, with a shorter message and a hint to use --help.
+- Updated the component that draws the windows, for better stability.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
