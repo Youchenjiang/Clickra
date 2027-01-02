@@ -296,6 +296,9 @@ static partial class TestSuite
         const string Written = "<root><data name=\"A\"></data><data name=\"B\"><value>&lt;A &amp; B&gt; &quot;&apos; &amp;lt;</value></data></root>";
         Assert.True(MenuTextFile.Find(Written, "A") is null, "An entry without a value must not take the next one's.");
         Assert.Equal("<A & B> \"' &lt;", MenuTextFile.Find(Written, "B") ?? "(not found)");
+
+        const string Broken = "<root><data name=\"A\"><value>Cut off</data><data name=\"B\"><value>Next</value></data></root>";
+        Assert.True(MenuTextFile.Find(Broken, "A") is null, "A text that never ends must not run into the next entry.");
     }
 
     /// <summary>

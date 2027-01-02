@@ -25,7 +25,7 @@ public static class MenuTextFile
 
         start += ValueStart.Length;
         int end = resw.IndexOf(ValueEnd, start, StringComparison.Ordinal);
-        return end < 0 ? null : Unescape(resw[start..end]);
+        return end < 0 || end > entryEnd ? null : Unescape(resw[start..end]);
     }
 
     /// <summary>The ampersand comes last, so that text such as "&amp;amp;lt;" is unescaped only once.</summary>
