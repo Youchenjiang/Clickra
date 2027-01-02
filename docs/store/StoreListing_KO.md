@@ -49,7 +49,7 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 다운로드 크기가 작아져 설치와 업데이트가 더 빨리 끝납니다. 기능과 변환 결과는 그대로입니다.
+- 다운로드 크기가 약 9MB 줄어 설치와 업데이트가 더 빨리 끝납니다. 기능과 변환 결과는 그대로입니다.
 - 마우스 오른쪽 메뉴로 여는 작은 창이 메모리를 덜 사용합니다.
 
 ## Product Features
