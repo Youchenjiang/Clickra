@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.8.1.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.8.2.0 기준).
 
 ---
 
@@ -49,8 +49,8 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 다운로드 크기가 약 9MB 줄어 설치와 업데이트가 더 빨리 끝납니다.
-- 마우스 오른쪽 메뉴로 여는 작은 창이 메모리를 덜 사용합니다.
+- PDF 암호를 해제할 때 파일이 이동되었거나 삭제되었으면 찾을 수 없다고 알려 줍니다.
+- 명령줄 도구가 잘못 입력한 명령이나 없는 파일을 실패로 보고합니다. 메시지가 짧아졌고, --help로 명령을 볼 수 있다고 알려 줍니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*

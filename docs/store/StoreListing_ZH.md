@@ -1,6 +1,6 @@
 # Microsoft Store 清單 - 中文 (台灣)
 
-以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.8.1.0。
+以下是供您直接複製貼上至 Microsoft 合作夥伴中心 (Partner Center) 的完整欄位資訊，已更新至 v4.8.2.0。
 
 ---
 
@@ -49,8 +49,8 @@ PDF 工具
 免費而且開放原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 安裝檔約少 9 MB，下載和更新都更快。
-- 右鍵開出的小視窗少用一些記憶體。
+- 移除 PDF 密碼時，檔案如果已經移走或刪除，會直接說找不到檔案。
+- 命令列工具打錯指令或找不到檔案時，會正確回報失敗，說明更簡短，也會提示用 --help 查看指令。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*

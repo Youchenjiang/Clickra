@@ -298,6 +298,31 @@ def verify_rotate_and_crop(cli: Path, work: Path, env: dict[str, str]) -> None:
     print("rotate, flip and crop: PDF, JPEG, PNG and WebP are turned and cut")
 
 
+def verify_mistakes(cli: Path, work: Path, env: dict[str, str]) -> None:
+    """A script must see that nothing was converted, and a missing file needs one sentence, not a stack trace."""
+    folder = work / "mistakes"
+    folder.mkdir(exist_ok=True)
+    text = folder / "text.txt"
+    text.write_text("text", encoding="utf-8")
+    for args in (["pdf2markdown", str(text)], ["pdf2markdown"]):
+        proc = run_cli(cli, args, env)
+        require(proc.returncode == 1 and "pdf2markdown" in proc.stdout, "An unknown command must be named and fail")
+    require(run_cli(cli, ["to-traditional"], env).returncode == 1, "A command without files must fail")
+    require(run_cli(cli, [str(text)], env).returncode == 1, "A file without a command must fail")
+    require(run_cli(cli, ["--help"], env).returncode == 0, "--help must not fail")
+
+    missing_pdf = str(folder / "gone.pdf")
+    endings = set()
+    for command, missing in (("to-traditional", str(folder / "gone.txt")), ("pdf2md", missing_pdf), ("decrypt-pdf", missing_pdf)):
+        proc = run_cli(cli, [command, missing], env)
+        require(proc.returncode == 1, f"{command} of a missing file must fail")
+        require("   at " not in proc.stdout and not proc.stderr.strip(), f"{command} must not print a stack trace")
+        endings.add(proc.stdout.strip().splitlines()[-1])
+    require(len(endings) == 1 and endings.pop().startswith("Error: "), "A missing file must be explained the same way, and nothing may follow")
+    require(run_cli(cli, ["translate-pdf", missing_pdf], env).returncode == 1, "translate-pdf of a missing file must fail")
+    print("mistakes: unknown commands, missing files and missing arguments fail with a plain message")
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -403,6 +428,7 @@ def main() -> int:
 
     # 11. rotate, flip and crop
     verify_rotate_and_crop(cli, work, env)
+    verify_mistakes(cli, work, env)
 
     # 12. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"

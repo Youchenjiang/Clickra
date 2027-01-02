@@ -8,6 +8,7 @@
   "cli_err_prefix": "[錯誤] ",
   "cli_err_translate_failed": "翻譯檔案未完成: {0}. 錯誤訊息: {1}",
   "cli_err_unknown_command": "未知指令: {0}",
+  "cli_hint_help": "加上 --help 可以查看所有指令。",
   "cli_progress_compressing_pdf": "正在壓縮 PDF: {0} ({1}/{2})...",
   "cli_progress_converting_image": "正在轉換圖片: {0} ({1}/{2})...",
   "cli_progress_converting_image_saving": "轉換完成，正在儲存 PDF...",

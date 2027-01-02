@@ -72,6 +72,9 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
 
         if (unlock.Status == PdfUnlockStatus.NotEncrypted)
         {
+            // The unlock step gives the same answer for a file that is gone, also when it disappears just now.
+            if (!System.IO.File.Exists(plan.Inputs[index]))
+                throw new FileNotFoundException("Input file was not found.", plan.Inputs[index]);
             throw new ConversionFileSkippedException(ConversionSkipReason.NotEncrypted);
         }
 

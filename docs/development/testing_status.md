@@ -72,6 +72,7 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 沒有自動測試：真正的論文；開發時以 79 份 PDF 在 Linux 用程式比對每一句，另外人工看過其中幾篇，結果見 [pdf_to_markdown_plan.md](../specs/pdf_to_markdown_plan.md) 第 3 節。
 - 縮小安裝檔（2027-01-02，`perf/smaller-package`）：`TestSuite.Projection` 拿自己的 `Select` 與 `Where` 和 LINQ 比對，並檢查每個專案都有用到；`TestSuite.UiResourceCoverage` 比對五種語言的選單文字。轉檔結果另外用改動前後的命令列版比對，見 [package_size_plan.md](../specs/package_size_plan.md) 第 3 節。
   - 沒有自動測試：真的檔案總管裡的選單文字，以及主視窗與右鍵小視窗在 Windows 的樣子。
+- 命令列的錯誤回報（2027-01-02，`fix/cli-error-reporting`）：`verify_cli_parity.py` 在三個系統用打包好的命令列檢查打錯的指令、少了檔案或指令，以及不存在的檔案，結束碼都是 1；檔案不存在時只顯示一行說明，堆疊只寫進記錄檔。`TestSuite.PdfUnlockStep` 檢查移除密碼時會說檔案不存在。
 - 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 

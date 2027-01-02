@@ -47,9 +47,16 @@ internal static partial class ClickraStartup
 
         if (TryHandleTargetFileDrop(args, argList)) return;
 
+        if (argList.Count > 0 && !ConvertCommandRegistry.IsKnownCommand(argList[0]))
+        {
+            ClickraCli.ReportUnknownCommand(argList[0]);
+            return;
+        }
+
         if (argList.Count < 2)
         {
             PrintUsage();
+            Environment.ExitCode = 1;
             return;
         }
 
@@ -86,6 +93,7 @@ internal static partial class ClickraStartup
 
         Console.WriteLine("[Warning] No command specified. Specify a command to run in headless CLI mode.");
         PrintUsage();
+        Environment.ExitCode = 1;
         return true;
     }
 
@@ -139,7 +147,7 @@ internal static partial class ClickraStartup
     }
 
     /// <summary>Reports a dispatch failure: records it in the history when running
-    /// quiet, prints the error, and waits for a key press in interactive mode.</summary>
+    /// quiet and prints the message. The stack trace is for the log only.</summary>
     private static void ReportDispatchError(string command, string startTimeStr, bool quiet, Exception ex)
     {
         ClickraLog.Error(string.IsNullOrWhiteSpace(command) ? "Dispatch" : command, ex.Message, ex);
@@ -152,7 +160,6 @@ internal static partial class ClickraStartup
             catch (Exception recordEx) { ClickraLog.Warn("Dispatch", "Failed to record the failed job", recordEx); }
         }
         Console.WriteLine($"Error: {ex.Message}");
-        Console.WriteLine(ex.StackTrace);
         // Headless callers must be able to distinguish a failed conversion from success.
         Environment.ExitCode = 1;
     }

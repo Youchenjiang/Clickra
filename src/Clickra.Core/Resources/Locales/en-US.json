@@ -8,6 +8,7 @@
   "cli_err_prefix": "[Error] ",
   "cli_err_translate_failed": "Translation failed: {0}. Error: {1}",
   "cli_err_unknown_command": "Unknown command: {0}",
+  "cli_hint_help": "Use --help to see all commands.",
   "cli_progress_compressing_pdf": "Compressing PDF: {0} ({1}/{2})...",
   "cli_progress_converting_image": "Converting image: {0} ({1}/{2})...",
   "cli_progress_converting_image_saving": "Conversion complete, saving PDF...",
