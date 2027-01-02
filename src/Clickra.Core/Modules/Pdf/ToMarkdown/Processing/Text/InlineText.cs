@@ -36,33 +36,55 @@ internal sealed class InlineText(Hyphenation hyphenation)
 
         MarkdownTextFormats usual = FindUsualFormat(tokens, isHeading);
         var pieces = new List<MarkdownInlinePiece>();
-        for (int i = 0; i < tokens.Count;)
+        int i = 0;
+        while (i < tokens.Count)
         {
-            Token token = tokens[i];
-            bool isCut = i > 0 && tokens[i - 1].Glyph.Text is "," or "-" or "‐" or "&" or "、";
-            if (keepsLines && token.StartsLine && i > 0 && !isCut) pieces.Add(new MarkdownBreakPiece(true));
-            else if (token.HasSpace || isCut && token.StartsLine && tokens[i - 1].Glyph.Text is "," or "&") pieces.Add(new MarkdownTextPiece(" ", SpaceFormat(tokens, i, usual)));
-            if (token.Note is { } note)
+            int end = i + 1;
+            if (WriteSpace(tokens, i, keepsLines, usual) is { } space) pieces.Add(space);
+            if (tokens[i].Note is { } note)
             {
                 pieces.Add(new MarkdownNotePiece(note));
-                while (i < tokens.Count && tokens[i].Note == note) i++;
-                continue;
+                while (end < tokens.Count && tokens[end].Note == note) end++;
             }
-            if (token.IsFormula)
+            else if (tokens[i].IsFormula)
             {
-                int end = i + 1;
-                while (end < tokens.Count && tokens[end].IsFormula && tokens[end].Note is null && !(keepsLines && tokens[end].StartsLine)) end++;
+                end = FindFormulaEnd(tokens, i, keepsLines);
                 pieces.AddRange(WriteFormula(tokens.GetRange(i, end - i), rules, usual));
-                i = end;
-                continue;
             }
-            bool isDegree = token.Glyph.Text is "◦" or "∘" && token.Glyph.Script == ScriptPosition.Raised;
-            pieces.Add(isDegree
-                ? new MarkdownTextPiece("°", ReadFormat(tokens[i - 1].Glyph) & ~usual & ~MarkdownTextFormats.Superscript)
-                : new MarkdownTextPiece(token.Glyph.Text, ReadFormat(token.Glyph) & ~usual));
-            i++;
+            else
+            {
+                pieces.Add(WriteLetter(tokens, i, usual));
+            }
+            i = end;
         }
         return pieces;
+    }
+
+    private static int FindFormulaEnd(List<Token> tokens, int start, bool keepsLines)
+    {
+        int end = start + 1;
+        while (end < tokens.Count && tokens[end].IsFormula && tokens[end].Note is null && !(keepsLines && tokens[end].StartsLine)) end++;
+        return end;
+    }
+
+    /// <summary>The space or the line break in front of a letter, or null.</summary>
+    private static MarkdownInlinePiece? WriteSpace(List<Token> tokens, int index, bool keepsLines, MarkdownTextFormats usual)
+    {
+        Token token = tokens[index];
+        string before = index > 0 ? tokens[index - 1].Glyph.Text : "";
+        bool isCut = before is "," or "-" or "‐" or "&" or "、";
+        if (keepsLines && token.StartsLine && index > 0 && !isCut) return new MarkdownBreakPiece(true);
+        bool hasSpace = token.HasSpace || token.StartsLine && before is "," or "&";
+        return hasSpace ? new MarkdownTextPiece(" ", SpaceFormat(tokens, index, usual)) : null;
+    }
+
+    private static MarkdownTextPiece WriteLetter(List<Token> tokens, int index, MarkdownTextFormats usual)
+    {
+        Glyph glyph = tokens[index].Glyph;
+        bool isDegree = glyph.Text is "◦" or "∘" && glyph.Script == ScriptPosition.Raised;
+        return isDegree
+            ? new MarkdownTextPiece("°", ReadFormat(tokens[index - 1].Glyph) & ~usual & ~MarkdownTextFormats.Superscript)
+            : new MarkdownTextPiece(glyph.Text, ReadFormat(glyph) & ~usual);
     }
 
     private List<Token> CreateTokens(IReadOnlyList<TextLine> lines, bool keepsLines)
@@ -134,17 +156,19 @@ internal sealed class InlineText(Hyphenation hyphenation)
     /// </summary>
     private static void MarkFormulas(List<Token> tokens)
     {
-        for (int i = 0; i < tokens.Count; i++)
+        int next = 0;
+        while (next < tokens.Count)
         {
-            if (!IsFormulaLetter(tokens, i) || tokens[i].IsFormula) continue;
-            int start = i, end = i + 1;
+            int core = next++;
+            if (!IsFormulaLetter(tokens, core) || tokens[core].IsFormula) continue;
+            int start = core, end = core + 1;
             while (start > 0 && IsNeutral(tokens, start - 1)) start--;
             while (end < tokens.Count && (IsFormulaLetter(tokens, end) || IsNeutral(tokens, end) || IsFunctionName(tokens, end))) end++;
-            (start, end) = Trim(tokens, start, end, i);
+            (start, end) = Trim(tokens, start, end, core);
             List<Token> span = tokens.GetRange(start, end - start);
             bool isPlainSign = !span.Exists(token => token.Glyph.Text.Any(char.IsLetter) || token.Glyph.Script != ScriptPosition.None || token.Glyph.Text == "√");
             if (!isPlainSign) span.ForEach(token => token.IsFormula = true);
-            i = end - 1;
+            next = end;
         }
     }
 
@@ -204,16 +228,20 @@ internal sealed class InlineText(Hyphenation hyphenation)
 
     private static bool IsPlainLetter(Token token) => token.Glyph.Script == ScriptPosition.None && !token.Glyph.IsFormula && char.IsAsciiLetter(token.Glyph.Text[0]);
 
-    private static (int Start, int End) Trim(List<Token> tokens, int start, int end, int core)
+    /// <summary>A number in front belongs to the formula only when a sign joins both: "0.5 &lt; x", but not "Table 3 x".</summary>
+    private static int TrimFront(List<Token> tokens, int start, int core)
     {
-        // A number in front belongs to the formula only when a sign joins both: "0.5 < x", but not "Table 3 x".
         for (int i = core; i > start; i--)
         {
             bool isJoined = !tokens[i].HasSpace || IsJoiner(tokens[i]) || IsJoiner(tokens[i - 1]);
-            if (isJoined) continue;
-            start = i;
-            break;
+            if (!isJoined) return i;
         }
+        return start;
+    }
+
+    private static (int Start, int End) Trim(List<Token> tokens, int start, int end, int core)
+    {
+        start = TrimFront(tokens, start, core);
         int last = core;
         for (int i = core + 1; i < end; i++)
         {

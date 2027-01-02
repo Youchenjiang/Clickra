@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Clickra.Core.Modules.Pdf.Shared.Layout;
 using Clickra.Core.Modules.Pdf.ToMarkdown.Processing.Lines;
@@ -36,24 +37,38 @@ internal sealed class DocumentStyle
     {
         var sizes = new Dictionary<int, int>();
         var steps = new Dictionary<int, List<double>>();
+        foreach (List<TextLine> run in runs) AddLines(run, sizes, steps);
+        BodySize = sizes.Count == 0 ? 10 : sizes.MaxBy(pair => pair.Value).Key / 4.0;
+        foreach ((int size, List<double> all) in steps) _steps[size] = FindCommonStep(all);
+        IndentsParagraphs = HasIndents(runs);
+    }
+
+    private static void AddLines(List<TextLine> run, Dictionary<int, int> sizes, Dictionary<int, List<double>> steps)
+    {
+        for (int i = 0; i < run.Count; i++)
+        {
+            TextLine line = run[i];
+            sizes[Key(line.Size)] = sizes.GetValueOrDefault(Key(line.Size)) + line.Text.Length;
+            if (i == 0 || Key(run[i - 1].Size) != Key(line.Size)) continue;
+            double step = line.Baseline - run[i - 1].Baseline;
+            if (step > 0.8 * line.Size && step < 2.5 * line.Size) Add(steps, Key(line.Size), step);
+        }
+    }
+
+    private static bool HasIndents(IReadOnlyList<List<TextLine>> runs)
+    {
         int indented = 0, starts = 0;
         foreach (List<TextLine> run in runs)
         {
-            for (int i = 0; i < run.Count; i++)
+            for (int i = 1; i + 1 < run.Count; i++)
             {
-                TextLine line = run[i];
-                sizes[Key(line.Size)] = sizes.GetValueOrDefault(Key(line.Size)) + line.Text.Length;
-                if (i == 0 || Key(run[i - 1].Size) != Key(line.Size)) continue;
-                double step = line.Baseline - run[i - 1].Baseline;
-                if (step > 0.8 * line.Size && step < 2.5 * line.Size) Add(steps, Key(line.Size), step);
-                if (i + 1 >= run.Count || !IsSentenceEnd(run[i - 1])) continue;
+                (TextLine above, TextLine line, TextLine below) = (run[i - 1], run[i], run[i + 1]);
+                if (Key(above.Size) != Key(line.Size) || !IsSentenceEnd(above)) continue;
                 starts++;
-                if (line.Bounds.Left > run[i + 1].Bounds.Left + 0.6 * line.Size && Math.Abs(run[i - 1].Bounds.Left - run[i + 1].Bounds.Left) < 1) indented++;
+                if (line.Bounds.Left > below.Bounds.Left + 0.6 * line.Size && Math.Abs(above.Bounds.Left - below.Bounds.Left) < 1) indented++;
             }
         }
-        BodySize = sizes.Count == 0 ? 10 : sizes.MaxBy(pair => pair.Value).Key / 4.0;
-        foreach ((int size, List<double> all) in steps) _steps[size] = FindCommonStep(all);
-        IndentsParagraphs = indented > 2 && indented > 0.15 * starts;
+        return indented > 2 && indented > 0.15 * starts;
     }
 
     /// <summary>Size of the running text.</summary>
@@ -152,8 +167,8 @@ internal sealed class DocumentStyle
         int level = 2;
         foreach ((string look, int other) in _levelsByLook)
         {
-            int size = int.Parse(look.TrimEnd('b', 'i', 'c'), System.Globalization.CultureInfo.InvariantCulture);
-            if (size > Key(heading.First.Size) + 1) level = Math.Max(level, other + 1);
+            bool hasSize = int.TryParse(look.TrimEnd('b', 'i', 'c'), NumberStyles.None, CultureInfo.InvariantCulture, out int size);
+            if (hasSize && size > Key(heading.First.Size) + 1) level = Math.Max(level, other + 1);
         }
         return level;
     }
@@ -163,24 +178,39 @@ internal sealed class DocumentStyle
         if (Decimal.Match(text) is { Success: true } number) return number.Groups["number"].Value.Count(letter => letter == '.') + 2;
         if (Chapter.Match(text) is { Success: true } chapter) return chapter.Groups["kind"].Value == "章" ? 2 : 3;
         if (ChineseNumber.IsMatch(text)) return 2;
-        if (_hasRoman && Roman.IsMatch(text) && !(text[0] is 'C' or 'D')) return 2;
-        if (Letter.Match(text) is { Success: true } letter) return _hasRoman ? 3 : letter.Value.Count(sign => sign == '.') + (letter.Value.TrimEnd().EndsWith('.') ? 1 : 2);
-        return null;
+        if (_hasRoman && Roman.IsMatch(text) && text[0] is not ('C' or 'D')) return 2;
+        if (Letter.Match(text) is not { Success: true } letter) return null;
+        if (_hasRoman) return 3;
+        int dots = letter.Value.Count(sign => sign == '.');
+        return letter.Value.TrimEnd().EndsWith('.') ? dots + 1 : dots + 2;
     }
 
     private bool LooksLikeHeading(Paragraph paragraph)
     {
         string text = paragraph.Text;
         TextLine line = paragraph.First;
-        if (paragraph.Lines.Count > MostHeadingLines || text.Length > LongestHeading || text.Length < 2 || !text.Any(char.IsLetter) || ParagraphBuilder.EndOfEntry.IsMatch(text)) return false;
+        if (!CanBeHeading(paragraph, text)) return false;
         if (KnownName.IsMatch(text) || ReferenceSectionDetector.IsHeadingText(text)) return line.Size > 0.75 * BodySize;
-        bool isNumbered = Decimal.IsMatch(text) || Roman.IsMatch(text) || Letter.IsMatch(text) || Chapter.IsMatch(text) || ChineseNumber.IsMatch(text);
+        bool isNumbered = BeginsWithNumber(text);
         bool isBold = paragraph.Lines.TrueForAll(other => other.IsBold), isLarge = line.Size > Larger * BodySize, isCapitals = IsCapitals(text);
-        if (text[^1] is ',' or ';' or '，' or '；' or '、' || text[^1] is '.' or '。' && (!isLarge && !isNumbered || text.Length > LongestSentence)) return false;
+        if (EndsLikeText(text, isLarge || isNumbered)) return false;
         if (isNumbered) return isBold || isLarge || isCapitals || line.IsItalic && line.Size > 0.9 * BodySize;
         bool isReadable = line.Size > 0.95 * BodySize && char.IsLetterOrDigit(text[0]) && line.FormulaShare < 0.5;
         return isReadable && (isBold || isLarge || isCapitals && text.Length > 5) && paragraph.Mark is null;
     }
+
+    private static bool CanBeHeading(Paragraph paragraph, string text)
+    {
+        bool hasLength = paragraph.Lines.Count <= MostHeadingLines && text.Length is >= 2 and <= LongestHeading;
+        return hasLength && text.Any(char.IsLetter) && !ParagraphBuilder.EndOfEntry.IsMatch(text);
+    }
+
+    private static bool BeginsWithNumber(string text) =>
+        Decimal.IsMatch(text) || Roman.IsMatch(text) || Letter.IsMatch(text) || Chapter.IsMatch(text) || ChineseNumber.IsMatch(text);
+
+    /// <summary>Only a short heading that stands out ends with a full stop, and none ends with a comma.</summary>
+    private static bool EndsLikeText(string text, bool standsOut) =>
+        text[^1] is ',' or ';' or '，' or '；' or '、' || text[^1] is '.' or '。' && (!standsOut || text.Length > LongestSentence);
 
     private static bool IsCapitals(string text)
     {

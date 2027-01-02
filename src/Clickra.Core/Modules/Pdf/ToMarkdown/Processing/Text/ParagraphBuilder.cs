@@ -89,12 +89,22 @@ internal sealed class ParagraphBuilder(DocumentStyle style)
         if (!HasSameLook(paragraph, line) || step > usual + ExtraGap * size && !isSentence) return true;
         if (ListMark.Read(line) is { } mark && StartsItem(paragraph, line, mark)) return true;
         if (DocumentStyle.StartsNumberedPart(line)) return true;
-        bool goesOnWithHeading = paragraph.Lines.TrueForAll(other => other.IsBold) && line.IsBold && DocumentStyle.StartsNumberedPart(paragraph.First) && paragraph.Lines.Count < 3;
-        if (goesOnWithHeading && line.Bounds.Left > last.Bounds.Left - 1) return false;
-        if (IsCentered(paragraph, line, left, right) || GoesOn(last, line, paragraph.Right)) return false;
+        if (GoesOnWithHeading(paragraph, line) || IsCentered(paragraph, line, left, right) || GoesOn(last, line, paragraph.Right)) return false;
 
         // The lines beside a large first letter are indented by it.
         if (paragraph.First.Glyphs[0].IsDropCapital && paragraph.Lines.Count < LinesOfDropCapital) return false;
+        return StartsByPlace(paragraph, line, next, size, step > usual + SmallGap * size);
+    }
+
+    /// <summary>The second or third line of a numbered heading.</summary>
+    private static bool GoesOnWithHeading(Paragraph paragraph, TextLine line) =>
+        paragraph.Lines.TrueForAll(other => other.IsBold) && line.IsBold && DocumentStyle.StartsNumberedPart(paragraph.First) && paragraph.Lines.Count < 3
+        && line.Bounds.Left > paragraph.Last.Bounds.Left - 1;
+
+    /// <summary>Tells from the left edge of a line and from the room in the one above whether a paragraph begins.</summary>
+    private bool StartsByPlace(Paragraph paragraph, TextLine line, TextLine? next, double size, bool hasGap)
+    {
+        TextLine last = paragraph.Last;
         double shift = line.Bounds.Left - last.Bounds.Left;
         bool isSecond = paragraph.Lines.Count == 1;
         if (shift > Indent * size)
@@ -105,7 +115,7 @@ internal sealed class ParagraphBuilder(DocumentStyle style)
         if (isSecond && paragraph.Mark is not null && line.Bounds.Left < last.Bounds.Left + Indent * size)
         {
             // Some lists go on below the mark; then only the end of a sentence tells that the list is over.
-            return IsFinished(last) || step > usual + SmallGap * size || EndsEarly(last, line, paragraph.Right);
+            return IsFinished(last) || hasGap || EndsEarly(last, line, paragraph.Right);
         }
         if (shift < -Indent * size) return !isSecond || paragraph.Mark is not null && !paragraph.Mark.IsLabel && line.Bounds.Left < paragraph.First.Bounds.Left - Indent * size;
         return EndsEarly(last, line, paragraph.Right);

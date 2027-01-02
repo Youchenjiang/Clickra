@@ -25,6 +25,7 @@ internal sealed class DocumentAssembler
     private readonly Hyphenation _hyphenation = new();
     private readonly InlineText _inline;
     private readonly DocumentStyle _style;
+    private readonly ParagraphBuilder _builder;
     private readonly PictureSaver _savePicture;
     private readonly List<Part> _parts = [];
     private readonly FrontMatter? _front;
@@ -43,6 +44,7 @@ internal sealed class DocumentAssembler
         if (pages.Count > 0) _front = FrontMatter.Take(pages[0], bodySize);
         foreach (PageLayout page in pages) _notes.Add(FootnoteFinder.Take(page, bodySize));
         _style = new DocumentStyle(ReadLines(pages));
+        _builder = new ParagraphBuilder(_style);
         CreateParts(pages);
         _style.FindLevels(_parts.Where(part => part.Paragraph is not null).Select(part => part.Paragraph!));
         JoinAcrossColumns();
@@ -53,70 +55,79 @@ internal sealed class DocumentAssembler
 
     private void CreateParts(List<PageLayout> pages)
     {
-        var builder = new ParagraphBuilder(_style);
         for (int i = 0; i < pages.Count; i++)
         {
-            foreach (ReadingRun run in ReadingOrder.Sort(pages[i]))
-            {
-                bool starts = true;
-                var lines = new List<TextLine>();
-                void Close()
-                {
-                    foreach (Paragraph paragraph in builder.Build(lines))
-                    {
-                        _style.IsInReferences |= Shared.Layout.ReferenceSectionDetector.IsHeadingText(paragraph.Text);
-                        _parts.Add(new Part(i, null, paragraph, starts, run.IsAside));
-                        starts = false;
-                    }
-                    lines.Clear();
-                }
-                foreach (PageBlock block in run.Blocks)
-                {
-                    if (block is LineBlock line)
-                    {
-                        // The entries below this heading look different, so it has to be known before they are read.
-                        if (Shared.Layout.ReferenceSectionDetector.IsHeadingText(line.Line.Text)) Close();
-                        lines.Add(line.Line);
-                        if (Shared.Layout.ReferenceSectionDetector.IsHeadingText(line.Line.Text)) Close();
-                        continue;
-                    }
-                    Close();
-                    _parts.Add(new Part(i, block, null, starts, run.IsAside));
-                    if (!block.IsFloating) starts = false;
-                }
-                Close();
-            }
+            foreach (ReadingRun run in ReadingOrder.Sort(pages[i])) AddRun(i, run);
         }
+    }
+
+    private void AddRun(int page, ReadingRun run)
+    {
+        bool starts = true;
+        var lines = new List<TextLine>();
+        foreach (PageBlock block in run.Blocks)
+        {
+            if (block is LineBlock { Line: var line })
+            {
+                // The entries below this heading look different, so it has to be known before they are read.
+                bool isReferences = Shared.Layout.ReferenceSectionDetector.IsHeadingText(line.Text);
+                if (isReferences) AddParagraphs(page, lines, run.IsAside, ref starts);
+                lines.Add(line);
+                if (isReferences) AddParagraphs(page, lines, run.IsAside, ref starts);
+                continue;
+            }
+            AddParagraphs(page, lines, run.IsAside, ref starts);
+            _parts.Add(new Part(page, block, null, starts, run.IsAside));
+            starts &= block.IsFloating;
+        }
+        AddParagraphs(page, lines, run.IsAside, ref starts);
+    }
+
+    /// <summary>Makes paragraphs of the lines collected so far.</summary>
+    private void AddParagraphs(int page, List<TextLine> lines, bool isAside, ref bool starts)
+    {
+        foreach (Paragraph paragraph in _builder.Build(lines))
+        {
+            _style.IsInReferences |= Shared.Layout.ReferenceSectionDetector.IsHeadingText(paragraph.Text);
+            _parts.Add(new Part(page, null, paragraph, starts, isAside));
+            starts = false;
+        }
+        lines.Clear();
     }
 
     /// <summary>A paragraph can go on in the next column or on the next page, behind figures and tables at its top or notes beside it.</summary>
     private void JoinAcrossColumns()
     {
-        var builder = new ParagraphBuilder(_style);
-        int last = -1;
+        int last = -1, next = 0;
         bool isInterrupted = false;
-        for (int i = 0; i < _parts.Count; i++)
+        while (next < _parts.Count)
         {
-            if (_parts[i].IsAside) continue;
-            if (_parts[i].Block is { } block)
+            int index = next++;
+            if (_parts[index].IsAside) continue;
+            if (_parts[index].Block is { } block)
             {
                 if (block is PictureBlock { CanInterrupt: true }) isInterrupted = true;
                 else if (!block.IsFloating) last = -1;
                 continue;
             }
-            Paragraph paragraph = _parts[i].Paragraph!;
-            bool isJoined = last >= 0 && HasJumped(last, i) && builder.Continues(_parts[last].Paragraph!, paragraph) && (!isInterrupted || char.IsLower(paragraph.First.Text[0]));
-            if (!isJoined)
+            Paragraph paragraph = _parts[index].Paragraph!;
+            if (last < 0 || !GoesOn(last, index, isInterrupted))
             {
-                isInterrupted = last >= 0 && builder.IsNoteBelow(_parts[last].Paragraph!, paragraph);
-                if (!isInterrupted) last = i;
+                isInterrupted = last >= 0 && _builder.IsNoteBelow(_parts[last].Paragraph!, paragraph);
+                if (!isInterrupted) last = index;
                 continue;
             }
             isInterrupted = false;
             _parts[last].Paragraph!.Lines.AddRange(paragraph.Lines);
-            _parts.RemoveAt(i);
-            i--;
+            _parts.RemoveAt(index);
+            next = index;
         }
+    }
+
+    private bool GoesOn(int last, int index, bool isInterrupted)
+    {
+        Paragraph paragraph = _parts[index].Paragraph!;
+        return HasJumped(last, index) && _builder.Continues(_parts[last].Paragraph!, paragraph) && (!isInterrupted || char.IsLower(paragraph.First.Text[0]));
     }
 
     private bool HasJumped(int last, int index)

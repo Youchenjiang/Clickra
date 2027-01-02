@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Clickra.Core.Modules.Pdf.ToMarkdown.Processing.Lines;
 using Clickra.Core.Modules.Pdf.ToMarkdown.Processing.Reading;
@@ -32,7 +33,8 @@ internal sealed record ListMark(int? Number, int Length, bool IsLabel)
     public static ListMark? Read(TextLine line)
     {
         if (Bullet.Match(line.Text) is { Success: true } bullet) return new ListMark(null, CountLetters(bullet.Value), false);
-        if (Numbered.Match(line.Text) is { Success: true } numbered) return new ListMark(int.Parse(numbered.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), CountLetters(numbered.Value), false);
+        if (Numbered.Match(line.Text) is { Success: true } numbered && int.TryParse(numbered.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+            return new ListMark(number, CountLetters(numbered.Value), false);
         return Label.Match(line.Text) is { Success: true } label ? new ListMark(null, CountLetters(label.Value), true) : null;
     }
 

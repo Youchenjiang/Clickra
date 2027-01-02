@@ -17,25 +17,32 @@ internal static class ReadingOrder
         var runs = new List<ReadingRun>();
         List<PageBlock> wide = page.Blocks.Where(block => block.Column == TextLine.AllColumns).OrderBy(block => block.Bounds.CenterY).ToList();
         List<PageBlock> narrow = page.Blocks.Where(block => block.Column != TextLine.AllColumns).ToList();
-        (List<int> columns, List<int> asides) = SortColumns(page);
+        (List<int> Text, List<int> Asides) columns = SortColumns(page);
         double top = double.MinValue;
-        for (int i = 0; i <= wide.Count; i++)
+        PageBlock? above = null;
+        foreach (PageBlock block in wide)
         {
-            double bottom = i < wide.Count ? wide[i].Bounds.CenterY : double.MaxValue;
-            foreach (int column in (int[])[.. columns, .. asides])
-            {
-                List<PageBlock> run = narrow.Where(block => block.Column == column && block.Bounds.CenterY >= top && block.Bounds.CenterY < bottom)
-                    .OrderBy(block => block is LineBlock line ? line.Line.Baseline - line.Line.Size : block.Bounds.Top).ToList();
-                if (run.Count > 0) runs.Add(new ReadingRun(run, asides.Contains(column)));
-            }
-            if (i == wide.Count) break;
+            runs.AddRange(ReadColumns(narrow, columns, top, block.Bounds.CenterY));
             // Lines across all columns that follow each other are one part.
-            bool continues = i > 0 && runs.Count > 0 && ReferenceEquals(runs[^1].Blocks[^1], wide[i - 1]);
-            if (continues) runs[^1].Blocks.Add(wide[i]);
-            else runs.Add(new ReadingRun([wide[i]], false));
-            top = bottom;
+            bool continues = above is not null && ReferenceEquals(runs[^1].Blocks[^1], above);
+            if (continues) runs[^1].Blocks.Add(block);
+            else runs.Add(new ReadingRun([block], false));
+            above = block;
+            top = block.Bounds.CenterY;
         }
+        runs.AddRange(ReadColumns(narrow, columns, top, double.MaxValue));
         return runs;
+    }
+
+    /// <summary>What stands in the columns between two of the lines across them, one column after the other.</summary>
+    private static IEnumerable<ReadingRun> ReadColumns(List<PageBlock> narrow, (List<int> Text, List<int> Asides) columns, double top, double bottom)
+    {
+        foreach (int column in (int[])[.. columns.Text, .. columns.Asides])
+        {
+            List<PageBlock> run = narrow.Where(block => block.Column == column && block.Bounds.CenterY >= top && block.Bounds.CenterY < bottom)
+                .OrderBy(block => block is LineBlock line ? line.Line.Baseline - line.Line.Size : block.Bounds.Top).ToList();
+            if (run.Count > 0) yield return new ReadingRun(run, columns.Asides.Contains(column));
+        }
     }
 
     /// <summary>A narrow column beside the text, with notes on the paper for example, comes after it.</summary>

@@ -30,12 +30,7 @@ internal static class FootnoteFinder
         var notes = new List<Footnote>();
         foreach (IGrouping<int, PageBlock> column in page.Blocks.GroupBy(block => block.Column).ToList())
         {
-            List<LineBlock> end = [];
-            foreach (PageBlock block in column.OrderByDescending(block => block.Bounds.Bottom))
-            {
-                if (block is not LineBlock line || line.Line.Size > Smaller * bodySize) break;
-                end.Insert(0, line);
-            }
+            List<LineBlock> end = FindSmallEnd(column, bodySize);
             int first = end.FindIndex(block => ReadMark(block.Line) is not null);
             // On the first page the name of the conference or the license often stands there without a mark.
             bool isBelowText = end.Count > 0 && column.Any(block => block is LineBlock line && line.Line.Size > Smaller * bodySize);
@@ -50,6 +45,18 @@ internal static class FootnoteFinder
             }
         }
         return notes;
+    }
+
+    /// <summary>The small lines at the end of a column.</summary>
+    private static List<LineBlock> FindSmallEnd(IEnumerable<PageBlock> column, double bodySize)
+    {
+        List<LineBlock> end = [];
+        foreach (PageBlock block in column.OrderByDescending(block => block.Bounds.Bottom))
+        {
+            if (block is not LineBlock line || line.Line.Size > Smaller * bodySize) break;
+            end.Insert(0, line);
+        }
+        return end;
     }
 
     /// <summary>A footnote stands in the lower half of the page with nothing but other ones below it.</summary>
