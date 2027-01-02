@@ -42,8 +42,12 @@ static partial class TestSuite
     private const string TypeImage = "image";
     private const string TypeText = "text";
     private const string TypePages = "pages";
+    private const string ReswValue = "value";
     private static readonly string[] GovernedSourceFileTypes =
         [TypePdf, TypeWord, TypeExcel, TypePpt, TypeMarkdown, TypeImage, TypeText, TypePages];
+    private static string MenuTextPath(string root, string language) =>
+        Path.Combine(root, "packaging", "msix", "Strings", CultureFolder(language), "Resources.resw");
+
     /// <summary>UI 語言的程式碼（zh-TW）與 resw 資料夾名稱（zh-tw）互轉。</summary>
     private static string CultureFolder(string languageCode) => languageCode.ToLowerInvariant();
 
@@ -181,10 +185,10 @@ static partial class TestSuite
 
     private static string ReadPackageString(string repoRoot, string languageCode, string name)
     {
-        string path = Path.Combine(repoRoot, "packaging", "msix", "Strings", CultureFolder(languageCode), "Resources.resw");
+        string path = MenuTextPath(repoRoot, languageCode);
         return XDocument.Load(path).Root?.Elements("data")
             .FirstOrDefault(e => string.Equals(e.Attribute("name")?.Value, name, StringComparison.Ordinal))
-            ?.Element("value")?.Value ?? "";
+            ?.Element(ReswValue)?.Value ?? "";
     }
 
     private static (string[] SubArgs, string[] MenuKeys, string[] IconFiles) GetShellCommandDefinitions(string repoRoot)
@@ -262,7 +266,7 @@ static partial class TestSuite
             foreach (var entry in entries)
             {
                 string name = entry.Attribute("name")?.Value ?? "";
-                string value = entry.Element("value")?.Value ?? "";
+                string value = entry.Element(ReswValue)?.Value ?? "";
                 Assert.False(string.IsNullOrWhiteSpace(value),
                     culture + "/Resources.resw has an empty value for " + name + "; the menu entry would render blank.");
                 Assert.False(string.Equals(value, name, StringComparison.Ordinal),
@@ -279,12 +283,12 @@ static partial class TestSuite
 
         foreach (string language in Localization.SupportedLanguages)
         {
-            string path = Path.Combine(root, "packaging", "msix", "Strings", CultureFolder(language), "Resources.resw");
+            string path = MenuTextPath(root, language);
             string resw = File.ReadAllText(path);
             foreach (XElement entry in XDocument.Load(path).Root!.Elements("data"))
             {
                 string key = entry.Attribute("name")!.Value;
-                Assert.Equal(entry.Element("value")!.Value, MenuTextFile.Find(resw, key) ?? "(not found)");
+                Assert.Equal(entry.Element(ReswValue)!.Value, MenuTextFile.Find(resw, key) ?? "(not found)");
             }
             Assert.True(MenuTextFile.Find(resw, "Menu_DoesNotExist") is null, "A text that is not in the file must not be found.");
         }
