@@ -15,6 +15,7 @@
 格式转换
 • Word 转 PDF、Excel 转 PDF、PPT 转 PDF
 • PDF 转 PPT，文字可以编辑，扫描的页面也会识别文字
+• PDF 转 Markdown，论文的图片、表格、公式和算法都会保留
 • PDF 转图片：PNG、JPG、WebP
 • 图片转 PDF：JPG、PNG、WebP
 • 图片格式转换：JPG、PNG、WebP、GIF、HEIC 互转
@@ -48,9 +49,8 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 更新后新增的功能会标上小小的“新”，用过一次就消失，没用过的两周后消失，不会弹出窗口。
-- 设置的“关于”里，版本号旁边可以查看更新内容。
-- macOS 与 Linux 有新版可以下载时，右上角会出现一行小字，设置里能关掉。
+- 新增 PDF 转 Markdown：论文按阅读顺序转出标题、段落、脚注和公式，双栏版面也能读懂。
+- 图片保存在旁边的文件夹，表格与算法各自保留。全部在你的电脑上完成。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*
@@ -66,7 +66,7 @@ PDF 工具
 - 图片格式转换：JPG、PNG、WebP、GIF、HEIC
 - 压缩图片，或拼成一张长图
 - 旋转、翻转和裁剪图片，也能旋转 PDF
-- Markdown 转 Word 和 PDF，Word 也能转回 Markdown
+- Markdown 转 Word 和 PDF，Word 和 PDF 也能转成 Markdown
 - 简体繁体互转，用词也会换成当地的说法
 - 翻译 PDF 论文，保留排版
 - 整个文件夹一次转换

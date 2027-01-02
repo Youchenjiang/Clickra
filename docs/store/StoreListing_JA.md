@@ -15,6 +15,7 @@ Clickra: 右クリックでファイル変換
 変換
 • Word を PDF に、Excel を PDF に、PowerPoint を PDF に
 • PDF を編集できる PowerPoint に。スキャンしたページの文字も認識
+• PDF を Markdown に。論文の図、表、数式、アルゴリズムもそのまま
 • PDF を画像に：PNG、JPG、WebP
 • 画像を PDF に：JPG、PNG、WebP
 • 画像の形式変換：JPG、PNG、WebP、GIF、HEIC
@@ -48,9 +49,8 @@ PDF ツール
 Clickra は無料のオープンソースソフトです：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- アップデートで追加された機能に、小さく「新機能」と表示されます。一度使うと消え、使わなくても 2 週間で消えます。ポップアップは出ません。
-- 設定の「情報」から、各バージョンの変更内容を見られます。
-- macOS と Linux では、新しいバージョンをダウンロードできるときに小さなリンクが出ます。設定でオフにできます。
+- PDF を Markdown に変換できるようになりました。2 段組みの論文も、見出し、脚注、数式を読む順番どおりに取り出します。
+- 図は隣のフォルダーに保存し、表とアルゴリズムもそのまま残します。すべてパソコンの中で処理します。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
@@ -66,7 +66,7 @@ Clickra は無料のオープンソースソフトです：https://github.com/Yo
 - 画像の形式を変換：JPG、PNG、WebP、GIF、HEIC
 - 画像の圧縮、縦長の 1 枚への結合
 - 画像の回転・反転・切り抜き、PDF の回転
-- Markdown を Word と PDF に、Word を Markdown に変換
+- Markdown を Word と PDF に、Word と PDF を Markdown に変換
 - 中国語の簡体字と繁体字を相互に変換
 - レイアウトを保ったまま PDF 論文を翻訳
 - フォルダーごとまとめて変換

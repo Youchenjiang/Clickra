@@ -15,6 +15,7 @@ Clickra: 우클릭 파일 변환
 변환
 • Word를 PDF로, Excel을 PDF로, PPT를 PDF로
 • PDF를 편집할 수 있는 PPT로, 스캔한 페이지의 글자도 인식
+• PDF를 Markdown으로, 논문의 그림과 표, 수식, 알고리즘까지 유지
 • PDF를 이미지로: PNG, JPG, WebP
 • 이미지를 PDF로: JPG, PNG, WebP
 • 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
@@ -48,9 +49,8 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 업데이트로 추가된 기능에 작은 "새 기능" 표시가 붙습니다. 한 번 사용하면 사라지고, 사용하지 않아도 2주 뒤에 사라집니다. 팝업은 뜨지 않습니다.
-- 설정의 정보에서 버전마다 바뀐 내용을 볼 수 있습니다.
-- macOS와 Linux에서는 새 버전을 내려받을 수 있을 때 작은 링크가 나타납니다. 설정에서 끌 수 있습니다.
+- PDF를 Markdown으로 변환하는 기능이 생겼습니다. 2단 논문도 제목, 각주, 수식을 읽는 순서대로 옮깁니다.
+- 그림은 옆 폴더에 저장하고 표와 알고리즘도 그대로 유지합니다. 모든 작업은 내 PC에서 이루어집니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
@@ -66,7 +66,7 @@ Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickr
 - 이미지 형식 변환: JPG, PNG, WebP, GIF, HEIC
 - 이미지 압축, 긴 이미지 한 장으로 잇기
 - 이미지 회전, 뒤집기, 자르기와 PDF 회전
-- Markdown을 Word와 PDF로, Word를 Markdown으로 변환
+- Markdown을 Word와 PDF로, Word와 PDF를 Markdown으로 변환
 - 중국어 간체와 번체 상호 변환
 - 레이아웃을 유지하는 PDF 논문 번역
 - 폴더 전체를 한 번에 변환

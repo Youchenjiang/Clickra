@@ -15,6 +15,7 @@
 轉檔
 • Word 轉 PDF、Excel 轉 PDF、PPT 轉 PDF
 • PDF 轉 PPT，文字可以編輯，掃描的頁面也會辨識文字
+• PDF 轉 Markdown，論文的圖片、表格、公式和演算法都會保留
 • PDF 轉圖片：PNG、JPG、WebP
 • 圖片轉 PDF：JPG、PNG、WebP
 • 圖片轉檔：JPG、PNG、WebP、GIF、HEIC 互轉
@@ -48,9 +49,8 @@ PDF 工具
 免費而且開放原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 更新後新增的功能會標上小小的「新」，用過一次就消失，沒用過的兩週後消失，不會跳出視窗。
-- 設定的「關於」裡，版本號旁邊可以看更新內容。
-- macOS 與 Linux 有新版可以下載時，右上角會出現一行小字，設定裡能關掉。
+- 新增 PDF 轉 Markdown：論文照閱讀順序轉出標題、段落、註腳與公式，兩欄的版面也讀得懂。
+- 圖片存在旁邊的資料夾，表格與演算法各自保留。全部在你的電腦上完成。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
@@ -66,7 +66,7 @@ PDF 工具
 - 圖片轉檔：JPG、PNG、WebP、GIF、HEIC
 - 壓縮圖片，或接成一張長圖
 - 旋轉、翻轉和裁切圖片，也能旋轉 PDF
-- Markdown 轉 Word 和 PDF，Word 也能轉回 Markdown
+- Markdown 轉 Word 和 PDF，Word 和 PDF 也能轉成 Markdown
 - 簡體繁體互轉，用詞也會換成當地的說法
 - 翻譯 PDF 論文，保留排版
 - 整個資料夾一次轉檔
