@@ -49,8 +49,7 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF 암호를 해제할 때 파일이 이동되었거나 삭제되었으면 찾을 수 없다고 알려 줍니다.
-- 명령줄 도구가 잘못 입력한 명령이나 없는 파일을 실패로 보고합니다. 메시지가 짧아졌고, --help로 명령을 볼 수 있다고 알려 줍니다.
+- 화면을 그리는 구성 요소를 업데이트하여 안정성을 높였습니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
