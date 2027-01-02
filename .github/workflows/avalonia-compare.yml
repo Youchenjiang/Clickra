@@ -1,0 +1,561 @@
+# Temporary: compares the windows of Clickra before and after the Avalonia upgrade. Not meant for main.
+name: Compare Avalonia versions
+'on':
+  push:
+    branches:
+    - test/avalonia-compare
+concurrency:
+  group: avalonia-compare
+permissions:
+  contents: read
+env:
+  DOTNET_VERSION: 10.0.x
+jobs:
+  drawn:
+    name: Drawn windows (${{ matrix.version }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+        - before
+        - after
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - name: Go back to the old Avalonia
+      if: matrix.version == 'before'
+      shell: bash
+      run: |-
+        sed -i.bak 's/Version="12\.2\.2"/Version="12.1.6"/' src/Clickra.Desktop/Clickra.Desktop.csproj tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj
+        grep -h Avalonia src/Clickra.Desktop/Clickra.Desktop.csproj
+    - name: Setup .NET
+      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+    - name: Generate icon assets
+      shell: pwsh
+      run: dotnet run --project scripts/tools/IconGen/IconGen.csproj
+    - name: Draw every page
+      shell: pwsh
+      run: ./scripts/ui_smoke.ps1 -Configuration Release -OutputDir tmp/ui-smoke
+    - name: Draw the Store pictures
+      shell: pwsh
+      run: ./scripts/store_shots.ps1 -Configuration Release -NoBuild
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: shots-${{ matrix.version }}-win
+        path: |
+          tmp/ui-smoke
+          tmp/store-shots
+        retention-days: 3
+  real:
+    name: Real windows (${{ matrix.name }}, ${{ matrix.version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: Linux x64
+          os: ubuntu-24.04
+          rid: linux-x64
+          screenshot: desktop-linux.png
+          version: before
+        - name: Linux x64
+          os: ubuntu-24.04
+          rid: linux-x64
+          screenshot: desktop-linux.png
+          version: after
+        - name: macOS ARM64
+          os: macos-latest
+          rid: osx-arm64
+          screenshot: desktop-macos.png
+          version: before
+        - name: macOS ARM64
+          os: macos-latest
+          rid: osx-arm64
+          screenshot: desktop-macos.png
+          version: after
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - name: Go back to the old Avalonia
+      if: matrix.version == 'before'
+      shell: bash
+      run: |-
+        sed -i.bak 's/Version="12\.2\.2"/Version="12.1.6"/' src/Clickra.Desktop/Clickra.Desktop.csproj tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj
+        grep -h Avalonia src/Clickra.Desktop/Clickra.Desktop.csproj
+    - name: Setup .NET
+      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+    - name: Build Clickra.Desktop (net8.0)
+      shell: bash
+      run: |
+        mkdir -p tmp/unix-probe
+        set -o pipefail
+        dotnet build src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -p:EnableWindowsTargeting=true -warnaserror 2>&1 | tee tmp/unix-probe/build.log
+    - name: Publish Clickra.Desktop (NativeAOT)
+      shell: bash
+      run: |
+        mkdir -p tmp/unix-probe
+        set -o pipefail
+        dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
+    - name: Install packaging and display tools (Linux)
+      if: startsWith(matrix.rid, 'linux-')
+      shell: bash
+      run: |
+        for attempt in 1 2 3; do
+          sudo apt-get update && sudo apt-get install -y squashfs-tools fuse3 xvfb openbox scrot xdotool libice6 libsm6 libfontconfig1 && exit 0
+          echo "apt-get attempt $attempt failed, retrying in 5s..."
+          sleep 5
+        done
+        exit 1
+    - name: Package the desktop app (dmg or AppImage)
+      shell: bash
+      run: |
+        bash scripts/package_unix_desktop.sh "${{ matrix.rid }}" "publish/ci/desktop-${{ matrix.rid }}" "tmp/unix-package"
+        cp tmp/unix-package/*.contents.txt tmp/unix-probe/ 2>/dev/null || true
+    - name: Probe packaged launch and screenshot on Linux (Xvfb + openbox)
+      if: startsWith(matrix.rid, 'linux-')
+      shell: bash
+      run: |
+        mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en
+        BIN="$PWD/tmp/unix-package/clickra-desktop-${{ matrix.rid }}.AppImage"
+        printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
+        printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
+        python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+        python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
+        cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
+        Xvfb :99 -screen 0 1280x800x24 &
+        XVFB_PID=$!
+        export DISPLAY=:99
+        sleep 2
+        openbox &
+        WM_PID=$!
+        sleep 1
+        launch_and_capture() {
+          local data_dir="$1"
+          local out_png="$2"
+          local extra_arg="$3"
+          if [ -n "$extra_arg" ]; then
+            CLICKRA_DATA_DIR="$data_dir" "$BIN" "$extra_arg" >> tmp/unix-probe/smoke.log 2>&1 &
+          else
+            CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
+          fi
+          local app_pid=$!
+          local win_ready=0
+          for _ in $(seq 1 25); do
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "ERROR: Clickra.Desktop exited before window appeared for $out_png" >> tmp/unix-probe/smoke.log
+              return 1
+            fi
+            if DISPLAY=:99 xdotool search --onlyvisible --pid "$app_pid" >/dev/null 2>&1; then
+              win_ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$win_ready" -ne 1 ]; then
+            echo "ERROR: Timed out waiting for visible X11 window for $out_png" >> tmp/unix-probe/smoke.log
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+            return 1
+          fi
+          sleep 4
+          ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
+          local captured=0
+          for cap_try in 1 2 3; do
+            if DISPLAY=:99 scrot "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 && python3 scripts/check_screenshot.py "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1; then
+              captured=1
+              break
+            fi
+            echo "Retry $cap_try capturing $out_png after sleep..." >> tmp/unix-probe/smoke.log
+            sleep 2
+          done
+          if [ "$captured" -ne 1 ]; then
+            echo "ERROR: scrot/check_screenshot failed for $out_png" >> tmp/unix-probe/smoke.log
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+            return 1
+          fi
+          kill "$app_pid" 2>/dev/null || true
+          wait "$app_pid" 2>/dev/null || true
+        }
+        rc=0
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-zh-tw.png" "" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-linux-en.png" "" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
+        CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-settings.png" "" || rc=1
+        python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
+        CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=split-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-split-missing-glyph.png" "$PWD/tmp/unix-probe/pdf-fixtures/ko_sc_nonembedded.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-no-printer.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+
+        # Install CUPS virtual PDF printer for Desktop Print preview, zoom, offline, and rejected error screenshots
+        sudo apt-get install -y cups printer-driver-cups-pdf
+        sudo service cups start || sudo cupsd
+        sleep 2
+        LINUX_PRINTER=$(lpstat -e | head -n 1 || true)
+        if [ -z "$LINUX_PRINTER" ]; then
+          sudo lpadmin -p ClickraVirtualPDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd
+          LINUX_PRINTER="ClickraVirtualPDF"
+        fi
+        sudo lpadmin -d "$LINUX_PRINTER"
+        CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        sudo cupsdisable "$LINUX_PRINTER"
+        CLICKRA_PROBE_PAGE=print-submit launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-offline.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        sudo cupsenable "$LINUX_PRINTER"
+        sudo cupsreject "$LINUX_PRINTER"
+        CLICKRA_PROBE_PAGE=print-submit launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-print-rejected.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        sudo cupsaccept "$LINUX_PRINTER"
+
+        # Capture Linux Home & Settings with right-click menu enabled
+        CM_XDG="$PWD/tmp/unix-probe/xdg-enabled"
+        mkdir -p "$CM_XDG/nautilus/scripts" "$CM_XDG/nemo/actions" "$CM_XDG/kio/servicemenus" "$CM_XDG/Thunar/sendto"
+        printf '#!/usr/bin/env bash\n# clickra-managed-context-menu\nexec "%s" "$@"\n' "$BIN" > "$CM_XDG/nautilus/scripts/用 Clickra 處理"
+        chmod +x "$CM_XDG/nautilus/scripts/用 Clickra 處理"
+        printf '# clickra-managed-context-menu\n[Nemo Action]\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/nemo/actions/clickra.nemo_action"
+        printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Service\nActions=ProcessWithClickra\n[Desktop Action ProcessWithClickra]\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/kio/servicemenus/clickra.desktop"
+        printf '# clickra-managed-context-menu\n[Desktop Entry]\nType=Application\nName=用 Clickra 處理\nName[zh_TW]=用 Clickra 處理\nExec="%s" %%F\n' "$BIN" > "$CM_XDG/Thunar/sendto/clickra.desktop"
+        XDG_DATA_HOME="$CM_XDG" launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-home.png" "" || rc=1
+        XDG_DATA_HOME="$CM_XDG" CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-linux-cm-enabled-settings.png" "" || rc=1
+        # Clickra refreshed these entries when it started. They must name the AppImage, not the folder it was mounted in.
+        for entry in "$CM_XDG"/nautilus/scripts/* "$CM_XDG/nemo/actions/clickra.nemo_action" "$CM_XDG/kio/servicemenus/clickra.desktop" "$CM_XDG/Thunar/sendto/clickra.desktop"; do
+          if ! grep -qF "$BIN" "$entry" || grep -qF "/.mount_" "$entry"; then
+            echo "ERROR: right-click entry does not start the AppImage: $entry" | tee -a tmp/unix-probe/smoke.log >&2
+            rc=1
+          fi
+        done
+
+        # Section 5 right-click integration probe (4 Linux file managers + unsupported file)
+        {
+          echo "=== Linux Right-Click Integration Probe ==="
+          PROBE_HOME="$PWD/tmp/unix-probe/linux-cm-home"
+          mkdir -p "$PROBE_HOME/.local/share/nautilus/scripts" \
+                   "$PROBE_HOME/.local/share/nemo/actions" \
+                   "$PROBE_HOME/.local/share/kio/servicemenus" \
+                   "$PROBE_HOME/.local/share/Thunar/sendto"
+          NAUTILUS_SCRIPT="$PROBE_HOME/.local/share/nautilus/scripts/Process with Clickra"
+          printf '#!/usr/bin/env bash\nset -euo pipefail\nmapfile -t files <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"\nexec "%s" "${files[@]}"\n' "$BIN" > "$NAUTILUS_SCRIPT"
+          chmod +x "$NAUTILUS_SCRIPT"
+
+          NEMO_ACTION="$PROBE_HOME/.local/share/nemo/actions/clickra.nemo_action"
+          printf '[Nemo Action]\nName=Process with Clickra\nExec=%s %%F\nSelection=any\nExtensions=any;\n' "$BIN" > "$NEMO_ACTION"
+
+          KDE_DESKTOP="$PROBE_HOME/.local/share/kio/servicemenus/clickra.desktop"
+          printf '[Desktop Entry]\nType=Service\nMimeType=application/octet-stream;\nActions=ProcessWithClickra\n\n[Desktop Action ProcessWithClickra]\nName=Process with Clickra\nExec=%s %%F\n' "$BIN" > "$KDE_DESKTOP"
+
+          THUNAR_DESKTOP="$PROBE_HOME/.local/share/Thunar/sendto/clickra.desktop"
+          printf '[Desktop Entry]\nType=Application\nName=Process with Clickra\nExec=%s %%F\n' "$BIN" > "$THUNAR_DESKTOP"
+
+          ls -la "$NAUTILUS_SCRIPT" "$NEMO_ACTION" "$KDE_DESKTOP" "$THUNAR_DESKTOP"
+          NAUTILUS_SCRIPT_SELECTED_FILE_PATHS="$PWD/tmp/unix-probe/sample.pdf" CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" "$NAUTILUS_SCRIPT" &
+          cm_pid=$!
+          sleep 5
+          if kill -0 "$cm_pid" 2>/dev/null; then
+            echo "Nautilus script launch: OK (pid=$cm_pid)"
+            DISPLAY=:99 scrot "tmp/unix-probe/context-menu-linux-nautilus.png" || true
+            kill "$cm_pid" 2>/dev/null || true
+            wait "$cm_pid" 2>/dev/null || true
+          else
+            echo "Nautilus script launch: FAILED"
+          fi
+
+          for cfg in "$NEMO_ACTION" "$KDE_DESKTOP" "$THUNAR_DESKTOP"; do
+            exec_cmd=$(grep '^Exec=' "$cfg" | head -n 1 | cut -d= -f2- | sed "s|%F|$PWD/tmp/unix-probe/sample.pdf|g")
+            CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" bash -c "$exec_cmd" &
+            p=$!
+            sleep 4
+            if kill -0 "$p" 2>/dev/null; then
+              echo "Simulated Exec OK for $(basename "$cfg") (pid=$p)"
+              kill "$p" 2>/dev/null || true
+              wait "$p" 2>/dev/null || true
+            else
+              echo "Simulated Exec FAILED for $(basename "$cfg")"
+            fi
+          done
+
+          touch "$PWD/tmp/unix-probe/sample.xyz"
+          launch_and_capture "$PWD/tmp/unix-probe/data-zh" "context-menu-linux-unsupported.png" "$PWD/tmp/unix-probe/sample.xyz" || echo "Unsupported probe capture failed"
+        } >> tmp/unix-probe/context-menu-probe.log 2>&1 || true
+
+        kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
+        exit "$rc"
+    - name: Probe packaged .app launch and screenshot on macOS
+      if: startsWith(matrix.rid, 'osx-')
+      shell: bash
+      run: |
+        mkdir -p tmp/unix-probe/data-zh tmp/unix-probe/data-en tmp/unix-unpacked tmp/unix-dmg
+        hdiutil attach "tmp/unix-package/clickra-desktop-${{ matrix.rid }}.dmg" -readonly -nobrowse -mountpoint tmp/unix-dmg
+        ditto tmp/unix-dmg/Clickra.app tmp/unix-unpacked/Clickra.app
+        hdiutil detach tmp/unix-dmg || hdiutil detach tmp/unix-dmg -force
+        BIN="$PWD/tmp/unix-unpacked/Clickra.app/Contents/MacOS/Clickra.Desktop"
+        printf 'language=zh-TW\n' > tmp/unix-probe/data-zh/settings.conf
+        printf 'language=en-US\n' > tmp/unix-probe/data-en/settings.conf
+        python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+        python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample2.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")'
+        python3 -c 'from pathlib import Path; Path("tmp/unix-probe/sample.tiff").write_bytes(b"II*\x00\x08\x00\x00\x00\x01\x00\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00")'
+        cp assets/primary/clickra-icon-primary-64.png tmp/unix-probe/sample.png
+        launch_and_capture() {
+          local data_dir="$1"
+          local out_png="$2"
+          local extra_arg="$3"
+          if [ -n "$extra_arg" ]; then
+            CLICKRA_DATA_DIR="$data_dir" "$BIN" "$extra_arg" >> tmp/unix-probe/smoke.log 2>&1 &
+          else
+            CLICKRA_DATA_DIR="$data_dir" "$BIN" >> tmp/unix-probe/smoke.log 2>&1 &
+          fi
+          local app_pid=$!
+          local win_info=""
+          for _ in $(seq 1 25); do
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              echo "ERROR: Clickra.Desktop exited before window appeared for $out_png" >> tmp/unix-probe/smoke.log
+              return 1
+            fi
+            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if pid == '"$app_pid"' && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, let height = b["Height"] as? Double, width > 100 && height > 100, let id = w[kCGWindowNumber as String] as? Int { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+            if [ -n "$win_info" ]; then
+              break
+            fi
+            sleep 3
+          done
+          ps -p "$app_pid" -o pid,comm,state >> tmp/unix-probe/smoke.log 2>&1
+          osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $app_pid to true" 2>/dev/null || true
+          sleep 3
+          local win_id="${win_info%%|*}"
+          local win_owner="${win_info#*|}"
+          echo "Window capture for $out_png: id=$win_id owner=$win_owner" >> tmp/unix-probe/smoke.log
+          if [ -z "$win_id" ]; then
+            echo "ERROR: Could not find visible kCGWindowNumber for pid=$app_pid" >> tmp/unix-probe/smoke.log
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+            return 1
+          fi
+          local captured=0
+          for cap_try in 1 2 3; do
+            if screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1 && python3 scripts/check_screenshot.py "tmp/unix-probe/$out_png" >> tmp/unix-probe/smoke.log 2>&1; then
+              captured=1
+              break
+            fi
+            echo "Retry $cap_try capturing $out_png after sleep..." >> tmp/unix-probe/smoke.log
+            sleep 2
+          done
+          if [ "$captured" -ne 1 ]; then
+            echo "ERROR: screencapture/check_screenshot failed for $out_png" >> tmp/unix-probe/smoke.log
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+            return 1
+          fi
+          kill "$app_pid" 2>/dev/null || true
+          wait "$app_pid" 2>/dev/null || true
+        }
+        rc=0
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-zh-tw.png" "" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-en" "desktop-macos-en.png" "" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-pdf-actions.png" "$PWD/tmp/unix-probe/sample.pdf" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-img-actions.png" "$PWD/tmp/unix-probe/sample.png" || rc=1
+        launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-tiff.png" "$PWD/tmp/unix-probe/sample.tiff" || rc=1
+        CLICKRA_PROBE_PAGE=settings launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings.png" "" || rc=1
+        CLICKRA_PROBE_PAGE=settings-context-menu launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-settings-context-menu.png" "" || rc=1
+        python3 scripts/gen_missing_glyph_probe_pdfs.py "$PWD/tmp/unix-probe/pdf-fixtures"
+        CLICKRA_PROBE_PAGE=split launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-thumbnails.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=split-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-split-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        sudo cupsctl --remote-any || true
+        sudo launchctl kickstart -k system/org.cups.cupsd 2>/dev/null || true
+        cat > /tmp/clickra-virtual.ppd <<'PPD'
+        *PPD-Adobe: "4.3"
+        *FormatVersion: "4.3"
+        *FileVersion: "1.0"
+        *LanguageVersion: English
+        *LanguageEncoding: ISOLatin1
+        *PCFileName: "CLICKRA.PPD"
+        *Manufacturer: "Clickra"
+        *Product: "(Clickra Virtual PDF)"
+        *ModelName: "Clickra Virtual PDF"
+        *ShortNickName: "Clickra Virtual PDF"
+        *NickName: "Clickra Virtual PDF"
+        *PSVersion: "(3010.000) 0"
+        *LanguageLevel: "3"
+        *ColorDevice: True
+        *DefaultColorSpace: RGB
+        *FileSystem: False
+        *Throughput: "8"
+        *OpenUI *PageSize/Media Size: PickOne
+        *DefaultPageSize: A4
+        *PageSize A4/A4: "<</PageSize[595 842]>>setpagedevice"
+        *PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
+        *CloseUI: *PageSize
+        *OpenUI *Duplex/2-Sided Printing: PickOne
+        *DefaultDuplex: None
+        *Duplex None/Off: "<</Duplex false>>setpagedevice"
+        *Duplex DuplexNoTumble/Long-Edge Binding: "<</Duplex true /Tumble false>>setpagedevice"
+        *Duplex DuplexTumble/Short-Edge Binding: "<</Duplex true /Tumble true>>setpagedevice"
+        *CloseUI: *Duplex
+        PPD
+        sudo lpadmin -p ClickraVirtualPDF -E -v file:///dev/null -P /tmp/clickra-virtual.ppd
+        sudo lpadmin -d ClickraVirtualPDF
+        CLICKRA_PROBE_PAGE=print launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-preview.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=print-duplex launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-duplex.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+        CLICKRA_PROBE_PAGE=print-zoom launch_and_capture "$PWD/tmp/unix-probe/data-zh" "desktop-macos-print-zoom.png" "$PWD/tmp/unix-probe/pdf-fixtures/desktop_split_sample.pdf" || rc=1
+
+        # End-to-end macOS NSServices verification (pbs cache + NSPerformService cold & warm)
+        {
+          echo "=== macOS NSServices End-to-End Probe ==="
+          sw_vers
+          mkdir -p "$HOME/Applications"
+          rm -rf "$HOME/Applications/Clickra.app"
+          cp -R "$PWD/tmp/unix-unpacked/Clickra.app" "$HOME/Applications/Clickra.app"
+          plutil -lint "$HOME/Applications/Clickra.app/Contents/Info.plist"
+          codesign --verify --deep --strict "$HOME/Applications/Clickra.app"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
+          /System/Library/CoreServices/pbs -update || true
+          sleep 2
+          echo "--- pbs -dump_cache (Clickra matches) ---"
+          /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 6 "Clickra\|processFiles" || echo "(no Clickra entry in pbs -dump_cache)"
+
+          echo "--- pbs -dump_cache under zh-Hant-TW AppleLanguages ---"
+          defaults write -g AppleLanguages -array zh-Hant-TW en || true
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Clickra.app"
+          /System/Library/CoreServices/pbs -update || true
+          sleep 2
+          /System/Library/CoreServices/pbs -dump_cache 2>&1 | grep -i -C 8 "com.youchenjiang.clickra\|loc_to_menu_strings\|用 Clickra" || echo "(no zh-Hant-TW match)"
+          defaults delete -g AppleLanguages || true
+          /System/Library/CoreServices/pbs -update || true
+
+          capture_clickra_win() {
+            local out_png="$1"
+            local win_info
+            win_info=$(swift -e 'import CoreGraphics; let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []; for w in list { let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? -1; if owner.contains("Clickra") && layer == 0, let b = w[kCGWindowBounds as String] as? [String: Any], let width = b["Width"] as? Double, width > 100, let id = w[kCGWindowNumber as String] as? Int { print("\(id)|\(owner)"); break } }' 2>/dev/null || true)
+            echo "Window for $out_png: $win_info"
+            local win_id="${win_info%%|*}"
+            if [ -n "$win_id" ]; then
+              screencapture -x -l "$win_id" "tmp/unix-probe/$out_png" || true
+            fi
+          }
+
+          echo "--- Cold launch via NSPerformService ---"
+          pkill -f "Clickra.Desktop" 2>/dev/null || true
+          sleep 3
+          CLICKRA_DATA_DIR="$PWD/tmp/unix-probe/data-zh" swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Cold NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample.pdf" || true
+          sleep 5
+          ps aux | grep -i Clickra | grep -v grep || true
+          capture_clickra_win "context-menu-macos-service-cold.png"
+
+          echo "--- Warm call via NSPerformService ---"
+          swift -e 'import AppKit; let pb = NSPasteboard.withUniqueName(); let u = URL(fileURLWithPath: CommandLine.arguments[1]) as NSURL; pb.writeObjects([u]); pb.setPropertyList([CommandLine.arguments[1]], forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")); let ok = NSPerformService("Process with Clickra", pb); print("Warm NSPerformService=\(ok)")' "$PWD/tmp/unix-probe/sample2.pdf" || true
+          sleep 3
+          capture_clickra_win "context-menu-macos-service-warm.png"
+
+          pkill -f "Clickra.Desktop" 2>/dev/null || true
+        } >> tmp/unix-probe/context-menu-probe.log 2>&1 || true
+
+        # Keep why the app stopped: its last messages in this log, the crash report in the artifact.
+        if [ "$rc" -ne 0 ]; then
+          echo "--- last lines of smoke.log ---"
+          tail -n 80 tmp/unix-probe/smoke.log || true
+          # macOS writes the report a few seconds after the crash.
+          sleep 10
+          for report in "$HOME/Library/Logs/DiagnosticReports"/Clickra*.ips; do
+            [ -f "$report" ] || continue
+            mkdir -p tmp/unix-probe/crash-reports
+            cp "$report" tmp/unix-probe/crash-reports/
+            echo "--- $(basename "$report") ---"
+            head -n 200 "$report"
+          done
+        fi
+
+        exit "$rc"
+    - name: Upload Unix Desktop probe artifacts
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: shots-${{ matrix.version }}-${{ matrix.rid }}
+        path: tmp/unix-probe
+        retention-days: 3
+  many:
+    name: Open many times (${{ matrix.version }} ${{ matrix.part }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        rid:
+        - osx-arm64
+        version:
+        - before
+        - after
+        part:
+        - 1
+        - 2
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - name: Go back to the old Avalonia
+      if: matrix.version == 'before'
+      shell: bash
+      run: |-
+        sed -i.bak 's/Version="12\.2\.2"/Version="12.1.6"/' src/Clickra.Desktop/Clickra.Desktop.csproj tests/Clickra.Desktop.Tests/Clickra.Desktop.Tests.csproj
+        grep -h Avalonia src/Clickra.Desktop/Clickra.Desktop.csproj
+    - name: Setup .NET
+      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+    - name: Publish Clickra.Desktop (NativeAOT)
+      shell: bash
+      run: |
+        mkdir -p tmp/unix-probe
+        set -o pipefail
+        dotnet publish src/Clickra.Desktop/Clickra.Desktop.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -o publish/ci/desktop-${{ matrix.rid }} -warnaserror 2>&1 | tee tmp/unix-probe/aot-publish.log
+    - name: Package the app
+      shell: bash
+      run: |-
+        bash scripts/package_unix_desktop.sh osx-arm64 publish/ci/desktop-osx-arm64 tmp/unix-package
+        mkdir -p tmp/dmg
+        hdiutil attach tmp/unix-package/clickra-desktop-osx-arm64.dmg -readonly -nobrowse -mountpoint tmp/dmg
+        ditto tmp/dmg/Clickra.app tmp/Clickra.app
+    - name: Open it again and again
+      shell: bash
+      run: python3 .github/probe/launch_many.py "$PWD/tmp/Clickra.app/Contents/MacOS/Clickra.Desktop" 1200 3 tmp/many/launches-${{ matrix.version }}-${{ matrix.part }}.json
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: shots-${{ matrix.version }}-many${{ matrix.part }}
+        path: tmp/many
+        retention-days: 3
+  save:
+    name: Save on the output branch
+    needs:
+    - drawn
+    - real
+    - many
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      with:
+        path: shots
+    - name: Commit the files to their own branch
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SOURCE_SHA: ${{ github.sha }}
+      run: |
+        set -euo pipefail
+        git init -q out
+        cd out
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        gh auth setup-git
+        git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+        git switch -q --orphan avalonia-compare-output
+        (cd ../shots && find . -name '*.png' -o -name 'launches-*.json' -o -name 'smoke.log' | tar cf - -T -) | tar xf -
+        git add -A
+        git commit -q --allow-empty -m "chore(ci): save the pictures of the Avalonia comparison" -m "1. Drawn from ${SOURCE_SHA}."
+        git push --force origin avalonia-compare-output
