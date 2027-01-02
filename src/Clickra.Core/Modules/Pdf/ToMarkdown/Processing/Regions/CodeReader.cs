@@ -33,23 +33,29 @@ internal static class CodeReader
         {
             for (int i = 1; step > 0 && i < Math.Min(3, Math.Round((row[0].Baseline - last) / step)); i++) text.Append('\n');
             last = row[0].Baseline;
-            var line = new StringBuilder();
-            int end = 0;
-            foreach (Glyph letter in row.SelectMany(part => part.Glyphs).OrderBy(letter => letter.Left))
-            {
-                int place = (int)Math.Round((letter.Left - left) / width);
-                if (place > end)
-                {
-                    // Letters of a second font, such as Chinese comments, may not fit the grid.
-                    line.Append(' ', line.Length > 0 && !letter.IsFixed ? 1 : place - end);
-                    end = place;
-                }
-                line.Append(letter.Text);
-                end += WordSpacing.IsWide(letter) ? 2 : letter.Text.Length;
-            }
-            text.Append(line.ToString().TrimEnd()).Append('\n');
+            text.Append(WriteRow(row, left, width)).Append('\n');
         }
         return text.ToString().TrimEnd('\n');
+    }
+
+    /// <summary>One line of code, with a letter in each place of a grid.</summary>
+    private static string WriteRow(List<TextLine> row, double left, double width)
+    {
+        var line = new StringBuilder();
+        int end = 0;
+        foreach (Glyph letter in row.SelectMany(part => part.Glyphs).OrderBy(letter => letter.Left))
+        {
+            int place = (int)Math.Round((letter.Left - left) / width);
+            if (place > end)
+            {
+                // Letters of a second font, such as Chinese comments, may not fit the grid.
+                line.Append(' ', line.Length > 0 && !letter.IsFixed ? 1 : place - end);
+                end = place;
+            }
+            line.Append(letter.Text);
+            end += WordSpacing.IsWide(letter) ? 2 : letter.Text.Length;
+        }
+        return line.ToString().TrimEnd();
     }
 
     /// <summary>Numbers beside the code are not part of it. They are smaller, in another font or in a column of their own.</summary>

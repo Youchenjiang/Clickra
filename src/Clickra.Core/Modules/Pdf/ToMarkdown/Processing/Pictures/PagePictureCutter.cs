@@ -37,7 +37,8 @@ internal sealed class PagePictureCutter(string path, MarkdownPictureFolder folde
         using IBitmapImage cut = BitmapServiceProvider.Current.Crop(drawn, FindPixels(picture, drawn));
         bool isPhoto = picture.IsPhoto && BitmapServiceProvider.Current.CountDistinctColors(cut, ColorsOfDrawing + 1) > ColorsOfDrawing;
         string kind = ReadKind(picture);
-        int number = _numbers[kind] = _numbers.GetValueOrDefault(kind) + 1;
+        int number = _numbers.GetValueOrDefault(kind) + 1;
+        _numbers[kind] = number;
         using var content = new MemoryStream();
         BitmapServiceProvider.Current.SaveToStream(cut, content, isPhoto ? ClickraImageFormat.Jpeg : ClickraImageFormat.Png, PhotoQuality);
         return folder.Add($"{kind}-{number}{(isPhoto ? ".jpg" : ".png")}", content.ToArray());

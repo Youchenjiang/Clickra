@@ -73,7 +73,7 @@ internal sealed class TextLine
         return best / 10.0;
     }
 
-    private static double Share(List<Glyph> glyphs, Predicate<Glyph> matches) => (double)glyphs.Count(glyph => matches(glyph)) / glyphs.Count;
+    private static double Share(List<Glyph> glyphs, Func<Glyph, bool> matches) => (double)glyphs.Count(matches) / glyphs.Count;
 
     internal static double Median(IEnumerable<double> values)
     {

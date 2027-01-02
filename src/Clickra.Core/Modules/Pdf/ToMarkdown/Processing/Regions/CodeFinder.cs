@@ -57,12 +57,18 @@ internal sealed class CodeFinder(PageObjects page, Columns columns)
         {
             Box box = Box.Around(row.Select(line => line.Bounds));
             double gap = isBelow ? box.Top - edge : edge - box.Bottom;
-            bool belongs = caption.Kind == CaptionKind.Listing ? IsCode(row) : found.Count == 0 || Math.Abs(row[0].Size - found[0].Size) < 1.5;
-            if (gap > LineGap * row[0].Size || !belongs) break;
+            if (gap > LineGap * row[0].Size || !Belongs(caption, row, found)) break;
             found.AddRange(row);
             edge = isBelow ? box.Bottom : box.Top;
         }
         return found;
+    }
+
+    /// <summary>A listing holds only code; the lines of an algorithm are all equally large.</summary>
+    private static bool Belongs(Caption caption, List<TextLine> row, List<TextLine> found)
+    {
+        if (caption.Kind == CaptionKind.Listing) return IsCode(row);
+        return found.Count == 0 || Math.Abs(row[0].Size - found[0].Size) < 1.5;
     }
 
     /// <summary>Program code without a caption.</summary>

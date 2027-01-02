@@ -24,24 +24,26 @@ internal static class AccentJoiner
     {
         if (!glyphs.Exists(glyph => Joining.ContainsKey(glyph.Text))) return glyphs;
         var result = new List<Glyph>(glyphs);
-        for (int i = 0; i < result.Count; i++)
+        int next = 0;
+        while (next < result.Count)
         {
-            Glyph accent = result[i];
+            int place = next++;
+            Glyph accent = result[place];
             if (!Joining.TryGetValue(accent.Text, out char joining)) continue;
-            int index = FindLetter(result, i);
+            int index = FindLetter(result, place);
             if (index < 0) continue;
             Glyph letter = result[index];
             string joined = (letter.Text + joining).Normalize(NormalizationForm.FormC);
             bool isText = !letter.IsFormula && !accent.IsFormula && joined.Length == 1;
             if (!isText)
             {
-                result[i] = accent with { Baseline = letter.Baseline, Size = letter.Size, Styles = accent.Styles | GlyphStyles.Formula };
+                result[place] = accent with { Baseline = letter.Baseline, Size = letter.Size, Styles = accent.Styles | GlyphStyles.Formula };
                 continue;
             }
-            bool followsSpace = letter.FollowsSpace || accent.FollowsSpace && i < index;
+            bool followsSpace = letter.FollowsSpace || accent.FollowsSpace && place < index;
             result[index] = letter with { Text = joined, FollowsSpace = followsSpace };
-            result.RemoveAt(i);
-            i--;
+            result.RemoveAt(place);
+            next = place;
         }
         return result;
     }

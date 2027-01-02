@@ -77,6 +77,7 @@ internal static class DrawingReader
                     AddEdge(last, first, pageHeight, rules);
                     break;
                 default:
+                    // Curves are not part of a table or a frame.
                     break;
             }
         }

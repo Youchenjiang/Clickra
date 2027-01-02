@@ -30,9 +30,13 @@ internal sealed class Columns(IReadOnlyList<Gutter> gutters, double pageWidth)
     }
 
     /// <summary>From where to where a column can reach.</summary>
-    public (double Left, double Right) Range(int column) => column == TextLine.AllColumns
-        ? (0, pageWidth)
-        : (column == 0 ? 0 : gutters[column - 1].Right, column == gutters.Count ? pageWidth : gutters[column].Left);
+    public (double Left, double Right) Range(int column)
+    {
+        if (column == TextLine.AllColumns) return (0, pageWidth);
+        double left = column == 0 ? 0 : gutters[column - 1].Right;
+        double right = column == gutters.Count ? pageWidth : gutters[column].Left;
+        return (left, right);
+    }
 }
 
 /// <summary>A stretch of letters on one baseline without a wide gap.</summary>
@@ -108,10 +112,11 @@ internal static class ColumnFinder
         if (most < FewestLines) return gutters;
         int start = (int)(OuterPart * counts.Length), end = counts.Length - start;
         int limit = (int)Math.Ceiling(mostCrossing * most);
-        for (int x = start; x < end; x++)
+        int x = start;
+        while (x < end)
         {
-            if (counts[x] > limit) continue;
-            int first = x;
+            int first = x++;
+            if (counts[first] > limit) continue;
             while (x < end && counts[x] <= limit) x++;
             if (x - first >= NarrowestGutter && HasTextBeside(counts, first, x, most)) gutters.Add(Narrow(counts, first, x, most));
         }
@@ -123,11 +128,13 @@ internal static class ColumnFinder
     {
         int limit = counts.Skip(first).Take(end - first).Min() + (int)(MostInGutter * most);
         int left = first, right = first;
-        for (int x = first; x < end; x++)
+        int x = first;
+        while (x < end)
         {
             int start = x;
             while (x < end && counts[x] <= limit) x++;
             if (x - start > right - left) (left, right) = (start, x);
+            x++;
         }
         return right - left >= NarrowestGutter ? new Gutter(left, right) : new Gutter(first, end);
     }
@@ -183,7 +190,11 @@ internal static class ColumnFinder
         List<List<Gutter>> own = pages.ConvertAll(FindGutters);
         var columns = new List<Columns>();
         for (int i = 0; i < pages.Count; i++)
-            columns.Add(new Columns(own[i].Count > 0 ? own[i] : usual.Count > 0 ? Fit(usual, pages[i]) : TakeFromNeighbor(i, own, pages[i]), widths[i]));
+        {
+            List<Gutter> gutters = own[i];
+            if (gutters.Count == 0) gutters = usual.Count > 0 ? Fit(usual, pages[i]) : TakeFromNeighbor(i, own, pages[i]);
+            columns.Add(new Columns(gutters, widths[i]));
+        }
         return columns;
     }
 

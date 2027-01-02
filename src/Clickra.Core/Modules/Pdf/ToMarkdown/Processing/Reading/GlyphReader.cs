@@ -98,10 +98,7 @@ internal static class GlyphReader
         if (isPlain) return FontUtilities.NormalizeMathValue(value).Trim();
         string text = value.Any(ch => ch is >= '\uFB00' and <= '\uFB06' or '\u00A0' or '\uD835') ? value.Normalize(NormalizationForm.FormKC) : value;
         var signs = new StringBuilder(text.Length);
-        foreach (char sign in text)
-        {
-            if (sign is not (>= '\uFE00' and <= '\uFE0F')) signs.Append(ReplacePrivateSign(sign));
-        }
+        foreach (char sign in text.Where(sign => sign is not (>= '\uFE00' and <= '\uFE0F'))) signs.Append(ReplacePrivateSign(sign));
         return FontUtilities.NormalizeMathValue(signs.ToString()).Replace('\u00AD', '-').Trim();
     }
 

@@ -109,11 +109,11 @@ internal sealed class TableReader
     private void MarkHeader()
     {
         double end = double.MinValue;
-        foreach (Rule rule in _level)
+        foreach (double position in _level.Select(rule => rule.Position))
         {
-            bool isWide = WidthAt(rule.Position) > 0.9 * _area.Width;
-            if (!isWide || rule.Position < _rows[0].Baseline - _rows[0].Size / 4 || rule.Position > _rows[^1].Baseline - _rows[^1].Size / 2) continue;
-            end = rule.Position;
+            bool isWide = WidthAt(position) > 0.9 * _area.Width;
+            if (!isWide || position < _rows[0].Baseline - _rows[0].Size / 4 || position > _rows[^1].Baseline - _rows[^1].Size / 2) continue;
+            end = position;
             break;
         }
         foreach (Row row in _rows) row.IsHeader = row.Baseline < end;
@@ -153,7 +153,8 @@ internal sealed class TableReader
     /// <summary>Cells that nearly touch look like one; the columns found from other rows tell them apart.</summary>
     private static void SplitAtSeparators(Row row, List<double> separators)
     {
-        for (int i = 0; i < row.Pieces.Count; i++)
+        int i = 0;
+        while (i < row.Pieces.Count)
         {
             List<Glyph> glyphs = row.Pieces[i].Line.Glyphs;
             double size = row.Pieces[i].Line.Size;
@@ -165,10 +166,13 @@ internal sealed class TableReader
                 if (gap <= widest || !separators.Exists(separator => separator > left - size && separator < glyphs[j].Left + size)) continue;
                 (cut, widest) = (j, gap);
             }
-            if (cut < 0) continue;
+            if (cut < 0)
+            {
+                i++;
+                continue;
+            }
             row.Pieces[i] = new Piece(new TextLine(glyphs.GetRange(0, cut)));
             row.Pieces.Insert(i + 1, new Piece(new TextLine(glyphs.GetRange(cut, glyphs.Count - cut))));
-            i--;
         }
     }
 

@@ -85,14 +85,8 @@ internal sealed class FigureFinder(PageObjects page, Columns columns, List<TextL
             if (isBelow && box.Top >= caption.Bounds.Bottom - 1) limit = Math.Min(limit, box.Top);
             else if (!isBelow && box.Bottom <= caption.Bounds.Top + 1) limit = Math.Max(limit, box.Bottom);
         }
-        foreach (Caption other in captions)
-        {
-            if (!ReferenceEquals(other, caption)) Stop(other.Bounds);
-        }
-        foreach (TextLine line in lines)
-        {
-            if (IsProse(line) && !IsInsideDrawing(line.Bounds)) Stop(line.Bounds);
-        }
+        foreach (Box other in captions.Where(other => !ReferenceEquals(other, caption)).Select(other => other.Bounds)) Stop(other);
+        foreach (Box text in lines.Where(line => IsProse(line) && !IsInsideDrawing(line.Bounds)).Select(line => line.Bounds)) Stop(text);
         return limit;
     }
 
@@ -149,10 +143,7 @@ internal sealed class FigureFinder(PageObjects page, Columns columns, List<TextL
             grows = false;
             foreach (Box label in labels)
             {
-                bool isInRange = isBelow
-                    ? label.Top >= caption.Bounds.Bottom - 1 && label.Bottom <= found.Limit + 1
-                    : label.Top >= found.Limit - 1 && label.Bottom <= caption.Bounds.Top + 1;
-                if (!isInRange || !found.Zone.Holds(label) || area.Holds(label)) continue;
+                if (!IsInRange(label, found, caption, isBelow) || !found.Zone.Holds(label) || area.Holds(label)) continue;
                 if (-area.SharedWidth(label) > LabelBeside || -area.SharedHeight(label) > LabelAbove) continue;
                 area = area.Join(label);
                 grows = true;
@@ -161,10 +152,16 @@ internal sealed class FigureFinder(PageObjects page, Columns columns, List<TextL
         return area;
     }
 
+    /// <summary>Whether something stands between the caption and the text on the other side of the figure.</summary>
+    private static bool IsInRange(Box label, Found found, Caption caption, bool isBelow) => isBelow
+        ? label.Top >= caption.Bounds.Bottom - 1 && label.Bottom <= found.Limit + 1
+        : label.Top >= found.Limit - 1 && label.Bottom <= caption.Bounds.Top + 1;
+
     /// <summary>A line of a paragraph: long, and nearly as wide as its column.</summary>
     private bool IsProse(TextLine line)
     {
-        if (line.Text.Length < ProseLength || !line.Text.Contains(' ', StringComparison.Ordinal) && !line.Text.Any(WordSpacing.IsWide)) return false;
+        bool hasWords = line.Text.Contains(' ', StringComparison.Ordinal) || line.Text.Any(WordSpacing.IsWide);
+        if (line.Text.Length < ProseLength || !hasWords) return false;
         return lines.Exists(other => !ReferenceEquals(other, line) && Math.Abs(other.Size - line.Size) < 0.3 && other.Text.Length >= ProseLength
             && Math.Abs(other.Bounds.Left - line.Bounds.Left) < 2 && Math.Abs(other.Baseline - line.Baseline) < 2 * line.Size);
     }

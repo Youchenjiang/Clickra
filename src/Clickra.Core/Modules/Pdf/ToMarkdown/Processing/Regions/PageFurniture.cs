@@ -30,24 +30,27 @@ internal static class PageFurniture
     public static void Remove(IReadOnlyList<List<TextLine>> pages, IReadOnlyList<double> heights)
     {
         var edges = new List<EdgeLine>();
-        for (int i = 0; i < pages.Count; i++)
-        {
-            foreach (TextLine line in pages[i])
-            {
-                bool isNear = line.Bounds.Bottom < EdgeOfPage * heights[i] || line.Bounds.Top > (1 - EdgeOfPage) * heights[i];
-                // Wide margins move the running heads inwards. Then they are the lines that nothing stands beyond.
-                bool isOuter = line.Bounds.Bottom < OuterPart * heights[i] && !pages[i].Exists(other => other.Bounds.Bottom < line.Bounds.Top)
-                    || line.Bounds.Top > (1 - OuterPart) * heights[i] && !pages[i].Exists(other => other.Bounds.Top > line.Bounds.Bottom);
-                if (isNear || isOuter)
-                    edges.Add(new EdgeLine(i, line, Digits.Replace(line.Text, "#"), line.Baseline < heights[i] / 2 ? line.Baseline : line.Baseline - heights[i], isNear));
-            }
-        }
+        for (int i = 0; i < pages.Count; i++) AddEdgeLines(i, pages[i], heights[i], edges);
         for (int i = 0; i < pages.Count; i++)
         {
             int page = i;
             pages[i].RemoveAll(line => IsFurniture(line, page, pages[page], edges));
             HashSet<string> hidden = [.. pages[i].Where(IsPlaceholder).GroupBy(line => line.Text).Where(group => group.Count() >= FewestRepeats).Select(group => group.Key)];
             pages[i].RemoveAll(line => IsPlaceholder(line) && hidden.Contains(line.Text));
+        }
+    }
+
+    private static void AddEdgeLines(int page, List<TextLine> lines, double height, List<EdgeLine> edges)
+    {
+        foreach (TextLine line in lines)
+        {
+            bool isNear = line.Bounds.Bottom < EdgeOfPage * height || line.Bounds.Top > (1 - EdgeOfPage) * height;
+            // Wide margins move the running heads inwards. Then they are the lines that nothing stands beyond.
+            bool isOuter = line.Bounds.Bottom < OuterPart * height && !lines.Exists(other => other.Bounds.Bottom < line.Bounds.Top)
+                || line.Bounds.Top > (1 - OuterPart) * height && !lines.Exists(other => other.Bounds.Top > line.Bounds.Bottom);
+            if (!isNear && !isOuter) continue;
+            double distance = line.Baseline < height / 2 ? line.Baseline : line.Baseline - height;
+            edges.Add(new EdgeLine(page, line, Digits.Replace(line.Text, "#"), distance, isNear));
         }
     }
 

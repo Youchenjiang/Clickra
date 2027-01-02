@@ -144,13 +144,13 @@ internal sealed class PageAnalyzer
     /// <summary>Pictures without a caption. Small ones are icons.</summary>
     private void AddOtherPictures()
     {
-        foreach (PagePicture picture in _page.Pictures)
+        foreach (Box box in _page.Pictures.Select(picture => picture.Box))
         {
-            bool isIcon = picture.Box.Width < SmallestPicture || picture.Box.Height < SmallestPicture;
-            bool isBehindText = _lines.Count(line => picture.Box.HoldsCenterOf(line.Bounds)) > 3;
-            if (isIcon || isBehindText || _used.Exists(picture.Box.Overlaps)) continue;
-            _blocks.Add(CreatePicture(picture.Box, null));
-            Use(picture.Box, _lines.FindAll(line => picture.Box.HoldsCenterOf(line.Bounds)), null);
+            bool isIcon = box.Width < SmallestPicture || box.Height < SmallestPicture;
+            List<TextLine> inside = _lines.FindAll(line => box.HoldsCenterOf(line.Bounds));
+            if (isIcon || inside.Count > 3 || _used.Exists(box.Overlaps)) continue;
+            _blocks.Add(CreatePicture(box, null));
+            Use(box, inside, null);
         }
     }
 

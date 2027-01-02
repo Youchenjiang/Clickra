@@ -68,7 +68,8 @@ internal sealed class FormulaFinder(PageObjects page, Columns columns)
             && (line.FormulaShare >= LeastFormula || line.IsItalic || CountWords(line) < FewestWords / 2 || own.Exists(other => IsBeside(other, line) && Number.IsMatch(other.Text)));
     }
 
-    private static bool IsBeside(TextLine line, TextLine other) => line.Bounds.SharedHeight(other.Bounds) > 0.3 * Math.Min(line.Size, other.Size);
+    private static bool IsBeside(TextLine first, TextLine second) =>
+        first.Bounds.SharedHeight(second.Bounds) > 0.3 * Math.Min(first.Size, second.Size);
 
     private static bool IsProse(TextLine line) => CountWords(line) >= MostWords && line.Text.Length > 12;
 
@@ -76,12 +77,11 @@ internal sealed class FormulaFinder(PageObjects page, Columns columns)
     private static double CountWords(TextLine line)
     {
         string text = string.Concat(line.Glyphs.Select((glyph, index) =>
-            glyph.IsFormula || glyph.Script != ScriptPosition.None ? "·" : index > 0 && WordSpacing.HasSpace(line.Glyphs[index - 1], glyph) ? " " + glyph.Text : glyph.Text));
-        int letters = 0;
-        foreach (Match match in Word.Matches(text))
         {
-            if (!LatexSigns.IsFunction(match.Value)) letters += match.Length;
-        }
+            if (glyph.IsFormula || glyph.Script != ScriptPosition.None) return "·";
+            return index > 0 && WordSpacing.HasSpace(line.Glyphs[index - 1], glyph) ? " " + glyph.Text : glyph.Text;
+        }));
+        int letters = Word.Matches(text).Where(match => !LatexSigns.IsFunction(match.Value)).Sum(match => match.Length);
         int wide = text.Count(WordSpacing.IsWide);
         return (double)(letters + wide) / text.Length;
     }
