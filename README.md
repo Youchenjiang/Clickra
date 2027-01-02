@@ -75,9 +75,9 @@ Converts Word, Excel, and PowerPoint documents to PDF in the background via inst
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
 
 ### Cross-Platform .NET Global Tool (Windows, macOS, Linux)
-Install Clickra directly from GitHub Packages with .NET 8+:
+Install the command-line tool from [nuget.org](https://www.nuget.org/packages/Clickra) with .NET 8 or newer, on Windows (x64), macOS (Apple Silicon), or Linux (x64):
 ```bash
-dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json
+dotnet tool install -g Clickra
 ```
 Run `clickra --help` or `clickra --info` to get started.
 
