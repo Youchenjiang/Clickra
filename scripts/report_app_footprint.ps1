@@ -18,7 +18,7 @@ function Get-PackedLength([string]$Path) {
     return $packed.Length
 }
 
-function Write-Figure([string]$Title, [string]$Text) {
+function Show-Figure([string]$Title, [string]$Text) {
     Write-Host "$Title`: $Text"
     if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=$Title::$Text" }
 }
@@ -29,7 +29,7 @@ $files = Get-ChildItem -Path $Folder -Recurse -File | Where-Object { $_.Extensio
 $largest = $files | Select-Object -First 4 | ForEach-Object { "{0} {1:N2}/{2:N2}" -f $_.Name, ($_.Raw / 1MB), ($_.Packed / 1MB) }
 $raw = ($files | Measure-Object Raw -Sum).Sum
 $packed = ($files | Measure-Object Packed -Sum).Sum
-Write-Figure "Size of $(Split-Path $Folder -Leaf)" ("{0:N2} MB, packed {1:N2} MB ({2})" -f ($raw / 1MB), ($packed / 1MB), ($largest -join ", "))
+Show-Figure "Size of $(Split-Path $Folder -Leaf)" ("{0:N2} MB, packed {1:N2} MB ({2})" -f ($raw / 1MB), ($packed / 1MB), ($largest -join ", "))
 
 if (-not $SmallWindowFile) { return }
 
@@ -45,10 +45,10 @@ try {
     Start-Sleep -Seconds 8
     $app.Refresh()
     if ($app.HasExited -or $app.MainWindowHandle -eq 0) {
-        Write-Figure "Small window memory" "not measured, no window came up"
+        Show-Figure "Small window memory" "not measured, no window came up"
     }
     else {
-        Write-Figure "Small window memory" ("{0:N1} MB of its own, {1:N1} MB in use" -f ($app.PrivateMemorySize64 / 1MB), ($app.WorkingSet64 / 1MB))
+        Show-Figure "Small window memory" ("{0:N1} MB of its own, {1:N1} MB in use" -f ($app.PrivateMemorySize64 / 1MB), ($app.WorkingSet64 / 1MB))
     }
 }
 finally {
