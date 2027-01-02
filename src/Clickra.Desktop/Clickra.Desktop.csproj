@@ -23,6 +23,9 @@
          warning fails the publish; list each warning separately instead of one per assembly. -->
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <StripSymbols>true</StripSymbols>
+    <!-- Avalonia 12.2 gives the code it generates from .axaml names with control characters in Release builds.
+         The coverage report cannot hold those, and a crash report would not say where it happened. -->
+    <AvaloniaXamlIlCompactHelperNames>false</AvaloniaXamlIlCompactHelperNames>
   </PropertyGroup>
 
   <ItemGroup>
