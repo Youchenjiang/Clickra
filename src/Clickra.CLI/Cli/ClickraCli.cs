@@ -185,7 +185,7 @@ partial class ClickraCli
         internal static void ReportUnknownCommand(string command)
         {
             Console.WriteLine(Loc("cli_err_prefix") + Loc("cli_err_unknown_command", command));
-            Console.WriteLine("Run 'Clickra --help' for the list of commands.");
+            Console.WriteLine(Loc("cli_hint_help"));
             Environment.ExitCode = 1;
         }
 

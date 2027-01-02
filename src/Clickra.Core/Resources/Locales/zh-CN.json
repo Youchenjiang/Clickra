@@ -8,6 +8,7 @@
   "cli_err_prefix": "[错误] ",
   "cli_err_translate_failed": "翻译文件未完成: {0}. 错误信息: {1}",
   "cli_err_unknown_command": "未知指令: {0}",
+  "cli_hint_help": "输入 Clickra --help 可以查看所有指令。",
   "cli_progress_compressing_pdf": "正在压缩 PDF: {0} ({1}/{2})...",
   "cli_progress_converting_image": "正在转换图片: {0} ({1}/{2})...",
   "cli_progress_converting_image_saving": "转换完成，正在保存 PDF...",

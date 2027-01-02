@@ -8,6 +8,7 @@
   "cli_err_prefix": "[エラー] ",
   "cli_err_translate_failed": "ファイルの翻訳が未完了です: {0}. エラー: {1}",
   "cli_err_unknown_command": "不明なコマンド: {0}",
+  "cli_hint_help": "Clickra --help を実行すると、すべてのコマンドを確認できます。",
   "cli_progress_compressing_pdf": "PDF を圧縮中: {0} ({1}/{2})...",
   "cli_progress_converting_image": "画像を変換中: {0} ({1}/{2})...",
   "cli_progress_converting_image_saving": "変換完了、PDF を保存中...",
