@@ -88,6 +88,8 @@ static partial class TestSuite
                 "release.yml must attach multi-platform NativeAOT archives to GitHub Release Assets.");
             Assert.True(releaseText.Contains("nuget.pkg.github.com", StringComparison.Ordinal),
                 "release.yml must publish NuGet package to GitHub Packages.");
+            Assert.True(releaseText.Contains("uses: ./.github/workflows/publish-dotnet-tool.yml", StringComparison.Ordinal),
+                "release.yml must publish the .NET tool to nuget.org.");
 
             // The step that checks the published assets reads them from the folder the archives were downloaded to.
             int downloaded = releaseText.Split("path: release-assets").Length - 1;
@@ -109,6 +111,20 @@ static partial class TestSuite
 
         runner.RunGuard("Universal package: the .NET tool can be republished without touching the Release or the Store",
             TestToolPackageCanBeRepublishedAlone);
+
+        runner.RunGuard("Universal package: every .NET tool package has the Windows build and the right license", () =>
+        {
+            string project = ReadRepoFile("src", "Clickra.CLI", "Clickra.csproj");
+            Assert.True(project.Contains("<PackageLicenseExpression>Apache-2.0<", StringComparison.Ordinal),
+                "The package must name the license of the repository.");
+            foreach (string name in new[] { CiWorkflow, ReleaseWorkflow, "publish-dotnet-tool.yml" })
+            {
+                string workflow = ReadWorkflow(name);
+                Assert.True(workflow.Contains("bash scripts/pack_dotnet_tool.sh", StringComparison.Ordinal) &&
+                            !workflow.Contains("dotnet pack ", StringComparison.Ordinal),
+                    $"{name} must pack the tool with pack_dotnet_tool.sh, which adds the Windows build.");
+            }
+        });
 
         runner.RunGuard("Universal package: platform preprocessor guards isolate Windows-specific rendering and WIC APIs", () =>
         {
@@ -246,6 +262,8 @@ static partial class TestSuite
             "The package must be built from the release tag.");
         Assert.True(workflow.Contains("--skip-duplicate", StringComparison.Ordinal),
             "Publishing a version that is already there must change nothing.");
+        Assert.True(workflow.Contains("id-token: write", StringComparison.Ordinal) && !workflow.Contains("secrets.NUGET", StringComparison.Ordinal),
+            "nuget.org must trust the workflow itself, without a stored key.");
         foreach (string forbidden in new[] { "contents: write", "gh release", "publish_store", "STORE_", "push:" })
             Assert.False(workflow.Contains(forbidden, StringComparison.Ordinal), $"publish-dotnet-tool.yml must not contain '{forbidden}'.");
     }
