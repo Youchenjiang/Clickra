@@ -203,6 +203,7 @@
     - [x] **階段：改用一般的安裝檔（`feat/unix-installers`，2026-12-29）**：macOS 改為 dmg、Linux 改為 AppImage；修正 Linux x64 桌面版在 Ubuntu 24.04 打不開（編譯環境固定在 Ubuntu 24.04 並檢查 glibc）；補上 Windows 命令列版缺少的 WebP 檔案。詳見 [unix_desktop_plan.md](specs/unix_desktop_plan.md) 第 8 節
 
     - [x] **階段：縮小安裝檔與右鍵小視窗的記憶體（`perf/smaller-package`，2027-01-02，版本 4.8.1.0）**：規範與量測見 [package_size_plan.md](specs/package_size_plan.md)。
+    - [x] 命令列沒有轉成檔案時回報失敗（`fix/cli-error-reporting`，2027-01-02，版本 4.8.2.0）：打錯指令、少了檔案或指令，以及翻譯不存在的 PDF，結束碼都改為 1；失敗時畫面只留一行說明，堆疊只寫進記錄檔。
 
     - [x] **階段：密碼與金鑰欄位（`fix/password-box`，2026-12-30）**：游標在欄位裡時不使用輸入法、可以顯示輸入的內容、按 Enter 直接解鎖；規範見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 7 節
 
@@ -679,7 +680,6 @@
 | D34 | ✅ | 只裝一部分 Microsoft Office 的電腦，右鍵精簡視窗會說「找不到 Office 轉檔工具」 | `src/Clickra.Desktop/ViewModels/CompactProgressViewModel.cs`（`PrepareRunAsync`） | 2026-12-29 補測試時發現（`refactor/test-seams`）：轉檔前檢查的是 Word、Excel、PowerPoint 三個都有，所以只有 Word、又沒有 LibreOffice 時，Word 檔也不會開始轉；主視窗與安靜模式只檢查需要的那一個，不受影響。同一分支結案（依使用者指示一併修正）：改用 `LibreOfficeSettingsController.HasEngineFor`，只看該檔案需要的程式或 LibreOffice；先補了修正前會失敗的測試 |
 | D35 | ⚪ | macOS／Linux 打不開路徑含有 `"` 的資料夾 | `src/Clickra.Desktop/ViewModels/ExternalOpener.cs` | 2026-12-29 補測試時發現（`refactor/test-seams`）：參數是一整串加引號的文字，路徑本身有引號就會斷開；改用 `ArgumentList`。Windows 檔名不能有引號，不受影響 |
 | D36 | ⚪ | 沒有 Windows 中文字型的電腦，Markdown 轉 PDF 的中文變成方框 | `src/Clickra.Core/Fonts/ClickraFontResolver.cs`、`PlatformFontResolver` | 2026-12-30 改學術範本時發現（`feat/academic-columns`）：字型只依 Windows 檔名尋找（`kaiu.ttf`、`msjh.ttc`），找不到就退回沒有中文字的字型；在 Linux 上改動前的版本也一樣，預設與學術範本都會。macOS 用同一段程式，沒有實際試過。需要改找各系統自帶的中文字型（如 macOS 的「標楷體-繁」、Linux 的 Noto CJK）。Word 輸出只寫字型名稱，不受影響 |
-| D37 | ✅ | 命令列沒有轉成檔案，結束碼卻是 0；失敗時畫面多印一串堆疊 | `src/Clickra.CLI/Cli/`、`DecryptPdfUseCase.cs` | 2027-01-02 用 4.8.0.0 的命令列試 `pdf2md` 時發現，同日結案（`fix/cli-error-reporting`）：打錯指令、少了檔案或指令、翻譯不存在的 PDF，結束碼都改為 1；堆疊只寫進記錄檔；移除密碼時檔案不存在，不再說成沒有密碼 |
 
 ## 4. 維護、診斷與離線轉檔插件 (Diagnostics & Offline Fallback)
 
