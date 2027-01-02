@@ -37,7 +37,7 @@ CLI="tool/clickra"
 if [[ "$CHECKS" == "image" ]]; then
   cp "$REPO_DIR/assets/primary/clickra-icon-primary-64.png" in.png
   "$CLI" img-to-jpg in.png
-  test -s in.jpg
+  [[ -s in.jpg ]]
 else
   PYTHON="$(command -v python3 || command -v python)"
   "$PYTHON" "$REPO_DIR/scripts/verify_cli_parity.py" --cli "$CLI" --workdir results
