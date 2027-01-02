@@ -44,7 +44,7 @@
 4. **補測試與商店版缺檔（`refactor/test-seams`）：已完成**，發現的兩個問題中 `D34` 已修正，`D35` 待處理：
    - 補齊受測接縫：引擎狀態（PowerPoint 忙碌、沒有 Office 工具）、印表機來源、外部開啟、關閉視窗時的詢問都已可替換並補上測試（`refactor/test-seams`，見 [testing_status.md](development/testing_status.md) 第 2 節）；檔案挑選視窗在畫面的程式碼裡，仍不測。原本列在這裡的兩個無人呼叫的檔案已於 `refactor/tech-debt` 移除。
    - 商店版沒有附 `vcruntime140.dll`（`D33`）：已改為隨附，並在 CI 檢查。
-5. **體積再裁剪與精簡視窗記憶體**：精簡多語系字型子集與 ILC 裁剪設定，並優化右鍵精簡視窗記憶體佔用。
+5. **體積再裁剪與精簡視窗記憶體（`perf/smaller-package`，4.8.1.0）：已實作**：拿掉重複與用不到的程式碼，右鍵精簡視窗的記憶體跟著減少，功能、外觀與轉檔結果不變。字型維持原樣，會改變外觀或使用方式的做法另外列出（見 [package_size_plan.md](specs/package_size_plan.md)）。
 6. **合併縮圖與預覽、功能圖示（4.0 延後的項目）**：整合共用頁面縮圖與放大預覽元件，並提升 16 px 與深色背景下的功能圖示識別度（詳見 [feature_icon_recognition_plan.md](specs/feature_icon_recognition_plan.md)）。這是 [4.0 上線前清單](specs/v4_cross_platform_master_plan.md) 第 12、14 項與原訂順序第 7 步，縮小 4.0 範圍時延後；做完後 `[F1-17]` 才打勾。
 
 **待在 Windows 上實機確認**（不擋後面的項目，有問題就先修）：
@@ -201,6 +201,8 @@
     - [x] Linux 桌面版與安裝包（預覽：`clickra-desktop-linux-x64.AppImage`、`clickra-desktop-linux-arm64.AppImage`，GNOME；4.2.3.0 以前是 tar.gz）
 
     - [x] **階段：改用一般的安裝檔（`feat/unix-installers`，2026-12-29）**：macOS 改為 dmg、Linux 改為 AppImage；修正 Linux x64 桌面版在 Ubuntu 24.04 打不開（編譯環境固定在 Ubuntu 24.04 並檢查 glibc）；補上 Windows 命令列版缺少的 WebP 檔案。詳見 [unix_desktop_plan.md](specs/unix_desktop_plan.md) 第 8 節
+
+    - [x] **階段：縮小安裝檔與右鍵小視窗的記憶體（`perf/smaller-package`，2027-01-02，版本 4.8.1.0）**：規範與量測見 [package_size_plan.md](specs/package_size_plan.md)。
 
     - [x] **階段：密碼與金鑰欄位（`fix/password-box`，2026-12-30）**：游標在欄位裡時不使用輸入法、可以顯示輸入的內容、按 Enter 直接解鎖；規範見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 7 節
 

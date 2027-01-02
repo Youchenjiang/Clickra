@@ -70,6 +70,8 @@ CI 門檻（低於就擋）：Core 76.72%／56.44%，Desktop 30.93%／32.15%。C
   - 沒有自動測試：真的從商店更新後出現標記，以及 Mac 上點提示開啟瀏覽器。
 - PDF 轉 Markdown（2027-01-02，`feat/pdf-to-markdown`）：`TestSuite.PdfToMarkdown` 用程式寫出的論文頁面檢查兩欄的順序、頁首與頁碼、內文旁的側欄、緊鄰長行的標題、被圖與頁首打斷的句子、圍著圖的文字、目錄、標題、清單、參考文獻、圖、表格、演算法、公式、看起來像 Markdown 的符號、掃描頁的提醒，以及失敗時不留檔案。`verify_cli_parity.py` 在三個系統用打包好的命令列轉一頁有圖的 PDF。
   - 沒有自動測試：真正的論文；開發時以 79 份 PDF 在 Linux 用程式比對每一句，另外人工看過其中幾篇，結果見 [pdf_to_markdown_plan.md](../specs/pdf_to_markdown_plan.md) 第 3 節。
+- 縮小安裝檔（2027-01-02，`perf/smaller-package`）：`TestSuite.Projection` 拿自己的 `Select` 與 `Where` 和 LINQ 比對，並檢查每個專案都有用到；`TestSuite.UiResourceCoverage` 比對五種語言的選單文字。轉檔結果另外用改動前後的命令列版比對，見 [package_size_plan.md](../specs/package_size_plan.md) 第 3 節。
+  - 沒有自動測試：真的檔案總管裡的選單文字，以及主視窗與右鍵小視窗在 Windows 的樣子。
 - 資料夾（2026-12-30，`feat/folder-right-click`）：`TestSuite.FolderMenu` 檢查選單列出哪些動作、慢的與讀不到的資料夾，以及取用哪些檔案與順序；`TestSuite.BatchRename` 新增資料夾改名、只改大小寫、互換名稱中途失敗與取消後的還原；`TestSuite.FolderSelection` 在精簡視窗與主視窗轉換資料夾裡的檔案、說明沒有適合的檔案，並改資料夾的名稱。
 - Windows 下載檔需要的執行檔：`scripts/check_windows_imports.py` 檢查每個執行檔需要的 DLL 都在資料夾裡或屬於 Windows，`scripts/add_vc_runtime.ps1` 實際載入 `libwebp.dll` 與 `onnxruntime.dll`；PR 檢查桌面版與命令列版，發布時檢查 Store 套件的內容。
 
