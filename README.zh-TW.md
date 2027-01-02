@@ -75,9 +75,9 @@
 [![Microsoft Store Badge](https://developer.microsoft.com/en-us/store/badges/images/English_get-it-from-MS.png)](https://apps.microsoft.com/detail/9NGLBF6P1KLD)
 
 ### 跨平台 .NET Global Tool（Windows、macOS、Linux）
-透過 .NET 8+ 自 GitHub Packages 安裝：
+在 Windows（x64）、macOS（Apple Silicon）或 Linux（x64）上，有 .NET 8 以上就能從 [nuget.org](https://www.nuget.org/packages/Clickra) 安裝命令列工具：
 ```bash
-dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json
+dotnet tool install -g Clickra
 ```
 執行 `clickra --help` 或 `clickra --info` 即可開始使用。
 

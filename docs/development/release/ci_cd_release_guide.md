@@ -89,18 +89,40 @@ The scheduled path deliberately does not scan older releases. FE3 testing demons
 once a newer Store version becomes current, older Clickra package versions may no longer be
 enumerated, so N-1/N-2 backfill is not considered reliable.
 
-## 5. Republishing only the .NET tool
+## 5. Publishing the .NET tool
 
-A tag-triggered release publishes the .NET tool to GitHub Packages as its last step, after the
-asset check. When that step did not run, do not run the release again: that would submit to
-Microsoft Store a second time. Run `.github/workflows/publish-dotnet-tool.yml` instead.
+A tag-triggered release publishes the .NET tool to GitHub Packages after the asset check. Then it calls
+`.github/workflows/publish-dotnet-tool.yml`, which publishes the same version to nuget.org. When one of
+these did not work, do not run the release again: that would submit to Microsoft Store a second time.
+Run `publish-dotnet-tool.yml` by hand instead.
 
-- It is manual only (`workflow_dispatch`) and takes an existing four-part release tag.
+- By hand, it takes an existing four-part release tag (`workflow_dispatch`).
 - It builds the package from that tag, so later changes on `main` are not included.
 - A version that is already listed is left alone, so running it twice changes nothing.
-- It fails unless GitHub Packages lists the version afterwards. NuGet drops a last part of 0, so
-  `v4.2.1.0` is listed as `4.2.1`.
+- It fails unless GitHub Packages lists the version, and unless the tool can be installed from nuget.org
+  without an account. NuGet drops a last part of 0, so `v4.2.1.0` is listed as `4.2.1`.
 - It cannot change the GitHub Release and has no Store secrets.
+
+### What is in the package
+
+`scripts/pack_dotnet_tool.sh` packs two builds, and `dotnet tool install` picks the right one:
+
+- `tools/net8.0/win-x64` is the Windows build, which draws PDF pages and reads HEIC with Windows.
+- `tools/net8.0/any` is for Linux x64 and Apple Silicon. On other computers it starts, but PDF
+  pages cannot be drawn.
+
+CI installs the package on Windows, Linux and macOS with `scripts/test_dotnet_tool.sh`.
+
+### nuget.org
+
+- No key is stored. nuget.org trusts this repository and the file name `publish-dotnet-tool.yml`
+  (Trusted Publishing) and gives the run a key that is valid for one hour. Renaming the file, the
+  repository or its owner needs a new policy at nuget.org first.
+- A new policy must publish once within 7 days, or the owner has to activate it again at nuget.org.
+- A version at nuget.org can be hidden from search but never deleted, and its number can never be used
+  again. Tags up to `v4.8.2.0` cannot be published this way: they name the wrong license and lack
+  `scripts/pack_dotnet_tool.sh`, so the run stops before it publishes anything.
+- The package page shows `src/Clickra.CLI/PACKAGE.md`, not the README of the repository.
 
 ## 6. Source-of-truth boundaries
 

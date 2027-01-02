@@ -266,7 +266,7 @@ flowchart LR
 
 | 平台 | 散布型態 | 發布機制 / 套件管理 | 使用者安裝指令 |
 | :--- | :--- | :--- | :--- |
-| **All Platforms** | .NET Global Tool | **GitHub Packages (NuGet)** | `dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json` |
+| **All Platforms** | .NET Global Tool | **nuget.org**（另有一份在 GitHub Packages） | `dotnet tool install -g Clickra` |
 | **Windows** | 完整桌面應用 | **Microsoft Store / WinGet** | `winget install Clickra` |
 | **Windows** | 免安裝 CLI | **GitHub Releases ZIP / Scoop** | `scoop install clickra` |
 | **macOS** | CLI + App Bundle | **Homebrew Tap / Releases DMG** | 從 GitHub Releases 下載 `clickra-desktop-osx-*.dmg`；`brew install youchenjiang/tap/clickra`（尚未提供） |

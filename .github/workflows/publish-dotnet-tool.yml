@@ -1,8 +1,15 @@
 name: Publish .NET tool package
 
-# Republishes only the .NET tool of a version that is already released, for when the release run did not get
-# to it. It builds from the release tag, and it has no permission to change the GitHub Release or the Store.
+# Publishes only the .NET tool of a version that is already released. release.yml calls it after each release, and
+# it can be run by hand when that did not work. It builds from the release tag, and it has no permission to change
+# the GitHub Release or the Store. nuget.org trusts this file by its name, so renaming it stops the publishing.
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing release tag, for example v4.2.1.0
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -16,11 +23,13 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish .NET tool to GitHub Packages
+    name: Publish .NET tool to GitHub Packages and nuget.org
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
+      id-token: write # Proves to nuget.org that this workflow is running, so no key is stored.
     steps:
       - name: Check the tag format
         id: target
@@ -47,7 +56,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Pack .NET Tool
-        run: dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o publish/nupkg -warnaserror
+        run: bash scripts/pack_dotnet_tool.sh publish/nupkg
 
       - name: Publish to GitHub Packages (NuGet)
         shell: bash
@@ -84,4 +93,41 @@ jobs:
             sleep 10
           done
           echo "Error: Clickra $VERSION was pushed but is not listed. Versions found: $listed" >&2
+          exit 1
+
+      - name: Get a one-hour key from nuget.org
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: NUGET_ORG_USER
+
+      - name: Publish to nuget.org
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          dotnet nuget push "publish/nupkg/Clickra.$VERSION.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "$NUGET_API_KEY" \
+            --skip-duplicate
+
+      # nuget.org checks a new version first, usually for less than 15 minutes.
+      - name: Install it from nuget.org without an account
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          for attempt in {1..80}; do
+            listed="$(curl --proto '=https' -fsSL https://api.nuget.org/v3-flatcontainer/clickra/index.json | jq -r '.versions[]' || true)"
+            if grep -Fxq -e "$VERSION" <<< "$listed"; then
+              dotnet tool install --tool-path clickra-tool --version "$VERSION" Clickra
+              clickra-tool/clickra --info
+              exit 0
+            fi
+            echo "Attempt $attempt: nuget.org does not offer Clickra $VERSION yet."
+            sleep 30
+          done
+          echo "Error: Clickra $VERSION was pushed, but nuget.org does not offer it after 40 minutes. Its package page says why." >&2
           exit 1
