@@ -97,6 +97,8 @@ static partial class TestSuite
         "bines the values of all sensors into one picture.",
     ];
 
+    private const string HeightCaption = "Figure 1: Height of the water.";
+
     private static readonly string[] WeatherText =
     [
         "Weather data of the same year comes from a station",
@@ -107,7 +109,7 @@ static partial class TestSuite
 
     private static void TestPaperColumns()
     {
-        PaperPage Build(int number) => new PaperPage()
+        static PaperPage Build(int number) => new PaperPage()
             .Write(LeftColumn, 760, "Measuring Harbors", 8).Write(500, 760, "Journal of Tides", 8).Write(303, 30, number.ToString(CultureInfo.InvariantCulture), 9)
             .Write(LeftColumn, 700, HarborText).Write(LeftColumn, 640, WeatherText)
             .Write(RightColumn, 700, [$"Column two of page {number} starts here and goes on", "until the bottom of this short paragraph, which has", "three full lines and then a last one that is", "short."]);
@@ -126,6 +128,7 @@ static partial class TestSuite
     private static void TestPaperSideNotes()
     {
         const double notes = 40, text = 200;
+        const string hidden = "a1111111111";
         string[] about =
         [
             "The harbor of the old town was measured for a year with small floating sensors.",
@@ -146,12 +149,12 @@ static partial class TestSuite
                 "## Abstract\n", "a year with small floating sensors. Each of them sends", "and one model takes the values of all sensors",
                 "We found that wind explains most", "the values of a single sensor are not enough to tell a ship from a gust of wind.",
                 "Citation: Author A, Writer B (2021) Waves in small harbors.", "Funding: The town paid for the sensors and for the boat that put them in place.");
-            Assert.False(markdown.Contains("a1111111111", StringComparison.Ordinal), $"Codes that nobody sees must go:\n{markdown}");
+            Assert.False(markdown.Contains(hidden, StringComparison.Ordinal), $"Codes that nobody sees must go:\n{markdown}");
         },
         new PaperPage()
             .Write(notes, 745, "Waves in Small Harbors", 20, 2)
             .Write(text, 712, "Abstract", 14, 2).Write(text, 690, about).Write(text, 630, wind)
-            .Draw("1 g").Write(notes, 690, ["a1111111111", "a1111111111", "a1111111111", "a1111111111"], 8, 10).Draw("0 g")
+            .Draw("1 g").Write(notes, 690, [hidden, hidden, hidden, hidden], 8, 10).Draw("0 g")
             .Write(notes, 634, ["Citation: Author A, Writer B (2021)", "Waves in small harbors. Journal of", "Tides 4: 12-20."], 8, 10)
             .Write(notes, 596, ["Editor: Carla Checker, University of", "the Coast, where she teaches how", "waves are measured and compared."], 8, 10)
             .Write(notes, 558, ["Funding: The town paid for the sen-", "sors and for the boat that put them", "in place."], 8, 10),
@@ -180,14 +183,14 @@ static partial class TestSuite
     private static void TestPaperInterruptedSentence()
     {
         const string drawing = "0.2 0.4 0.8 rg 150 420 60 90 re f 250 420 60 130 re f 0 G 1 w 130 420 m 400 420 l S 130 420 m 130 570 l S 0 g";
-        PaperPage Build(int number) => new PaperPage().Write(LeftColumn, 670, $"{number} - Waves in Small Harbors", 8);
+        static PaperPage Build(int number) => new PaperPage().Write(LeftColumn, 670, $"{number} - Waves in Small Harbors", 8);
         WithMarkdown((markdown, _) =>
         {
-            AssertInOrder(markdown, "Ships raise the water for a short time, and the values of the sensors in the outer part of the harbor show it first.", "Figure 1: Height of the water.", "https://example.org/figure-1");
+            AssertInOrder(markdown, "Ships raise the water for a short time, and the values of the sensors in the outer part of the harbor show it first.", HeightCaption, "https://example.org/figure-1");
             Assert.False(markdown.Contains("Waves in Small Harbors", StringComparison.Ordinal), $"The running heads must go:\n{markdown}");
         },
         Build(1).Write(LeftColumn, 640, HarborText).Write(LeftColumn, 160, ["Ships raise the water for a short time, and the values", "of the sensors in the"]),
-        Build(2).Draw(drawing).Write(150, 380, "Figure 1: Height of the water.", 9).Write(150, 364, "https://example.org/figure-1", 7)
+        Build(2).Draw(drawing).Write(150, 380, HeightCaption, 9).Write(150, 364, "https://example.org/figure-1", 7)
             .Write(LeftColumn, 330, ["outer part of the harbor show it first.", .. WeatherText]),
         Build(3).Write(LeftColumn, 640, HarborText),
         Build(4).Write(LeftColumn, 640, WeatherText),
@@ -207,14 +210,11 @@ static partial class TestSuite
             .Write(340, 618, ["Figure 1: Height of the water at", "the two sensors of the harbor."]));
 
     private static void TestPaperStructure() => WithMarkdown(
-        (markdown, _) =>
-        {
-            AssertInOrder(markdown,
-                "# Measuring the Harbor", "## 1 Introduction\n", "The harbor of the old town", "### 1.1 Goals\n",
-                "- The first goal is a map of the harbor that is new every minute.\n", "- The second goal is a forecast for one day.\n",
-                "1. Collect the values.\n", "2. Compare them with the forecast.\n",
-                "## References\n", "[1] A. Author. Waves in Small Harbors. Journal of Tides, 2019.", "[2] B. Writer.");
-        },
+        (markdown, _) => AssertInOrder(markdown,
+            "# Measuring the Harbor", "## 1 Introduction\n", "The harbor of the old town", "### 1.1 Goals\n",
+            "- The first goal is a map of the harbor that is new every minute.\n", "- The second goal is a forecast for one day.\n",
+            "1. Collect the values.\n", "2. Compare them with the forecast.\n",
+            "## References\n", "[1] A. Author. Waves in Small Harbors. Journal of Tides, 2019.", "[2] B. Writer."),
         new PaperPage()
             .Write(170, 720, "Measuring the Harbor", 20, 2)
             .Write(LeftColumn, 670, "1 Introduction", 14, 2).Write(LeftColumn, 650, HarborText)
@@ -245,7 +245,7 @@ static partial class TestSuite
     private static void TestPaperFigure() => WithMarkdown(
         (markdown, folder) =>
         {
-            AssertInOrder(markdown, "two columns of bars.", "![", "](paper_images/figure-1.png)", "Figure 1: Height of the water.", "The text goes on below the figure");
+            AssertInOrder(markdown, "two columns of bars.", "![", "](paper_images/figure-1.png)", HeightCaption, "The text goes on below the figure");
             Assert.False(markdown.Contains("Sensor A", StringComparison.Ordinal), $"The labels belong to the picture:\n{markdown}");
             BitmapMetadata picture = BitmapServiceProvider.Current.GetMetadata(Path.Combine(folder, "paper_images", "figure-1.png"));
             Assert.True(picture is { Width: > 500 and < 1100, Height: > 280 and < 700 }, $"The picture is {picture.Width} x {picture.Height}.");
@@ -254,7 +254,7 @@ static partial class TestSuite
             .Write(LeftColumn, 740, [.. HarborText, "The next figure shows two columns of bars."])
             .Draw("0.2 0.4 0.8 rg 150 520 60 90 re f 250 520 60 130 re f 0 G 1 w 130 520 m 400 520 l S 130 520 m 130 670 l S 0 g")
             .Write(155, 508, "Sensor A", 8).Write(255, 508, "Sensor B", 8)
-            .Write(150, 480, "Figure 1: Height of the water.", 9)
+            .Write(150, 480, HeightCaption, 9)
             .Write(LeftColumn, 440, ["The text goes on below the figure and talks about", .. WeatherText]));
 
     private static void TestPaperTable() => WithMarkdown(
