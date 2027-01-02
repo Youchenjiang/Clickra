@@ -52,6 +52,7 @@ try {
     }
 }
 finally {
-    if (-not $app.HasExited) { $app.Kill() }
+    # It can close by itself between the two, which is fine too.
+    try { if (-not $app.HasExited) { $app.Kill() } } catch [System.InvalidOperationException] { Write-Host "The window had closed already." }
     $app.Dispose()
 }
