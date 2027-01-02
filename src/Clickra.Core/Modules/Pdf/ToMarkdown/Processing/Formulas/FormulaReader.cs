@@ -24,8 +24,6 @@ internal sealed class FormulaReader
 
     private static readonly Regex TagText = new(@"^\(([A-Z]?\.?\d+(?:[.\-]\d+)*[a-z]?)\)$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    public sealed class NotUnderstoodException : Exception;
-
     /// <summary>One LaTeX text for each formula with a number of its own, or null.</summary>
     public static List<string>? Read(IReadOnlyList<Glyph> glyphs, IReadOnlyList<Rule> rules)
     {
@@ -33,7 +31,7 @@ internal sealed class FormulaReader
         {
             return new FormulaReader().ReadDisplay(glyphs, rules);
         }
-        catch (NotUnderstoodException)
+        catch (FormulaNotUnderstoodException)
         {
             return null;
         }
@@ -45,12 +43,12 @@ internal sealed class FormulaReader
         try
         {
             var reader = new FormulaReader();
-            List<FormulaAtom> atoms = AtomReader.Read(glyphs) ?? throw new NotUnderstoodException();
+            List<FormulaAtom> atoms = AtomReader.Read(glyphs) ?? throw new FormulaNotUnderstoodException();
             reader.BuildRulesAndRoots(atoms, rules);
             string latex = reader.Write(atoms, 0);
             return latex.Length == 0 ? null : latex;
         }
-        catch (NotUnderstoodException)
+        catch (FormulaNotUnderstoodException)
         {
             return null;
         }
@@ -59,8 +57,8 @@ internal sealed class FormulaReader
     private List<string> ReadDisplay(IReadOnlyList<Glyph> glyphs, IReadOnlyList<Rule> rules)
     {
         (List<Glyph> rest, List<(string Tag, double Baseline)> tags) = TakeTags(glyphs);
-        List<FormulaAtom> atoms = AtomReader.Read(rest) ?? throw new NotUnderstoodException();
-        if (atoms.Count == 0) throw new NotUnderstoodException();
+        List<FormulaAtom> atoms = AtomReader.Read(rest) ?? throw new FormulaNotUnderstoodException();
+        if (atoms.Count == 0) throw new FormulaNotUnderstoodException();
         BuildRulesAndRoots(atoms, rules);
         BuildLimits(atoms);
         List<List<FormulaAtom>> rows = SplitRows(atoms);
@@ -110,14 +108,14 @@ internal sealed class FormulaReader
             if (root is not null) BuildRoot(atoms, root, rule);
             else BuildFraction(atoms, rule);
         }
-        if (atoms.Exists(atom => atom.Latex == AtomReader.Root)) throw new NotUnderstoodException();
+        if (atoms.Exists(atom => atom.Latex == AtomReader.Root)) throw new FormulaNotUnderstoodException();
     }
 
     private void BuildRoot(List<FormulaAtom> atoms, FormulaAtom root, Rule rule)
     {
         List<FormulaAtom> inside = atoms.FindAll(atom => !ReferenceEquals(atom, root) && atom.Box.CenterX > rule.Start - 1 && atom.Box.CenterX < rule.End + 1
             && atom.Box.CenterY > rule.Position && atom.Box.CenterY < root.Box.Bottom + 0.3 * atom.Size);
-        if (inside.Count == 0) throw new NotUnderstoodException();
+        if (inside.Count == 0) throw new FormulaNotUnderstoodException();
         List<FormulaAtom> degree = atoms.FindAll(atom => atom.Size < SmallSign * inside.Max(other => other.Size)
             && atom.Right < root.Left + 0.8 * root.Box.Width && atom.Right > root.Left - 1 && atom.Box.CenterX > root.Left - atom.Size && atom.Box.Bottom < root.Box.CenterY + 2 && atom.Box.CenterY > root.Box.Top - atom.Size);
         string index = degree.Count == 0 ? "" : $"[{Write(degree, 1)}]";
@@ -131,7 +129,7 @@ internal sealed class FormulaReader
             && atom.Left > rule.Start - atom.Size && atom.Right < rule.End + atom.Size);
         List<FormulaAtom> above = TakeNearest(near.FindAll(atom => atom.Box.CenterY < rule.Position), rule.Position, isAbove: true);
         List<FormulaAtom> below = TakeNearest(near.FindAll(atom => atom.Box.CenterY > rule.Position), rule.Position, isAbove: false);
-        if (below.Count == 0) throw new NotUnderstoodException();
+        if (below.Count == 0) throw new FormulaNotUnderstoodException();
         Box box = Box.Around([.. above.Select(atom => atom.Box), .. below.Select(atom => atom.Box), rule.Box]);
         if (above.Count == 0)
         {
@@ -235,7 +233,7 @@ internal sealed class FormulaReader
         // Two rows that reach into each other are one row that was not understood.
         for (int i = 1; i < rows.Count; i++)
         {
-            if (Box.Around(rows[i].Select(atom => atom.Box)).SharedHeight(Box.Around(rows[i - 1].Select(atom => atom.Box))) > 0.35 * largest) throw new NotUnderstoodException();
+            if (Box.Around(rows[i].Select(atom => atom.Box)).SharedHeight(Box.Around(rows[i - 1].Select(atom => atom.Box))) > 0.35 * largest) throw new FormulaNotUnderstoodException();
         }
         return rows;
     }
@@ -254,7 +252,7 @@ internal sealed class FormulaReader
     /// <summary>Writes signs of one row with the small ones beside them.</summary>
     private string Write(List<FormulaAtom> atoms, int depth)
     {
-        if (depth > DeepestNesting) throw new NotUnderstoodException();
+        if (depth > DeepestNesting) throw new FormulaNotUnderstoodException();
         List<FormulaAtom> sorted = atoms.OrderBy(atom => atom.Left).ToList();
         FormulaAtom? tall = sorted.Find(atom => atom.IsTall && atom.Kind == AtomKind.Opening);
         if (tall is not null && TryWriteStack(sorted, tall, depth) is { } stack) return stack;
@@ -266,7 +264,7 @@ internal sealed class FormulaReader
         {
             FormulaAtom atom = sorted[i];
             bool isMain = atom.IsTall || Math.Abs(atom.Baseline - baseline) < SameRow * largest && atom.Size > 0.6 * largest;
-            if (!isMain) throw new NotUnderstoodException();
+            if (!isMain) throw new FormulaNotUnderstoodException();
             if (i > 0 && atom.Left - right > WideGap * atom.Size) text.AddGap();
             List<FormulaAtom> scripts = TakeScripts(sorted, i + 1, atom);
             int first = i;
@@ -346,7 +344,7 @@ internal sealed class FormulaReader
             ("|", "|") => "vmatrix",
             _ => null
         };
-        if (kind is null) throw new NotUnderstoodException();
+        if (kind is null) throw new FormulaNotUnderstoodException();
         List<List<List<FormulaAtom>>> table = rows.ConvertAll(row => SplitCells(row, CellGap));
         if (table.Exists(row => row.Count != table[0].Count))
         {
