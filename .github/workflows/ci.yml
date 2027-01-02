@@ -1031,6 +1031,21 @@ jobs:
             pkill -f "Clickra.Desktop" 2>/dev/null || true
           } >> tmp/unix-probe/context-menu-probe.log 2>&1 || true
 
+          # Keep why the app stopped: its last messages in this log, the crash report in the artifact.
+          if [ "$rc" -ne 0 ]; then
+            echo "--- last lines of smoke.log ---"
+            tail -n 80 tmp/unix-probe/smoke.log || true
+            # macOS writes the report a few seconds after the crash.
+            sleep 10
+            for report in "$HOME/Library/Logs/DiagnosticReports"/Clickra*.ips; do
+              [ -f "$report" ] || continue
+              mkdir -p tmp/unix-probe/crash-reports
+              cp "$report" tmp/unix-probe/crash-reports/
+              echo "--- $(basename "$report") ---"
+              head -n 200 "$report"
+            done
+          fi
+
           exit "$rc"
 
       - name: Upload Unix Desktop probe artifacts
