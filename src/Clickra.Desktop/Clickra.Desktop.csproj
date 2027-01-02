@@ -30,17 +30,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- PdfPig (used by Clickra.Core) resolves types through reflection. Keep the same roots as
-         the CLI (src/Clickra.CLI/Clickra.csproj) so Core features survive trimming once wired. -->
-    <TrimmerRootAssembly Include="UglyToad.PdfPig" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Core" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Fonts" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Package" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Tokenization" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Tokens" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.6" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
