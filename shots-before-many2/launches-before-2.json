@@ -1,0 +1,11 @@
+{
+ "launches": 4990,
+ "ready": 4989,
+ "timeouts": 0,
+ "crashes": [
+  {
+   "code": -6,
+   "text": "Unhandled Exception: System.NullReferenceException: Object reference not set to an instance of an object.\n   at Avalonia.Native.Interop.Impl.__MicroComIAvaloniaNativeFactoryProxy.CreatePlatformBehaviorInhibition() + 0x30\n   at Avalonia.Native.TopLevelImpl.Init(MacOSTopLevelHandle) + 0xdc\n   at Avalonia.Native.WindowBaseImpl.Init(MacOSTopLevelHandle) + 0x30\n   at Avalonia.Native.WindowImpl..ctor(IAvaloniaNativeFactory, AvaloniaNativePlatformOptions) + 0x108\n   at Avalonia.Native.AvaloniaNativePlatform.CreateWindow() + 0x48\n   at Clickra.Desktop.Views.MainWindow..ctor() + 0x40\n   at Clickra.Desktop.App.OpenNormalMainWindow(IClassicDesktopStyleApplicationLifetime, StartupArguments) + 0x148\n   at Clickra.Desktop.App.OnFrameworkInitializationCompleted() + 0x244\n   at Avalonia.AppBuilder.SetupUnsafe() + 0x19c\n   at Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(AppBuilder, String[], Action`1) + 0x3c\n   at Clickra.Desktop.Program.Main(String[] args) + 0x4dc\n   at Clickra!<BaseAddress>+0x190c90c\n"
+  }
+ ]
+}

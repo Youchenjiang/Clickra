@@ -1,0 +1,48 @@
+  PID COMM             STAT
+ 3621 /Users/runner/wo S<  
+Window capture for desktop-macos-zh-tw.png: id=31 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-zh-tw.png (872x651, 125016 bytes, 41 sample patterns)
+  PID COMM             STAT
+ 4039 /Users/runner/wo S<  
+Window capture for desktop-macos-en.png: id=43 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-en.png (872x653, 121214 bytes, 39 sample patterns)
+  PID COMM             STAT
+ 4107 /Users/runner/wo S<  
+Window capture for desktop-macos-pdf-actions.png: id=54 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-pdf-actions.png (872x653, 122808 bytes, 50 sample patterns)
+  PID COMM             STAT
+ 4424 /Users/runner/wo S<  
+Window capture for desktop-macos-img-actions.png: id=65 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-img-actions.png (872x653, 123803 bytes, 37 sample patterns)
+  PID COMM             STAT
+ 4710 /Users/runner/wo S<  
+Window capture for desktop-macos-tiff.png: id=76 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-tiff.png (872x653, 123881 bytes, 38 sample patterns)
+  PID COMM             STAT
+ 4889 /Users/runner/wo S<  
+Window capture for desktop-macos-settings.png: id=87 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-settings.png (872x653, 121238 bytes, 33 sample patterns)
+  PID COMM             STAT
+ 5474 /Users/runner/wo S<  
+Window capture for desktop-macos-settings-context-menu.png: id=98 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-settings-context-menu.png (872x653, 133904 bytes, 51 sample patterns)
+  PID COMM             STAT
+ 5778 /Users/runner/wo S<  
+Window capture for desktop-macos-split-thumbnails.png: id=109 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-split-thumbnails.png (872x653, 117706 bytes, 34 sample patterns)
+  PID COMM             STAT
+ 5836 /Users/runner/wo S<  
+Window capture for desktop-macos-split-zoom.png: id=120 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-split-zoom.png (872x653, 107443 bytes, 20 sample patterns)
+  PID COMM             STAT
+ 6487 /Users/runner/wo S<  
+Window capture for desktop-macos-print-preview.png: id=131 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-print-preview.png (872x651, 124337 bytes, 36 sample patterns)
+  PID COMM             STAT
+ 6622 /Users/runner/wo S<  
+Window capture for desktop-macos-print-duplex.png: id=142 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-print-duplex.png (872x653, 127434 bytes, 41 sample patterns)
+  PID COMM             STAT
+ 6861 /Users/runner/wo S<  
+Window capture for desktop-macos-print-zoom.png: id=153 owner=Clickra
+Screenshot OK: tmp/unix-probe/desktop-macos-print-zoom.png (872x653, 106069 bytes, 22 sample patterns)
