@@ -20,7 +20,7 @@
     <PackageId>Clickra</PackageId>
     <ToolCommandName>clickra</ToolCommandName>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../publish/nupkg</PackageOutputPath>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/Youchenjiang/Clickra</RepositoryUrl>
     <PackageProjectUrl>https://github.com/Youchenjiang/Clickra</PackageProjectUrl>
