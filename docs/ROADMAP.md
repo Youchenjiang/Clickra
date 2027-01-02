@@ -204,6 +204,7 @@
 
     - [x] **階段：縮小安裝檔與右鍵小視窗的記憶體（`perf/smaller-package`，2027-01-02，版本 4.8.1.0）**：規範與量測見 [package_size_plan.md](specs/package_size_plan.md)。
     - [x] 命令列沒有轉成檔案時回報失敗（`fix/cli-error-reporting`，2027-01-02，版本 4.8.2.0）：打錯指令、少了檔案或指令，以及翻譯不存在的 PDF，結束碼都改為 1；失敗時畫面只留一行說明，堆疊只寫進記錄檔。
+    - [x] .NET 工具每次發布後也放上 nuget.org（`feat/nuget-org-publish`，2027-01-02，版本 4.8.3.0）：一行安裝，不需要權杖；套件多放一份 Windows 版本，PDF 頁面才畫得完整。流程見 [ci_cd_release_guide.md](development/release/ci_cd_release_guide.md) 第 5 節。
 
     - [x] **階段：密碼與金鑰欄位（`fix/password-box`，2026-12-30）**：游標在欄位裡時不使用輸入法、可以顯示輸入的內容、按 Enter 直接解鎖；規範見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 7 節
 
