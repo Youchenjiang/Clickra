@@ -59,6 +59,7 @@ static partial class TestSuite
                 ".jpg"));
         runner.Run("DecryptPdf: skips unencrypted files and decrypts protected files", TestDecryptPdfMixedWithUnencrypted);
         runner.Run("DecryptPdf: fails when all files are unencrypted", TestDecryptPdfAllUnencrypted);
+        runner.Run("DecryptPdf: says that a file is missing", TestDecryptPdfMissingFile);
         runner.Run("PdfUnlockStep: two files with same password ask only once", TestSamePasswordAcrossTwoFilesAskedOnce);
         runner.Run("UseCase: same instance does not leak password cache across batches", TestSameUseCaseInstanceDoesNotShareCacheAcrossExecutions);
         runner.Run("CompressPdf: unlocks, skips, and cancels in 3-file batch", TestCompressPdfUnlockBatch);
@@ -631,6 +632,21 @@ static partial class TestSuite
                     $"Expected pdf_not_encrypted error, got: {result.Error}");
                 Assert.Equal(2L, (long)result.SkippedFiles.Count);
                 Assert.True(result.SkippedFiles.All(s => s.Reason == ConversionSkipReason.NotEncrypted), "All reasons must be NotEncrypted");
+            });
+
+    private static void TestDecryptPdfMissingFile() =>
+        RunWithTempFilesAndOutDir(
+            "dec-gone",
+            () => [Path.Combine(Path.GetTempPath(), $"dec_gone_{Guid.NewGuid():N}.pdf")],
+            (files, outDir) =>
+            {
+                var useCase = new Clickra.Core.Modules.Pdf.Decrypt.Application.DecryptPdfUseCase();
+                var plan = CreateUnlockTestPlan(useCase, Clickra.Core.Modules.Pdf.Decrypt.Application.DecryptPdfUseCase.CommandName, files, outDir);
+                var result = useCase.ExecuteAsync(plan, new MockPasswordInteraction(), progress: null).GetAwaiter().GetResult();
+
+                Assert.True(result.Status == ConversionResultStatus.Failed, "A missing file must fail.");
+                Assert.Equal(Localization.T("error_file_not_found"), result.Error ?? "");
+                Assert.Equal(0L, (long)result.SkippedFiles.Count);
             });
 
     private static void TestSamePasswordAcrossTwoFilesAskedOnce() =>
