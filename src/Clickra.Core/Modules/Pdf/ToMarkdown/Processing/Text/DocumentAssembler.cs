@@ -111,7 +111,7 @@ internal sealed class DocumentAssembler
                 continue;
             }
             Paragraph paragraph = _parts[index].Paragraph!;
-            if (last < 0 || !GoesOn(last, index, isInterrupted))
+            if (!GoesOn(last, index, isInterrupted))
             {
                 isInterrupted = last >= 0 && _builder.IsNoteBelow(_parts[last].Paragraph!, paragraph);
                 if (!isInterrupted) last = index;
@@ -127,7 +127,7 @@ internal sealed class DocumentAssembler
     private bool GoesOn(int last, int index, bool isInterrupted)
     {
         Paragraph paragraph = _parts[index].Paragraph!;
-        return HasJumped(last, index) && _builder.Continues(_parts[last].Paragraph!, paragraph) && (!isInterrupted || char.IsLower(paragraph.First.Text[0]));
+        return last >= 0 && HasJumped(last, index) && _builder.Continues(_parts[last].Paragraph!, paragraph) && (!isInterrupted || char.IsLower(paragraph.First.Text[0]));
     }
 
     private bool HasJumped(int last, int index)
