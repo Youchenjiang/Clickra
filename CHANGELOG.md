@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.8.1.0] - 2027-01-02
+
+- **TODO**: Add changelog entry here
+
 ## [v4.8.0.0] - 2027-01-02
 
 - **PDF 可以轉成 Markdown**：以學術論文為主，兩欄的文章會照閱讀順序轉出標題、段落、清單、註腳與參考文獻。主視窗的卡片叫「轉成 Markdown」，右鍵選單是「轉為 Markdown」，命令列是 `pdf2md`。Windows、macOS 與 Linux 都能用，不需要網路。
