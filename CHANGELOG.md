@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.8.2.0] - 2027-01-02
+
+- **TODO**: Add changelog entry here
+
 ## [v4.8.1.0] - 2027-01-02
 
 - **安裝檔變小了**：拿掉用不到的程式碼，Windows 的安裝檔約少 9 MB，macOS 與 Linux 也變小。
