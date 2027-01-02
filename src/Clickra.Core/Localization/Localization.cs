@@ -17,41 +17,27 @@ namespace Clickra.Core;
         private const string LangJa = "ja-JP";
         private const string LangKo = "ko-KR";
 
-        private static readonly Dictionary<string, Dictionary<string, string>> Translations = new(StringComparer.OrdinalIgnoreCase)
-        {
-            [LangTw] = new(StringComparer.OrdinalIgnoreCase),
-            [LangCn] = new(StringComparer.OrdinalIgnoreCase),
-            [LangEn] = new(StringComparer.OrdinalIgnoreCase),
-            [LangJa] = new(StringComparer.OrdinalIgnoreCase),
-            [LangKo] = new(StringComparer.OrdinalIgnoreCase)
-        };
+        /// <summary>Each language is read when its first text is needed: a window uses one or two of the five.</summary>
+        private static readonly Dictionary<string, Lazy<Dictionary<string, string>>> Translations =
+            SupportedLanguages.ToDictionary(
+                lang => lang,
+                lang => new Lazy<Dictionary<string, string>>(() => LoadEmbeddedTranslations(lang)),
+                StringComparer.OrdinalIgnoreCase);
 
-        static Localization()
+        private static Dictionary<string, string> LoadEmbeddedTranslations(string lang)
         {
-            LoadEmbeddedTranslations();
-        }
-
-        private static void LoadEmbeddedTranslations()
-        {
+            var translations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var assembly = typeof(Localization).Assembly;
-            foreach (string lang in SupportedLanguages)
+            using var stream = assembly.GetManifestResourceStream($"Clickra.Core.Resources.Locales.{lang}.json")
+                ?? FindFallbackResourceStream(assembly, lang);
+            if (stream == null) return translations;
+
+            using var doc = JsonDocument.Parse(stream);
+            foreach (var prop in doc.RootElement.EnumerateObject())
             {
-                string resourceName = $"Clickra.Core.Resources.Locales.{lang}.json";
-                using var stream = assembly.GetManifestResourceStream(resourceName)
-                    ?? FindFallbackResourceStream(assembly, lang);
-
-                if (stream == null)
-                {
-                    continue;
-                }
-
-                using var doc = JsonDocument.Parse(stream);
-                var targetDict = Translations[lang];
-                foreach (var prop in doc.RootElement.EnumerateObject())
-                {
-                    targetDict[prop.Name] = prop.Value.GetString() ?? string.Empty;
-                }
+                translations[prop.Name] = prop.Value.GetString() ?? string.Empty;
             }
+            return translations;
         }
 
         private static Stream? FindFallbackResourceStream(Assembly assembly, string lang)
@@ -88,13 +74,13 @@ namespace Clickra.Core;
             string targetKey = NormalizeLanguageCode(langCode);
 
             // Try looking up the logical ID in the target language
-            if (Translations.TryGetValue(targetKey, out var dict) && dict.TryGetValue(key, out var translated))
+            if (Translations.TryGetValue(targetKey, out var dict) && dict.Value.TryGetValue(key, out var translated))
             {
                 return translated;
             }
 
             // Fallback: If not found in target language, try Traditional Chinese (zh-TW)
-            if (targetKey != LangTw && Translations.TryGetValue(LangTw, out var twDict) && twDict.TryGetValue(key, out var twTranslated))
+            if (targetKey != LangTw && Translations.TryGetValue(LangTw, out var twDict) && twDict.Value.TryGetValue(key, out var twTranslated))
             {
                 return twTranslated;
             }
@@ -160,7 +146,7 @@ namespace Clickra.Core;
         {
             string targetKey = NormalizeLanguageCode(langCode);
             return Translations.TryGetValue(targetKey, out var dict) &&
-                   dict.TryGetValue(key, out var val) &&
+                   dict.Value.TryGetValue(key, out var val) &&
                    !string.IsNullOrWhiteSpace(val);
         }
 
@@ -172,7 +158,7 @@ namespace Clickra.Core;
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var dict in Translations.Values)
             {
-                foreach (var k in dict.Keys)
+                foreach (var k in dict.Value.Keys)
                 {
                     keys.Add(k);
                 }
