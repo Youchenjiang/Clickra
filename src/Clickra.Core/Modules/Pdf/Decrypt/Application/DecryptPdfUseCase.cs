@@ -62,10 +62,6 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
 
         string lang = ExecutionLocalizationOptions.ReadLanguage(plan.NormalizedOptions);
 
-        // The unlock step treats a file that is gone as one without a password.
-        if (!System.IO.File.Exists(plan.Inputs[index]))
-            throw new FileNotFoundException("Input file was not found.", plan.Inputs[index]);
-
         using var unlock = await PdfUnlockStep.UnlockAsync(
             index,
             plan.Inputs[index],
@@ -76,6 +72,9 @@ public sealed class DecryptPdfUseCase : PerFileConversionUseCaseBase
 
         if (unlock.Status == PdfUnlockStatus.NotEncrypted)
         {
+            // The unlock step gives the same answer for a file that is gone, also when it disappears just now.
+            if (!System.IO.File.Exists(plan.Inputs[index]))
+                throw new FileNotFoundException("Input file was not found.", plan.Inputs[index]);
             throw new ConversionFileSkippedException(ConversionSkipReason.NotEncrypted);
         }
 
