@@ -47,6 +47,12 @@ internal static partial class ClickraStartup
 
         if (TryHandleTargetFileDrop(args, argList)) return;
 
+        if (argList.Count > 0 && !ConvertCommandRegistry.IsKnownCommand(argList[0]))
+        {
+            ClickraCli.ReportUnknownCommand(argList[0]);
+            return;
+        }
+
         if (argList.Count < 2)
         {
             PrintUsage();

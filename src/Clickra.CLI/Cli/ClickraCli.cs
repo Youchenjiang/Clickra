@@ -177,7 +177,15 @@ partial class ClickraCli
             if (DispatchPdfCommand(command, files, options)) return;
             if (DispatchImageCommand(command, files, options.Quiet, options.OutputDir, options.OutputDirOverride)) return;
 
+            ReportUnknownCommand(command);
+        }
+
+        /// <summary>Says that the command does not exist and lets the process end with an error code.</summary>
+        internal static void ReportUnknownCommand(string command)
+        {
             Console.WriteLine(Loc("cli_err_prefix") + Loc("cli_err_unknown_command", command));
+            Console.WriteLine("Run 'Clickra --help' for the list of commands.");
+            Environment.ExitCode = 1;
         }
 
         /// <summary>Handles local Markdown conversion without requiring an Office engine.</summary>
