@@ -311,13 +311,14 @@ def verify_mistakes(cli: Path, work: Path, env: dict[str, str]) -> None:
     require(run_cli(cli, [str(text)], env).returncode == 1, "A file without a command must fail")
     require(run_cli(cli, ["--help"], env).returncode == 0, "--help must not fail")
 
+    missing_pdf = str(folder / "gone.pdf")
     endings = set()
-    for command, name in (("to-traditional", "gone.txt"), ("pdf2md", "gone.pdf"), ("decrypt-pdf", "gone.pdf")):
-        proc = run_cli(cli, [command, str(folder / name)], env)
+    for command, missing in (("to-traditional", str(folder / "gone.txt")), ("pdf2md", missing_pdf), ("decrypt-pdf", missing_pdf)):
+        proc = run_cli(cli, [command, missing], env)
         require(proc.returncode == 1, f"{command} of a missing file must fail")
         endings.add(proc.stdout.strip().splitlines()[-1])
     require(len(endings) == 1 and endings.pop().startswith("Error: "), "A missing file must be explained the same way, and nothing may follow")
-    require(run_cli(cli, ["translate-pdf", str(folder / "gone.pdf")], env).returncode == 1, "translate-pdf of a missing file must fail")
+    require(run_cli(cli, ["translate-pdf", missing_pdf], env).returncode == 1, "translate-pdf of a missing file must fail")
     print("mistakes: unknown commands, missing files and missing arguments fail with a plain message")
 
 
