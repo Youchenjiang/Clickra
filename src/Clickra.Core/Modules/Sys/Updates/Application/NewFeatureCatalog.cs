@@ -27,5 +27,6 @@ public static class NewFeatureCatalog
         new("word2md", "4.6.0"),
         new("rotate-right", "4.7.0", [.. ContextMenuVisibility.RotateCommands, .. ContextMenuVisibility.FlipCommands]),
         new("img-crop", "4.7.0"),
+        new("pdf2md", "4.8.0"),
     ];
 }
