@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.8.0.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.8.1.0.
 
 ---
 
@@ -49,9 +49,8 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- New: PDF to Markdown. Papers come out in reading order with headings, footnotes, and formulas, even from two columns.
-- Figures go to a folder next to the file, and tables and algorithms are kept. Everything happens on your PC.
-- Scanned pages without text are kept as pictures, and the result says which pages they are.
+- The download is about 9 MB smaller, so installing and updating take less time.
+- The small window of the right-click menu uses less memory.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*

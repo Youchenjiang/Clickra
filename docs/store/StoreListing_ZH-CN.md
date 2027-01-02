@@ -1,6 +1,6 @@
 # Microsoft Store 清单 - 中文 (简体)
 
-以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.8.0.0。
+以下是供您直接复制粘贴至 Microsoft 合作伙伴中心 (Partner Center) 的完整字段信息，已更新至 v4.8.1.0。
 
 ---
 
@@ -49,9 +49,8 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 新增 PDF 转 Markdown：论文按阅读顺序转出标题、段落、脚注和公式，双栏版面也能读懂。
-- 图片保存在旁边的文件夹，表格与算法各自保留。全部在你的电脑上完成。
-- 没有文字的扫描页会整页保留为图片，完成后会说明是哪几页。
+- 安装包约少 9 MB，下载和更新都更快。
+- 右键打开的小窗口少用一些内存。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

@@ -41,7 +41,13 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp(bool softwareRendering)
     {
         var builder = AppBuilder.Configure<App>()
+#if WINDOWS
+            .UseHarfBuzz()
+            .UseWin32()
+            .UseSkia()
+#else
             .UsePlatformDetect()
+#endif
             .LogToTrace();
 
         if (softwareRendering && OperatingSystem.IsWindows())

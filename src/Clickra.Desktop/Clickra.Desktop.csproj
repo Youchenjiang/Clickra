@@ -26,20 +26,24 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- PdfPig (used by Clickra.Core) resolves types through reflection. Keep the same roots as
-         the CLI (src/Clickra.CLI/Clickra.csproj) so Core features survive trimming once wired. -->
-    <TrimmerRootAssembly Include="UglyToad.PdfPig" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Core" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Fonts" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Package" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Tokenization" />
-    <TrimmerRootAssembly Include="UglyToad.PdfPig.Tokens" />
+    <Compile Include="..\Shared\Projection.cs" Link="Shared\Projection.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+  </ItemGroup>
+
+  <!-- Avalonia.Desktop is these three plus the parts for Linux and macOS, which the Store package must not carry.
+       Program.cs starts the same three. -->
+  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <PackageReference Include="Avalonia.Win32" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.1.6" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,6 +1,6 @@
 # Microsoft Store 목록 - 한국어
 
-다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.8.0.0 기준).
+다음은 Microsoft 파트너 센터 (Partner Center)에 직접 복사하여 붙여넣을 수 있는 전체 정보입니다 (v4.8.1.0 기준).
 
 ---
 
@@ -49,9 +49,8 @@ PDF 도구
 Clickra는 무료 오픈 소스입니다: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- PDF를 Markdown으로 변환하는 기능이 생겼습니다. 2단 논문도 제목, 각주, 수식을 읽는 순서대로 옮깁니다.
-- 그림은 옆 폴더에 저장하고 표와 알고리즘도 그대로 유지합니다. 모든 작업은 내 PC에서 이루어집니다.
-- 텍스트가 없는 스캔 페이지는 페이지 전체를 이미지로 남기고, 끝나면 어느 페이지인지 알려 줍니다.
+- 다운로드 크기가 약 9MB 줄어 설치와 업데이트가 더 빨리 끝납니다.
+- 마우스 오른쪽 메뉴로 여는 작은 창이 메모리를 덜 사용합니다.
 
 ## Product Features
 *(최대 20개, 글머리 기호로 표시)*
