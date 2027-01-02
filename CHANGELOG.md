@@ -2,7 +2,8 @@
 
 ## [v4.8.3.0] - 2027-01-02
 
-- **TODO**: Add changelog entry here
+- **一行就能裝好命令列工具**：有 .NET 8 以上時，執行 `dotnet tool install -g Clickra` 就會從 nuget.org 安裝，不需要帳號或權杖。支援 Windows（x64）、macOS（Apple Silicon）與 Linux（x64）。
+- **用 .NET 安裝的命令列工具，在 Windows 上會畫出完整的 PDF 頁面**：以前只畫得出文字，所以 PDF 轉圖片，以及轉成 Markdown 時的圖表，會缺少圖形。HEIC 圖片現在也能讀取。
 
 ## [v4.8.2.0] - 2027-01-02
 
