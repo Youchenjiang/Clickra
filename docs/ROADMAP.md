@@ -204,6 +204,7 @@
 
     - [x] **階段：縮小安裝檔與右鍵小視窗的記憶體（`perf/smaller-package`，2027-01-02，版本 4.8.1.0）**：規範與量測見 [package_size_plan.md](specs/package_size_plan.md)。
     - [x] 命令列沒有轉成檔案時回報失敗（`fix/cli-error-reporting`，2027-01-02，版本 4.8.2.0）：打錯指令、少了檔案或指令，以及翻譯不存在的 PDF，結束碼都改為 1；失敗時畫面只留一行說明，堆疊只寫進記錄檔。
+    - [x] macOS 桌面版打開時不再偶爾當掉（`fix/macos-startup-crash`，2027-01-02，版本 4.8.3.0）：Avalonia 12.1 啟動時由兩個執行緒共用同一個原生物件，計數不安全（[AvaloniaUI/Avalonia#22825](https://github.com/AvaloniaUI/Avalonia/issues/22825)），升級到 12.2.2。macOS 檢查失敗時，CI 紀錄會直接顯示程式最後的訊息與系統的當機報告。
 
     - [x] **階段：密碼與金鑰欄位（`fix/password-box`，2026-12-30）**：游標在欄位裡時不使用輸入法、可以顯示輸入的內容、按 Enter 直接解鎖；規範見 [v4_desktop_ui_layout.md](specs/v4_desktop_ui_layout.md) 第 7 節
 
