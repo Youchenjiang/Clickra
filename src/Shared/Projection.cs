@@ -34,7 +34,8 @@ internal static class Projection
     {
         foreach (TSource item in source)
         {
-            if (predicate(item)) yield return item;
+            if (!predicate(item)) continue;
+            yield return item;
         }
     }
 }

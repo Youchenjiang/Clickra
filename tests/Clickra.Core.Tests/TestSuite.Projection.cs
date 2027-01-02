@@ -40,9 +40,9 @@ static partial class TestSuite
             "A missing list must be reported at the call, not at the first item.");
     }
 
-    private static bool ThrowsArgumentNull(Action action)
+    private static bool ThrowsArgumentNull(Func<object> call)
     {
-        try { action(); return false; }
+        try { _ = call(); return false; }
         catch (ArgumentNullException) { return true; }
     }
 
