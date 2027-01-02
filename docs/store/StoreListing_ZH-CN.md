@@ -49,8 +49,8 @@ PDF 工具
 免费并且开放源代码：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 安装包约少 9 MB，下载和更新都更快。
-- 右键打开的小窗口少用一些内存。
+- 移除 PDF 密码时，文件如果已经移走或删除，会直接说找不到文件。
+- 命令行工具输错指令或找不到文件时，会正确报告失败，说明也更简短。
 
 ## Product Features
 *(最多 20 个，以项目符号显示)*

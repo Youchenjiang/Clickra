@@ -49,8 +49,8 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- The download is about 9 MB smaller, so installing and updating take less time.
-- The small window of the right-click menu uses less memory.
+- Removing a PDF password now says so when the file was moved or deleted.
+- The command-line tool reports a failure after a mistyped command or a missing file, with a shorter message.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
