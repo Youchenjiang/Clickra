@@ -49,9 +49,8 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- New: PDF to Markdown. Papers come out in reading order with headings, footnotes, and formulas, even from two columns.
-- Figures go to a folder next to the file, and tables and algorithms are kept. Everything happens on your PC.
-- Scanned pages without text are kept as pictures, and the result says which pages they are.
+- A smaller download, so installing and updating take less time. Features and converted files stay the same.
+- The small window of the right-click menu uses less memory.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
