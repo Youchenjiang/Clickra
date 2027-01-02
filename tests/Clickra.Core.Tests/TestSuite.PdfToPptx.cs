@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Pdf.Shared;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Processing;
 using Clickra.Core.Modules.Pdf.ToPptx.Processing.Geometry;
@@ -204,9 +205,9 @@ static partial class TestSuite
 
     private static void TestPageListFormat()
     {
-        Assert.Equal("", PresentationNotes.FormatPages([]));
-        Assert.Equal("4", PresentationNotes.FormatPages([4]));
-        Assert.Equal("1-3, 5, 8-9", PresentationNotes.FormatPages([9, 1, 2, 3, 5, 8]));
+        Assert.Equal("", PageNumbers.Format([]));
+        Assert.Equal("4", PageNumbers.Format([4]));
+        Assert.Equal("1-3, 5, 8-9", PageNumbers.Format([9, 1, 2, 3, 5, 8]));
     }
 
     private static void TestPlanarOverlay()

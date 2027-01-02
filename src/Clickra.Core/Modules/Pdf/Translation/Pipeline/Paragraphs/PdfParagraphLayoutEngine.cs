@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using Clickra.Core.Modules.Pdf.Translation.Model;
+using Clickra.Core.Modules.Pdf.Shared.Layout;
 using PdfSharp.Drawing;
 
 namespace Clickra.Core.Modules.Pdf.Translation.Pipeline;

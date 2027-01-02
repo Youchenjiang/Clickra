@@ -257,7 +257,7 @@ Assert-BuildIconWiring 'scripts/build_common.ps1'
 
 $featureCommands = @(
     'word2pdf', 'excel2pdf', 'ppt2pdf', 'md2pdf', 'md2word', 'word2md', 'to-traditional', 'to-simplified',
-    'merge-pdf', 'compress-pdf', 'split-pdf', 'translate-pdf', 'decrypt-pdf', 'print-pdf', 'pdf2pptx',
+    'merge-pdf', 'compress-pdf', 'split-pdf', 'translate-pdf', 'decrypt-pdf', 'print-pdf', 'pdf2pptx', 'pdf2md',
     'img2pdf', 'img-merge', 'img-stitch', 'img-compress', 'img-crop',
     'rotate-right', 'rotate-left', 'rotate-180', 'flip-horizontal', 'flip-vertical',
     'img-to-png', 'img-to-jpg', 'img-to-webp', 'img-to-gif', 'img-to-heic',

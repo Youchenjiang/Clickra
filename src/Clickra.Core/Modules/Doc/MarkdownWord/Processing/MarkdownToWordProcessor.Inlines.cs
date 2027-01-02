@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 using Markdig.Extensions.Alerts;
 using Markdig.Extensions.Mathematics;

@@ -114,6 +114,9 @@
   <data name="Menu_Pdf2Pptx" xml:space="preserve">
     <value>Convert to PPTX</value>
   </data>
+  <data name="Menu_Pdf2Md" xml:space="preserve">
+    <value>Convert to Markdown</value>
+  </data>
   <data name="Menu_BatchRename" xml:space="preserve">
     <value>Batch Rename</value>
   </data>

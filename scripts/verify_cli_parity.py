@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform CLI parity verification for compress-pdf, md2word, word2md, pdf2pptx, Chinese, rotation, and image actions."""
+"""Cross-platform CLI parity verification for compress-pdf, md2word, word2md, pdf2pptx, pdf2md, Chinese, rotation, and image actions."""
 import argparse
 import os
 import random
@@ -192,6 +192,22 @@ def verify_pdf_to_pptx(cli: Path, work: Path, env: dict[str, str]) -> None:
     print("pdf2pptx: page and scan are editable")
 
 
+def verify_pdf_to_markdown(cli: Path, work: Path, env: dict[str, str]) -> None:
+    """Converts a page with a paragraph over two lines and a drawing with a caption."""
+    folder = work / "pdf2md"
+    folder.mkdir(exist_ok=True)
+    source = folder / "paper.pdf"
+    write_text_pdf(source, b"BT /F1 10 Tf 40 260 Td (The harbor of the old town was measured for one) Tj 0 -12 Td (year with a new sen-) Tj 0 -12 Td (sor.) Tj ET "
+                           b"0.1 0.4 0.6 rg 80 90 60 100 re f 180 90 60 60 re f BT 0 g /F1 9 Tf 80 70 Td (Figure 1: Two bars.) Tj ET")
+    require(run_cli(cli, ["pdf2md", str(source)], env).returncode == 0, "pdf2md failed")
+    text = (folder / "paper.md").read_text(encoding="utf-8")
+    require("measured for one year with a new sensor." in text, f"pdf2md must join the lines of a paragraph: {text!r}")
+    require("](paper_images/figure-1.png)" in text and "Figure 1: Two bars." in text, f"pdf2md lost the figure: {text!r}")
+    width, height, _color = parse_png_info(folder / "paper_images" / "figure-1.png")
+    require(width > 400 and height > 250, f"The figure is too small: {width} x {height}")
+    print("pdf2md: the paragraph is joined and the figure is a picture")
+
+
 def verify_chinese(cli: Path, work: Path, env: dict[str, str]) -> None:
     """Converts subtitles stored in GBK and Big5, then a Word document whose text is split by its format."""
     folder = work / "chinese"
@@ -376,16 +392,19 @@ def main() -> int:
     # 7. pdf2pptx (own text, then a scan)
     verify_pdf_to_pptx(cli, work, env)
 
-    # 8. to-traditional and to-simplified
+    # 8. pdf2md
+    verify_pdf_to_markdown(cli, work, env)
+
+    # 9. to-traditional and to-simplified
     verify_chinese(cli, work, env)
 
-    # 9. word2md
+    # 10. word2md
     verify_word_to_markdown(cli, work, env)
 
-    # 10. rotate, flip and crop
+    # 11. rotate, flip and crop
     verify_rotate_and_crop(cli, work, env)
 
-    # 11. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
+    # 12. Decode probe across input formats (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
     probe_dir = work / "decode_probe"
     probe_dir.mkdir(exist_ok=True)
     (probe_dir / "in_gif.gif").write_bytes(
@@ -459,7 +478,7 @@ def main() -> int:
         require(parse_png_info(tiff_input.with_suffix(".png"))[:2] == (256, 128), "macOS TIFF dimensions mismatch")
         print("macOS HEIC encode/decode and TIFF decode passed")
 
-    print("ALL 11 PARITY CHECKS PASSED")
+    print("ALL 12 PARITY CHECKS PASSED")
     return 0
 
 

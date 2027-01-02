@@ -1,6 +1,6 @@
 # Microsoft Store Listing - English (US)
 
-Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.7.1.0.
+Below is the complete information for you to copy and paste directly into the Microsoft Partner Center, updated to v4.8.0.0.
 
 ---
 
@@ -15,6 +15,7 @@ Your files stay on your PC. No uploads, no account, no watermarks.
 CONVERT
 • Word to PDF, Excel to PDF, PowerPoint to PDF
 • PDF to PowerPoint, with text you can edit, even from scanned pages
+• PDF to Markdown, with the figures, tables, formulas, and algorithms of papers
 • PDF to PNG, JPG, or WebP images
 • JPG, PNG, and WebP images to PDF
 • Images between JPG, PNG, WebP, GIF, and HEIC
@@ -48,9 +49,9 @@ GOOD TO KNOW
 Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- After an update, new features carry a small "New" mark. It goes away once you use the feature, or after two weeks. Nothing pops up.
-- See what changed in every version from About in Settings.
-- On macOS and Linux, a small link appears when a newer version can be downloaded. You can turn it off in Settings.
+- New: PDF to Markdown. Papers come out in reading order with headings, footnotes, and formulas, even from two columns.
+- Figures go to a folder next to the file, and tables and algorithms are kept. Everything happens on your PC.
+- Scanned pages without text are kept as pictures, and the result says which pages they are.
 
 ## Product Features
 *(Max 20, displayed as bullet points)*
@@ -66,7 +67,7 @@ Clickra is free and open source: https://github.com/Youchenjiang/Clickra
 - Convert images between JPG, PNG, WebP, GIF, and HEIC
 - Compress images and join them into one long picture
 - Rotate, flip, and crop pictures, and rotate PDF files
-- Markdown to Word and PDF, and Word back to Markdown
+- Markdown to Word and PDF, and Word or PDF to Markdown
 - Convert between Simplified and Traditional Chinese
 - Translate PDF papers and keep the layout
 - Convert a whole folder at once

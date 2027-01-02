@@ -1,4 +1,5 @@
 using Clickra.Core.Application;
+using Clickra.Core.Modules.Pdf.Shared;
 using Clickra.Core.Modules.Pdf.Split.Processing;
 using Clickra.Core.Modules.Pdf.ToPptx.Application;
 using Clickra.Core.Modules.Pdf.ToPptx.Processing.Reading;
@@ -72,7 +73,7 @@ public sealed class PdfToPptxProcessor : SingleFileProcessorBase
     internal static IEnumerable<string> DescribeNotes(PresentationNotes notes, string language)
     {
         string Describe(string key, List<int> pages) =>
-            ExecutionLocalizationOptions.Text(language, key, ("pages", PresentationNotes.FormatPages(pages)));
+            ExecutionLocalizationOptions.Text(language, key, ("pages", PageNumbers.Format(pages)));
 
         if (notes.Recognized.Count > 0)
             yield return Describe("core_to_pptx_notice_check_text", notes.Recognized);

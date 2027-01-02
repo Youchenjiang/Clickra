@@ -1,4 +1,5 @@
-﻿using Clickra.Core.Modules.Pdf.Translation.Model;
+﻿using Clickra.Core.Modules.Pdf.Shared.Layout;
+using Clickra.Core.Modules.Pdf.Translation.Model;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;

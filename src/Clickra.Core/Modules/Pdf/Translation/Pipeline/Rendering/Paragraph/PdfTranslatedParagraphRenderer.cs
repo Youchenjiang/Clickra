@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
+using Clickra.Core.Modules.Pdf.Shared.Layout;
 using Clickra.Core.Modules.Pdf.Translation.Model;
 using Clickra.Core.Modules.Pdf.Translation.Pipeline.TextProcessing;
 using PdfSharp.Drawing;

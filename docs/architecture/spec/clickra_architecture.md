@@ -166,6 +166,18 @@ flowchart TB
 
 
 
+    subgraph PdfToMarkdownModule["Modules/Pdf/ToMarkdown"]
+
+        PdfToMarkdownApplication["Application\nPdfToMarkdownUseCase"]
+
+        PdfToMarkdownProcessing["Processing\nReading / Lines / Regions / Formulas / Text / Pictures"]
+
+        PdfToMarkdownApplication --> PdfToMarkdownProcessing
+
+    end
+
+
+
     subgraph PdfToPptxModule["Modules/Pdf/ToPptx"]
 
         PdfToPptxApplication["Application\nPdfToPptxUseCase / PdfToPptxOptions"]
@@ -806,6 +818,29 @@ Shared conversion contracts, Progress/Cancellation tokens, and Localization rema
 
 
 Pages are drawn through `PdfPageRendererProvider`, and pixels go through `BitmapServiceProvider`, so the module has no platform-specific code. See [pdf_to_pptx_plan.md](../../specs/pdf_to_pptx_plan.md).
+
+
+
+#### PDF to Markdown module
+
+
+`Modules/Pdf/ToMarkdown` turns papers and other PDF files into Markdown:
+
+
+- `Application/PdfToMarkdownUseCase` — the command `pdf2md`, with in-place unlock;
+
+- `Processing/Reading` and `Lines` — letters, lines, and pictures of a page, then columns and lines of text;
+
+- `Processing/Regions` — captions, page furniture, figures, tables, code, and formulas;
+
+- `Processing/Formulas` — the letters of a formula as LaTeX;
+
+- `Processing/Text` — reading order, paragraphs, headings, lists, and footnotes;
+
+- `Processing/Pictures` — figures, cut out of the drawn page.
+
+
+`Modules/Pdf/Shared/Layout` holds what translation uses as well (math letters, code, chart labels, and the heading of the references), and `Clickra.Core/MarkdownText` writes the Markdown for this module and for Word. See [pdf_to_markdown_plan.md](../../specs/pdf_to_markdown_plan.md).
 
 
 

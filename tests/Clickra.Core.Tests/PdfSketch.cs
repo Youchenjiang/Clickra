@@ -6,9 +6,18 @@ namespace Clickra.Core.Tests;
 /// <summary>Writes small PDF files by hand, so the tests know exactly which objects a page holds.</summary>
 internal sealed class PdfSketch(double width, double height)
 {
+    private const string OtherFonts =
+        "/F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >> " +
+        "/F3 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >> " +
+        "/F4 << /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >> " +
+        "/F5 << /Type /Font /Subtype /Type1 /BaseFont /Symbol >>";
+
     private readonly List<(string Content, (int Width, int Height, byte[] Rgb)? Picture, int Rotation)> _pages = [];
 
-    /// <summary>Adds a page. The font F1 is Helvetica and the picture, if any, is called P1.</summary>
+    /// <summary>
+    /// Adds a page. F1 is Helvetica, F2 the bold and F3 the slanted one, F4 is Courier and F5 is Symbol.
+    /// The picture, if any, is called P1.
+    /// </summary>
     public PdfSketch Page(string content, (int Width, int Height, byte[] Rgb)? picture = null, int rotation = 0)
     {
         _pages.Add((content, picture, rotation));
@@ -66,7 +75,7 @@ internal sealed class PdfSketch(double width, double height)
             string size = string.Create(CultureInfo.InvariantCulture, $"{width} {height}");
             yield return new(
                 $"/Type /Page /Parent 2 0 R /MediaBox [0 0 {size}] /Rotate {page.Rotation} /Contents {number + 1} 0 R " +
-                $"/Resources << /Font << /F1 3 0 R >> /XObject << /P1 {number + 2} 0 R >> >>");
+                $"/Resources << /Font << /F1 3 0 R {OtherFonts} >> /XObject << /P1 {number + 2} 0 R >> >>");
             yield return new("", Encoding.Latin1.GetBytes(page.Content));
             (int pictureWidth, int pictureHeight, byte[] rgb) = page.Picture ?? (1, 1, new byte[3]);
             yield return new(

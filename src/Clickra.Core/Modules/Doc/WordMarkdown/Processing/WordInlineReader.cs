@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Modules.Doc.Shared.Processing;
 
 namespace Clickra.Core.Modules.Doc.WordMarkdown.Processing;

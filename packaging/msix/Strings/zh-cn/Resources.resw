@@ -114,6 +114,9 @@
   <data name="Menu_Pdf2Pptx" xml:space="preserve">
     <value>转为 PPTX</value>
   </data>
+  <data name="Menu_Pdf2Md" xml:space="preserve">
+    <value>转为 Markdown</value>
+  </data>
   <data name="Menu_BatchRename" xml:space="preserve">
     <value>批量重命名</value>
   </data>

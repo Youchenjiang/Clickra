@@ -76,6 +76,7 @@ public static class ConvertCommandMetadata
         ["print-pdf"] = new("pdf", PdfExtensions, 1, "cmd_print_pdf", OpensOptionsBeforeContextMenu: true),
         ["pdf2img"] = new("pdf", PdfExtensions, 1, "cmd_pdf_to_img", OpensOptionsBeforeContextMenu: true),
         ["pdf2pptx"] = new("pdf", PdfExtensions, 1, "cmd_pdf_to_pptx"),
+        ["pdf2md"] = new("pdf", PdfExtensions, 1, "cmd_pdf_to_md"),
         [CmdImg2Pdf] = new(FileTypeImage, ImageExtensions, 1, "cmd_img_to_pdf"),
         [CmdImgMerge] = new(FileTypeImage, ImageExtensions, 2, "cmd_merge_img"),
         ["img-stitch"] = new(FileTypeImage, ImageExtensions, 2, "cmd_stitch_img"),

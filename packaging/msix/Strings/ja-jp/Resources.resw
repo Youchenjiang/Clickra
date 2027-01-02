@@ -114,6 +114,9 @@
   <data name="Menu_Pdf2Pptx" xml:space="preserve">
     <value>PPTX に変換</value>
   </data>
+  <data name="Menu_Pdf2Md" xml:space="preserve">
+    <value>Markdown に変換</value>
+  </data>
   <data name="Menu_BatchRename" xml:space="preserve">
     <value>一括名前変更</value>
   </data>

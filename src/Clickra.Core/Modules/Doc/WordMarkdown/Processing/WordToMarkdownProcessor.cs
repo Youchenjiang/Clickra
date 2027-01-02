@@ -1,5 +1,6 @@
 using System.Text;
 using Clickra.Core.Application;
+using Clickra.Core.MarkdownText;
 using Clickra.Core.Modules.Doc.Shared.Application;
 using Clickra.Core.Modules.Doc.Shared.Infrastructure;
 using Clickra.Core.Processors;
