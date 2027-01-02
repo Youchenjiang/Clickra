@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Authors>Youchen Jiang</Authors>
-    <Description>Instant Windows Context Menu Utility Suite</Description>
+    <Description>Converts and processes documents, PDFs and images on your own computer: PDF to Markdown, PowerPoint and images, Word and Markdown in both directions, merge, split, compress and rotate. For Windows, macOS and Linux.</Description>
     <DebugType>none</DebugType>
     <PublishAot>true</PublishAot>
     <OptimizationPreference>Size</OptimizationPreference>
@@ -21,14 +21,14 @@
     <ToolCommandName>clickra</ToolCommandName>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../publish/nupkg</PackageOutputPath>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/Youchenjiang/Clickra</RepositoryUrl>
     <PackageProjectUrl>https://github.com/Youchenjiang/Clickra</PackageProjectUrl>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="../../README.md" Pack="true" PackagePath="\" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="\" />
     <None Include="../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
 
