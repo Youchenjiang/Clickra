@@ -114,6 +114,7 @@ partial class ClickraCli
                 if (!File.Exists(f))
                 {
                     Console.WriteLine($"[Warning] {Loc("cli_warn_file_missing_skip", f, i + 1, files.Count)}");
+                    translationFailed = true;
                     continue;
                 }
 
