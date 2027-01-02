@@ -316,6 +316,7 @@ def verify_mistakes(cli: Path, work: Path, env: dict[str, str]) -> None:
     for command, missing in (("to-traditional", str(folder / "gone.txt")), ("pdf2md", missing_pdf), ("decrypt-pdf", missing_pdf)):
         proc = run_cli(cli, [command, missing], env)
         require(proc.returncode == 1, f"{command} of a missing file must fail")
+        require("   at " not in proc.stdout and not proc.stderr.strip(), f"{command} must not print a stack trace")
         endings.add(proc.stdout.strip().splitlines()[-1])
     require(len(endings) == 1 and endings.pop().startswith("Error: "), "A missing file must be explained the same way, and nothing may follow")
     require(run_cli(cli, ["translate-pdf", missing_pdf], env).returncode == 1, "translate-pdf of a missing file must fail")
