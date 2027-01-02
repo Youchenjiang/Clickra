@@ -456,9 +456,9 @@ jobs:
           ---
           ### 📦 Installation & Distribution
           - **Microsoft Store**: Official signed distribution channel for Windows.
-          - **GitHub Packages (.NET Global Tool)**:
+          - **nuget.org (.NET Global Tool)**:
             ```bash
-            dotnet tool install -g Clickra --add-source https://nuget.pkg.github.com/Youchenjiang/index.json
+            dotnet tool install -g Clickra
             ```
           - **Command-line tool (no installation)**: Download the archive for your OS from Release Assets, extract it, and keep its files together (`clickra-cli-linux-x64.tar.gz`, `clickra-cli-linux-arm64.tar.gz`, `clickra-cli-osx-arm64.tar.gz`, `clickra-cli-osx-x64.tar.gz`, `clickra-cli-win-x64.zip`).
           - **macOS Desktop (Unsigned Preview)**: Open `clickra-desktop-osx-arm64.dmg` (Apple Silicon) or `clickra-desktop-osx-x64.dmg` (Intel) and drag Clickra to Applications. macOS blocks the first launch because the app is not notarized; the README has the steps to allow it.
@@ -507,6 +507,16 @@ jobs:
                 --skip-duplicate
           }
 
+  # After the release, so that a problem at nuget.org cannot hold it back.
+  nuget-org:
+    needs: github-release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/publish-dotnet-tool.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
 
   store-publish:
     needs: assemble-msix
