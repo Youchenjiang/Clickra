@@ -260,7 +260,7 @@ jobs:
         if: matrix.kind == 'publish' && startsWith(matrix.rid, 'osx-')
         shell: bash
         run: |
-          dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o tmp/mac-nupkg -warnaserror
+          bash scripts/pack_dotnet_tool.sh tmp/mac-nupkg
           rm -rf tmp/mac-tool-bin tmp/mac-tool-probe
           mkdir -p tmp/mac-tool-bin tmp/mac-tool-probe
           dotnet tool install --tool-path tmp/mac-tool-bin --add-source tmp/mac-nupkg Clickra
@@ -614,7 +614,7 @@ jobs:
         if: matrix.kind == 'pack'
         shell: bash
         run: |
-          dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o publish/nupkg -warnaserror
+          bash scripts/pack_dotnet_tool.sh publish/nupkg
           if ! compgen -G "publish/nupkg/Clickra.*.nupkg" > /dev/null; then
             echo "No Clickra nupkg produced in publish/nupkg"
             exit 1

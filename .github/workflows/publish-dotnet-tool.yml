@@ -47,7 +47,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Pack .NET Tool
-        run: dotnet pack src/Clickra.CLI/Clickra.csproj -c Release -o publish/nupkg -warnaserror
+        run: bash scripts/pack_dotnet_tool.sh publish/nupkg
 
       - name: Publish to GitHub Packages (NuGet)
         shell: bash

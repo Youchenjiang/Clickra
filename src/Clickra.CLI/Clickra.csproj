@@ -50,6 +50,24 @@
     <ProjectReference Include="..\Clickra.Core\Clickra.Core.csproj" />
   </ItemGroup>
 
+  <!-- scripts/pack_dotnet_tool.sh sets WindowsToolDir to a Windows build. dotnet prefers tools/net8.0/win-x64 to
+       tools/net8.0/any on Windows. -->
+  <PropertyGroup Condition="'$(WindowsToolDir)' != ''">
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_PackWindowsTool</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <Target Name="_PackWindowsTool" DependsOnTargets="PackTool">
+    <PropertyGroup>
+      <_WindowsToolRoot>$(MSBuildThisFileDirectory)../../$(WindowsToolDir)/</_WindowsToolRoot>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_WindowsToolRoot)$(TargetFileName)')" Text="The Windows build of the tool is missing in $(_WindowsToolRoot)." />
+    <ItemGroup>
+      <_WindowsToolFile Include="$(_WindowsToolRoot)**/*;$(_ToolsSettingsFilePath)" />
+      <TfmSpecificPackageFile Include="@(_WindowsToolFile)">
+        <PackagePath>tools/$(TargetFramework)/win-x64/</PackagePath>
+      </TfmSpecificPackageFile>
+    </ItemGroup>
+  </Target>
+
   <!-- Keep only the native assets of supported computers in the framework-dependent Global Tool package. -->
   <Target Name="_TrimUnsupportedLinuxSkiaRids"
           AfterTargets="ResolvePackageAssets"
