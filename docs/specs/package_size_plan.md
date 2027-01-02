@@ -25,7 +25,7 @@
 
 | 改動 | 效果 |
 | :--- | :--- |
-| `src/Shared/Projection.cs` 用自己的 `Select` 與 `Where` 取代 LINQ 的，所有 `Clickra` 底下的程式會自動用到。原本只用在 PDF 轉 PPTX | 和下一項合計，命令列版 34.2 → 27.4 MB（壓縮前，Linux），約三分之二來自這一項 |
+| `src/Shared/Projection.cs` 用自己的 `Select` 與 `Where` 取代 LINQ 的，`Clickra.Core` 與 `Clickra.Desktop` 裡的程式會自動用到。命令列與右鍵選單自己的程式沒有用 `Select` 處理數值型別，加進去也不會變小，所以沒有加。原本只用在 PDF 轉 PPTX | 和下一項合計，命令列版 34.2 → 27.4 MB（壓縮前，Linux），約三分之二來自這一項 |
 | 不再把整個 PdfPig 保留下來，只留下用到的部分。它的程式沒有在執行時用名稱找型別，編譯時也沒有警告 | 見上一項，約三分之一 |
 | Windows 版不再帶 Avalonia 給 Linux 與 macOS 用的部分。`Program.cs` 直接啟動 Windows 的三個元件，和原本自動選到的相同 | 主程式壓縮前約 1.2 MB |
 | 右鍵選單自己讀選單文字檔，不用 XML 元件。那個元件會帶進網路與加密的程式 | `ClickraShell.dll` 7.2 → 2.4 MB（壓縮前，Linux） |
