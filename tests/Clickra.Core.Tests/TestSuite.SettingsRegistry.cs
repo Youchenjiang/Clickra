@@ -448,6 +448,7 @@ static partial class TestSuite
             "cli_err_min_files",
             "cli_err_min_files_title",
             "cli_err_option_requires_dir",
+            "cli_hint_help",
             "cli_progress_compressing_pdf",
             "cli_progress_splitting_pdf",
             "cli_progress_converting_image",
