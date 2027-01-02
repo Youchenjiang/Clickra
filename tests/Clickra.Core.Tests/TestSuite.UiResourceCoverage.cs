@@ -214,6 +214,7 @@ static partial class TestSuite
     public static void RegisterUiResourceCoverageTests(TestRunner runner)
     {
         runner.RunGuard("Package resources: resw keys and the keys consumed by shell menu and manifest are bidirectionally equal", TestShellResourceCoverage);
+        runner.RunGuard("Shell menu: the small text reader finds what the XML reader finds", TestMenuTextReader);
         runner.RunGuard("Shell menu: the text follows the language chosen in Settings, like the window", TestShellMenuLanguage);
         runner.RunGuard("App name: menu, Start menu and window use one name in each language", TestAppNameIsTheSameEverywhere);
         runner.RunGuard("Convert registry: every command label key is declared and translated in all 5 languages", TestConvertRegistryLabelCoverage);
@@ -268,6 +269,29 @@ static partial class TestSuite
                     culture + "/Resources.resw uses " + name + " as its own translation.");
             }
         }
+    }
+
+    /// <summary>右鍵選單用自己的小程式讀 resw，不帶 .NET 的 XML 程式；每一句都要和 XML 程式讀到的相同。</summary>
+    private static void TestMenuTextReader()
+    {
+        string? root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException(RepoRootNotFoundMessage);
+
+        foreach (string language in Localization.SupportedLanguages)
+        {
+            string path = Path.Combine(root, "packaging", "msix", "Strings", CultureFolder(language), "Resources.resw");
+            string resw = File.ReadAllText(path);
+            foreach (XElement entry in XDocument.Load(path).Root!.Elements("data"))
+            {
+                string key = entry.Attribute("name")!.Value;
+                Assert.Equal(entry.Element("value")!.Value, MenuTextFile.Find(resw, key) ?? "(not found)");
+            }
+            Assert.True(MenuTextFile.Find(resw, "Menu_DoesNotExist") is null, "A text that is not in the file must not be found.");
+        }
+
+        const string Written = "<root><data name=\"A\"></data><data name=\"B\"><value>&lt;A &amp; B&gt; &quot;&apos; &amp;lt;</value></data></root>";
+        Assert.True(MenuTextFile.Find(Written, "A") is null, "An entry without a value must not take the next one's.");
+        Assert.Equal("<A & B> \"' &lt;", MenuTextFile.Find(Written, "B") ?? "(not found)");
     }
 
     /// <summary>
