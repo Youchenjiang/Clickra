@@ -23,11 +23,10 @@ internal static class PlainFormula
                 rootEnd = 0;
             }
             bool isScript = glyph.Script != ScriptPosition.None && i > 0;
-            bool isNewScript = isScript && glyphs[i - 1].Script != glyph.Script;
             if (i > 0 && !isScript && WordSpacing.HasSpace(glyphs[i - 1], glyph) && rootEnd == 0) text.Append(' ');
-            if (isScript) WriteScript(text, glyph, isNewScript);
+            if (isScript) WriteScript(text, glyph, glyphs[i - 1].Script != glyph.Script);
             else text.Append(glyph.Text);
-            if (glyph.Text == "√" && FindRootEnd(glyph, rules) is { } end)
+            if (FindRootEnd(glyph, rules) is { } end)
             {
                 text.Append('(');
                 rootEnd = end;
@@ -51,6 +50,7 @@ internal static class PlainFormula
     /// <summary>The line over what stands in a root shows where it ends.</summary>
     private static double? FindRootEnd(Glyph root, List<Rule> rules)
     {
+        if (root.Text != "√") return null;
         Rule? line = rules.Find(rule => rule.IsHorizontal && Math.Abs(rule.Start - root.Right) < 2 && rule.Position < root.Baseline && rule.Position > root.Baseline - 2 * root.Size);
         return line?.End;
     }

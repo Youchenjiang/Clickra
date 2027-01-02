@@ -25,6 +25,11 @@ internal enum AtomKind
 /// <param name="Baseline">The height on the page that other signs of the same row share.</param>
 internal sealed record FormulaAtom(string Latex, Box Box, double Baseline, double Size, AtomKind Kind)
 {
+    private const double SameSize = 0.01;
+
+    /// <summary>Whether both signs are set equally large.</summary>
+    public bool HasSizeOf(FormulaAtom other) => Math.Abs(Size - other.Size) < SameSize;
+
     public double Left => Box.Left;
     public double Right => Box.Right;
 

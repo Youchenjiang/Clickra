@@ -53,10 +53,6 @@ internal static class LatexSigns
     public static string? Find(string text)
     {
         if (BySign.TryGetValue(text, out string? command)) return command;
-        foreach (char letter in text)
-        {
-            if (letter is <= ' ' or '\\' or '^' or > '~') return null;
-        }
-        return text;
+        return text.Any(letter => letter is <= ' ' or '\\' or '^' or > '~') ? null : text;
     }
 }

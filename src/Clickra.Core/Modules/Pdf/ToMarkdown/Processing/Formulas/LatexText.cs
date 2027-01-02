@@ -33,7 +33,8 @@ internal sealed class LatexText
         if (LatexSigns.IsFunction(word)) Add(LatexSigns.WriteFunction(word));
         else if (!isSlanted && (word.Contains(' ', StringComparison.Ordinal) || TextWords.Contains(word))) Add($"\\text{{ {word} }}");
         else if (word.Length == 1 && !char.IsLetter(word[0])) Add(word);
-        else Add(isSlanted ? word.Length == 1 ? word : $"\\mathit{{{word}}}" : $"\\mathrm{{{word}}}");
+        else if (!isSlanted) Add($"\\mathrm{{{word}}}");
+        else Add(word.Length == 1 ? word : $"\\mathit{{{word}}}");
     }
 
     public void AddScript(char sign, string latex)

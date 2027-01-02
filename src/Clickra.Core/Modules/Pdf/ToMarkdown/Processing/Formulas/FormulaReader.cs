@@ -24,7 +24,7 @@ internal sealed class FormulaReader
 
     private static readonly Regex TagText = new(@"^\(([A-Z]?\.?\d+(?:[.\-]\d+)*[a-z]?)\)$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    private sealed class NotUnderstoodException : Exception;
+    public sealed class NotUnderstoodException : Exception;
 
     /// <summary>One LaTeX text for each formula with a number of its own, or null.</summary>
     public static List<string>? Read(IReadOnlyList<Glyph> glyphs, IReadOnlyList<Rule> rules)
@@ -319,7 +319,7 @@ internal sealed class FormulaReader
         for (; next < sorted.Count; next++)
         {
             FormulaAtom letter = sorted[next];
-            if (letter.Kind != atom.Kind || letter.Size != atom.Size || Math.Abs(letter.Baseline - atom.Baseline) > 0.5) break;
+            if (letter.Kind != atom.Kind || !letter.HasSizeOf(atom) || Math.Abs(letter.Baseline - atom.Baseline) > 0.5) break;
             bool hasSpace = next > index && letter.Left - sorted[next - 1].Right > 0.18 * letter.Size;
             if (hasSpace) word.Append(' ');
             word.Append(letter.Latex);

@@ -7,6 +7,7 @@ internal static class AtomReader
 {
     public const string Root = "√";
 
+    private const double SameBaseline = 0.01;
     private const string OpeningPieces = "⎧⎨⎩⎛⎜⎝⎡⎢⎣⎰";
     private const string ClosingPieces = "⎫⎬⎭⎞⎟⎠⎤⎥⎦⎱";
     private const string Blackboard = "msbm,bbm,dsrom,bbold";
@@ -26,34 +27,42 @@ internal static class AtomReader
         var atoms = new List<FormulaAtom>();
         AddTallBrackets(sorted, atoms);
         if (!AddAccented(sorted, atoms)) return null;
-        for (int i = 0; i < sorted.Count; i++)
+        int i = 0;
+        while (i < sorted.Count)
         {
-            Glyph glyph = sorted[i];
-            if (glyph.Text is "\u0338" or "̸" or "/" && i + 1 < sorted.Count && sorted[i + 1].Left < glyph.Left + 0.3 * glyph.Size && sorted[i + 1].Left < glyph.Right)
-            {
-                if (Create(sorted[++i]) is not { } negated) return null;
-                atoms.Add(negated with { Latex = negated.Latex switch { "=" => "\\neq", "\\in" => "\\notin", _ => "\\not" + negated.Latex } });
-                continue;
-            }
-            if (Create(glyph) is not { } atom) return null;
-            atoms.Add(atom);
+            bool isNegated = IsSlashOverNext(sorted, i);
+            if (isNegated) i++;
+            if (Create(sorted[i]) is not { } atom) return null;
+            atoms.Add(isNegated ? atom with { Latex = Negate(atom.Latex) } : atom);
+            i++;
         }
         atoms.Sort((first, second) => first.Left.CompareTo(second.Left));
         JoinFunctionNames(atoms);
         return atoms;
     }
 
+    private static bool IsSlashOverNext(List<Glyph> sorted, int index)
+    {
+        Glyph glyph = sorted[index];
+        return glyph.Text is "\u0338" or "̸" or "/" && index + 1 < sorted.Count
+            && sorted[index + 1].Left < glyph.Left + 0.3 * glyph.Size && sorted[index + 1].Left < glyph.Right;
+    }
+
+    private static string Negate(string latex) => latex switch { "=" => "\\neq", "\\in" => "\\notin", _ => "\\not" + latex };
+
     private static bool AddAccented(List<Glyph> sorted, List<FormulaAtom> atoms)
     {
-        for (int i = 0; i < sorted.Count; i++)
+        int next = 0;
+        while (next < sorted.Count)
         {
-            Glyph glyph = sorted[i];
-            if (!Accents.TryGetValue(glyph.Text, out string? accent) || FindAccented(sorted, i) is not { } letter) continue;
+            int index = next++;
+            Glyph glyph = sorted[index];
+            if (!Accents.TryGetValue(glyph.Text, out string? accent) || FindAccented(sorted, index) is not { } letter) continue;
             if (Create(letter) is not { } plain) return false;
             atoms.Add(plain with { Latex = $"\\{accent}{{{plain.Latex}}}", Kind = AtomKind.Compound });
             sorted.Remove(letter);
             sorted.Remove(glyph);
-            i = Math.Max(-1, i - 2);
+            next = Math.Max(0, index - 1);
         }
         return true;
     }
@@ -139,14 +148,14 @@ internal static class AtomReader
             if (atoms[i].Kind != AtomKind.Upright) continue;
             // Limits below the name stand between its letters here, as all are sorted from left to right.
             List<FormulaAtom> letters = [atoms[i]];
-            foreach (FormulaAtom atom in atoms.Skip(i + 1).Where(atom => atom.Size == letters[0].Size && Math.Abs(atom.Baseline - letters[0].Baseline) < 0.5))
+            foreach (FormulaAtom atom in atoms.Skip(i + 1).Where(atom => atom.HasSizeOf(letters[0]) && Math.Abs(atom.Baseline - letters[0].Baseline) < 0.5))
             {
                 if (atom.Kind != AtomKind.Upright || atom.Left - letters[^1].Right > 0.12 * atom.Size) break;
                 letters.Add(atom);
             }
-            bool isStart = !atoms.Take(i).Any(atom => atom.Kind == AtomKind.Upright && atom.Baseline == letters[0].Baseline && letters[0].Left - atom.Right < 0.12 * atom.Size);
+            bool isInsideWord = atoms.Take(i).Any(atom => atom.Kind == AtomKind.Upright && Math.Abs(atom.Baseline - letters[0].Baseline) < SameBaseline && letters[0].Left - atom.Right < 0.12 * atom.Size);
             string name = string.Concat(letters.Select(atom => atom.Latex));
-            if (!isStart || !LatexSigns.TakesLimits(name)) continue;
+            if (isInsideWord || !LatexSigns.TakesLimits(name)) continue;
             FormulaAtom joined = new(LatexSigns.WriteFunction(name), Box.Around(letters.Select(atom => atom.Box)), letters[0].Baseline, letters[0].Size, AtomKind.Operator);
             atoms.RemoveAll(letters.Contains);
             atoms.Insert(i, joined);
