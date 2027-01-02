@@ -49,8 +49,7 @@ PDF 工具
 免費而且開放原始碼：https://github.com/Youchenjiang/Clickra
 
 ## What's new in this version
-- 移除 PDF 密碼時，檔案如果已經移走或刪除，會直接說找不到檔案。
-- 命令列工具打錯指令或找不到檔案時，會正確回報失敗，說明更簡短，也會提示用 --help 查看指令。
+- 更新畫面用的套件，改善穩定性。
 
 ## Product Features
 *(最多 20 個，以項目符號顯示)*
