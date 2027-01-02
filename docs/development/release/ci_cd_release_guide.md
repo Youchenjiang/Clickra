@@ -120,7 +120,7 @@ CI installs the package on Windows, Linux and macOS with `scripts/test_dotnet_to
   repository or its owner needs a new policy at nuget.org first.
 - A new policy must publish once within 7 days, or the owner has to activate it again at nuget.org.
 - A version at nuget.org can be hidden from search but never deleted, and its number can never be used
-  again. Tags up to `v4.8.1.0` cannot be published this way: they name the wrong license and lack
+  again. Tags up to `v4.8.2.0` cannot be published this way: they name the wrong license and lack
   `scripts/pack_dotnet_tool.sh`, so the run stops before it publishes anything.
 - The package page shows `src/Clickra.CLI/PACKAGE.md`, not the README of the repository.
 
