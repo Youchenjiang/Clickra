@@ -107,6 +107,14 @@ jobs:
           python scripts/check_windows_imports.py publish/ci/desktop
           if ($LASTEXITCODE -ne 0) { throw "The desktop files need a library that a clean Windows does not have" }
 
+      # The Store package may not grow past 50 MB. The figures show next to the build, and nothing fails because of them.
+      - name: Report size and memory
+        if: matrix.kind == 'publish'
+        shell: pwsh
+        run: |
+          $smallWindow = if ("${{ matrix.expected }}" -eq "publish/ci/desktop/Clickra.Desktop.exe") { @{ SmallWindowFile = "README.md" } } else { @{} }
+          ./scripts/report_app_footprint.ps1 -Folder "${{ matrix.output }}" @smallWindow
+
       # Runs from its folder without installing, for checks that need a real Office or desktop.
       - name: Upload Windows desktop test build
         if: matrix.expected == 'publish/ci/desktop/Clickra.Desktop.exe'
