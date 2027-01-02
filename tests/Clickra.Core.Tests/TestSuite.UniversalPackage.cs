@@ -44,10 +44,11 @@ static partial class TestSuite
                 "Clickra.CLI must set ToolCommandName to clickra.");
             Assert.True(cliProjText.Contains("<PackageId>Clickra</PackageId>", StringComparison.Ordinal),
                 "Clickra.CLI must set PackageId to Clickra.");
-            Assert.True(cliProjText.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", StringComparison.Ordinal),
-                "Clickra.CLI must specify MIT license expression for universal distribution.");
-            Assert.True(cliProjText.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", StringComparison.Ordinal),
-                "Clickra.CLI must bundle README.md as package documentation.");
+            Assert.True(cliProjText.Contains("<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>", StringComparison.Ordinal),
+                "Clickra.CLI must name the license of the repository.");
+            Assert.True(cliProjText.Contains("<PackageReadmeFile>PACKAGE.md</PackageReadmeFile>", StringComparison.Ordinal) &&
+                        cliProjText.Contains("Include=\"PACKAGE.md\" Pack=\"true\"", StringComparison.Ordinal),
+                "Clickra.CLI must bundle PACKAGE.md, which nuget.org can show.");
 
             // 3. Verify Directory.Build.targets icongen guard
             string targetsPath = Path.Combine(root, "Directory.Build.targets");
@@ -112,11 +113,8 @@ static partial class TestSuite
         runner.RunGuard("Universal package: the .NET tool can be republished without touching the Release or the Store",
             TestToolPackageCanBeRepublishedAlone);
 
-        runner.RunGuard("Universal package: every .NET tool package has the Windows build and the right license", () =>
+        runner.RunGuard("Universal package: every .NET tool package has the Windows build", () =>
         {
-            string project = ReadRepoFile("src", "Clickra.CLI", "Clickra.csproj");
-            Assert.True(project.Contains("<PackageLicenseExpression>Apache-2.0<", StringComparison.Ordinal),
-                "The package must name the license of the repository.");
             foreach (string name in new[] { CiWorkflow, ReleaseWorkflow, "publish-dotnet-tool.yml" })
             {
                 string workflow = ReadWorkflow(name);
